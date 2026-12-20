@@ -265,8 +265,23 @@ class SlideCanvasRenderer(context: Context) {
             }
 
             // Priority overlay inside Visual Zone (never overlaps text boxes!):
-            // 1. Official Govt Fee Breakdown Card  2. Live Govt Portal UI  3. Document Pop-up  4. Phone Call UI
-            val hasGovtOverlay = detectedFee != null || detectedPortal != null || detectedDoc != null
+            // High-precision vector illustration, Official Fee Breakdown Card, Live Portal UI, Document Pop-up, or Phone Call UI
+            val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
+            val preferVectorOverPortal = detectedVector != null && (
+                detectedPortal == null ||
+                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.LEARNER_L_SIGN ||
+                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.DALAL_PROHIBITION ||
+                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.SELF_SERVICE_HOME ||
+                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.DOC_MEDICAL ||
+                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.DOC_UTILITY_BILL ||
+                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.DOC_ACADEMIC_CERT ||
+                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.DOC_PASSPORT_PHOTO ||
+                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.AGE_BADGE_18_21 ||
+                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.HEALTH_PULSE ||
+                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.EPISODE_SERIES_BADGE ||
+                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.ROAD_VEHICLE_ANIM
+                )
+            val hasGovtOverlay = detectedFee != null || detectedPortal != null || detectedDoc != null || detectedVector != null
             canvas.save()
             canvas.clipRect(charRect)
             when {
@@ -275,6 +290,12 @@ class SlideCanvasRenderer(context: Context) {
                     val fh = (charRect.height() * 0.52f).coerceIn(100f, 185f)
                     val feeRect = RectF(charRect.right - fw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + fh)
                     GovtFeeChartRenderer.drawFeeCard(canvas, feeRect, detectedFee, tf, clampedProgress, globalTimeSec)
+                }
+                preferVectorOverPortal && detectedVector != null && !isPhoneCall -> {
+                    val vw = (charRect.width() * 0.52f).coerceIn(145f, 270f)
+                    val vh = (charRect.height() * 0.48f).coerceIn(96f, 170f)
+                    val vecRect = RectF(charRect.right - vw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + vh)
+                    BrtaVectorIllustrationEngine.drawIllustration(canvas, vecRect, detectedVector, tf, clampedProgress, globalTimeSec, beatLevel)
                 }
                 detectedPortal != null && !isPhoneCall -> {
                     val pw = (charRect.width() * 0.56f).coerceIn(155f, 295f)
@@ -497,12 +518,18 @@ class SlideCanvasRenderer(context: Context) {
         val fullContext = "${slide.text} ${slide.settingDetails}"
         val detectedFee = GovtFeeChartRenderer.detectFeeChartType(fullContext)
         val detectedPortal = GovtPortalUiRenderer.detectPortalMode(fullContext)
+        val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
 
         when {
             detectedFee != null -> {
                 val fw = (zone.width() * 0.78f).coerceIn(200f, 420f)
                 val fh = (zone.height() * 0.88f).coerceIn(110f, 210f)
                 GovtFeeChartRenderer.drawFeeCard(canvas, RectF(zone.centerX() - fw * 0.5f, zone.centerY() - fh * 0.5f, zone.centerX() + fw * 0.5f, zone.centerY() + fh * 0.5f), detectedFee, tf, progress, t)
+            }
+            detectedVector != null && detectedVector.score >= 9 -> {
+                val vw = (zone.width() * 0.76f).coerceIn(190f, 400f)
+                val vh = (zone.height() * 0.86f).coerceIn(110f, 205f)
+                BrtaVectorIllustrationEngine.drawIllustration(canvas, RectF(zone.centerX() - vw * 0.5f, zone.centerY() - vh * 0.5f, zone.centerX() + vw * 0.5f, zone.centerY() + vh * 0.5f), detectedVector, tf, progress, t, beat)
             }
             detectedPortal != null -> {
                 val pw = (zone.width() * 0.78f).coerceIn(200f, 420f)
