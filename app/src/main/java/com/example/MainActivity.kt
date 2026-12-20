@@ -228,6 +228,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                         StudioTab.EXPORT -> ExportScreen(
                             uiState = uiState,
                             onSelectAspect = viewModel::setAspectRatio,
+                            onToggleCharacters = viewModel::setCharactersEnabled,
                             onToggleSfx = viewModel::setSfxEnabled,
                             onSfxVolumeChange = viewModel::setSfxVolume,
                             onPreviewSfx = viewModel::previewSfx,

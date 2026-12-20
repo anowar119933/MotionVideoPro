@@ -187,6 +187,26 @@ object SocialBrandIcons {
         }
     }
 
+    /**
+     * Draws an authentic, crisp, unclipped brand logo (1:1 aspect preserved)
+     * for either a SocialPlatform key or a Bangladeshi payment/fintech brand key.
+     */
+    fun drawBrandLogoByKey(canvas: Canvas, key: String, cx: Float, cy: Float, radius: Float): Boolean {
+        val clean = key.trim().lowercase()
+        if (clean.isEmpty()) return false
+        val social = SocialPlatform.fromKey(clean)
+        if (social != null) {
+            drawLogo(canvas, social, cx, cy, radius)
+            return true
+        }
+        val payment = BangladeshiPaymentBadges.findByKey(clean)
+        if (payment != null) {
+            BangladeshiPaymentBadges.drawCleanLogoMark(canvas, payment, cx, cy, radius)
+            return true
+        }
+        return false
+    }
+
     fun drawFacebook(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         paint.shader = null
         paint.color = 0xFF1877F2.toInt()
@@ -312,23 +332,37 @@ object SocialBrandIcons {
         paint.color = 0xFF25D366.toInt()
         canvas.drawCircle(cx, cy, r, paint)
 
-        // Bubble outline with tail
+        // Crisp WhatsApp white speech bubble + tail + phone handset
+        val innerR = r * 0.60f
         stroke.color = Color.WHITE
-        stroke.strokeWidth = r * 0.13f
-        canvas.drawCircle(cx, cy - r * 0.02f, r * 0.62f, stroke)
+        stroke.strokeWidth = r * 0.12f
+        stroke.strokeJoin = Paint.Join.ROUND
+        canvas.drawCircle(cx, cy - r * 0.02f, innerR, stroke)
+        // Mask seam & draw crisp triangular tail
+        paint.color = 0xFF25D366.toInt()
+        canvas.drawCircle(cx - r * 0.42f, cy + r * 0.42f, r * 0.14f, paint)
         path.reset()
-        path.moveTo(cx - r * 0.44f, cy + r * 0.40f)
-        path.lineTo(cx - r * 0.58f, cy + r * 0.68f)
-        path.lineTo(cx - r * 0.20f, cy + r * 0.56f)
-        path.close()
-        paint.color = Color.WHITE
-        canvas.drawPath(path, paint)
+        path.moveTo(cx - r * 0.50f, cy + r * 0.28f)
+        path.lineTo(cx - r * 0.60f, cy + r * 0.66f)
+        path.lineTo(cx - r * 0.18f, cy + r * 0.52f)
+        stroke.strokeWidth = r * 0.11f
+        canvas.drawPath(path, stroke)
 
-        // Simple phone handset arc
-        stroke.strokeWidth = r * 0.16f
-        stroke.strokeCap = Paint.Cap.ROUND
-        rect.set(cx - r * 0.36f, cy - r * 0.34f, cx + r * 0.36f, cy + r * 0.36f)
-        canvas.drawArc(rect, 35f, 195f, false, stroke)
+        // Authentic tilted handset silhouette
+        canvas.save()
+        canvas.translate(cx, cy - r * 0.02f)
+        canvas.rotate(45f)
+        paint.color = Color.WHITE
+        path.reset()
+        path.moveTo(-r * 0.30f, -r * 0.08f)
+        path.quadTo(0f, r * 0.30f, r * 0.30f, -r * 0.08f)
+        path.lineTo(r * 0.18f, -r * 0.20f)
+        path.lineTo(r * 0.08f, -r * 0.10f)
+        path.quadTo(0f, r * 0.06f, -r * 0.08f, -r * 0.10f)
+        path.lineTo(-r * 0.18f, -r * 0.20f)
+        path.close()
+        canvas.drawPath(path, paint)
+        canvas.restore()
     }
 
     fun drawMessenger(canvas: Canvas, cx: Float, cy: Float, r: Float) {
@@ -363,14 +397,26 @@ object SocialBrandIcons {
         paint.color = 0xFF26A5E4.toInt()
         canvas.drawCircle(cx, cy, r, paint)
 
-        // Paper plane
+        // Authentic two-tone Telegram paper plane with inner fold crease
         path.reset()
         path.moveTo(cx - r * 0.56f, cy + r * 0.02f)
-        path.lineTo(cx + r * 0.48f, cy - r * 0.40f)
-        path.lineTo(cx + r * 0.26f, cy + r * 0.48f)
-        path.lineTo(cx - r * 0.12f, cy + r * 0.18f)
+        path.lineTo(cx + r * 0.50f, cy - r * 0.42f)
+        path.lineTo(cx + r * 0.30f, cy + r * 0.48f)
+        path.lineTo(cx - r * 0.04f, cy + r * 0.20f)
+        path.lineTo(cx - r * 0.18f, cy + r * 0.34f)
+        path.lineTo(cx - r * 0.22f, cy + r * 0.12f)
         path.close()
         paint.color = Color.WHITE
+        canvas.drawPath(path, paint)
+
+        // Inner wing shadow fold
+        path.reset()
+        path.moveTo(cx - r * 0.22f, cy + r * 0.12f)
+        path.lineTo(cx + r * 0.36f, cy - r * 0.26f)
+        path.lineTo(cx - r * 0.04f, cy + r * 0.20f)
+        path.lineTo(cx - r * 0.18f, cy + r * 0.34f)
+        path.close()
+        paint.color = 0xFFCDE9F8.toInt()
         canvas.drawPath(path, paint)
     }
 
@@ -395,12 +441,26 @@ object SocialBrandIcons {
         stroke.strokeWidth = r * 0.06f
         canvas.drawRoundRect(rect, r * 0.36f, r * 0.36f, stroke)
 
-        val d = r * 0.48f
+        // Official geometric X mark (hollow diagonal bar + intersecting thin slash)
+        val s = r * 0.52f
+        path.reset()
+        path.moveTo(cx - s, cy - s)
+        path.lineTo(cx - s * 0.52f, cy - s)
+        path.lineTo(cx + s, cy + s)
+        path.lineTo(cx + s * 0.52f, cy + s)
+        path.close()
+        paint.color = Color.WHITE
+        canvas.drawPath(path, paint)
+
         stroke.color = Color.WHITE
-        stroke.strokeWidth = r * 0.18f
-        stroke.strokeCap = Paint.Cap.ROUND
-        canvas.drawLine(cx - d, cy - d, cx + d, cy + d, stroke)
-        canvas.drawLine(cx + d, cy - d, cx - d, cy + d, stroke)
+        stroke.strokeWidth = r * 0.14f
+        stroke.strokeCap = Paint.Cap.SQUARE
+        canvas.drawLine(cx + s * 0.90f, cy - s * 0.90f, cx - s * 0.90f, cy + s * 0.90f, stroke)
+
+        // Hollow inner strip for crisp official double-bar contrast
+        stroke.color = 0xFF09090B.toInt()
+        stroke.strokeWidth = r * 0.09f
+        canvas.drawLine(cx - s * 0.76f, cy - s * 0.88f, cx + s * 0.76f, cy + s * 0.88f, stroke)
     }
 
     fun drawLinkedIn(canvas: Canvas, cx: Float, cy: Float, r: Float) {

@@ -28,7 +28,7 @@ object KeywordMatcher {
     private val rules = listOf(
         MatchRule(
             badgeLabel = "টাকা ও বিকাশ",
-            statusPillLabel = "ঘরে বসে",
+            statusPillLabel = "",
             statusPillColorHex = 0xFF10B981.toInt(),
             icon3D = Icon3DType.COINS,
             iconPalette = "gold",
@@ -134,7 +134,7 @@ object KeywordMatcher {
         ),
         MatchRule(
             badgeLabel = "ধাপে ধাপে নিয়ম",
-            statusPillLabel = "ঘরে বসে",
+            statusPillLabel = "",
             statusPillColorHex = 0xFF10B981.toInt(),
             icon3D = Icon3DType.IDEA_BULB,
             iconPalette = "purple",
@@ -284,6 +284,11 @@ object KeywordMatcher {
     )
 
     fun parseScript(rawScript: String): List<MotionSlide> {
+        SceneEntry.tryParseJsonScript(rawScript)?.let { entries ->
+            return entries.mapIndexed { idx, entry ->
+                entry.toMotionSlide(idx)
+            }
+        }
         val lines = rawScript.lines()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("```") }
@@ -675,15 +680,27 @@ object KeywordMatcher {
                 }
         } else ""
 
+        val detectedPose = when {
+            listOf("বসে", "চেয়ারে", "চেয়ারে", "আড্ডা", "টেবিলে", "sitting", "seated", "chair").any { lower.contains(it) } -> CharacterPose.SITTING
+            movingProp != MovingPropType.NONE || listOf("হাঁট", "চল", "যাচ্ছ", "walking", "walk").any { lower.contains(it) } -> CharacterPose.WALKING
+            else -> CharacterPose.STANDING
+        }
+        val detectedFraming = when {
+            castMode == CastMode.CROWD_RALLY -> CameraFraming.WIDE
+            castMode == CastMode.DIALOGUE_2 -> CameraFraming.OVER_SHOULDER
+            else -> CameraFraming.MEDIUM
+        }
+        val resolvedLogoKey = resolvedSocialKey.ifBlank { resolvedBrandKey }
+
         return MotionSlide(
             index = index,
             startMs = startMs,
             endMs = endMs,
             text = cleanText,
             highlightedKeywords = matchedKeywords.distinct().take(6),
-            badgeLabel = bestRule?.badgeLabel ?: "লাইভ আপডেট",
-            statusPillLabel = bestRule?.statusPillLabel ?: if (index % 2 == 0) "ঘরে বসে" else "অফিসে",
-            statusPillColorHex = bestRule?.statusPillColorHex ?: if (index % 2 == 0) 0xFF10B981.toInt() else 0xFFF59E0B.toInt(),
+            badgeLabel = "",
+            statusPillLabel = "",
+            statusPillColorHex = bestRule?.statusPillColorHex ?: 0xFF10B981.toInt(),
             stepNumberLabel = toBengaliDigits(index + 1),
             emoji = candidateEmoji,
             extraEmojis = extraEmojis,
@@ -707,7 +724,7 @@ object KeywordMatcher {
             humanMotionIcon = humanMotion,
             cardBoxStyle = cardBoxStyle,
             ctaLabel = ctaLabel,
-            isWalking = movingProp != MovingPropType.NONE || humanMotion == HumanMotionIcon.WALKING || humanMotion == HumanMotionIcon.RUNNING,
+            isWalking = detectedPose == CharacterPose.WALKING,
             backdrop = contextualBackdrop,
             movingProp = movingProp,
             animation3D = bestRule?.animation3D ?: Animation3DStyle.FLOATING_BOUNCE,
@@ -721,7 +738,14 @@ object KeywordMatcher {
             counterValue = counterVal,
             counterSuffix = counterSuffix,
             highlightBoxMark = highlightMark,
-            phoneSubtitle = phoneSub
+            phoneSubtitle = phoneSub,
+            sceneId = "scene_${index + 1}",
+            locationKey = contextualBackdrop.name.lowercase(),
+            pose = detectedPose,
+            activeSpeaker = speakerLabel.ifBlank { resolvedRoleId },
+            targetListener = secondaryRoleId,
+            cameraFraming = detectedFraming,
+            brandLogoKey = resolvedLogoKey
         )
     }
 

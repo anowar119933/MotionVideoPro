@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.OfflineBolt
 import androidx.compose.material.icons.outlined.Rectangle
 import androidx.compose.material.icons.outlined.Smartphone
@@ -87,6 +88,7 @@ import java.util.Locale
 fun ExportScreen(
     uiState: StudioUiState,
     onSelectAspect: (AspectRatioMode) -> Unit,
+    onToggleCharacters: (Boolean) -> Unit,
     onToggleSfx: (Boolean) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
     onPreviewSfx: (SfxCueType) -> Unit,
@@ -270,10 +272,22 @@ fun ExportScreen(
                         Icon(imageVector = Icons.Outlined.Verified, contentDescription = null, tint = EmeraldAccent, modifier = Modifier.size(22.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "100% Clean • Zero Watermark", style = MaterialTheme.typography.titleMedium, color = EmeraldAccent)
-                            Text(text = "No app logo or branding ever rendered inside videos.", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            Text(text = "100% Clean • Zero Overlays", style = MaterialTheme.typography.titleMedium, color = EmeraldAccent)
+                            Text(text = "No floating badges, promo pills, or CTA buttons on video.", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    ToggleOptionRow(
+                        icon = Icons.Outlined.Groups,
+                        tint = CyanPrimary,
+                        title = "Story Roleplay Characters",
+                        subtitle = "Off for clean stage • On for pose & speaker-synced cast",
+                        checked = uiState.showCharacters,
+                        onCheckedChange = onToggleCharacters,
+                        tag = "toggle_characters"
+                    )
                 }
             }
 

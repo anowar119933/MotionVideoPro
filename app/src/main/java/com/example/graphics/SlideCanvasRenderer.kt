@@ -77,7 +77,8 @@ class SlideCanvasRenderer(context: Context) {
         totalSlides: Int,
         slideProgress: Float,
         globalTimeSec: Float,
-        beatLevel: Float
+        beatLevel: Float,
+        showCharacters: Boolean = false
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -103,194 +104,202 @@ class SlideCanvasRenderer(context: Context) {
         canvas.save()
         applyTwistTransition(canvas, w, h, slide.transitionStyle, clampedProgress)
 
-        // Top header bar: topic pill badge (left) + optional payment badge (right) — strictly above stageTop!
-        drawTopTopicBadge(canvas, w, h, isPortrait, slide, totalSlides)
-        val hasPaymentBadge = slide.paymentBrandKey.isNotBlank() &&
-            BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey) != null
-        if (slide.paymentBrandKey.isNotBlank()) {
-            BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)?.let { brand ->
-                val badgeW = (if (isPortrait) w * 0.36f else w * 0.22f).coerceIn(150f, 320f)
-                val badgeH = if (isPortrait) h * 0.048f else h * 0.078f
-                val badgeCx = w - (w * 0.032f) - badgeW * 0.5f
-                val badgeCy = if (isPortrait) h * 0.061f else h * 0.077f
-                BangladeshiPaymentBadges.drawBadge(canvas, brand, badgeCx, badgeCy, badgeW, badgeH, globalTimeSec)
-            }
-        }
-        // One-at-a-Time Sequential Floating Social Action Pop-Up (ফলো / কমেন্ট / শেয়ার / সাবস্ক্রাইব)
-        SocialMediaOverlays.drawFloatingSocialActionPopup(
-            canvas = canvas,
-            w = w,
-            h = h,
-            isPortrait = isPortrait,
-            slide = slide,
-            slideProgress = clampedProgress,
-            t = globalTimeSec,
-            hasPaymentBadgeTopRight = hasPaymentBadge
-        )
-
-        // ZERO-OVERLAP STAGE GEOMETRY (strictly between top header bar and bottom CTA)
-        val padX = w * 0.032f
-        val stageTop = if (isPortrait) h * 0.112f else h * 0.138f
-        val stageBottom = if (isPortrait) h * 0.858f else h * 0.822f
+        // CLEAN STAGE GEOMETRY: zero top-left pills, zero top-right Facebook/promo popups,
+        // zero overlaid CTA buttons during playback!
+        val padX = w * 0.045f
+        val stageTop = if (isPortrait) h * 0.075f else h * 0.095f
+        val stageBottom = if (isPortrait) h * 0.925f else h * 0.905f
         val stageW = (w - padX * 2f).coerceAtLeast(200f)
-        val effectiveCastMode = when {
-            slide.castMode == com.example.data.CastMode.CROWD_RALLY -> com.example.data.CastMode.CROWD_RALLY
-            slide.castMode == com.example.data.CastMode.GROUP_3 -> com.example.data.CastMode.GROUP_3
-            slide.castMode == com.example.data.CastMode.DIALOGUE_2 || (slide.isDialogue && slide.secondaryCharacterRoleId.isNotBlank()) -> com.example.data.CastMode.DIALOGUE_2
-            else -> com.example.data.CastMode.SOLO
+
+        // Determine crisp official brand logo key (shown cleanly inline inside the stage only if specified)
+        val activeBrandLogoKey = slide.brandLogoKey.ifBlank {
+            slide.socialPlatformKey.ifBlank { slide.paymentBrandKey }
         }
 
-        when (effectiveCastMode) {
-            com.example.data.CastMode.DIALOGUE_2 -> {
-                // CASE A: 2-Character Dialogue Role-Play Mode (25% Left | 50% Center Text | 25% Right)
-                val gap = (stageW * 0.025f).coerceIn(16f, 28f)
-                val usableW = (stageW - gap * 2f).coerceAtLeast(160f)
-                val charZoneW = usableW * 0.25f
-                val leftCharZone = RectF(padX, stageTop, padX + charZoneW, stageBottom)
-                val rightCharZone = RectF(w - padX - charZoneW, stageTop, w - padX, stageBottom)
-                val centerTextZone = RectF(leftCharZone.right + gap, stageTop, rightCharZone.left - gap, stageBottom)
+        if (!showCharacters) {
+            // CLEAN VIDEO CANVAS (Default): No human character graphics/avatars on top of the video,
+            // zero floating badges/pills/CTAs — clean grounded scene + synced dialogue content!
+            val contentW = (stageW * if (isPortrait) 0.94f else 0.78f).coerceAtLeast(220f)
+            val contentLeft = w * 0.5f - contentW * 0.5f
+            val contentZone = RectF(contentLeft, stageTop, contentLeft + contentW, stageBottom)
 
-                val speakerScene = if (slide.characterScene == CharacterScene.NONE) CharacterScene.MODERN_EXPLAINER_MAN else slide.characterScene
-                val listenerRole = FullBodyCharacterRig.findById(slide.secondaryCharacterRoleId.ifBlank { "brother_sister" })
-                val leftActive = clampedProgress < 0.55f
-
-                // Left Actor (facing RIGHT toward center dialogue boxes)
-                renderCharacterZone(
-                    canvas = canvas, w = w, h = h, zone = leftCharZone,
-                    slide = slide, scene = speakerScene, roleId = slide.characterRoleId,
-                    facingLeft = false, beatLevel = if (leftActive) beatLevel else beatLevel * 0.14f,
-                    expression = if (leftActive) slide.characterExpression else com.example.data.CharacterExpression.HAPPY,
-                    globalTimeSec = globalTimeSec, clampedProgress = clampedProgress,
-                    includePhysicsIcon = false, includeMotionBadge = false,
-                    emojiList = listOfNotNull(slide.emoji.takeIf { it.isNotBlank() }) + slide.extraEmojis.take(1),
-                    emojiRadiusScale = 0.60f
+            if (activeBrandLogoKey.isNotBlank()) {
+                val logoR = (min(w, h) * 0.042f).coerceIn(22f, 44f)
+                SocialBrandIcons.drawBrandLogoByKey(
+                    canvas = canvas,
+                    key = activeBrandLogoKey,
+                    cx = w * 0.5f,
+                    cy = contentZone.top + logoR + 6f,
+                    radius = logoR
                 )
-
-                // Right Actor (facing LEFT toward center dialogue boxes)
-                renderCharacterZone(
-                    canvas = canvas, w = w, h = h, zone = rightCharZone,
-                    slide = slide, scene = listenerRole.fallbackScene, roleId = listenerRole.id,
-                    facingLeft = true, beatLevel = if (!leftActive) beatLevel else beatLevel * 0.14f,
-                    expression = if (!leftActive) slide.characterExpression else com.example.data.CharacterExpression.HAPPY,
-                    globalTimeSec = globalTimeSec + 1.1f, clampedProgress = clampedProgress,
-                    includePhysicsIcon = false, includeMotionBadge = true,
-                    emojiList = slide.extraEmojis.drop(1).take(1).ifEmpty { listOf("💬") },
-                    emojiRadiusScale = 0.56f
+                val cardZone = RectF(
+                    contentZone.left,
+                    contentZone.top + logoR * 2f + 22f,
+                    contentZone.right,
+                    contentZone.bottom
                 )
-
-                // Center Dialogue Speech Bubbles (strictly clipped inside centerTextZone)
                 canvas.save()
-                canvas.clipRect(centerTextZone)
-                drawSpeechBubbleCard(
-                    canvas = canvas, cardRect = centerTextZone, isPortrait = isPortrait,
-                    hasCharacter = true, slide = slide, progress = clampedProgress,
-                    t = globalTimeSec, tailPointLeft = leftActive
+                canvas.clipRect(cardZone)
+                renderTextZone(
+                    canvas = canvas, zone = cardZone, isPortrait = isPortrait,
+                    tailPointLeft = true, slide = slide,
+                    progress = clampedProgress, t = globalTimeSec, beat = beatLevel
                 )
                 canvas.restore()
-            }
-            com.example.data.CastMode.GROUP_3, com.example.data.CastMode.CROWD_RALLY -> {
-                // CASE B: 3-Person Semi-Circle Group OR Full Crowd / Public Rally (48% Stage | 48% Text, ZERO overlap!)
-                val isOddSlide = slide.index % 2 == 0
-                val gap = (stageW * 0.035f).coerceAtLeast(24f).coerceAtMost(stageW * 0.06f)
-                val usableW = (stageW - gap).coerceAtLeast(160f)
-                val charZoneW = usableW * 0.49f
-                val charZone = if (isOddSlide) {
-                    RectF(padX, stageTop, padX + charZoneW, stageBottom)
-                } else {
-                    RectF(w - padX - charZoneW, stageTop, w - padX, stageBottom)
-                }
-                val textZone = if (isOddSlide) {
-                    RectF(charZone.right + gap, stageTop, w - padX, stageBottom)
-                } else {
-                    RectF(padX, stageTop, charZone.left - gap, stageBottom)
-                }
-
-                if (effectiveCastMode == com.example.data.CastMode.GROUP_3) {
-                    CrowdStageRenderer.drawGroup3Scene(canvas, charZone, slide, clampedProgress, globalTimeSec, beatLevel)
-                } else {
-                    CrowdStageRenderer.drawCrowdScene(canvas, charZone, slide, globalTimeSec, beatLevel)
-                }
-
+            } else {
                 canvas.save()
-                canvas.clipRect(textZone)
+                canvas.clipRect(contentZone)
                 renderTextZone(
-                    canvas = canvas, zone = textZone, isPortrait = isPortrait,
-                    tailPointLeft = isOddSlide, slide = slide,
+                    canvas = canvas, zone = contentZone, isPortrait = isPortrait,
+                    tailPointLeft = true, slide = slide,
                     progress = clampedProgress, t = globalTimeSec, beat = beatLevel
                 )
                 canvas.restore()
             }
-            com.example.data.CastMode.SOLO -> {
-                // CASE C: Alternating Split-Screen Solo Layout (42% Character | 54% Text, ZERO overlap!)
-                val isOddSlide = slide.index % 2 == 0
-                val gap = (stageW * 0.04f).coerceAtLeast(24f).coerceAtMost(stageW * 0.07f)
-                val usableW = (stageW - gap).coerceAtLeast(160f)
-                val charZoneW = usableW * (42f / 96f)
-                val charZone = if (isOddSlide) {
-                    RectF(padX, stageTop, padX + charZoneW, stageBottom)
-                } else {
-                    RectF(w - padX - charZoneW, stageTop, w - padX, stageBottom)
-                }
-                val textZone = if (isOddSlide) {
-                    RectF(charZone.right + gap, stageTop, w - padX, stageBottom)
-                } else {
-                    RectF(padX, stageTop, charZone.left - gap, stageBottom)
-                }
+        } else {
+            // STORY & AUDIO-SYNCED CHARACTER ROLEPLAY MODE (opt-in)
+            val framingScale = when (slide.cameraFraming) {
+                com.example.data.CameraFraming.WIDE -> 0.86f
+                com.example.data.CameraFraming.MEDIUM -> 1.0f
+                com.example.data.CameraFraming.CLOSE_UP -> 1.24f
+                com.example.data.CameraFraming.OVER_SHOULDER -> 1.06f
+            }
+            val effectiveCastMode = when {
+                slide.castMode == com.example.data.CastMode.CROWD_RALLY -> com.example.data.CastMode.CROWD_RALLY
+                slide.castMode == com.example.data.CastMode.GROUP_3 -> com.example.data.CastMode.GROUP_3
+                slide.castMode == com.example.data.CastMode.DIALOGUE_2 ||
+                    slide.targetListener.isNotBlank() ||
+                    (slide.isDialogue && slide.secondaryCharacterRoleId.isNotBlank()) -> com.example.data.CastMode.DIALOGUE_2
+                else -> com.example.data.CastMode.SOLO
+            }
 
-                val safeScene = if (slide.characterScene == CharacterScene.NONE) {
-                    CharacterScene.MODERN_EXPLAINER_MAN
-                } else {
-                    slide.characterScene
+            when (effectiveCastMode) {
+                com.example.data.CastMode.DIALOGUE_2 -> {
+                    val gap = (stageW * 0.025f).coerceIn(16f, 28f)
+                    val usableW = (stageW - gap * 2f).coerceAtLeast(160f)
+                    val leftW = usableW * if (slide.cameraFraming == com.example.data.CameraFraming.OVER_SHOULDER) 0.28f else 0.25f
+                    val rightW = usableW * if (slide.cameraFraming == com.example.data.CameraFraming.OVER_SHOULDER) 0.22f else 0.25f
+                    val leftCharZone = RectF(padX, stageTop, padX + leftW, stageBottom)
+                    val rightCharZone = RectF(w - padX - rightW, stageTop, w - padX, stageBottom)
+                    val centerTextZone = RectF(leftCharZone.right + gap, stageTop, rightCharZone.left - gap, stageBottom)
+
+                    val speakerScene = if (slide.characterScene == CharacterScene.NONE) CharacterScene.MODERN_EXPLAINER_MAN else slide.characterScene
+                    val listenerRoleId = slide.targetListener.ifBlank { slide.secondaryCharacterRoleId.ifBlank { "brother_sister" } }
+                    val listenerRole = FullBodyCharacterRig.findById(listenerRoleId)
+                    val leftActive = clampedProgress < 0.72f || listenerRoleId.isBlank()
+
+                    renderCharacterZone(
+                        canvas = canvas, zone = leftCharZone,
+                        slide = slide, scene = speakerScene, roleId = slide.characterRoleId,
+                        facingLeft = false, beatLevel = if (leftActive) beatLevel else beatLevel * 0.10f,
+                        expression = if (leftActive) slide.characterExpression else com.example.data.CharacterExpression.HAPPY,
+                        globalTimeSec = globalTimeSec,
+                        isSpeaking = leftActive,
+                        framingScale = framingScale
+                    )
+
+                    renderCharacterZone(
+                        canvas = canvas, zone = rightCharZone,
+                        slide = slide, scene = listenerRole.fallbackScene, roleId = listenerRole.id,
+                        facingLeft = true, beatLevel = if (!leftActive) beatLevel else beatLevel * 0.10f,
+                        expression = if (!leftActive) slide.characterExpression else com.example.data.CharacterExpression.HAPPY,
+                        globalTimeSec = globalTimeSec + 1.1f,
+                        isSpeaking = !leftActive,
+                        framingScale = if (slide.cameraFraming == com.example.data.CameraFraming.OVER_SHOULDER) framingScale * 0.88f else framingScale
+                    )
+
+                    canvas.save()
+                    canvas.clipRect(centerTextZone)
+                    drawSpeechBubbleCard(
+                        canvas = canvas, cardRect = centerTextZone, isPortrait = isPortrait,
+                        hasCharacter = true, slide = slide, progress = clampedProgress,
+                        t = globalTimeSec, tailPointLeft = leftActive
+                    )
+                    canvas.restore()
                 }
+                com.example.data.CastMode.GROUP_3, com.example.data.CastMode.CROWD_RALLY -> {
+                    val isOddSlide = slide.index % 2 == 0
+                    val gap = (stageW * 0.035f).coerceAtLeast(24f).coerceAtMost(stageW * 0.06f)
+                    val usableW = (stageW - gap).coerceAtLeast(160f)
+                    val charZoneW = usableW * 0.49f
+                    val charZone = if (isOddSlide) {
+                        RectF(padX, stageTop, padX + charZoneW, stageBottom)
+                    } else {
+                        RectF(w - padX - charZoneW, stageTop, w - padX, stageBottom)
+                    }
+                    val textZone = if (isOddSlide) {
+                        RectF(charZone.right + gap, stageTop, w - padX, stageBottom)
+                    } else {
+                        RectF(padX, stageTop, charZone.left - gap, stageBottom)
+                    }
 
-                renderCharacterZone(
-                    canvas = canvas, w = w, h = h, zone = charZone,
-                    slide = slide, scene = safeScene, roleId = slide.characterRoleId,
-                    facingLeft = !isOddSlide, beatLevel = beatLevel,
-                    expression = slide.characterExpression, globalTimeSec = globalTimeSec,
-                    clampedProgress = clampedProgress,
-                    includePhysicsIcon = true, includeMotionBadge = true,
-                    emojiList = slide.extraEmojis.ifEmpty { listOf("✨", slide.emoji) },
-                    emojiRadiusScale = 0.68f
-                )
+                    if (effectiveCastMode == com.example.data.CastMode.GROUP_3) {
+                        CrowdStageRenderer.drawGroup3Scene(canvas, charZone, slide, clampedProgress, globalTimeSec, beatLevel)
+                    } else {
+                        CrowdStageRenderer.drawCrowdScene(canvas, charZone, slide, globalTimeSec, beatLevel)
+                    }
 
-                canvas.save()
-                canvas.clipRect(textZone)
-                renderTextZone(
-                    canvas = canvas, zone = textZone, isPortrait = isPortrait,
-                    tailPointLeft = isOddSlide, slide = slide,
-                    progress = clampedProgress, t = globalTimeSec, beat = beatLevel
-                )
-                canvas.restore()
+                    canvas.save()
+                    canvas.clipRect(textZone)
+                    renderTextZone(
+                        canvas = canvas, zone = textZone, isPortrait = isPortrait,
+                        tailPointLeft = isOddSlide, slide = slide,
+                        progress = clampedProgress, t = globalTimeSec, beat = beatLevel
+                    )
+                    canvas.restore()
+                }
+                com.example.data.CastMode.SOLO -> {
+                    val isOddSlide = slide.index % 2 == 0
+                    val gap = (stageW * 0.04f).coerceAtLeast(24f).coerceAtMost(stageW * 0.07f)
+                    val usableW = (stageW - gap).coerceAtLeast(160f)
+                    val charZoneW = usableW * (42f / 96f)
+                    val charZone = if (isOddSlide) {
+                        RectF(padX, stageTop, padX + charZoneW, stageBottom)
+                    } else {
+                        RectF(w - padX - charZoneW, stageTop, w - padX, stageBottom)
+                    }
+                    val textZone = if (isOddSlide) {
+                        RectF(charZone.right + gap, stageTop, w - padX, stageBottom)
+                    } else {
+                        RectF(padX, stageTop, charZone.left - gap, stageBottom)
+                    }
+
+                    val safeScene = if (slide.characterScene == CharacterScene.NONE) {
+                        CharacterScene.MODERN_EXPLAINER_MAN
+                    } else {
+                        slide.characterScene
+                    }
+
+                    renderCharacterZone(
+                        canvas = canvas, zone = charZone,
+                        slide = slide, scene = safeScene, roleId = slide.characterRoleId,
+                        facingLeft = !isOddSlide, beatLevel = beatLevel,
+                        expression = slide.characterExpression, globalTimeSec = globalTimeSec,
+                        isSpeaking = true,
+                        framingScale = framingScale
+                    )
+
+                    canvas.save()
+                    canvas.clipRect(textZone)
+                    renderTextZone(
+                        canvas = canvas, zone = textZone, isPortrait = isPortrait,
+                        tailPointLeft = isOddSlide, slide = slide,
+                        progress = clampedProgress, t = globalTimeSec, beat = beatLevel
+                    )
+                    canvas.restore()
+                }
             }
         }
-
-        // Dual Side-by-Side Bottom Social CTA Buttons (YouTube সাবস্ক্রাইব করুন | Facebook ফলো করুন)
-        val ctaMaxW = (if (isPortrait) w * 0.90f else w * 0.56f).coerceIn(320f, 700f)
-        val ctaH = if (isPortrait) h * 0.054f else h * 0.086f
-        val ctaCy = if (isPortrait) h * 0.905f else h * 0.875f
-        SocialMediaOverlays.drawDualSocialCtaBar(
-            canvas = canvas,
-            centerX = w * 0.5f,
-            centerY = ctaCy,
-            maxWidth = ctaMaxW,
-            height = ctaH,
-            typeface = typefaceFor(slide.fontStyle),
-            progress = clampedProgress,
-            t = globalTimeSec
-        )
         canvas.restore()
     }
 
     /**
-     * Strictly clipped visual stage zone holding the Full-Body Character,
-     * optional 3D physics icon, human motion icon badge, and floating emojis.
-     * Characters always face inward toward the text zone (facingLeft = true on the right side).
+     * Strictly clipped visual stage zone holding the grounded Full-Body Character
+     * with pose (SITTING / STANDING / WALKING), camera framing, and speaker lip-sync.
+     * Zero floating badges, zero promo pills, zero emoji clutter!
      */
     private fun renderCharacterZone(
         canvas: Canvas,
-        w: Float,
-        h: Float,
         zone: RectF,
         slide: MotionSlide,
         scene: CharacterScene,
@@ -299,27 +308,27 @@ class SlideCanvasRenderer(context: Context) {
         beatLevel: Float,
         expression: com.example.data.CharacterExpression,
         globalTimeSec: Float,
-        clampedProgress: Float,
-        includePhysicsIcon: Boolean,
-        includeMotionBadge: Boolean,
-        emojiList: List<String>,
-        emojiRadiusScale: Float
+        isSpeaking: Boolean,
+        framingScale: Float
     ) {
         canvas.save()
         canvas.clipRect(zone)
 
         val charCx = zone.centerX()
-        val charHLimit = zone.height() * (if (includePhysicsIcon || includeMotionBadge) 0.78f else 0.86f)
-        val charWLimit = zone.width() * 1.18f
+        val charHLimit = zone.height() * 0.86f * framingScale
+        val charWLimit = zone.width() * 1.18f * framingScale
         val charSize = min(charWLimit, charHLimit).coerceAtLeast(100f)
-        val charCy = zone.bottom - charSize * 0.50f
+        val charCy = if (slide.cameraFraming == com.example.data.CameraFraming.CLOSE_UP) {
+            zone.bottom - charSize * 0.34f
+        } else {
+            zone.bottom - charSize * 0.48f
+        }
 
-        // Subtle soft ground pedestal shadow to anchor character in landscape
+        // Ground shadow anchoring character cleanly to the scene floor
         paint.color = Color.argb(65, 15, 23, 42)
         rect.set(charCx - charSize * 0.28f, zone.bottom - 20f, charCx + charSize * 0.28f, zone.bottom - 2f)
         canvas.drawOval(rect, paint)
 
-        // Full-body head-to-toe animated human character facing inward toward text boxes
         BangladeshiCharacters.drawCharacter(
             canvas = canvas,
             scene = scene,
@@ -329,95 +338,12 @@ class SlideCanvasRenderer(context: Context) {
             t = globalTimeSec,
             beat = beatLevel,
             expression = expression,
-            isWalking = slide.isWalking,
+            isWalking = slide.isWalking || slide.pose == com.example.data.CharacterPose.WALKING,
             roleId = roleId,
-            facingLeft = facingLeft
+            facingLeft = facingLeft,
+            pose = slide.pose,
+            isSpeaking = isSpeaking
         )
-
-        val socialPlatform = if (includePhysicsIcon) {
-            SocialPlatform.fromKey(slide.socialPlatformKey)
-                ?: SocialPlatform.detectFromText(slide.text.lowercase())
-        } else null
-        val showSocialCard = socialPlatform != null
-
-        // Upper-outer corner: 3D Physics Icon strictly inside zone (yields slot to Social UI Card if matched)
-        if (includePhysicsIcon && !showSocialCard) {
-            val iconR = (min(zone.width(), zone.height()) * 0.145f).coerceIn(28f, 68f)
-            val iconCx = if (facingLeft) zone.right - iconR * 1.25f else zone.left + iconR * 1.25f
-            val iconCy = zone.top + iconR * 1.28f
-            drawLivePhysicsIcon(canvas, iconCx, iconCy, iconR, slide, globalTimeSec, beatLevel)
-        }
-
-        // Upper-inner corner: Animated Human Motion Icon Badge strictly inside zone
-        if (includeMotionBadge && !showSocialCard) {
-            val hmR = (min(zone.width(), zone.height()) * 0.105f).coerceIn(22f, 48f)
-            val hmCx = if (facingLeft) zone.left + hmR * 1.22f else zone.right - hmR * 1.22f
-            val hmCy = zone.top + hmR * 1.28f
-            DynamicMotionWidgets.drawHumanMotionIconBadge(
-                canvas = canvas,
-                cx = hmCx,
-                cy = hmCy,
-                r = hmR,
-                mode = slide.humanMotionIcon,
-                accentHex = slide.theme.accentSecondaryHex,
-                t = globalTimeSec,
-                beat = beatLevel
-            )
-        }
-
-        // Floating Emoji Chips strictly anchored inside charZone edges (NEVER touching textZone!)
-        if (emojiList.isNotEmpty()) {
-            val outerX = if (facingLeft) zone.right - zone.width() * 0.15f else zone.left + zone.width() * 0.15f
-            val innerX = if (facingLeft) zone.left + zone.width() * 0.16f else zone.right - zone.width() * 0.16f
-            val anchors = listOf(
-                Pair(outerX, zone.top + zone.height() * 0.42f),
-                Pair(innerX, zone.top + zone.height() * 0.56f),
-                Pair(outerX, zone.top + zone.height() * 0.72f)
-            )
-            val tempSlide = if (emojiList == slide.extraEmojis) slide else slide.copy(extraEmojis = emojiList)
-            DynamicMotionWidgets.drawFloatingEmojiChips(
-                canvas = canvas, w = w, h = h, slide = tempSlide,
-                progress = clampedProgress, t = globalTimeSec,
-                customAnchors = anchors, radiusScale = emojiRadiusScale
-            )
-        }
-
-        // Realistic Social Media Page / Channel / Reels / Chat Card inside upper Visual Zone
-        if (socialPlatform != null) {
-            val cardW = (zone.width() * 0.86f).coerceIn(130f, 290f)
-            val cardH = (zone.height() * 0.25f).coerceIn(95f, 175f)
-            val cardLeft = zone.centerX() - cardW * 0.5f
-            val cardTop = zone.top + 8f
-            SocialMediaOverlays.drawSocialPlatformCard(
-                canvas = canvas,
-                area = RectF(cardLeft, cardTop, cardLeft + cardW, cardTop + cardH),
-                platform = socialPlatform,
-                slide = slide,
-                typeface = typefaceFor(slide.fontStyle),
-                progress = clampedProgress,
-                t = globalTimeSec
-            )
-        }
-
-        // Sleek Speaker Role Pill at bottom of character zone for dialogue scripts
-        if (includePhysicsIcon && slide.speakerLabel.isNotBlank()) {
-            val label = slide.speakerLabel
-            paint.typeface = hindSiliguri ?: Typeface.SANS_SERIF
-            paint.isFakeBoldText = true
-            paint.textSize = (zone.width() * 0.068f).coerceIn(12f, 20f)
-            val pw = (paint.measureText(label) + 28f).coerceAtMost(zone.width() * 0.86f)
-            val ph = (paint.textSize * 1.9f).coerceIn(24f, 36f)
-            val pRect = RectF(zone.centerX() - pw * 0.5f, zone.bottom - ph - 6f, zone.centerX() + pw * 0.5f, zone.bottom - 6f)
-            paint.shader = null
-            paint.color = 0xDD0F172A.toInt()
-            canvas.drawRoundRect(pRect, ph * 0.5f, ph * 0.5f, paint)
-            strokePaint.color = 0xFF00F5FF.toInt()
-            strokePaint.strokeWidth = 2.4f
-            canvas.drawRoundRect(pRect, ph * 0.5f, ph * 0.5f, strokePaint)
-            paint.color = 0xFFFFE600.toInt()
-            paint.textAlign = Paint.Align.CENTER
-            canvas.drawText(label, pRect.centerX(), pRect.centerY() + paint.textSize * 0.34f, paint)
-        }
 
         canvas.restore()
     }
@@ -675,131 +601,6 @@ class SlideCanvasRenderer(context: Context) {
             paint.textSize = min(box.width() * 0.095f, 22f)
             val txt = android.text.TextUtils.ellipsize(line, TextPaint(paint), rect.width() - 24f, android.text.TextUtils.TruncateAt.END).toString()
             canvas.drawText(txt, rect.left + 12f, y + paint.textSize * 0.32f, paint)
-        }
-    }
-
-    private fun drawTopTopicBadge(
-        canvas: Canvas, w: Float, h: Float, isPortrait: Boolean,
-        slide: MotionSlide, @Suppress("UNUSED_PARAMETER") totalSlides: Int
-    ) {
-        val barH = if (isPortrait) h * 0.050f else h * 0.082f
-        val topPad = h * 0.036f
-        val padX = w * 0.032f
-
-        val badgeText = slide.badgeLabel.ifBlank { return }
-        paint.typeface = hindSiliguri ?: Typeface.SANS_SERIF
-        paint.isFakeBoldText = true
-        paint.textSize = barH * 0.40f
-        val pillW = (paint.measureText(badgeText) + barH * 0.95f).coerceAtMost(w * 0.56f)
-
-        rect.set(padX, topPad, padX + pillW, topPad + barH)
-        paint.color = withAlpha(slide.theme.mastheadBgHex, 235)
-        canvas.drawRoundRect(rect, barH * 0.5f, barH * 0.5f, paint)
-        strokePaint.color = 0xFF00F5FF.toInt()
-        strokePaint.strokeWidth = 3f
-        canvas.drawRoundRect(rect, barH * 0.5f, barH * 0.5f, strokePaint)
-
-        paint.color = 0xFFFFE600.toInt()
-        paint.textAlign = Paint.Align.CENTER
-        canvas.drawText(badgeText, rect.centerX(), rect.centerY() + paint.textSize * 0.34f, paint)
-        // Strict clean canvas: NO slide counter or timestamp pill on video preview or MP4 export!
-    }
-
-    /**
-     * Renders glossy 3D squircle icon tile + floating emoji orb with contextual Live Motion Physics!
-     */
-    private fun drawLivePhysicsIcon(
-        canvas: Canvas, cx: Float, cy: Float, radius: Float,
-        slide: MotionSlide, t: Float, beatLevel: Float
-    ) {
-        var tx = 0f
-        var ty = 0f
-        var scaleX = 1f
-        var scaleY = 1f
-        var rotDeg = 0f
-        var skewX = 0f
-
-        when (slide.animation3D) {
-            Animation3DStyle.SPIN_3D_SPARKLE -> {
-                val c = cos(t * 2.6f)
-                scaleX = 0.28f + 0.72f * abs(c)
-                ty = sin(t * 2.6f) * radius * 0.08f
-                skewX = sin(t * 2.6f) * 0.09f
-            }
-            Animation3DStyle.GLIDE_FORWARD -> {
-                tx = sin(t * 1.9f) * radius * 0.26f
-                ty = cos(t * 3.8f) * radius * 0.07f
-                rotDeg = 6f + sin(t * 1.9f) * 5f
-                // Motion speed streaks behind gliding vehicle/rocket
-                strokePaint.color = 0x66FDE047
-                strokePaint.strokeWidth = 5f
-                canvas.drawLine(cx + tx - radius * 1.35f, cy + ty - 14f, cx + tx - radius * 0.85f, cy + ty - 14f, strokePaint)
-                canvas.drawLine(cx + tx - radius * 1.55f, cy + ty + 14f, cx + tx - radius * 0.90f, cy + ty + 14f, strokePaint)
-            }
-            Animation3DStyle.PULSE_THROB -> {
-                val lub = abs(sin(t * 5.2f))
-                val dub = abs(sin(t * 5.2f + 0.65f)) * 0.4f
-                val pulse = 0.94f + (lub * 0.14f + dub * 0.08f) + beatLevel * 0.08f
-                scaleX = pulse
-                scaleY = pulse
-            }
-            Animation3DStyle.RING_SHAKE -> {
-                rotDeg = sin(t * 18f) * (9f + beatLevel * 6f) * (if (sin(t * 2.5f) > -0.2f) 1f else 0.15f)
-                ty = -abs(sin(t * 9f)) * radius * 0.05f
-            }
-            Animation3DStyle.FLOATING_BOUNCE -> {
-                val bounce = sin(t * 3.1f)
-                ty = bounce * radius * 0.16f
-                scaleX = 1f - bounce * 0.06f
-                scaleY = scaleX
-            }
-            Animation3DStyle.PERSPECTIVE_WOBBLE -> {
-                rotDeg = sin(t * 2.8f) * 9f
-                skewX = cos(t * 2.1f) * 0.11f
-            }
-        }
-
-        // Dynamic soft glow aura
-        val iconEntry = EmojiIconDatabase.findIconByKey(slide.icon3DKey)
-        val topHex = iconEntry?.badgeTopHex ?: 0xFFC084FC.toInt()
-        val botHex = iconEntry?.badgeBottomHex ?: 0xFF7C3AED.toInt()
-        val rimHex = iconEntry?.rimHex ?: 0xFFFFFFFF.toInt()
-
-        paint.shader = RadialGradient(
-            cx + tx, cy + ty, radius * 1.45f,
-            intArrayOf(withAlpha(topHex, (70 + beatLevel * 65).toInt()), Color.TRANSPARENT),
-            null, Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(cx + tx, cy + ty, radius * 1.45f, paint)
-        paint.shader = null
-
-        canvas.save()
-        canvas.translate(cx + tx, cy + ty)
-        canvas.rotate(rotDeg)
-        canvas.skew(skewX, 0f)
-        canvas.scale(scaleX, scaleY)
-        PremiumIcons3D.drawIconTile(canvas, slide.icon3D, topHex, botHex, rimHex, 0f, 0f, radius * 0.90f, t, beatLevel)
-        canvas.restore()
-
-        // Floating glossy 3D Emoji badge orb
-        if (slide.emoji.isNotBlank()) {
-            val orbX = cx + tx + radius * 0.78f
-            val orbY = cy + ty - radius * 0.62f - sin(t * 3.4f) * radius * 0.08f
-            val orbR = radius * 0.42f
-            paint.color = 0x66000000
-            canvas.drawCircle(orbX + 3f, orbY + 5f, orbR, paint)
-            paint.shader = RadialGradient(
-                orbX - orbR * 0.3f, orbY - orbR * 0.3f, orbR * 1.3f,
-                intArrayOf(0xFFFFFFFF.toInt(), 0xFF334155.toInt(), 0xFF14112B.toInt()),
-                floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
-            )
-            canvas.drawCircle(orbX, orbY, orbR, paint)
-            paint.shader = null
-            strokePaint.color = slide.theme.accentSecondaryHex
-            strokePaint.strokeWidth = orbR * 0.1f
-            canvas.drawCircle(orbX, orbY, orbR * 0.94f, strokePaint)
-            emojiPaint.textSize = orbR * 1.15f
-            canvas.drawText(slide.emoji, orbX, orbY + orbR * 0.39f, emojiPaint)
         }
     }
 

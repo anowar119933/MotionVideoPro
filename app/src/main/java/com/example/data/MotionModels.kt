@@ -139,6 +139,33 @@ enum class CastMode(val label: String) {
     CROWD_RALLY("Crowd / Rally")
 }
 
+enum class CharacterPose(val key: String, val label: String) {
+    STANDING("standing", "Standing"),
+    SITTING("sitting", "Sitting"),
+    WALKING("walking", "Walking");
+
+    companion object {
+        fun fromKey(raw: String): CharacterPose =
+            entries.firstOrNull { it.key.equals(raw.trim(), ignoreCase = true) || it.name.equals(raw.trim(), ignoreCase = true) }
+                ?: STANDING
+    }
+}
+
+enum class CameraFraming(val key: String, val label: String) {
+    WIDE("wide", "Wide"),
+    MEDIUM("medium", "Medium"),
+    CLOSE_UP("close_up", "Close-Up"),
+    OVER_SHOULDER("over_shoulder", "Over Shoulder");
+
+    companion object {
+        fun fromKey(raw: String): CameraFraming =
+            entries.firstOrNull {
+                it.key.equals(raw.trim().replace("-", "_").replace(" ", "_"), ignoreCase = true) ||
+                    it.name.equals(raw.trim(), ignoreCase = true)
+            } ?: MEDIUM
+    }
+}
+
 enum class SceneBackdrop(val label: String) {
     STUDIO_DARK("Studio"),
     MODERN_OFFICE("Office"),
@@ -386,8 +413,8 @@ data class MotionSlide(
     val endMs: Long = 4000L,
     val text: String = "",
     val highlightedKeywords: List<String> = emptyList(),
-    val badgeLabel: String = "ঘরে বসে",
-    val statusPillLabel: String = "ঘরে বসে",
+    val badgeLabel: String = "",
+    val statusPillLabel: String = "",
     val statusPillColorHex: Int = 0xFF10B981.toInt(),
     val stepNumberLabel: String = "১",
     val emoji: String = "💡",
@@ -427,7 +454,14 @@ data class MotionSlide(
     val crowdType: String = "",
     val factCheckOverride: FactCheckOverride = FactCheckOverride.AUTO,
     val speakerLabel: String = "",
-    val socialPlatformKey: String = ""
+    val socialPlatformKey: String = "",
+    val sceneId: String = "",
+    val locationKey: String = "",
+    val pose: CharacterPose = CharacterPose.STANDING,
+    val activeSpeaker: String = "",
+    val targetListener: String = "",
+    val cameraFraming: CameraFraming = CameraFraming.MEDIUM,
+    val brandLogoKey: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -480,6 +514,13 @@ data class MotionSlide(
         put("factCheckOverride", factCheckOverride.name)
         put("speakerLabel", speakerLabel)
         put("socialPlatformKey", socialPlatformKey)
+        put("scene_id", sceneId)
+        put("location", locationKey)
+        put("pose", pose.key)
+        put("active_speaker", activeSpeaker)
+        put("target_listener", targetListener)
+        put("camera_framing", cameraFraming.key)
+        put("brand_logo_key", brandLogoKey)
     }
 
     companion object {
@@ -506,8 +547,8 @@ data class MotionSlide(
                 endMs = obj.optLong("endMs", 4000L),
                 text = obj.optString("text", ""),
                 highlightedKeywords = keywords,
-                badgeLabel = obj.optString("badgeLabel", "ঘরে বসে"),
-                statusPillLabel = obj.optString("statusPillLabel", "ঘরে বসে"),
+                badgeLabel = obj.optString("badgeLabel", ""),
+                statusPillLabel = obj.optString("statusPillLabel", ""),
                 statusPillColorHex = obj.optInt("statusPillColorHex", 0xFF10B981.toInt()),
                 stepNumberLabel = obj.optString("stepNumberLabel", "১"),
                 emoji = obj.optString("emoji", "💡"),
@@ -563,7 +604,14 @@ data class MotionSlide(
                 factCheckOverride = runCatching { FactCheckOverride.valueOf(obj.optString("factCheckOverride")) }
                     .getOrDefault(FactCheckOverride.AUTO),
                 speakerLabel = obj.optString("speakerLabel", ""),
-                socialPlatformKey = obj.optString("socialPlatformKey", "")
+                socialPlatformKey = obj.optString("socialPlatformKey", ""),
+                sceneId = obj.optString("scene_id", "scene_${obj.optInt("index", 0) + 1}"),
+                locationKey = obj.optString("location", ""),
+                pose = CharacterPose.fromKey(obj.optString("pose", if (obj.optBoolean("isWalking", false)) "walking" else "standing")),
+                activeSpeaker = obj.optString("active_speaker", obj.optString("characterRoleId", "narrator")),
+                targetListener = obj.optString("target_listener", obj.optString("secondaryCharacterRoleId", "")),
+                cameraFraming = CameraFraming.fromKey(obj.optString("camera_framing", "medium")),
+                brandLogoKey = obj.optString("brand_logo_key", obj.optString("socialPlatformKey", obj.optString("paymentBrandKey", "")))
             )
         }
     }

@@ -60,10 +60,12 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.Animation3DStyle
 import com.example.data.AssetCategory
+import com.example.data.CameraFraming
 import com.example.data.CardBoxStyle
 import com.example.data.CardEntranceStyle
 import com.example.data.CastMode
 import com.example.data.CharacterExpression
+import com.example.data.CharacterPose
 import com.example.data.CharacterScene
 import com.example.data.EmojiIconDatabase
 import com.example.data.HumanMotionIcon
@@ -71,6 +73,7 @@ import com.example.data.MotionSlide
 import com.example.data.MovingPropType
 import com.example.data.NewspaperTheme
 import com.example.data.SceneBackdrop
+import com.example.data.SceneSchemaMapper
 import com.example.data.SfxCatalog
 import com.example.data.SfxCategory
 import com.example.data.SfxCueType
@@ -165,6 +168,125 @@ fun SlideCustomizerSheet(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().testTag("customizer_text_field")
             )
+
+            // Structured Scene & Form Schema Controls
+            SectionLabel("Scene & Timeline Schema")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = draft.sceneId,
+                    onValueChange = { draft = draft.copy(sceneId = it) },
+                    label = { Text("scene_id") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("schema_scene_id")
+                )
+                OutlinedTextField(
+                    value = draft.locationKey,
+                    onValueChange = { loc ->
+                        draft = draft.copy(
+                            locationKey = loc,
+                            backdrop = SceneSchemaMapper.resolveBackdrop(loc)
+                        )
+                    },
+                    label = { Text("location") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("schema_location")
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = draft.activeSpeaker,
+                    onValueChange = { sp ->
+                        draft = draft.copy(activeSpeaker = sp, speakerLabel = sp)
+                    },
+                    label = { Text("active_speaker") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("schema_active_speaker")
+                )
+                OutlinedTextField(
+                    value = draft.targetListener,
+                    onValueChange = { lst ->
+                        draft = draft.copy(
+                            targetListener = lst,
+                            castMode = if (lst.isNotBlank()) CastMode.DIALOGUE_2 else draft.castMode
+                        )
+                    },
+                    label = { Text("target_listener") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("schema_target_listener")
+                )
+            }
+
+            Text(text = "Pose", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CharacterPose.entries.forEach { poseOption ->
+                    FilterChip(
+                        selected = draft.pose == poseOption,
+                        onClick = {
+                            draft = draft.copy(
+                                pose = poseOption,
+                                isWalking = poseOption == CharacterPose.WALKING
+                            )
+                        },
+                        label = { Text(poseOption.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("schema_pose_${poseOption.key}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+
+            Text(text = "Camera Framing", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CameraFraming.entries.forEach { frame ->
+                    FilterChip(
+                        selected = draft.cameraFraming == frame,
+                        onClick = { draft = draft.copy(cameraFraming = frame) },
+                        label = { Text(frame.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("schema_framing_${frame.key}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = GoldPrimary
+                        )
+                    )
+                }
+            }
+
+            Text(text = "Official Brand Logo (brand_logo_key)", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                SceneSchemaMapper.AVAILABLE_BRAND_KEYS.forEach { (key, label) ->
+                    FilterChip(
+                        selected = draft.brandLogoKey.equals(key, ignoreCase = true),
+                        onClick = { draft = draft.copy(brandLogoKey = key) },
+                        label = { Text(label, fontSize = 11.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("schema_brand_${key.ifBlank { "none" }}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
 
             // Instant Bilingual Search Bar for Emojis & 3D Icons
             SectionLabel("Search Emojis & 600+ 3D Icons (BN / EN)")

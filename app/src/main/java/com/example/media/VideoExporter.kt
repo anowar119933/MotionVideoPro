@@ -59,6 +59,7 @@ class VideoExporter(private val context: Context) {
         audioFile: File?,
         waveform: FloatArray,
         totalDurationMs: Long,
+        showCharacters: Boolean = false,
         exportFps: Int = 30,
         sfxEnabled: Boolean = true,
         sfxVolume: Float = 0.75f,
@@ -201,7 +202,8 @@ class VideoExporter(private val context: Context) {
                             totalSlides = slides.size,
                             slideProgress = slideProgress,
                             globalTimeSec = globalTimeSec,
-                            beatLevel = beatLevel
+                            beatLevel = beatLevel,
+                            showCharacters = showCharacters
                         )
                     } finally {
                         inputSurface.unlockCanvasAndPost(canvas)

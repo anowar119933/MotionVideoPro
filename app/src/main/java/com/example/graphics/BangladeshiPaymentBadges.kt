@@ -122,4 +122,50 @@ object BangladeshiPaymentBadges {
 
         canvas.restore()
     }
+
+    /**
+     * Crisp, unclipped 1:1 brand emblem (no pulsing pill or extra badge border).
+     */
+    fun drawCleanLogoMark(canvas: Canvas, brand: BrandBadge, cx: Float, cy: Float, radius: Float) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        val r = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+        val cr = radius * 0.42f
+
+        paint.shader = LinearGradient(
+            r.left, r.top, r.right, r.bottom,
+            intArrayOf(brand.primaryHex, brand.secondaryHex), null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRoundRect(r, cr, cr, paint)
+        paint.shader = null
+
+        stroke.color = 0xAAFFFFFF.toInt()
+        stroke.strokeWidth = (radius * 0.08f).coerceAtLeast(1.5f)
+        canvas.drawRoundRect(r, cr, cr, stroke)
+
+        when (brand.key) {
+            "mastercard" -> {
+                val cr2 = radius * 0.44f
+                paint.color = 0xFFEB001B.toInt()
+                canvas.drawCircle(cx - radius * 0.24f, cy, cr2, paint)
+                paint.color = 0xCCF79E1B.toInt()
+                canvas.drawCircle(cx + radius * 0.24f, cy, cr2, paint)
+            }
+            "bkash" -> {
+                // Crisp white emblem mark
+                paint.color = Color.WHITE
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                paint.textAlign = Paint.Align.CENTER
+                paint.textSize = radius * 1.15f
+                canvas.drawText("৳", cx, cy + paint.textSize * 0.34f, paint)
+            }
+            else -> {
+                paint.color = brand.textHex
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                paint.textAlign = Paint.Align.CENTER
+                paint.textSize = if (brand.shortMark.length >= 2) radius * 0.78f else radius * 1.05f
+                canvas.drawText(brand.shortMark, cx, cy + paint.textSize * 0.34f, paint)
+            }
+        }
+    }
 }

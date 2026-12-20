@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import com.example.data.CharacterExpression
+import com.example.data.CharacterPose
 import com.example.data.CharacterScene
 import kotlin.math.abs
 import kotlin.math.sin
@@ -117,21 +118,30 @@ object FullBodyCharacterRig {
         expression: CharacterExpression,
         isWalking: Boolean,
         isSpeaking: Boolean = true,
-        raisedGreetingHand: Boolean = false
+        raisedGreetingHand: Boolean = false,
+        pose: CharacterPose = if (isWalking) CharacterPose.WALKING else CharacterPose.STANDING
     ) {
+        val effectivePose = if (pose == CharacterPose.STANDING && isWalking) CharacterPose.WALKING else pose
+        val walking = effectivePose == CharacterPose.WALKING
+        val sitting = effectivePose == CharacterPose.SITTING
         val h = totalHeight * spec.heightScale
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         val rect = RectF()
         val path = Path()
 
-        val walkSpeed = if (isWalking) 7.5f else 2.2f
-        val stride = if (isWalking) sin(t * walkSpeed) else 0f
-        val bobY = if (isWalking) -abs(stride) * h * 0.030f else sin(t * 2.8f) * h * 0.011f
-        val walkShiftX = if (isWalking) sin(t * 1.3f) * h * 0.055f else 0f
+        val walkSpeed = if (walking) 7.5f else 2.2f
+        val stride = if (walking) sin(t * walkSpeed) else 0f
+        val sitDropY = if (sitting) h * 0.12f else 0f
+        val bobY = when {
+            walking -> -abs(stride) * h * 0.030f
+            sitting -> sin(t * 1.8f) * h * 0.005f
+            else -> sin(t * 2.4f) * h * 0.009f
+        }
+        val walkShiftX = if (walking) sin(t * 1.3f) * h * 0.055f else 0f
 
         canvas.save()
-        canvas.translate(cx + walkShiftX, cy + bobY)
+        canvas.translate(cx + walkShiftX, cy + bobY + sitDropY)
 
         // Ground shadow ellipse directly under feet
         val groundY = h * 0.46f
@@ -174,10 +184,28 @@ object FullBodyCharacterRig {
             return
         }
 
+        // Grounded chair / stool when sitting (keeps character naturally anchored to the scene)
+        if (sitting) {
+            val seatY = hipY + h * 0.02f
+            val chairLeft = -torsoW * 0.62f
+            val chairRight = torsoW * 0.56f
+            val chairFloorY = groundY - sitDropY + h * 0.01f
+            // Backrest
+            paint.color = 0xFF5C3A21.toInt()
+            canvas.drawRoundRect(RectF(chairLeft, shoulderY - h * 0.04f, chairLeft + h * 0.045f, seatY + h * 0.02f), 6f, 6f, paint)
+            // Legs
+            paint.color = 0xFF3E2723.toInt()
+            canvas.drawRoundRect(RectF(chairLeft + h * 0.02f, seatY, chairLeft + h * 0.06f, chairFloorY), 4f, 4f, paint)
+            canvas.drawRoundRect(RectF(chairRight - h * 0.06f, seatY, chairRight - h * 0.02f, chairFloorY), 4f, 4f, paint)
+            // Seat plank
+            paint.color = 0xFF795548.toInt()
+            canvas.drawRoundRect(RectF(chairLeft - h * 0.02f, seatY - h * 0.022f, chairRight + h * 0.04f, seatY + h * 0.028f), 8f, 8f, paint)
+        }
+
         // 1. TWO ARTICULATED LEGS & FEET
         val legW = h * 0.072f
-        val leftLegAngle = if (isWalking) stride * 22f else 0f
-        val rightLegAngle = if (isWalking) -stride * 22f else 0f
+        val leftLegAngle = if (walking) stride * 22f else 0f
+        val rightLegAngle = if (walking) -stride * 22f else 0f
 
         fun drawLeg(offsetX: Float, angleDeg: Float) {
             canvas.save()
@@ -191,7 +219,21 @@ object FullBodyCharacterRig {
             canvas.drawRoundRect(rect, h * 0.025f, h * 0.025f, paint)
             canvas.restore()
         }
-        if (spec.outfit != OutfitType.SAREE && spec.outfit != OutfitType.LUNGI_GAMCHA && spec.outfit != OutfitType.ROYAL_ROBE) {
+        if (sitting) {
+            val floorFootY = groundY - sitDropY
+            val kneeX = torsoW * 0.42f
+            val kneeY = hipY + h * 0.03f
+            paint.color = if (spec.outfit == OutfitType.SAREE || spec.outfit == OutfitType.ROYAL_ROBE) spec.topHex else spec.bottomHex
+            // Horizontal thighs
+            canvas.drawRoundRect(RectF(-torsoW * 0.24f, hipY - legW * 0.42f, kneeX + legW * 0.45f, hipY + legW * 0.56f), legW * 0.42f, legW * 0.42f, paint)
+            // Vertical lower legs grounded on floor
+            canvas.drawRoundRect(RectF(kneeX - legW * 0.85f, kneeY, kneeX - legW * 0.08f, floorFootY - h * 0.025f), legW * 0.36f, legW * 0.36f, paint)
+            canvas.drawRoundRect(RectF(kneeX + legW * 0.02f, kneeY, kneeX + legW * 0.78f, floorFootY - h * 0.025f), legW * 0.36f, legW * 0.36f, paint)
+            // Grounded shoes
+            paint.color = spec.shoeHex
+            canvas.drawRoundRect(RectF(kneeX - legW * 0.92f, floorFootY - h * 0.04f, kneeX - legW * 0.02f + h * 0.045f, floorFootY + h * 0.012f), h * 0.022f, h * 0.022f, paint)
+            canvas.drawRoundRect(RectF(kneeX - legW * 0.04f, floorFootY - h * 0.04f, kneeX + legW * 0.86f + h * 0.045f, floorFootY + h * 0.012f), h * 0.022f, h * 0.022f, paint)
+        } else if (spec.outfit != OutfitType.SAREE && spec.outfit != OutfitType.LUNGI_GAMCHA && spec.outfit != OutfitType.ROYAL_ROBE) {
             drawLeg(-torsoW * 0.27f, leftLegAngle)
             drawLeg(torsoW * 0.27f, rightLegAngle)
         } else {
@@ -205,8 +247,10 @@ object FullBodyCharacterRig {
         val armW = h * 0.060f
         val leftArmAngle = when {
             raisedGreetingHand -> 135f + sin(t * 4.5f) * 12f
-            isWalking -> -stride * 22f
-            else -> 12f + sin(t * 2.5f) * 6f
+            walking -> -stride * 22f
+            sitting -> 24f + if (isSpeaking) sin(t * 3.4f) * 8f else 0f
+            isSpeaking -> 16f + sin(t * 3.2f) * 10f
+            else -> 10f + sin(t * 1.8f) * 3f
         }
         canvas.save()
         canvas.translate(-torsoW * 0.48f, shoulderY + h * 0.02f)
@@ -457,9 +501,11 @@ object FullBodyCharacterRig {
 
         // 5. RIGHT ARTICULATED ARM + HAND + PROP
         val rightArmAngle = when {
-            isWalking -> stride * 20f
+            walking -> stride * 20f
+            sitting && isSpeaking -> -46f + sin(t * 4.0f) * 12f
+            sitting -> -22f + sin(t * 1.8f) * 3f
             isSpeaking -> -38f + sin(t * 4.2f) * 14f
-            else -> -14f + sin(t * 2.1f) * 5f
+            else -> -12f + sin(t * 2.0f) * 4f
         }
         canvas.save()
         canvas.translate(torsoW * 0.48f, shoulderY + h * 0.02f)

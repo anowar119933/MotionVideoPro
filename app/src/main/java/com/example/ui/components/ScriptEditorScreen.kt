@@ -345,6 +345,25 @@ fun ScriptEditorScreen(
                         )
                     }
 
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = { onScriptChange(com.example.data.SceneEntry.SAMPLE_JSON_SCHEMA) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("load_json_schema_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.55f))
+                    ) {
+                        Text(
+                            text = "Load Structured JSON Scene Schema",
+                            color = CyanPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(12.dp))
 
                     OutlinedTextField(

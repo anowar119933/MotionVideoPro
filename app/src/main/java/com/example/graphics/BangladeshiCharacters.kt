@@ -9,6 +9,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import com.example.data.CharacterExpression
+import com.example.data.CharacterPose
 import com.example.data.CharacterScene
 import com.example.data.MovingPropType
 import com.example.data.NewspaperTheme
@@ -740,7 +741,9 @@ object BangladeshiCharacters {
         expression: CharacterExpression = CharacterExpression.EXPLAINING,
         isWalking: Boolean = false,
         roleId: String = "",
-        facingLeft: Boolean = false
+        facingLeft: Boolean = false,
+        pose: CharacterPose = if (isWalking) CharacterPose.WALKING else CharacterPose.STANDING,
+        isSpeaking: Boolean = true
     ) {
         val spec = if (roleId.isNotBlank()) {
             FullBodyCharacterRig.findById(roleId)
@@ -760,7 +763,9 @@ object BangladeshiCharacters {
             t = t,
             beat = beat,
             expression = expression,
-            isWalking = isWalking
+            isWalking = isWalking || pose == CharacterPose.WALKING,
+            isSpeaking = isSpeaking,
+            pose = pose
         )
         canvas.restore()
     }

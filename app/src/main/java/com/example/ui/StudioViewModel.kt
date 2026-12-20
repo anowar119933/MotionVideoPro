@@ -36,6 +36,7 @@ data class StudioUiState(
     val scriptText: String = "",
     val slides: List<MotionSlide> = emptyList(),
     val aspectRatio: AspectRatioMode = AspectRatioMode.PORTRAIT_9_16,
+    val showCharacters: Boolean = false,
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.75f,
     val exportFps: Int = 30,
@@ -89,6 +90,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             scriptText = store.loadScript(),
             slides = store.loadSlides(),
             aspectRatio = store.loadAspectRatio(),
+            showCharacters = store.loadCharactersEnabled(),
             sfxEnabled = store.loadSfxEnabled(),
             sfxVolume = store.loadSfxVolume(),
             exportFps = store.loadExportFps()
@@ -155,6 +157,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setAspectRatio(mode: AspectRatioMode) {
         _uiState.update { it.copy(aspectRatio = mode) }
         store.saveAspectRatio(mode)
+    }
+
+    fun setCharactersEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(showCharacters = enabled) }
+        store.saveCharactersEnabled(enabled)
     }
 
     fun setSfxEnabled(enabled: Boolean) {
@@ -477,6 +484,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 audioFile = audioEngine.cachedFile,
                 waveform = state.audioTrack?.waveform ?: FloatArray(0),
                 totalDurationMs = state.totalDurationMs,
+                showCharacters = state.showCharacters,
                 exportFps = state.exportFps,
                 sfxEnabled = state.sfxEnabled,
                 sfxVolume = state.sfxVolume,
