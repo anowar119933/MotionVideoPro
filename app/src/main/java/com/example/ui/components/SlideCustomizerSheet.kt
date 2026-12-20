@@ -69,10 +69,13 @@ import com.example.data.CharacterPose
 import com.example.data.CharacterScene
 import com.example.data.EmojiIconDatabase
 import com.example.data.HumanMotionIcon
+import com.example.data.InteractionMode
 import com.example.data.MotionSlide
 import com.example.data.MovingPropType
 import com.example.data.NewspaperTheme
+import com.example.data.PlaceType
 import com.example.data.SceneBackdrop
+import com.example.data.ScenePositioning
 import com.example.data.SceneSchemaMapper
 import com.example.data.SfxCatalog
 import com.example.data.SfxCategory
@@ -184,18 +187,89 @@ fun SlideCustomizerSheet(
                     modifier = Modifier.weight(1f).testTag("schema_scene_id")
                 )
                 OutlinedTextField(
-                    value = draft.locationKey,
-                    onValueChange = { loc ->
+                    value = draft.settingDetails,
+                    onValueChange = { det ->
                         draft = draft.copy(
-                            locationKey = loc,
-                            backdrop = SceneSchemaMapper.resolveBackdrop(loc)
+                            settingDetails = det,
+                            backdrop = SceneSchemaMapper.resolveBackdrop(draft.placeType.key, det)
                         )
                     },
-                    label = { Text("location") },
+                    label = { Text("setting_details") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).testTag("schema_location")
+                    modifier = Modifier.weight(1f).testTag("schema_setting_details")
                 )
+            }
+            Text(text = "place_type", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                PlaceType.entries.forEach { place ->
+                    FilterChip(
+                        selected = draft.placeType == place,
+                        onClick = {
+                            draft = draft.copy(
+                                placeType = place,
+                                locationKey = place.key,
+                                backdrop = SceneSchemaMapper.resolveBackdrop(place.key, draft.settingDetails),
+                                positioning = SceneSchemaMapper.defaultPositioningForPlace(place.key)
+                            )
+                        },
+                        label = { Text(place.label, fontSize = 11.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("schema_place_${place.key}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+            Text(text = "positioning", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ScenePositioning.entries.forEach { pos ->
+                    FilterChip(
+                        selected = draft.positioning == pos,
+                        onClick = {
+                            draft = draft.copy(
+                                positioning = pos,
+                                pose = if (pos == ScenePositioning.STANDING_FRONT_OF_SHOP) CharacterPose.STANDING else CharacterPose.SITTING
+                            )
+                        },
+                        label = { Text(pos.label, fontSize = 11.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("schema_positioning_${pos.key}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = GoldPrimary
+                        )
+                    )
+                }
+            }
+            Text(text = "interaction_mode", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                InteractionMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = draft.interactionMode == mode,
+                        onClick = {
+                            draft = draft.copy(
+                                interactionMode = mode,
+                                castMode = if (mode == InteractionMode.ONE_TO_MANY) CastMode.GROUP_3 else CastMode.DIALOGUE_2
+                            )
+                        },
+                        label = { Text(mode.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("schema_interaction_${mode.key}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -212,19 +286,32 @@ fun SlideCustomizerSheet(
                     modifier = Modifier.weight(1f).testTag("schema_active_speaker")
                 )
                 OutlinedTextField(
-                    value = draft.targetListener,
-                    onValueChange = { lst ->
+                    value = draft.targetListenersList.joinToString(", "),
+                    onValueChange = { raw ->
+                        val parsed = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
                         draft = draft.copy(
-                            targetListener = lst,
-                            castMode = if (lst.isNotBlank()) CastMode.DIALOGUE_2 else draft.castMode
+                            targetListenersList = parsed,
+                            targetListener = parsed.firstOrNull() ?: "",
+                            castMode = if (parsed.size >= 2) CastMode.GROUP_3 else if (parsed.size == 1) CastMode.DIALOGUE_2 else draft.castMode
                         )
                     },
-                    label = { Text("target_listener") },
+                    label = { Text("target_listeners") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).testTag("schema_target_listener")
+                    modifier = Modifier.weight(1f).testTag("schema_target_listeners")
                 )
             }
+            OutlinedTextField(
+                value = draft.charactersList.joinToString(", "),
+                onValueChange = { raw ->
+                    val parsed = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    draft = draft.copy(charactersList = parsed)
+                },
+                label = { Text("characters (comma-separated)") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().testTag("schema_characters")
+            )
 
             Text(text = "Pose", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
             Row(

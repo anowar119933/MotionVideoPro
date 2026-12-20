@@ -10,18 +10,22 @@ import kotlin.math.roundToLong
 /**
  * Structured Scene & Form Schema entry for script/timeline input.
  * Uses exact snake_case keys in JSON serialization:
- * scene_id, start_sec, end_sec, location, pose, active_speaker,
- * dialogue_text, target_listener, camera_framing, brand_logo_key.
+ * scene_id, start_sec, end_sec, place_type, setting_details, positioning,
+ * interaction_mode, characters, active_speaker, target_listeners,
+ * dialogue_text, camera_framing, and brand_logo_key.
  */
 data class SceneEntry(
     val scene_id: String,
     val start_sec: Double,
     val end_sec: Double,
-    val location: String = "modern_office",
-    val pose: String = "standing",
+    val place_type: String = "office_interior",
+    val setting_details: String = "",
+    val positioning: String = "face_to_face_desk",
+    val interaction_mode: String = "one_on_one",
+    val characters: List<String> = emptyList(),
     val active_speaker: String = "narrator",
+    val target_listeners: List<String> = emptyList(),
     val dialogue_text: String = "",
-    val target_listener: String = "",
     val camera_framing: String = "medium",
     val brand_logo_key: String = ""
 ) {
@@ -29,11 +33,14 @@ data class SceneEntry(
         put("scene_id", scene_id)
         put("start_sec", start_sec)
         put("end_sec", end_sec)
-        put("location", location)
-        put("pose", pose)
+        put("place_type", place_type)
+        put("setting_details", setting_details)
+        put("positioning", positioning)
+        put("interaction_mode", interaction_mode)
+        put("characters", JSONArray(characters))
         put("active_speaker", active_speaker)
+        put("target_listeners", JSONArray(target_listeners))
         put("dialogue_text", dialogue_text)
-        put("target_listener", target_listener)
         put("camera_framing", camera_framing)
         put("brand_logo_key", brand_logo_key)
     }
@@ -41,29 +48,31 @@ data class SceneEntry(
     fun toMotionSlide(index: Int): MotionSlide {
         val safeStartMs = (start_sec.coerceAtLeast(0.0) * 1000.0).roundToLong()
         val safeEndMs = (end_sec.coerceAtLeast(start_sec + 1.0) * 1000.0).roundToLong()
-        val resolvedPose = CharacterPose.fromKey(pose)
+        val resolvedPlace = PlaceType.fromKey(place_type)
+        val resolvedPositioning = ScenePositioning.fromKey(positioning)
+        val resolvedInteraction = InteractionMode.fromKey(interaction_mode)
         val resolvedFraming = CameraFraming.fromKey(camera_framing)
-        val resolvedBackdrop = SceneSchemaMapper.resolveBackdrop(location)
+        val resolvedBackdrop = SceneSchemaMapper.resolveBackdrop(place_type, setting_details)
 
-        val speakerHint = FactCheckEngine.resolveSpeakerRoleHint(active_speaker)
-        val speakerRole = FullBodyCharacterRig.findById(active_speaker).takeIf {
-            it.id.equals(active_speaker, ignoreCase = true)
-        } ?: speakerHint.takeIf { it.isNotBlank() }?.let { FullBodyCharacterRig.findById(it) }
-            ?: FullBodyCharacterRig.matchRoleFromText(active_speaker.lowercase())
+        val resolvedPose = when (resolvedPositioning) {
+            ScenePositioning.SEATED_MEETING, ScenePositioning.FACE_TO_FACE_DESK -> CharacterPose.SITTING
+            ScenePositioning.STANDING_FRONT_OF_SHOP -> CharacterPose.STANDING
+            ScenePositioning.GROUP_CIRCLE -> CharacterPose.SITTING
+        }
+
+        val speakerRole = resolveRole(active_speaker)
+            ?: characters.firstOrNull()?.let { resolveRole(it) }
             ?: FullBodyCharacterRig.defaultRoleForScene(CharacterScene.MODERN_EXPLAINER_MAN)
 
-        val listenerRole = if (target_listener.isNotBlank()) {
-            val listenerHint = FactCheckEngine.resolveSpeakerRoleHint(target_listener)
-            FullBodyCharacterRig.findById(target_listener).takeIf {
-                it.id.equals(target_listener, ignoreCase = true)
-            } ?: listenerHint.takeIf { it.isNotBlank() }?.let { FullBodyCharacterRig.findById(it) }
-                ?: FullBodyCharacterRig.matchRoleFromText(target_listener.lowercase())
-        } else null
+        val listenerCandidates = (target_listeners + characters.filter {
+            !it.equals(active_speaker, ignoreCase = true) && !it.equals(speakerRole.id, ignoreCase = true)
+        }).distinct()
+        val listenerRoles = listenerCandidates.mapNotNull { resolveRole(it) }.filter { it.id != speakerRole.id }.distinctBy { it.id }
 
-        val castMode = if (listenerRole != null && listenerRole.id != speakerRole.id) {
-            CastMode.DIALOGUE_2
-        } else {
-            CastMode.SOLO
+        val castMode = when {
+            resolvedInteraction == InteractionMode.ONE_TO_MANY || resolvedPositioning == ScenePositioning.GROUP_CIRCLE || listenerRoles.size >= 2 -> CastMode.GROUP_3
+            listenerRoles.isNotEmpty() -> CastMode.DIALOGUE_2
+            else -> CastMode.SOLO
         }
 
         val resolvedBrand = brand_logo_key.trim().lowercase()
@@ -80,37 +89,72 @@ data class SceneEntry(
             stepNumberLabel = toBengaliDigits(index + 1),
             characterScene = speakerRole.fallbackScene,
             characterRoleId = speakerRole.id,
-            secondaryCharacterRoleId = listenerRole?.id ?: "",
+            secondaryCharacterRoleId = listenerRoles.getOrNull(0)?.id ?: "",
+            tertiaryCharacterRoleId = listenerRoles.getOrNull(1)?.id ?: "",
             castMode = castMode,
-            isDialogue = listenerRole != null,
-            isWalking = resolvedPose == CharacterPose.WALKING,
+            isDialogue = listenerRoles.isNotEmpty(),
+            isWalking = false,
             backdrop = resolvedBackdrop,
             speakerLabel = active_speaker.trim(),
             socialPlatformKey = matchedSocial?.key ?: "",
             paymentBrandKey = matchedPayment?.key ?: "",
             sceneId = scene_id.ifBlank { "scene_${index + 1}" },
-            locationKey = location.ifBlank { resolvedBackdrop.name.lowercase() },
+            locationKey = place_type.ifBlank { resolvedBackdrop.name.lowercase() },
             pose = resolvedPose,
             activeSpeaker = active_speaker.ifBlank { speakerRole.id },
-            targetListener = target_listener.trim(),
+            targetListener = listenerRoles.firstOrNull()?.id ?: "",
             cameraFraming = resolvedFraming,
-            brandLogoKey = resolvedBrand
+            brandLogoKey = resolvedBrand,
+            placeType = resolvedPlace,
+            settingDetails = setting_details.trim(),
+            positioning = resolvedPositioning,
+            interactionMode = resolvedInteraction,
+            charactersList = characters.ifEmpty {
+                buildList {
+                    add(speakerRole.id)
+                    listenerRoles.forEach { add(it.id) }
+                }
+            },
+            targetListenersList = target_listeners.ifEmpty { listenerRoles.map { it.id } }
         )
+    }
+
+    private fun resolveRole(raw: String): FullBodyCharacterRig.RoleSpec? {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return null
+        val exact = FullBodyCharacterRig.ROLES.firstOrNull {
+            it.id.equals(trimmed, ignoreCase = true) || it.displayLabel.equals(trimmed, ignoreCase = true)
+        }
+        if (exact != null) return exact
+        val hint = FactCheckEngine.resolveSpeakerRoleHint(trimmed)
+        if (hint.isNotBlank()) return FullBodyCharacterRig.findById(hint)
+        return FullBodyCharacterRig.matchRoleFromText(trimmed.lowercase())
     }
 
     companion object {
         fun fromJson(obj: JSONObject, fallbackIndex: Int = 0): SceneEntry {
             val start = obj.optDouble("start_sec", fallbackIndex * 4.0)
             val end = obj.optDouble("end_sec", start + 4.0)
+            val place = obj.optString("place_type", obj.optString("location", "office_interior"))
+            val charList = obj.optJSONArray("characters")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
+            } ?: emptyList()
+            val listeners = obj.optJSONArray("target_listeners")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
+            } ?: obj.optString("target_listener", "").trim().takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: emptyList()
+
             return SceneEntry(
                 scene_id = obj.optString("scene_id", "scene_${fallbackIndex + 1}"),
                 start_sec = if (start.isNaN()) fallbackIndex * 4.0 else start.coerceAtLeast(0.0),
                 end_sec = if (end.isNaN() || end <= start) start + 4.0 else end,
-                location = obj.optString("location", "modern_office"),
-                pose = obj.optString("pose", "standing"),
+                place_type = place,
+                setting_details = obj.optString("setting_details", ""),
+                positioning = obj.optString("positioning", SceneSchemaMapper.defaultPositioningForPlace(place).key),
+                interaction_mode = obj.optString("interaction_mode", if (listeners.size >= 2) "one_to_many" else "one_on_one"),
+                characters = charList,
                 active_speaker = obj.optString("active_speaker", "narrator"),
+                target_listeners = listeners,
                 dialogue_text = obj.optString("dialogue_text", ""),
-                target_listener = obj.optString("target_listener", ""),
                 camera_framing = obj.optString("camera_framing", "medium"),
                 brand_logo_key = obj.optString("brand_logo_key", "")
             )
@@ -120,11 +164,22 @@ data class SceneEntry(
             scene_id = slide.sceneId.ifBlank { "scene_${slide.index + 1}" },
             start_sec = slide.startMs / 1000.0,
             end_sec = slide.endMs / 1000.0,
-            location = slide.locationKey.ifBlank { slide.backdrop.name.lowercase() },
-            pose = slide.pose.key,
+            place_type = slide.placeType.key,
+            setting_details = slide.settingDetails,
+            positioning = slide.positioning.key,
+            interaction_mode = slide.interactionMode.key,
+            characters = slide.charactersList.ifEmpty {
+                listOfNotNull(
+                    slide.activeSpeaker.ifBlank { slide.characterRoleId },
+                    slide.secondaryCharacterRoleId.takeIf { it.isNotBlank() },
+                    slide.tertiaryCharacterRoleId.takeIf { it.isNotBlank() }
+                ).distinct()
+            },
             active_speaker = slide.activeSpeaker.ifBlank { slide.characterRoleId },
+            target_listeners = slide.targetListenersList.ifEmpty {
+                listOfNotNull(slide.targetListener.takeIf { it.isNotBlank() })
+            },
             dialogue_text = slide.text,
-            target_listener = slide.targetListener.ifBlank { slide.secondaryCharacterRoleId },
             camera_framing = slide.cameraFraming.key,
             brand_logo_key = slide.brandLogoKey.ifBlank {
                 slide.socialPlatformKey.ifBlank { slide.paymentBrandKey }
@@ -160,11 +215,14 @@ data class SceneEntry(
                     scene_id = "scene_1",
                     start_sec = 0.0,
                     end_sec = 4.0,
-                    location = "tea_stall",
-                    pose = "sitting",
-                    active_speaker = "farmer",
-                    dialogue_text = "অজানা কলে ওটিপি বা বিকাশ পিন কখনোই দেবেন না!",
-                    target_listener = "customer",
+                    place_type = "office_interior",
+                    setting_details = "Modern desk, laptop, glass window",
+                    positioning = "face_to_face_desk",
+                    interaction_mode = "one_on_one",
+                    characters = listOf("businessman", "customer"),
+                    active_speaker = "businessman",
+                    target_listeners = listOf("customer"),
+                    dialogue_text = "আপনার অ্যাকাউন্ট নিরাপদ রাখতে ওটিপি কখনো কাউকে দেবেন না।",
                     camera_framing = "medium",
                     brand_logo_key = "bkash"
                 ).toJson()
@@ -174,12 +232,15 @@ data class SceneEntry(
                     scene_id = "scene_2",
                     start_sec = 4.0,
                     end_sec = 8.0,
-                    location = "modern_office",
-                    pose = "standing",
-                    active_speaker = "police",
-                    dialogue_text = "সঠিক ও যাচাইকৃত তথ্য জানতে অফিসিয়াল পেজে যুক্ত থাকুন।",
-                    target_listener = "farmer",
-                    camera_framing = "over_shoulder",
+                    place_type = "official_venue",
+                    setting_details = "Formal conference table, microphone, banner",
+                    positioning = "seated_meeting",
+                    interaction_mode = "one_to_many",
+                    characters = listOf("politician", "farmer", "teacher"),
+                    active_speaker = "politician",
+                    target_listeners = listOf("farmer", "teacher"),
+                    dialogue_text = "সরকারি অফিসিয়াল তথ্য সবসময় যাচাই করে সিদ্ধান্ত নিন।",
+                    camera_framing = "wide",
                     brand_logo_key = "facebook"
                 ).toJson()
             )
@@ -188,12 +249,15 @@ data class SceneEntry(
                     scene_id = "scene_3",
                     start_sec = 8.0,
                     end_sec = 12.0,
-                    location = "street_bazaar",
-                    pose = "walking",
-                    active_speaker = "youth",
-                    dialogue_text = "ভিডিওটি শেয়ার করে অন্যদেরও সচেতন করুন।",
-                    target_listener = "narrator",
-                    camera_framing = "wide",
+                    place_type = "shop_front",
+                    setting_details = "Local storefront awning and counter",
+                    positioning = "standing_front_of_shop",
+                    interaction_mode = "one_on_one",
+                    characters = listOf("shopkeeper", "youth"),
+                    active_speaker = "shopkeeper",
+                    target_listeners = listOf("youth"),
+                    dialogue_text = "আমাদের চ্যানেল ও পেজে নিয়মিত নতুন আপডেট পাবেন।",
+                    camera_framing = "over_shoulder",
                     brand_logo_key = "youtube"
                 ).toJson()
             )
@@ -202,27 +266,35 @@ data class SceneEntry(
 }
 
 object SceneSchemaMapper {
-    fun resolveBackdrop(locationRaw: String): SceneBackdrop {
-        val norm = locationRaw.trim().lowercase().replace(" ", "_").replace("-", "_")
+    fun defaultPositioningForPlace(placeRaw: String): ScenePositioning = when (PlaceType.fromKey(placeRaw)) {
+        PlaceType.OFFICIAL_VENUE, PlaceType.COURTROOM, PlaceType.SCHOOL_CLASS -> ScenePositioning.SEATED_MEETING
+        PlaceType.OFFICE_INTERIOR, PlaceType.MEDICAL_CLINIC -> ScenePositioning.FACE_TO_FACE_DESK
+        PlaceType.SHOP_FRONT, PlaceType.STREET_BAZAAR, PlaceType.TEA_STALL -> ScenePositioning.STANDING_FRONT_OF_SHOP
+        PlaceType.PUBLIC_RALLY, PlaceType.VILLAGE_HOME -> ScenePositioning.GROUP_CIRCLE
+    }
+
+    fun resolveBackdrop(placeTypeRaw: String, settingDetails: String = ""): SceneBackdrop {
+        val norm = "$placeTypeRaw $settingDetails".trim().lowercase().replace("-", "_")
         if (norm.isBlank()) return SceneBackdrop.MODERN_OFFICE
 
         SceneBackdrop.entries.firstOrNull {
-            it.name.lowercase() == norm || it.label.lowercase().replace(" ", "_") == norm
+            it.name.lowercase() == placeTypeRaw.trim().lowercase().replace(" ", "_").replace("-", "_")
         }?.let { return it }
 
         return when {
-            listOf("office", "desk", "অফিস").any { norm.contains(it) } -> SceneBackdrop.MODERN_OFFICE
-            listOf("tea", "stall", "চা").any { norm.contains(it) } -> SceneBackdrop.TEA_STALL
-            listOf("village", "home", "house", "ঘর", "গ্রাম").any { norm.contains(it) } -> SceneBackdrop.BANGLA_VILLAGE
-            listOf("bazaar", "market", "shop", "বাজার", "দোকান").any { norm.contains(it) } -> SceneBackdrop.STREET_BAZAAR
-            listOf("bank", "bkash", "nagad", "ব্যাংক").any { norm.contains(it) } -> SceneBackdrop.BANK_MFS_SHOP
+            listOf("official_venue", "union", "conference", "meeting", "সমাবেশ", "চেয়ারম্যান", "সমিতি").any { norm.contains(it) } -> SceneBackdrop.UNION_PARISHAD
+            listOf("office_interior", "office", "desk", "laptop", "অফিস").any { norm.contains(it) } -> SceneBackdrop.MODERN_OFFICE
+            listOf("bkash", "nagad", "bank", "mfs", "বিকাশ", "ব্যাংক").any { norm.contains(it) } -> SceneBackdrop.BANK_MFS_SHOP
+            listOf("shop_front", "storefront", "shop", "market", "দোকান", "বাজার").any { norm.contains(it) } -> SceneBackdrop.MARKET_SHOP
+            listOf("tea_stall", "tea", "চা").any { norm.contains(it) } -> SceneBackdrop.TEA_STALL
+            listOf("street_bazaar", "bazaar", "হাট").any { norm.contains(it) } -> SceneBackdrop.STREET_BAZAAR
+            listOf("medical", "hospital", "clinic", "হাসপাতাল", "ডাক্তার").any { norm.contains(it) } -> SceneBackdrop.HOSPITAL_WARD
+            listOf("court", "judge", "আদালত", "বিচার").any { norm.contains(it) } -> SceneBackdrop.COURTROOM
+            listOf("school", "college", "class", "স্কুল", "কলেজ").any { norm.contains(it) } -> SceneBackdrop.SCHOOL_COLLEGE
             listOf("police", "thana", "থানা", "পুলিশ").any { norm.contains(it) } -> SceneBackdrop.POLICE_STATION
-            listOf("hospital", "clinic", "হাসপাতাল").any { norm.contains(it) } -> SceneBackdrop.HOSPITAL_WARD
-            listOf("school", "college", "স্কুল").any { norm.contains(it) } -> SceneBackdrop.SCHOOL_COLLEGE
             listOf("mosque", "মসজিদ").any { norm.contains(it) } -> SceneBackdrop.MOSQUE_GROUNDS
-            listOf("court", "আদালত").any { norm.contains(it) } -> SceneBackdrop.COURTROOM
-            listOf("river", "নদী").any { norm.contains(it) } -> SceneBackdrop.BANGLA_RIVER
-            listOf("city", "dhaka", "শহর").any { norm.contains(it) } -> SceneBackdrop.CITY_SKYLINE
+            listOf("rally", "public", "জনসভা", "মিছিল").any { norm.contains(it) } -> SceneBackdrop.POLITICAL_RALLY
+            listOf("village", "home", "house", "গ্রাম", "ঘর").any { norm.contains(it) } -> SceneBackdrop.BANGLA_VILLAGE
             else -> SceneBackdrop.MODERN_OFFICE
         }
     }

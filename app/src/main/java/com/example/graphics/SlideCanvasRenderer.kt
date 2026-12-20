@@ -23,7 +23,6 @@ import com.example.R
 import com.example.data.Animation3DStyle
 import com.example.data.CardBoxStyle
 import com.example.data.CardEntranceStyle
-import com.example.data.CharacterScene
 import com.example.data.EmojiIconDatabase
 import com.example.data.FactCheckEngine
 import com.example.data.MotionSlide
@@ -157,194 +156,41 @@ class SlideCanvasRenderer(context: Context) {
                 canvas.restore()
             }
         } else {
-            // STORY & AUDIO-SYNCED CHARACTER ROLEPLAY MODE (opt-in)
-            val framingScale = when (slide.cameraFraming) {
-                com.example.data.CameraFraming.WIDE -> 0.86f
-                com.example.data.CameraFraming.MEDIUM -> 1.0f
-                com.example.data.CameraFraming.CLOSE_UP -> 1.24f
-                com.example.data.CameraFraming.OVER_SHOULDER -> 1.06f
+            // STORY & SCRIPT-DRIVEN POSITIONING ROLEPLAY MODE (opt-in, zero floating overlays)
+            val sceneRect = if (isPortrait) {
+                RectF(padX, stageTop, w - padX, stageTop + (stageBottom - stageTop) * 0.56f)
+            } else {
+                RectF(padX, stageTop, padX + stageW * 0.54f, stageBottom)
             }
-            val effectiveCastMode = when {
-                slide.castMode == com.example.data.CastMode.CROWD_RALLY -> com.example.data.CastMode.CROWD_RALLY
-                slide.castMode == com.example.data.CastMode.GROUP_3 -> com.example.data.CastMode.GROUP_3
-                slide.castMode == com.example.data.CastMode.DIALOGUE_2 ||
-                    slide.targetListener.isNotBlank() ||
-                    (slide.isDialogue && slide.secondaryCharacterRoleId.isNotBlank()) -> com.example.data.CastMode.DIALOGUE_2
-                else -> com.example.data.CastMode.SOLO
+            val dialogueRect = if (isPortrait) {
+                RectF(padX, sceneRect.bottom + 18f, w - padX, stageBottom)
+            } else {
+                RectF(sceneRect.right + 22f, stageTop, w - padX, stageBottom)
             }
 
-            when (effectiveCastMode) {
-                com.example.data.CastMode.DIALOGUE_2 -> {
-                    val gap = (stageW * 0.025f).coerceIn(16f, 28f)
-                    val usableW = (stageW - gap * 2f).coerceAtLeast(160f)
-                    val leftW = usableW * if (slide.cameraFraming == com.example.data.CameraFraming.OVER_SHOULDER) 0.28f else 0.25f
-                    val rightW = usableW * if (slide.cameraFraming == com.example.data.CameraFraming.OVER_SHOULDER) 0.22f else 0.25f
-                    val leftCharZone = RectF(padX, stageTop, padX + leftW, stageBottom)
-                    val rightCharZone = RectF(w - padX - rightW, stageTop, w - padX, stageBottom)
-                    val centerTextZone = RectF(leftCharZone.right + gap, stageTop, rightCharZone.left - gap, stageBottom)
+            ScenePositioningRenderer.drawPositionedScene(
+                canvas = canvas,
+                stageZone = sceneRect,
+                slide = slide,
+                t = globalTimeSec,
+                beat = beatLevel,
+                progress = clampedProgress
+            )
 
-                    val speakerScene = if (slide.characterScene == CharacterScene.NONE) CharacterScene.MODERN_EXPLAINER_MAN else slide.characterScene
-                    val listenerRoleId = slide.targetListener.ifBlank { slide.secondaryCharacterRoleId.ifBlank { "brother_sister" } }
-                    val listenerRole = FullBodyCharacterRig.findById(listenerRoleId)
-                    val leftActive = clampedProgress < 0.72f || listenerRoleId.isBlank()
-
-                    renderCharacterZone(
-                        canvas = canvas, zone = leftCharZone,
-                        slide = slide, scene = speakerScene, roleId = slide.characterRoleId,
-                        facingLeft = false, beatLevel = if (leftActive) beatLevel else beatLevel * 0.10f,
-                        expression = if (leftActive) slide.characterExpression else com.example.data.CharacterExpression.HAPPY,
-                        globalTimeSec = globalTimeSec,
-                        isSpeaking = leftActive,
-                        framingScale = framingScale
-                    )
-
-                    renderCharacterZone(
-                        canvas = canvas, zone = rightCharZone,
-                        slide = slide, scene = listenerRole.fallbackScene, roleId = listenerRole.id,
-                        facingLeft = true, beatLevel = if (!leftActive) beatLevel else beatLevel * 0.10f,
-                        expression = if (!leftActive) slide.characterExpression else com.example.data.CharacterExpression.HAPPY,
-                        globalTimeSec = globalTimeSec + 1.1f,
-                        isSpeaking = !leftActive,
-                        framingScale = if (slide.cameraFraming == com.example.data.CameraFraming.OVER_SHOULDER) framingScale * 0.88f else framingScale
-                    )
-
-                    canvas.save()
-                    canvas.clipRect(centerTextZone)
-                    drawSpeechBubbleCard(
-                        canvas = canvas, cardRect = centerTextZone, isPortrait = isPortrait,
-                        hasCharacter = true, slide = slide, progress = clampedProgress,
-                        t = globalTimeSec, tailPointLeft = leftActive
-                    )
-                    canvas.restore()
-                }
-                com.example.data.CastMode.GROUP_3, com.example.data.CastMode.CROWD_RALLY -> {
-                    val isOddSlide = slide.index % 2 == 0
-                    val gap = (stageW * 0.035f).coerceAtLeast(24f).coerceAtMost(stageW * 0.06f)
-                    val usableW = (stageW - gap).coerceAtLeast(160f)
-                    val charZoneW = usableW * 0.49f
-                    val charZone = if (isOddSlide) {
-                        RectF(padX, stageTop, padX + charZoneW, stageBottom)
-                    } else {
-                        RectF(w - padX - charZoneW, stageTop, w - padX, stageBottom)
-                    }
-                    val textZone = if (isOddSlide) {
-                        RectF(charZone.right + gap, stageTop, w - padX, stageBottom)
-                    } else {
-                        RectF(padX, stageTop, charZone.left - gap, stageBottom)
-                    }
-
-                    if (effectiveCastMode == com.example.data.CastMode.GROUP_3) {
-                        CrowdStageRenderer.drawGroup3Scene(canvas, charZone, slide, clampedProgress, globalTimeSec, beatLevel)
-                    } else {
-                        CrowdStageRenderer.drawCrowdScene(canvas, charZone, slide, globalTimeSec, beatLevel)
-                    }
-
-                    canvas.save()
-                    canvas.clipRect(textZone)
-                    renderTextZone(
-                        canvas = canvas, zone = textZone, isPortrait = isPortrait,
-                        tailPointLeft = isOddSlide, slide = slide,
-                        progress = clampedProgress, t = globalTimeSec, beat = beatLevel
-                    )
-                    canvas.restore()
-                }
-                com.example.data.CastMode.SOLO -> {
-                    val isOddSlide = slide.index % 2 == 0
-                    val gap = (stageW * 0.04f).coerceAtLeast(24f).coerceAtMost(stageW * 0.07f)
-                    val usableW = (stageW - gap).coerceAtLeast(160f)
-                    val charZoneW = usableW * (42f / 96f)
-                    val charZone = if (isOddSlide) {
-                        RectF(padX, stageTop, padX + charZoneW, stageBottom)
-                    } else {
-                        RectF(w - padX - charZoneW, stageTop, w - padX, stageBottom)
-                    }
-                    val textZone = if (isOddSlide) {
-                        RectF(charZone.right + gap, stageTop, w - padX, stageBottom)
-                    } else {
-                        RectF(padX, stageTop, charZone.left - gap, stageBottom)
-                    }
-
-                    val safeScene = if (slide.characterScene == CharacterScene.NONE) {
-                        CharacterScene.MODERN_EXPLAINER_MAN
-                    } else {
-                        slide.characterScene
-                    }
-
-                    renderCharacterZone(
-                        canvas = canvas, zone = charZone,
-                        slide = slide, scene = safeScene, roleId = slide.characterRoleId,
-                        facingLeft = !isOddSlide, beatLevel = beatLevel,
-                        expression = slide.characterExpression, globalTimeSec = globalTimeSec,
-                        isSpeaking = true,
-                        framingScale = framingScale
-                    )
-
-                    canvas.save()
-                    canvas.clipRect(textZone)
-                    renderTextZone(
-                        canvas = canvas, zone = textZone, isPortrait = isPortrait,
-                        tailPointLeft = isOddSlide, slide = slide,
-                        progress = clampedProgress, t = globalTimeSec, beat = beatLevel
-                    )
-                    canvas.restore()
-                }
-            }
+            canvas.save()
+            canvas.clipRect(dialogueRect)
+            renderTextZone(
+                canvas = canvas,
+                zone = dialogueRect,
+                isPortrait = isPortrait,
+                tailPointLeft = !isPortrait,
+                slide = slide,
+                progress = clampedProgress,
+                t = globalTimeSec,
+                beat = beatLevel
+            )
+            canvas.restore()
         }
-        canvas.restore()
-    }
-
-    /**
-     * Strictly clipped visual stage zone holding the grounded Full-Body Character
-     * with pose (SITTING / STANDING / WALKING), camera framing, and speaker lip-sync.
-     * Zero floating badges, zero promo pills, zero emoji clutter!
-     */
-    private fun renderCharacterZone(
-        canvas: Canvas,
-        zone: RectF,
-        slide: MotionSlide,
-        scene: CharacterScene,
-        roleId: String,
-        facingLeft: Boolean,
-        beatLevel: Float,
-        expression: com.example.data.CharacterExpression,
-        globalTimeSec: Float,
-        isSpeaking: Boolean,
-        framingScale: Float
-    ) {
-        canvas.save()
-        canvas.clipRect(zone)
-
-        val charCx = zone.centerX()
-        val charHLimit = zone.height() * 0.86f * framingScale
-        val charWLimit = zone.width() * 1.18f * framingScale
-        val charSize = min(charWLimit, charHLimit).coerceAtLeast(100f)
-        val charCy = if (slide.cameraFraming == com.example.data.CameraFraming.CLOSE_UP) {
-            zone.bottom - charSize * 0.34f
-        } else {
-            zone.bottom - charSize * 0.48f
-        }
-
-        // Ground shadow anchoring character cleanly to the scene floor
-        paint.color = Color.argb(65, 15, 23, 42)
-        rect.set(charCx - charSize * 0.28f, zone.bottom - 20f, charCx + charSize * 0.28f, zone.bottom - 2f)
-        canvas.drawOval(rect, paint)
-
-        BangladeshiCharacters.drawCharacter(
-            canvas = canvas,
-            scene = scene,
-            cx = charCx,
-            cy = charCy,
-            size = charSize,
-            t = globalTimeSec,
-            beat = beatLevel,
-            expression = expression,
-            isWalking = slide.isWalking || slide.pose == com.example.data.CharacterPose.WALKING,
-            roleId = roleId,
-            facingLeft = facingLeft,
-            pose = slide.pose,
-            isSpeaking = isSpeaking
-        )
-
         canvas.restore()
     }
 

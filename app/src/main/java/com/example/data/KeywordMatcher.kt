@@ -692,6 +692,32 @@ object KeywordMatcher {
         }
         val resolvedLogoKey = resolvedSocialKey.ifBlank { resolvedBrandKey }
 
+        val resolvedPlaceType = when {
+            contextualBackdrop == SceneBackdrop.UNION_PARISHAD || contextualBackdrop == SceneBackdrop.POLICE_STATION -> PlaceType.OFFICIAL_VENUE
+            contextualBackdrop == SceneBackdrop.COURTROOM -> PlaceType.COURTROOM
+            contextualBackdrop == SceneBackdrop.SCHOOL_COLLEGE || contextualBackdrop == SceneBackdrop.MADRASA_CLASS -> PlaceType.SCHOOL_CLASS
+            contextualBackdrop == SceneBackdrop.HOSPITAL_WARD -> PlaceType.MEDICAL_CLINIC
+            contextualBackdrop == SceneBackdrop.TEA_STALL -> PlaceType.TEA_STALL
+            contextualBackdrop == SceneBackdrop.MARKET_SHOP || contextualBackdrop == SceneBackdrop.BANK_MFS_SHOP || contextualBackdrop == SceneBackdrop.SHOPPING_MALL -> PlaceType.SHOP_FRONT
+            contextualBackdrop == SceneBackdrop.STREET_BAZAAR || contextualBackdrop == SceneBackdrop.FISH_VEG_MARKET -> PlaceType.STREET_BAZAAR
+            contextualBackdrop == SceneBackdrop.POLITICAL_RALLY -> PlaceType.PUBLIC_RALLY
+            contextualBackdrop == SceneBackdrop.BANGLA_VILLAGE || contextualBackdrop == SceneBackdrop.LUSH_VILLAGE -> PlaceType.VILLAGE_HOME
+            else -> PlaceType.OFFICE_INTERIOR
+        }
+        val resolvedPositioning = when {
+            castMode == CastMode.GROUP_3 || castMode == CastMode.CROWD_RALLY -> ScenePositioning.GROUP_CIRCLE
+            resolvedPlaceType == PlaceType.OFFICIAL_VENUE || resolvedPlaceType == PlaceType.COURTROOM || resolvedPlaceType == PlaceType.SCHOOL_CLASS -> ScenePositioning.SEATED_MEETING
+            resolvedPlaceType == PlaceType.SHOP_FRONT || resolvedPlaceType == PlaceType.STREET_BAZAAR || resolvedPlaceType == PlaceType.TEA_STALL -> ScenePositioning.STANDING_FRONT_OF_SHOP
+            else -> ScenePositioning.FACE_TO_FACE_DESK
+        }
+        val resolvedInteraction = if (castMode == CastMode.GROUP_3 || castMode == CastMode.CROWD_RALLY) {
+            InteractionMode.ONE_TO_MANY
+        } else {
+            InteractionMode.ONE_ON_ONE
+        }
+        val resolvedCharacters = listOfNotNull(resolvedRoleId, secondaryRoleId.takeIf { it.isNotBlank() }, tertiaryRoleId.takeIf { it.isNotBlank() }).distinct()
+        val resolvedListeners = listOfNotNull(secondaryRoleId.takeIf { it.isNotBlank() }, tertiaryRoleId.takeIf { it.isNotBlank() }).distinct()
+
         return MotionSlide(
             index = index,
             startMs = startMs,
@@ -740,12 +766,18 @@ object KeywordMatcher {
             highlightBoxMark = highlightMark,
             phoneSubtitle = phoneSub,
             sceneId = "scene_${index + 1}",
-            locationKey = contextualBackdrop.name.lowercase(),
+            locationKey = resolvedPlaceType.key,
             pose = detectedPose,
             activeSpeaker = speakerLabel.ifBlank { resolvedRoleId },
             targetListener = secondaryRoleId,
             cameraFraming = detectedFraming,
-            brandLogoKey = resolvedLogoKey
+            brandLogoKey = resolvedLogoKey,
+            placeType = resolvedPlaceType,
+            settingDetails = "",
+            positioning = resolvedPositioning,
+            interactionMode = resolvedInteraction,
+            charactersList = resolvedCharacters,
+            targetListenersList = resolvedListeners
         )
     }
 

@@ -166,6 +166,55 @@ enum class CameraFraming(val key: String, val label: String) {
     }
 }
 
+enum class PlaceType(val key: String, val label: String) {
+    OFFICIAL_VENUE("official_venue", "Official Venue"),
+    OFFICE_INTERIOR("office_interior", "Office Interior"),
+    SHOP_FRONT("shop_front", "Shop Front"),
+    TEA_STALL("tea_stall", "Tea Stall"),
+    STREET_BAZAAR("street_bazaar", "Street / Bazaar"),
+    VILLAGE_HOME("village_home", "Village / Home"),
+    MEDICAL_CLINIC("medical_clinic", "Hospital / Clinic"),
+    COURTROOM("courtroom", "Courtroom"),
+    SCHOOL_CLASS("school_class", "School / Class"),
+    PUBLIC_RALLY("public_rally", "Public Venue");
+
+    companion object {
+        fun fromKey(raw: String): PlaceType =
+            entries.firstOrNull {
+                it.key.equals(raw.trim().replace("-", "_").replace(" ", "_"), ignoreCase = true) ||
+                    it.name.equals(raw.trim(), ignoreCase = true)
+            } ?: OFFICE_INTERIOR
+    }
+}
+
+enum class ScenePositioning(val key: String, val label: String) {
+    SEATED_MEETING("seated_meeting", "Seated Meeting"),
+    FACE_TO_FACE_DESK("face_to_face_desk", "Desk Face-to-Face"),
+    STANDING_FRONT_OF_SHOP("standing_front_of_shop", "Shop Front"),
+    GROUP_CIRCLE("group_circle", "Group Circle");
+
+    companion object {
+        fun fromKey(raw: String): ScenePositioning =
+            entries.firstOrNull {
+                it.key.equals(raw.trim().replace("-", "_").replace(" ", "_"), ignoreCase = true) ||
+                    it.name.equals(raw.trim(), ignoreCase = true)
+            } ?: FACE_TO_FACE_DESK
+    }
+}
+
+enum class InteractionMode(val key: String, val label: String) {
+    ONE_ON_ONE("one_on_one", "1-on-1"),
+    ONE_TO_MANY("one_to_many", "1-to-Many");
+
+    companion object {
+        fun fromKey(raw: String): InteractionMode =
+            entries.firstOrNull {
+                it.key.equals(raw.trim().replace("-", "_").replace(" ", "_"), ignoreCase = true) ||
+                    it.name.equals(raw.trim(), ignoreCase = true)
+            } ?: ONE_ON_ONE
+    }
+}
+
 enum class SceneBackdrop(val label: String) {
     STUDIO_DARK("Studio"),
     MODERN_OFFICE("Office"),
@@ -461,7 +510,13 @@ data class MotionSlide(
     val activeSpeaker: String = "",
     val targetListener: String = "",
     val cameraFraming: CameraFraming = CameraFraming.MEDIUM,
-    val brandLogoKey: String = ""
+    val brandLogoKey: String = "",
+    val placeType: PlaceType = PlaceType.OFFICE_INTERIOR,
+    val settingDetails: String = "",
+    val positioning: ScenePositioning = ScenePositioning.FACE_TO_FACE_DESK,
+    val interactionMode: InteractionMode = InteractionMode.ONE_ON_ONE,
+    val charactersList: List<String> = emptyList(),
+    val targetListenersList: List<String> = emptyList()
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -521,6 +576,12 @@ data class MotionSlide(
         put("target_listener", targetListener)
         put("camera_framing", cameraFraming.key)
         put("brand_logo_key", brandLogoKey)
+        put("place_type", placeType.key)
+        put("setting_details", settingDetails)
+        put("positioning", positioning.key)
+        put("interaction_mode", interactionMode.key)
+        put("characters", JSONArray(charactersList))
+        put("target_listeners", JSONArray(targetListenersList))
     }
 
     companion object {
@@ -611,7 +672,17 @@ data class MotionSlide(
                 activeSpeaker = obj.optString("active_speaker", obj.optString("characterRoleId", "narrator")),
                 targetListener = obj.optString("target_listener", obj.optString("secondaryCharacterRoleId", "")),
                 cameraFraming = CameraFraming.fromKey(obj.optString("camera_framing", "medium")),
-                brandLogoKey = obj.optString("brand_logo_key", obj.optString("socialPlatformKey", obj.optString("paymentBrandKey", "")))
+                brandLogoKey = obj.optString("brand_logo_key", obj.optString("socialPlatformKey", obj.optString("paymentBrandKey", ""))),
+                placeType = PlaceType.fromKey(obj.optString("place_type", obj.optString("location", "office_interior"))),
+                settingDetails = obj.optString("setting_details", ""),
+                positioning = ScenePositioning.fromKey(obj.optString("positioning", "face_to_face_desk")),
+                interactionMode = InteractionMode.fromKey(obj.optString("interaction_mode", "one_on_one")),
+                charactersList = obj.optJSONArray("characters")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
+                } ?: emptyList(),
+                targetListenersList = obj.optJSONArray("target_listeners")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
+                } ?: obj.optString("target_listener", "").takeIf { it.isNotBlank() }?.let { listOf(it) } ?: emptyList()
             )
         }
     }

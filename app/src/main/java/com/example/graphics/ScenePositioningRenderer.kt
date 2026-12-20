@@ -1,0 +1,365 @@
+package com.example.graphics
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import com.example.data.CameraFraming
+import com.example.data.CharacterExpression
+import com.example.data.CharacterPose
+import com.example.data.InteractionMode
+import com.example.data.MotionSlide
+import com.example.data.ScenePositioning
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * Grounded multi-person scene staging & furniture renderer for:
+ * - SEATED_MEETING (official / formal venues: conference table + upright seated cast)
+ * - FACE_TO_FACE_DESK (office interiors: desk + laptop + face-to-face seated dialogue)
+ * - STANDING_FRONT_OF_SHOP (shops / storefronts: awning + counter + optional official brand mark)
+ * - GROUP_CIRCLE / ONE_TO_MANY (curved speaker-to-group discussion with attentive nodding listeners)
+ *
+ * Maintains consistent character identity, proportions, floor shadow contact, and eye-line orientation.
+ */
+object ScenePositioningRenderer {
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val rect = RectF()
+
+    fun drawPositionedScene(
+        canvas: Canvas,
+        stageZone: RectF,
+        slide: MotionSlide,
+        t: Float,
+        beat: Float,
+        progress: Float
+    ) {
+        canvas.save()
+        canvas.clipRect(stageZone)
+
+        val framingScale = when (slide.cameraFraming) {
+            CameraFraming.WIDE -> 0.86f
+            CameraFraming.MEDIUM -> 1.0f
+            CameraFraming.CLOSE_UP -> 1.18f
+            CameraFraming.OVER_SHOULDER -> 1.04f
+        }
+        val floorY = stageZone.bottom - 14f
+        val speakerRole = FullBodyCharacterRig.findById(
+            slide.activeSpeaker.ifBlank { slide.characterRoleId }
+        )
+
+        val listenerIds = (slide.targetListenersList +
+            listOfNotNull(
+                slide.targetListener.takeIf { it.isNotBlank() },
+                slide.secondaryCharacterRoleId.takeIf { it.isNotBlank() },
+                slide.tertiaryCharacterRoleId.takeIf { it.isNotBlank() }
+            ) +
+            slide.charactersList.filter { !it.equals(speakerRole.id, ignoreCase = true) })
+            .map { FullBodyCharacterRig.findById(it).id }
+            .filter { it != speakerRole.id }
+            .distinct()
+
+        val brandKey = slide.brandLogoKey.ifBlank {
+            slide.socialPlatformKey.ifBlank { slide.paymentBrandKey }
+        }
+
+        // Subtle continuous floor line so every character & piece of furniture stays grounded
+        paint.shader = LinearGradient(
+            0f, floorY - 36f, 0f, stageZone.bottom,
+            intArrayOf(Color.TRANSPARENT, 0x440F172A), null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(stageZone.left, floorY - 36f, stageZone.right, stageZone.bottom, paint)
+        paint.shader = null
+
+        when {
+            slide.positioning == ScenePositioning.STANDING_FRONT_OF_SHOP -> {
+                drawShopFrontScene(canvas, stageZone, floorY, speakerRole, listenerIds, brandKey, slide, t, beat, framingScale)
+            }
+            slide.interactionMode == InteractionMode.ONE_TO_MANY || slide.positioning == ScenePositioning.GROUP_CIRCLE -> {
+                drawGroupDiscussionScene(canvas, stageZone, floorY, speakerRole, listenerIds, slide, t, beat, framingScale)
+            }
+            slide.positioning == ScenePositioning.SEATED_MEETING -> {
+                drawSeatedMeetingScene(canvas, stageZone, floorY, speakerRole, listenerIds, slide, t, beat, framingScale, progress)
+            }
+            else -> {
+                drawFaceToFaceDeskScene(canvas, stageZone, floorY, speakerRole, listenerIds, slide, t, beat, framingScale, progress)
+            }
+        }
+
+        canvas.restore()
+    }
+
+    private fun drawFaceToFaceDeskScene(
+        canvas: Canvas,
+        zone: RectF,
+        floorY: Float,
+        speaker: FullBodyCharacterRig.RoleSpec,
+        listenerIds: List<String>,
+        slide: MotionSlide,
+        t: Float,
+        beat: Float,
+        framingScale: Float,
+        progress: Float
+    ) {
+        val listener = FullBodyCharacterRig.findById(listenerIds.firstOrNull() ?: "customer")
+        val charH = (min(zone.width() * 0.44f, zone.height() * 0.72f) * framingScale).coerceIn(100f, zone.height() * 0.86f)
+        val leftX = zone.left + zone.width() * 0.27f
+        val rightX = zone.right - zone.width() * 0.27f
+        val charCy = floorY - charH * 0.46f
+
+        val leftSpeaking = progress < 0.75f
+        // Ground contact shadows
+        drawGroundShadow(canvas, leftX, floorY, charH * 0.28f)
+        drawGroundShadow(canvas, rightX, floorY, charH * 0.28f)
+
+        // Left character (facing right toward desk & listener)
+        drawActor(canvas, speaker, leftX, charCy, charH, t, if (leftSpeaking) beat else beat * 0.12f,
+            if (leftSpeaking) slide.characterExpression else CharacterExpression.HAPPY,
+            facingLeft = false, pose = CharacterPose.SITTING, isSpeaking = leftSpeaking)
+
+        // Right character (facing left toward speaker)
+        drawActor(canvas, listener, rightX, charCy, charH, t + 0.8f, if (!leftSpeaking) beat else beat * 0.12f,
+            if (!leftSpeaking) slide.characterExpression else CharacterExpression.HAPPY,
+            facingLeft = true, pose = CharacterPose.SITTING, isSpeaking = !leftSpeaking)
+
+        // Grounded Office Desk between them (with clean laptop prop)
+        val deskW = zone.width() * 0.46f
+        val deskTopY = floorY - charH * 0.34f
+        val deskLeft = zone.centerX() - deskW * 0.5f
+        val deskRight = zone.centerX() + deskW * 0.5f
+        paint.color = 0xFF5D4037.toInt()
+        canvas.drawRoundRect(RectF(deskLeft + 10f, deskTopY + 12f, deskLeft + 22f, floorY), 4f, 4f, paint)
+        canvas.drawRoundRect(RectF(deskRight - 22f, deskTopY + 12f, deskRight - 10f, floorY), 4f, 4f, paint)
+        paint.shader = LinearGradient(deskLeft, deskTopY, deskRight, deskTopY + 18f,
+            intArrayOf(0xFF8D6E63.toInt(), 0xFF6D4C41.toInt()), null, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(RectF(deskLeft, deskTopY, deskRight, deskTopY + 18f), 8f, 8f, paint)
+        paint.shader = null
+        // Minimal laptop on desk
+        val lapCx = zone.centerX()
+        paint.color = 0xFF334155.toInt()
+        canvas.drawRoundRect(RectF(lapCx - 24f, deskTopY - 26f, lapCx + 24f, deskTopY), 4f, 4f, paint)
+        paint.color = 0xFF94A3B8.toInt()
+        canvas.drawRect(lapCx - 28f, deskTopY - 3f, lapCx + 28f, deskTopY + 1f, paint)
+    }
+
+    private fun drawSeatedMeetingScene(
+        canvas: Canvas,
+        zone: RectF,
+        floorY: Float,
+        speaker: FullBodyCharacterRig.RoleSpec,
+        listenerIds: List<String>,
+        slide: MotionSlide,
+        t: Float,
+        beat: Float,
+        framingScale: Float,
+        progress: Float
+    ) {
+        val rightRole = FullBodyCharacterRig.findById(listenerIds.getOrNull(0) ?: "farmer")
+        val centerRole = listenerIds.getOrNull(1)?.let { FullBodyCharacterRig.findById(it) }
+        val charH = (min(zone.width() * 0.36f, zone.height() * 0.68f) * framingScale).coerceIn(95f, zone.height() * 0.80f)
+        val charCy = floorY - charH * 0.46f
+
+        val positions = if (centerRole != null) {
+            listOf(
+                Triple(speaker, zone.left + zone.width() * 0.22f, false),
+                Triple(centerRole, zone.centerX(), true),
+                Triple(rightRole, zone.right - zone.width() * 0.22f, true)
+            )
+        } else {
+            listOf(
+                Triple(speaker, zone.left + zone.width() * 0.28f, false),
+                Triple(rightRole, zone.right - zone.width() * 0.28f, true)
+            )
+        }
+
+        positions.forEachIndexed { idx, (role, x, facingLeft) ->
+            val isActive = idx == 0 && progress < 0.82f
+            drawGroundShadow(canvas, x, floorY, charH * 0.26f)
+            drawActor(
+                canvas, role, x, charCy, charH,
+                t + idx * 0.7f, if (isActive) beat else beat * 0.12f,
+                if (isActive) slide.characterExpression else CharacterExpression.HAPPY,
+                facingLeft = facingLeft,
+                pose = CharacterPose.SITTING,
+                isSpeaking = isActive
+            )
+        }
+
+        // Formal conference table spanning seated participants
+        val tableTopY = floorY - charH * 0.31f
+        val tableLeft = zone.left + zone.width() * 0.08f
+        val tableRight = zone.right - zone.width() * 0.08f
+        // Front apron panel
+        paint.color = 0xFF3E2723.toInt()
+        canvas.drawRoundRect(RectF(tableLeft + 14f, tableTopY + 14f, tableRight - 14f, floorY), 8f, 8f, paint)
+        // Table top surface
+        paint.shader = LinearGradient(tableLeft, tableTopY, tableLeft, tableTopY + 18f,
+            intArrayOf(0xFF795548.toInt(), 0xFF4E342E.toInt()), null, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(RectF(tableLeft, tableTopY, tableRight, tableTopY + 18f), 10f, 10f, paint)
+        paint.shader = null
+        // Table microphone in front of active speaker
+        val micX = positions.first().second + 26f
+        stroke.color = 0xFF0F172A.toInt(); stroke.strokeWidth = 4f
+        canvas.drawLine(micX, tableTopY, micX - 6f, tableTopY - 22f, stroke)
+        paint.color = 0xFF1E293B.toInt()
+        canvas.drawCircle(micX - 6f, tableTopY - 24f, 6f, paint)
+    }
+
+    private fun drawShopFrontScene(
+        canvas: Canvas,
+        zone: RectF,
+        floorY: Float,
+        speaker: FullBodyCharacterRig.RoleSpec,
+        listenerIds: List<String>,
+        brandKey: String,
+        slide: MotionSlide,
+        t: Float,
+        beat: Float,
+        framingScale: Float
+    ) {
+        val listener = listenerIds.firstOrNull()?.let { FullBodyCharacterRig.findById(it) }
+
+        // Grounded storefront awning + fascia mounted cleanly behind actors
+        val awningTop = zone.top + zone.height() * 0.06f
+        val awningH = (zone.height() * 0.14f).coerceIn(36f, 76f)
+        val awningRect = RectF(zone.left + 8f, awningTop, zone.right - 8f, awningTop + awningH)
+        paint.color = 0xFF1E293B.toInt()
+        canvas.drawRoundRect(awningRect, 14f, 14f, paint)
+
+        // Striped awning canopy edge
+        val stripeCount = 8
+        val sw = awningRect.width() / stripeCount
+        for (i in 0 until stripeCount) {
+            paint.color = if (i % 2 == 0) 0xFFDC2626.toInt() else 0xFFF8FAFC.toInt()
+            canvas.drawRect(awningRect.left + i * sw, awningRect.bottom - 14f, awningRect.left + (i + 1) * sw, awningRect.bottom, paint)
+        }
+
+        // Authentic official brand logo mounted cleanly on storefront signboard if provided
+        if (brandKey.isNotBlank()) {
+            val lr = (awningH * 0.34f).coerceIn(14f, 28f)
+            SocialBrandIcons.drawBrandLogoByKey(canvas, brandKey, awningRect.centerX(), awningRect.top + (awningH - 14f) * 0.5f, lr)
+        }
+
+        val charH = (min(zone.width() * 0.44f, zone.height() * 0.66f) * framingScale).coerceIn(100f, zone.height() * 0.78f)
+        val charCy = floorY - charH * 0.46f
+
+        if (listener != null) {
+            val leftX = zone.left + zone.width() * 0.30f
+            val rightX = zone.right - zone.width() * 0.30f
+            drawGroundShadow(canvas, leftX, floorY, charH * 0.28f)
+            drawGroundShadow(canvas, rightX, floorY, charH * 0.28f)
+            drawActor(canvas, speaker, leftX, charCy, charH, t, beat, slide.characterExpression,
+                facingLeft = false, pose = CharacterPose.STANDING, isSpeaking = true)
+            drawActor(canvas, listener, rightX, charCy, charH, t + 1.0f, beat * 0.12f, CharacterExpression.HAPPY,
+                facingLeft = true, pose = CharacterPose.STANDING, isSpeaking = false)
+        } else {
+            val cx = zone.centerX()
+            drawGroundShadow(canvas, cx, floorY, charH * 0.30f)
+            drawActor(canvas, speaker, cx, charCy, charH, t, beat, slide.characterExpression,
+                facingLeft = false, pose = slide.pose, isSpeaking = true)
+        }
+
+        // Low storefront counter rail grounded at bottom edge
+        val counterY = floorY - charH * 0.14f
+        paint.color = 0xAA475569.toInt()
+        rect.set(zone.left + zone.width() * 0.12f, counterY, zone.right - zone.width() * 0.12f, counterY + 12f)
+        canvas.drawRoundRect(rect, 6f, 6f, paint)
+    }
+
+    private fun drawGroupDiscussionScene(
+        canvas: Canvas,
+        zone: RectF,
+        floorY: Float,
+        speaker: FullBodyCharacterRig.RoleSpec,
+        listenerIds: List<String>,
+        slide: MotionSlide,
+        t: Float,
+        beat: Float,
+        framingScale: Float
+    ) {
+        val groupRoles = listenerIds.take(3).map { FullBodyCharacterRig.findById(it) }.ifEmpty {
+            listOf(
+                FullBodyCharacterRig.findById("farmer"),
+                FullBodyCharacterRig.findById("youth"),
+                FullBodyCharacterRig.findById("teacher")
+            )
+        }
+
+        // Active speaker stands left/center facing the attentive listening group
+        val speakerH = (min(zone.width() * 0.36f, zone.height() * 0.72f) * framingScale).coerceIn(100f, zone.height() * 0.82f)
+        val speakerX = zone.left + zone.width() * 0.22f
+        val speakerCy = floorY - speakerH * 0.46f
+        drawGroundShadow(canvas, speakerX, floorY, speakerH * 0.28f)
+        drawActor(
+            canvas, speaker, speakerX, speakerCy, speakerH,
+            t, beat, slide.characterExpression,
+            facingLeft = false,
+            pose = if (slide.positioning == ScenePositioning.GROUP_CIRCLE) CharacterPose.SITTING else CharacterPose.STANDING,
+            isSpeaking = true
+        )
+
+        // Curved arc of attentive listeners turning gaze toward speaker
+        val listenerH = speakerH * 0.88f
+        val startX = zone.left + zone.width() * 0.48f
+        val endX = zone.right - zone.width() * 0.14f
+        val span = (endX - startX).coerceAtLeast(40f)
+        groupRoles.forEachIndexed { idx, role ->
+            val frac = if (groupRoles.size == 1) 0.5f else idx.toFloat() / (groupRoles.size - 1)
+            val lx = startX + span * frac
+            val arcLift = sin(frac * Math.PI).toFloat() * 14f
+            val lFloor = floorY - arcLift
+            drawGroundShadow(canvas, lx, lFloor, listenerH * 0.24f)
+            drawActor(
+                canvas, role, lx, lFloor - listenerH * 0.46f, listenerH,
+                t + (idx + 1) * 0.9f, beat * 0.10f,
+                CharacterExpression.HAPPY,
+                facingLeft = true,
+                pose = if (slide.positioning == ScenePositioning.GROUP_CIRCLE) CharacterPose.SITTING else CharacterPose.STANDING,
+                isSpeaking = false
+            )
+        }
+    }
+
+    private fun drawActor(
+        canvas: Canvas,
+        role: FullBodyCharacterRig.RoleSpec,
+        cx: Float,
+        cy: Float,
+        height: Float,
+        t: Float,
+        beat: Float,
+        expression: CharacterExpression,
+        facingLeft: Boolean,
+        pose: CharacterPose,
+        isSpeaking: Boolean
+    ) {
+        canvas.save()
+        if (facingLeft) {
+            canvas.scale(-1f, 1f, cx, cy)
+        }
+        FullBodyCharacterRig.drawFullBody(
+            canvas = canvas,
+            spec = role,
+            cx = cx,
+            cy = cy,
+            totalHeight = height,
+            t = t,
+            beat = beat,
+            expression = expression,
+            isWalking = pose == CharacterPose.WALKING,
+            isSpeaking = isSpeaking,
+            pose = pose
+        )
+        canvas.restore()
+    }
+
+    private fun drawGroundShadow(canvas: Canvas, cx: Float, floorY: Float, radiusX: Float) {
+        paint.color = 0x55000000
+        rect.set(cx - radiusX, floorY - 8f, cx + radiusX, floorY + 8f)
+        canvas.drawOval(rect, paint)
+    }
+}
