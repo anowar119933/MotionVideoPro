@@ -212,23 +212,25 @@ object SocialMediaOverlays {
         slide: MotionSlide,
         slideProgress: Float,
         t: Float,
-        hasPaymentBadgeTopRight: Boolean
+        hasPaymentBadgeTopRight: Boolean,
+        overrideCenterX: Float? = null,
+        overrideCenterY: Float? = null
     ) {
         val step = SocialActionStep.detectOrRotate(slide.text.lowercase(), slide.index)
         // Pop in quickly after slide opens, stay visible nicely during middle of slide
         val enter = DynamicMotionWidgets.easeOutBack((slideProgress / 0.18f).coerceIn(0f, 1f))
-        val bob = sin(t * 4.2f) * 5f
+        val bob = sin(t * 4.2f) * 3.5f
 
-        val pillH = if (isPortrait) h * 0.044f else h * 0.072f
-        val pillW = (if (isPortrait) w * 0.36f else w * 0.22f).coerceIn(180f, 320f)
+        val pillH = (if (isPortrait) h * 0.036f else h * 0.060f).coerceIn(24f, 44f)
+        val pillW = (if (isPortrait) w * 0.38f else w * 0.24f).coerceIn(168f, 290f)
         val padX = w * 0.032f
 
-        val cx = if (hasPaymentBadgeTopRight) {
+        val cx = overrideCenterX ?: if (hasPaymentBadgeTopRight) {
             w * 0.5f
         } else {
             w - padX - pillW * 0.5f
         }
-        val cy = (if (isPortrait) h * 0.061f else h * 0.077f) + bob
+        val cy = (overrideCenterY ?: (if (isPortrait) h * 0.061f else h * 0.077f)) + bob
 
         canvas.save()
         canvas.translate(cx, cy)

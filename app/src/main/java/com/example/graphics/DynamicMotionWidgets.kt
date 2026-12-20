@@ -455,48 +455,75 @@ object DynamicMotionWidgets {
     ) {
         val left = cx - phoneW / 2f
         val top = cy - phoneH / 2f
-        val shake = sin(t * 24f) * (3.5f + beat * 4f)
+        val shake = sin(t * 22f) * (2.2f + beat * 2.8f)
         canvas.save()
         canvas.translate(shake, 0f)
 
         drawPhoneShell(canvas, left, top, phoneW, phoneH, 0xFF0F172A.toInt(), 0xFF1E1B4B.toInt())
 
-        // Ringing expanding radar waves
-        val ringY = top + phoneH * 0.35f
+        // Pulsing expanding call radar waves
+        val ringY = top + phoneH * 0.30f
         for (i in 0..2) {
             val phase = ((t * 1.4f + i * 0.33f) % 1f)
-            stroke.color = Color.argb(((1f - phase) * 190).toInt(), 239, 68, 68)
-            stroke.strokeWidth = 4f
-            canvas.drawCircle(cx, ringY, phoneW * (0.19f + phase * 0.23f), stroke)
+            stroke.color = Color.argb(((1f - phase) * 190).toInt(), 34, 197, 94)
+            stroke.strokeWidth = 3.5f
+            canvas.drawCircle(cx, ringY, phoneW * (0.17f + phase * 0.22f), stroke)
         }
 
         // Caller avatar orb
-        paint.color = 0xFFEF4444.toInt()
-        canvas.drawCircle(cx, ringY, phoneW * 0.18f, paint)
-        emojiPaint.textSize = phoneW * 0.19f
-        canvas.drawText(if (slide.emoji.isNotBlank()) slide.emoji else "📵", cx, ringY + phoneW * 0.065f, emojiPaint)
+        paint.color = 0xFF10B981.toInt()
+        canvas.drawCircle(cx, ringY, phoneW * 0.16f, paint)
+        emojiPaint.textSize = phoneW * 0.18f
+        canvas.drawText(if (slide.emoji.isNotBlank() && slide.emoji != "⚠️") slide.emoji else "📞", cx, ringY + phoneW * 0.06f, emojiPaint)
 
-        // Incoming label & number
-        paint.color = 0xFFFCA5A5.toInt()
+        // Bilingual status label
+        paint.color = 0xFF86EFAC.toInt()
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = typeface
         paint.isFakeBoldText = true
-        paint.textSize = phoneW * 0.082f
-        canvas.drawText("Incoming Call...", cx, top + phoneH * 0.59f, paint)
+        paint.textSize = (phoneW * 0.078f).coerceIn(9f, 16f)
+        canvas.drawText("কল চলছে • Calling", cx, top + phoneH * 0.51f, paint)
 
+        // Caller label / number
         paint.color = 0xFFFFFFFF.toInt()
-        paint.textSize = phoneW * 0.095f
-        val caller = slide.phoneSubtitle.ifBlank { "+880 1XXX-XXXXXX" }
-        canvas.drawText(TextUtils.ellipsize(caller, TextPaint(paint), phoneW * 0.84f, TextUtils.TruncateAt.END).toString(), cx, top + phoneH * 0.67f, paint)
+        paint.textSize = (phoneW * 0.082f).coerceIn(9f, 17f)
+        val caller = slide.phoneSubtitle.ifBlank { "অজানা নম্বর • Unknown" }
+        canvas.drawText(
+            TextUtils.ellipsize(caller, TextPaint(paint), phoneW * 0.86f, TextUtils.TruncateAt.END).toString(),
+            cx, top + phoneH * 0.585f, paint
+        )
 
-        // Red Decline & Green Accept buttons
-        val btnY = top + phoneH * 0.84f
-        val br = phoneW * 0.11f
+        // Live ticking call timer (00:01, 00:02, ...)
+        val totalSec = t.toInt().coerceAtLeast(1) % 3600
+        val mins = totalSec / 60
+        val secs = totalSec % 60
+        val timerText = String.format("%02d:%02d", mins, secs)
+        paint.color = 0xFFFDE047.toInt()
+        paint.textSize = (phoneW * 0.10f).coerceIn(11f, 20f)
+        canvas.drawText(timerText, cx, top + phoneH * 0.665f, paint)
+
+        // Live pulsing audio soundwave bars
+        val waveBaseY = top + phoneH * 0.74f
+        val barCount = 7
+        val barW = (phoneW * 0.048f).coerceAtLeast(3f)
+        val barGap = barW * 1.65f
+        val startX = cx - ((barCount - 1) * barGap) * 0.5f
+        for (b in 0 until barCount) {
+            val env = 0.45f + 0.55f * abs(sin(t * 7.8f + b * 0.9f))
+            val bh = phoneH * (0.025f + 0.065f * env * (0.65f + beat * 0.55f))
+            val bx = startX + b * barGap
+            paint.color = if (b % 2 == 0) 0xFF38BDF8.toInt() else 0xFF22C55E.toInt()
+            canvas.drawRoundRect(RectF(bx - barW * 0.5f, waveBaseY - bh * 0.5f, bx + barW * 0.5f, waveBaseY + bh * 0.5f), barW, barW, paint)
+        }
+
+        // Red End & Green Accept buttons
+        val btnY = top + phoneH * 0.87f
+        val br = phoneW * 0.105f
         paint.color = 0xFFEF4444.toInt()
         canvas.drawCircle(cx - phoneW * 0.22f, btnY, br, paint)
         paint.color = 0xFF10B981.toInt()
         canvas.drawCircle(cx + phoneW * 0.22f, btnY, br, paint)
-        emojiPaint.textSize = br * 0.95f
+        emojiPaint.textSize = br * 0.92f
         canvas.drawText("✖", cx - phoneW * 0.22f, btnY + br * 0.34f, emojiPaint)
         canvas.drawText("📞", cx + phoneW * 0.22f, btnY + br * 0.34f, emojiPaint)
         canvas.restore()

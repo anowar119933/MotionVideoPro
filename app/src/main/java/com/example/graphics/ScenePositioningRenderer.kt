@@ -36,7 +36,9 @@ object ScenePositioningRenderer {
         slide: MotionSlide,
         t: Float,
         beat: Float,
-        progress: Float
+        progress: Float,
+        onPhoneCall: Boolean = false,
+        drawAwning: Boolean = true
     ) {
         canvas.save()
         canvas.clipRect(stageZone)
@@ -77,16 +79,16 @@ object ScenePositioningRenderer {
 
         when {
             slide.positioning == ScenePositioning.STANDING_FRONT_OF_SHOP -> {
-                drawShopFrontScene(canvas, stageZone, floorY, speakerRole, listenerIds, brandKey, slide, t, beat, framingScale)
+                drawShopFrontScene(canvas, stageZone, floorY, speakerRole, listenerIds, brandKey, slide, t, beat, framingScale, onPhoneCall, drawAwning)
             }
             slide.interactionMode == InteractionMode.ONE_TO_MANY || slide.positioning == ScenePositioning.GROUP_CIRCLE -> {
-                drawGroupDiscussionScene(canvas, stageZone, floorY, speakerRole, listenerIds, slide, t, beat, framingScale)
+                drawGroupDiscussionScene(canvas, stageZone, floorY, speakerRole, listenerIds, slide, t, beat, framingScale, onPhoneCall)
             }
             slide.positioning == ScenePositioning.SEATED_MEETING -> {
-                drawSeatedMeetingScene(canvas, stageZone, floorY, speakerRole, listenerIds, slide, t, beat, framingScale, progress)
+                drawSeatedMeetingScene(canvas, stageZone, floorY, speakerRole, listenerIds, slide, t, beat, framingScale, progress, onPhoneCall)
             }
             else -> {
-                drawFaceToFaceDeskScene(canvas, stageZone, floorY, speakerRole, listenerIds, slide, t, beat, framingScale, progress)
+                drawFaceToFaceDeskScene(canvas, stageZone, floorY, speakerRole, listenerIds, slide, t, beat, framingScale, progress, onPhoneCall)
             }
         }
 
@@ -103,7 +105,8 @@ object ScenePositioningRenderer {
         t: Float,
         beat: Float,
         framingScale: Float,
-        progress: Float
+        progress: Float,
+        onPhoneCall: Boolean = false
     ) {
         val listener = FullBodyCharacterRig.findById(listenerIds.firstOrNull() ?: "customer")
         val charH = (min(zone.width() * 0.44f, zone.height() * 0.72f) * framingScale).coerceIn(100f, zone.height() * 0.86f)
@@ -119,7 +122,7 @@ object ScenePositioningRenderer {
         // Left character (facing right toward desk & listener)
         drawActor(canvas, speaker, leftX, charCy, charH, t, if (leftSpeaking) beat else beat * 0.12f,
             if (leftSpeaking) slide.characterExpression else CharacterExpression.HAPPY,
-            facingLeft = false, pose = CharacterPose.SITTING, isSpeaking = leftSpeaking)
+            facingLeft = false, pose = CharacterPose.SITTING, isSpeaking = leftSpeaking, onPhoneCall = onPhoneCall && leftSpeaking)
 
         // Right character (facing left toward speaker)
         drawActor(canvas, listener, rightX, charCy, charH, t + 0.8f, if (!leftSpeaking) beat else beat * 0.12f,
@@ -156,7 +159,8 @@ object ScenePositioningRenderer {
         t: Float,
         beat: Float,
         framingScale: Float,
-        progress: Float
+        progress: Float,
+        onPhoneCall: Boolean = false
     ) {
         val rightRole = FullBodyCharacterRig.findById(listenerIds.getOrNull(0) ?: "farmer")
         val centerRole = listenerIds.getOrNull(1)?.let { FullBodyCharacterRig.findById(it) }
@@ -185,7 +189,8 @@ object ScenePositioningRenderer {
                 if (isActive) slide.characterExpression else CharacterExpression.HAPPY,
                 facingLeft = facingLeft,
                 pose = CharacterPose.SITTING,
-                isSpeaking = isActive
+                isSpeaking = isActive,
+                onPhoneCall = onPhoneCall && isActive
             )
         }
 
@@ -219,29 +224,33 @@ object ScenePositioningRenderer {
         slide: MotionSlide,
         t: Float,
         beat: Float,
-        framingScale: Float
+        framingScale: Float,
+        onPhoneCall: Boolean = false,
+        drawAwning: Boolean = true
     ) {
         val listener = listenerIds.firstOrNull()?.let { FullBodyCharacterRig.findById(it) }
 
-        // Grounded storefront awning + fascia mounted cleanly behind actors
-        val awningTop = zone.top + zone.height() * 0.06f
-        val awningH = (zone.height() * 0.14f).coerceIn(36f, 76f)
-        val awningRect = RectF(zone.left + 8f, awningTop, zone.right - 8f, awningTop + awningH)
-        paint.color = 0xFF1E293B.toInt()
-        canvas.drawRoundRect(awningRect, 14f, 14f, paint)
+        if (drawAwning) {
+            // Grounded storefront awning + fascia mounted cleanly behind actors
+            val awningTop = zone.top + zone.height() * 0.06f
+            val awningH = (zone.height() * 0.14f).coerceIn(36f, 76f)
+            val awningRect = RectF(zone.left + 8f, awningTop, zone.right - 8f, awningTop + awningH)
+            paint.color = 0xFF1E293B.toInt()
+            canvas.drawRoundRect(awningRect, 14f, 14f, paint)
 
-        // Striped awning canopy edge
-        val stripeCount = 8
-        val sw = awningRect.width() / stripeCount
-        for (i in 0 until stripeCount) {
-            paint.color = if (i % 2 == 0) 0xFFDC2626.toInt() else 0xFFF8FAFC.toInt()
-            canvas.drawRect(awningRect.left + i * sw, awningRect.bottom - 14f, awningRect.left + (i + 1) * sw, awningRect.bottom, paint)
-        }
+            // Striped awning canopy edge
+            val stripeCount = 8
+            val sw = awningRect.width() / stripeCount
+            for (i in 0 until stripeCount) {
+                paint.color = if (i % 2 == 0) 0xFFDC2626.toInt() else 0xFFF8FAFC.toInt()
+                canvas.drawRect(awningRect.left + i * sw, awningRect.bottom - 14f, awningRect.left + (i + 1) * sw, awningRect.bottom, paint)
+            }
 
-        // Authentic official brand logo mounted cleanly on storefront signboard if provided
-        if (brandKey.isNotBlank()) {
-            val lr = (awningH * 0.34f).coerceIn(14f, 28f)
-            SocialBrandIcons.drawBrandLogoByKey(canvas, brandKey, awningRect.centerX(), awningRect.top + (awningH - 14f) * 0.5f, lr)
+            // Authentic official brand logo mounted cleanly on storefront signboard if provided
+            if (brandKey.isNotBlank()) {
+                val lr = (awningH * 0.34f).coerceIn(14f, 28f)
+                SocialBrandIcons.drawBrandLogoByKey(canvas, brandKey, awningRect.centerX(), awningRect.top + (awningH - 14f) * 0.5f, lr)
+            }
         }
 
         val charH = (min(zone.width() * 0.44f, zone.height() * 0.66f) * framingScale).coerceIn(100f, zone.height() * 0.78f)
@@ -253,14 +262,14 @@ object ScenePositioningRenderer {
             drawGroundShadow(canvas, leftX, floorY, charH * 0.28f)
             drawGroundShadow(canvas, rightX, floorY, charH * 0.28f)
             drawActor(canvas, speaker, leftX, charCy, charH, t, beat, slide.characterExpression,
-                facingLeft = false, pose = CharacterPose.STANDING, isSpeaking = true)
+                facingLeft = false, pose = CharacterPose.STANDING, isSpeaking = true, onPhoneCall = onPhoneCall)
             drawActor(canvas, listener, rightX, charCy, charH, t + 1.0f, beat * 0.12f, CharacterExpression.HAPPY,
                 facingLeft = true, pose = CharacterPose.STANDING, isSpeaking = false)
         } else {
             val cx = zone.centerX()
             drawGroundShadow(canvas, cx, floorY, charH * 0.30f)
             drawActor(canvas, speaker, cx, charCy, charH, t, beat, slide.characterExpression,
-                facingLeft = false, pose = slide.pose, isSpeaking = true)
+                facingLeft = false, pose = slide.pose, isSpeaking = true, onPhoneCall = onPhoneCall)
         }
 
         // Low storefront counter rail grounded at bottom edge
@@ -279,7 +288,8 @@ object ScenePositioningRenderer {
         slide: MotionSlide,
         t: Float,
         beat: Float,
-        framingScale: Float
+        framingScale: Float,
+        onPhoneCall: Boolean = false
     ) {
         val groupRoles = listenerIds.take(3).map { FullBodyCharacterRig.findById(it) }.ifEmpty {
             listOf(
@@ -299,7 +309,8 @@ object ScenePositioningRenderer {
             t, beat, slide.characterExpression,
             facingLeft = false,
             pose = if (slide.positioning == ScenePositioning.GROUP_CIRCLE) CharacterPose.SITTING else CharacterPose.STANDING,
-            isSpeaking = true
+            isSpeaking = true,
+            onPhoneCall = onPhoneCall
         )
 
         // Curved arc of attentive listeners turning gaze toward speaker
@@ -335,7 +346,8 @@ object ScenePositioningRenderer {
         expression: CharacterExpression,
         facingLeft: Boolean,
         pose: CharacterPose,
-        isSpeaking: Boolean
+        isSpeaking: Boolean,
+        onPhoneCall: Boolean = false
     ) {
         canvas.save()
         if (facingLeft) {
@@ -352,7 +364,8 @@ object ScenePositioningRenderer {
             expression = expression,
             isWalking = pose == CharacterPose.WALKING,
             isSpeaking = isSpeaking,
-            pose = pose
+            pose = pose,
+            onPhoneCall = onPhoneCall
         )
         canvas.restore()
     }

@@ -119,7 +119,8 @@ object FullBodyCharacterRig {
         isWalking: Boolean,
         isSpeaking: Boolean = true,
         raisedGreetingHand: Boolean = false,
-        pose: CharacterPose = if (isWalking) CharacterPose.WALKING else CharacterPose.STANDING
+        pose: CharacterPose = if (isWalking) CharacterPose.WALKING else CharacterPose.STANDING,
+        onPhoneCall: Boolean = false
     ) {
         val effectivePose = if (pose == CharacterPose.STANDING && isWalking) CharacterPose.WALKING else pose
         val walking = effectivePose == CharacterPose.WALKING
@@ -139,9 +140,13 @@ object FullBodyCharacterRig {
             else -> sin(t * 2.4f) * h * 0.009f
         }
         val walkShiftX = if (walking) sin(t * 1.3f) * h * 0.055f else 0f
+        val emphasisLean = if (isSpeaking && !walking) sin(t * 3.1f) * 2.4f else 0f
 
         canvas.save()
         canvas.translate(cx + walkShiftX, cy + bobY + sitDropY)
+        if (emphasisLean != 0f) {
+            canvas.rotate(emphasisLean, 0f, h * 0.25f)
+        }
 
         // Ground shadow ellipse directly under feet
         val groundY = h * 0.46f
@@ -248,8 +253,10 @@ object FullBodyCharacterRig {
         val leftArmAngle = when {
             raisedGreetingHand -> 135f + sin(t * 4.5f) * 12f
             walking -> -stride * 22f
-            sitting -> 24f + if (isSpeaking) sin(t * 3.4f) * 8f else 0f
-            isSpeaking -> 16f + sin(t * 3.2f) * 10f
+            onPhoneCall && isSpeaking -> 34f + sin(t * 4.8f) * 18f
+            sitting && isSpeaking -> 28f + sin(t * 3.8f) * 12f
+            sitting -> 22f + sin(t * 1.8f) * 3f
+            isSpeaking -> 26f + sin(t * 3.9f) * 16f
             else -> 10f + sin(t * 1.8f) * 3f
         }
         canvas.save()
@@ -452,6 +459,33 @@ object FullBodyCharacterRig {
             canvas.drawCircle(eyeOff, eyeY, headR * 0.25f, stroke)
             canvas.drawLine(-eyeOff + headR * 0.25f, eyeY, eyeOff - headR * 0.25f, eyeY, stroke)
         }
+        // Expressive Eyebrows (raised, furrowed, surprised, talking cadence)
+        val browBaseY = eyeY - headR * 0.27f
+        val browBounce = if (isSpeaking) abs(sin(t * 4.2f)) * headR * 0.06f else 0f
+        stroke.color = spec.hairHex
+        stroke.strokeWidth = headR * 0.09f
+        stroke.strokeCap = Paint.Cap.ROUND
+        when (expression) {
+            CharacterExpression.SHOCKED -> {
+                val lift = headR * 0.14f + browBounce
+                canvas.drawLine(-eyeOff - headR * 0.18f, browBaseY - lift, -eyeOff + headR * 0.16f, browBaseY - lift - headR * 0.05f, stroke)
+                canvas.drawLine(eyeOff - headR * 0.16f, browBaseY - lift - headR * 0.05f, eyeOff + headR * 0.18f, browBaseY - lift, stroke)
+            }
+            CharacterExpression.SERIOUS -> {
+                canvas.drawLine(-eyeOff - headR * 0.18f, browBaseY - headR * 0.04f, -eyeOff + headR * 0.16f, browBaseY + headR * 0.06f, stroke)
+                canvas.drawLine(eyeOff - headR * 0.16f, browBaseY + headR * 0.06f, eyeOff + headR * 0.18f, browBaseY - headR * 0.04f, stroke)
+            }
+            CharacterExpression.HAPPY -> {
+                val lift = headR * 0.07f + browBounce
+                canvas.drawLine(-eyeOff - headR * 0.18f, browBaseY - lift * 0.5f, -eyeOff + headR * 0.16f, browBaseY - lift, stroke)
+                canvas.drawLine(eyeOff - headR * 0.16f, browBaseY - lift, eyeOff + headR * 0.18f, browBaseY - lift * 0.5f, stroke)
+            }
+            else -> {
+                val lift = browBounce
+                canvas.drawLine(-eyeOff - headR * 0.18f, browBaseY - lift, -eyeOff + headR * 0.16f, browBaseY - lift * 0.8f, stroke)
+                canvas.drawLine(eyeOff - headR * 0.16f, browBaseY - lift * 0.8f, eyeOff + headR * 0.18f, browBaseY - lift, stroke)
+            }
+        }
         if (spec.hasMoustache) {
             paint.color = spec.hairHex
             canvas.drawArc(RectF(-headR * 0.42f, headR * 0.18f, headR * 0.42f, headR * 0.44f), 180f, 180f, true, paint)
@@ -468,26 +502,41 @@ object FullBodyCharacterRig {
             paint.color = if (spec.headgear == Headgear.SURGICAL_MASK) 0xFF38BDF8.toInt() else 0xFF09090B.toInt()
             canvas.drawRoundRect(RectF(-headR * 0.78f, headR * 0.12f, headR * 0.78f, headR * 0.88f), 12f, 12f, paint)
         } else {
-            val activeBeat = if (isSpeaking) beat else 0.05f
-            val syllableOsc = 0.55f + 0.45f * abs(sin(t * 10.5f))
-            val talk = if (activeBeat < 0.14f) 0.08f else (activeBeat * 1.2f * syllableOsc).coerceIn(0.18f, 1f)
+            // 5-state lip-sync: closed, smile, slight-open, round-O, wide-open
+            val cadenceBeat = 0.28f + 0.58f * abs(sin(t * 7.4f)) * (0.65f + 0.35f * abs(sin(t * 2.9f)))
+            val activeBeat = if (isSpeaking) maxOf(beat, cadenceBeat) else 0.04f
+            val syllableOsc = 0.50f + 0.50f * abs(sin(t * 11.2f))
+            val vowelCycle = (t * 5.6f) % 4f
+            val talk = if (activeBeat < 0.14f) 0.06f else (activeBeat * 1.18f * syllableOsc).coerceIn(0.10f, 1f)
             val mY = headR * 0.45f
             when {
-                (!isSpeaking || expression == CharacterExpression.HAPPY) && talk < 0.28f -> {
+                // State 1: Smile (listening or happy rest)
+                !isSpeaking || (expression == CharacterExpression.HAPPY && talk < 0.26f) -> {
                     stroke.color = 0xFF7F1D1D.toInt(); stroke.strokeWidth = headR * 0.10f; stroke.strokeCap = Paint.Cap.ROUND
                     canvas.drawArc(RectF(-headR * 0.30f, mY - headR * 0.18f, headR * 0.30f, mY + headR * 0.18f), 10f, 160f, false, stroke)
                 }
-                talk < 0.24f -> {
+                // State 2: Closed neutral between syllables
+                talk < 0.20f -> {
                     stroke.color = 0xFF7F1D1D.toInt(); stroke.strokeWidth = headR * 0.09f; stroke.strokeCap = Paint.Cap.ROUND
                     canvas.drawLine(-headR * 0.26f, mY, headR * 0.26f, mY, stroke)
                 }
-                talk < 0.58f -> {
-                    val mh = headR * (0.20f + 0.14f * talk)
+                // State 3: Round-O vowel ("ও / উ / অ")
+                vowelCycle in 1.2f..2.1f && talk >= 0.42f -> {
+                    val rr = headR * (0.17f + 0.07f * talk)
+                    paint.color = 0xFF7F1D1D.toInt()
+                    canvas.drawOval(RectF(-rr * 0.85f, mY - rr, rr * 0.85f, mY + rr), paint)
+                    paint.color = 0xFFBE123C.toInt()
+                    canvas.drawCircle(0f, mY + rr * 0.35f, rr * 0.40f, paint)
+                }
+                // State 4: Slight open ("এ / ই / ম")
+                talk < 0.56f -> {
+                    val mh = headR * (0.19f + 0.13f * talk)
                     paint.color = 0xFF7F1D1D.toInt()
                     canvas.drawRoundRect(RectF(-headR * 0.28f, mY - mh * 0.5f, headR * 0.28f, mY + mh * 0.5f), mh, mh, paint)
                     paint.color = 0xFFFFFFFF.toInt()
                     canvas.drawRect(-headR * 0.18f, mY - mh * 0.44f, headR * 0.18f, mY - mh * 0.12f, paint)
                 }
+                // State 5: Wide open ("আ / হ")
                 else -> {
                     val mh = headR * (0.34f + 0.16f * talk)
                     paint.color = 0xFF7F1D1D.toInt()
@@ -499,12 +548,13 @@ object FullBodyCharacterRig {
         }
         canvas.restore()
 
-        // 5. RIGHT ARTICULATED ARM + HAND + PROP
+        // 5. RIGHT ARTICULATED ARM + HAND + PROP (or Phone-to-Ear Acting Override!)
         val rightArmAngle = when {
+            onPhoneCall -> -144f + sin(t * 2.8f) * 3f
             walking -> stride * 20f
-            sitting && isSpeaking -> -46f + sin(t * 4.0f) * 12f
+            sitting && isSpeaking -> -52f + sin(t * 4.4f) * 15f
             sitting -> -22f + sin(t * 1.8f) * 3f
-            isSpeaking -> -38f + sin(t * 4.2f) * 14f
+            isSpeaking -> -44f + sin(t * 4.6f) * 17f
             else -> -12f + sin(t * 2.0f) * 4f
         }
         canvas.save()
@@ -519,7 +569,20 @@ object FullBodyCharacterRig {
         }
         paint.color = spec.skinHex
         canvas.drawCircle(0f, handY, armW * 0.56f, paint)
-        drawPropInHand(canvas, spec.prop, 0f, handY, h * 0.11f, paint, stroke)
+        if (onPhoneCall) {
+            val ps = h * 0.095f
+            paint.color = 0xFF0F172A.toInt()
+            canvas.drawRoundRect(RectF(-ps * 0.30f, handY - ps * 0.55f, ps * 0.30f, handY + ps * 0.45f), 8f, 8f, paint)
+            paint.color = 0xFF38BDF8.toInt()
+            canvas.drawRoundRect(RectF(-ps * 0.22f, handY - ps * 0.44f, ps * 0.22f, handY + ps * 0.32f), 5f, 5f, paint)
+            // Subtle pulsing voice signal wave beside phone
+            val waveP = (t * 2.2f) % 1f
+            stroke.color = Color.argb(((1f - waveP) * 200).toInt(), 56, 189, 248)
+            stroke.strokeWidth = 3f
+            canvas.drawCircle(ps * 0.35f, handY - ps * 0.1f, ps * (0.28f + waveP * 0.52f), stroke)
+        } else {
+            drawPropInHand(canvas, spec.prop, 0f, handY, h * 0.11f, paint, stroke)
+        }
         canvas.restore()
 
         if (spec.prop == PropType.STETHOSCOPE) {

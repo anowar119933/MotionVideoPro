@@ -119,8 +119,10 @@ class SlideCanvasRenderer(context: Context) {
         val ctaBarH = if (isPortrait) h * 0.056f else h * 0.088f
         val ctaBottomMargin = if (isPortrait) h * 0.028f else h * 0.036f
         val ctaCenterY = h - ctaBottomMargin - ctaBarH * 0.5f
+        val seqPromptH = if (showDualSocialCta) (if (isPortrait) h * 0.036f else h * 0.058f).coerceIn(22f, 40f) else 0f
+        val seqPromptCenterY = ctaCenterY - ctaBarH * 0.5f - seqPromptH * 0.5f - 8f
         val stageBottom = if (showDualSocialCta) {
-            ctaCenterY - ctaBarH * 0.5f - (if (isPortrait) 14f else 12f)
+            seqPromptCenterY - seqPromptH * 0.5f - (if (isPortrait) 10f else 8f)
         } else {
             if (isPortrait) h * 0.935f else h * 0.915f
         }
@@ -192,6 +194,14 @@ class SlideCanvasRenderer(context: Context) {
                 }
             }
 
+            // Detect contextual Shop/Market interior & Phone-Call acting cues from script text
+            val detectedShop = ShopMarketPainter.detectShopType("${slide.text} ${slide.settingDetails}")
+            val isPhoneCall = isPhoneCallSlide(slide)
+
+            if (detectedShop != null) {
+                ShopMarketPainter.drawShopBackdropLayer(canvas, charRect, detectedShop, tf, globalTimeSec, beatLevel)
+            }
+
             // Render FULL cast preset (CROWD_RALLY / GROUP_3 / SOLO / DIALOGUE_2) blended with script-driven positioning!
             val hasMultiList = slide.charactersList.size >= 2 || slide.targetListenersList.isNotEmpty()
             when {
@@ -204,7 +214,8 @@ class SlideCanvasRenderer(context: Context) {
                             slide.positioning == ScenePositioning.GROUP_CIRCLE ||
                             slide.interactionMode == InteractionMode.ONE_TO_MANY -> {
                             ScenePositioningRenderer.drawPositionedScene(
-                                canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress
+                                canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress,
+                                onPhoneCall = isPhoneCall, drawAwning = detectedShop == null
                             )
                         }
                         else -> {
@@ -217,10 +228,11 @@ class SlideCanvasRenderer(context: Context) {
                 slide.castMode == CastMode.SOLO && !hasMultiList -> {
                     if (slide.positioning == ScenePositioning.STANDING_FRONT_OF_SHOP) {
                         ScenePositioningRenderer.drawPositionedScene(
-                            canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress
+                            canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress,
+                            onPhoneCall = isPhoneCall, drawAwning = detectedShop == null
                         )
                     } else {
-                        drawSoloCharacterInZone(canvas, charRect, slide, globalTimeSec, beatLevel)
+                        drawSoloCharacterInZone(canvas, charRect, slide, globalTimeSec, beatLevel, onPhoneCall = isPhoneCall)
                     }
                 }
                 else -> {
@@ -230,9 +242,27 @@ class SlideCanvasRenderer(context: Context) {
                         slide = slide,
                         t = globalTimeSec,
                         beat = beatLevel,
-                        progress = clampedProgress
+                        progress = clampedProgress,
+                        onPhoneCall = isPhoneCall,
+                        drawAwning = detectedShop == null
                     )
                 }
+            }
+
+            if (detectedShop != null) {
+                ShopMarketPainter.drawShopCounterOverlay(canvas, charRect, detectedShop)
+            }
+
+            // Floating Live Smartphone Call UI beside speaking character on phone-call slides
+            if (isPhoneCall && slide.layoutType != SlideLayoutType.PHONE_CALL_OVERLAY) {
+                val phoneH = (charRect.height() * 0.62f).coerceIn(110f, 220f)
+                val phoneW = (phoneH * 0.54f).coerceIn(66f, 128f)
+                val phoneCx = charRect.right - phoneW * 0.58f - 10f
+                val phoneCy = charRect.centerY() + charRect.height() * 0.04f
+                canvas.save()
+                canvas.clipRect(charRect)
+                DynamicMotionWidgets.drawPhoneCallMockup(canvas, phoneCx, phoneCy, phoneW, phoneH, slide, tf, globalTimeSec, beatLevel)
+                canvas.restore()
             }
 
             // Restore rich visual design graphics inside the character zone corners (zero text overlap!)
@@ -244,7 +274,8 @@ class SlideCanvasRenderer(context: Context) {
                     tf = tf,
                     progress = clampedProgress,
                     t = globalTimeSec,
-                    beat = beatLevel
+                    beat = beatLevel,
+                    suppressTopCard = detectedShop != null
                 )
             }
 
@@ -265,8 +296,21 @@ class SlideCanvasRenderer(context: Context) {
         }
         canvas.restore()
 
-        // Bottom Dual Social CTA Buttons (YouTube সাবস্ক্রাইব করুন | Facebook ফলো করুন) with official vector icons!
+        // Bottom One-at-a-Time Sequential Social Action Prompt (ফলো -> কমেন্ট -> শেয়ার -> সাবস্ক্রাইব)
+        // anchored cleanly ABOVE the Dual Bottom CTA bar (keeping top-left/top-right spots completely empty).
         if (showDualSocialCta) {
+            SocialMediaOverlays.drawFloatingSocialActionPopup(
+                canvas = canvas,
+                w = w,
+                h = h,
+                isPortrait = isPortrait,
+                slide = slide,
+                slideProgress = clampedProgress,
+                t = globalTimeSec,
+                hasPaymentBadgeTopRight = false,
+                overrideCenterX = w * 0.5f,
+                overrideCenterY = seqPromptCenterY
+            )
             SocialMediaOverlays.drawDualSocialCtaBar(
                 canvas = canvas,
                 centerX = w * 0.5f,
@@ -278,6 +322,13 @@ class SlideCanvasRenderer(context: Context) {
                 t = globalTimeSec
             )
         }
+    }
+
+    private fun isPhoneCallSlide(slide: MotionSlide): Boolean {
+        if (slide.layoutType == SlideLayoutType.PHONE_CALL_OVERLAY) return true
+        val t = "${slide.text} ${slide.phoneSubtitle}".lowercase()
+        val kws = listOf("ফোন", "কল", "কথা বলা", "মোবাইল", "নাম্বার", "ওটিপি", "হ্যালো", "call", "phone", "otp", "mobile", "number")
+        return kws.any { t.contains(it) }
     }
 
     /**
@@ -295,7 +346,8 @@ class SlideCanvasRenderer(context: Context) {
         tf: Typeface,
         progress: Float,
         t: Float,
-        beat: Float
+        beat: Float,
+        suppressTopCard: Boolean = false
     ) {
         canvas.save()
         canvas.clipRect(zone)
@@ -344,9 +396,10 @@ class SlideCanvasRenderer(context: Context) {
             )
         }
 
-        // 4. Interactive Social Platform Mini Card (only if NOT already mounted on storefront awning)
+        // 4. Interactive Social Platform Mini Card (explicit key OR script keyword detection!)
         val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
-        if (socialPlatform != null && slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP && paymentBrand == null) {
+            ?: SocialPlatform.detectFromText(slide.text.lowercase())
+        if (!suppressTopCard && socialPlatform != null && slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP && paymentBrand == null) {
             val cardW = (zone.width() * 0.44f).coerceIn(140f, 250f)
             val cardH = (zone.height() * 0.30f).coerceIn(78f, 128f)
             val cardRect = RectF(
@@ -366,20 +419,17 @@ class SlideCanvasRenderer(context: Context) {
             )
         }
 
-        // 5. Crisp Emoji Accent pill (bottom-left of visual stage)
-        if (slide.emoji.isNotBlank()) {
-            val eR = (minDim * 0.082f).coerceIn(16f, 30f)
-            val ecx = zone.left + eR + 10f
-            val ecy = zone.bottom - eR - 10f
-            paint.shader = null
-            paint.color = 0xAA0F172A.toInt()
-            canvas.drawCircle(ecx, ecy, eR, paint)
-            strokePaint.color = slide.theme.accentSecondaryHex
-            strokePaint.strokeWidth = 2.5f
-            canvas.drawCircle(ecx, ecy, eR, strokePaint)
-            emojiPaint.textSize = eR * 1.1f
-            canvas.drawText(slide.emoji, ecx, ecy + eR * 0.38f, emojiPaint)
-        }
+        // 5. Force-Visible Animated Motion Icons & Unicode Emojis Cluster (2–4 live physics badges!)
+        MotionIconOverlay.drawAnimatedIconCluster(
+            canvas = canvas,
+            zone = zone,
+            slide = slide,
+            progress = progress,
+            t = t,
+            beat = beat,
+            skipTopLeft = true,
+            skipTopRight = true
+        )
 
         canvas.restore()
     }
@@ -421,16 +471,22 @@ class SlideCanvasRenderer(context: Context) {
             }
         }
 
-        // Flanking animated Human Motion Icon & Emoji accents
+        // Flanking animated Human Motion Icon & Force-Visible Motion Icons Cluster
         val sideR = (minDim * 0.16f).coerceIn(22f, 44f)
         DynamicMotionWidgets.drawHumanMotionIconBadge(
             canvas, zone.right - sideR - 18f, zone.centerY(), sideR,
             slide.humanMotionIcon, slide.theme.accentPrimaryHex, t, beat
         )
-        if (slide.emoji.isNotBlank()) {
-            emojiPaint.textSize = sideR * 1.4f
-            canvas.drawText(slide.emoji, zone.left + sideR + 18f, zone.centerY() + sideR * 0.46f, emojiPaint)
-        }
+        MotionIconOverlay.drawAnimatedIconCluster(
+            canvas = canvas,
+            zone = zone,
+            slide = slide,
+            progress = progress,
+            t = t,
+            beat = beat,
+            skipTopLeft = false,
+            skipTopRight = true
+        )
         canvas.restore()
     }
 
@@ -544,7 +600,8 @@ class SlideCanvasRenderer(context: Context) {
         zone: RectF,
         slide: MotionSlide,
         globalTimeSec: Float,
-        beatLevel: Float
+        beatLevel: Float,
+        onPhoneCall: Boolean = false
     ) {
         canvas.save()
         canvas.clipRect(zone)
@@ -555,7 +612,11 @@ class SlideCanvasRenderer(context: Context) {
             CameraFraming.CLOSE_UP -> 1.18f
             CameraFraming.OVER_SHOULDER -> 1.04f
         }
-        val charCx = zone.centerX()
+        val charCx = if (onPhoneCall && slide.layoutType != SlideLayoutType.PHONE_CALL_OVERLAY) {
+            zone.left + zone.width() * 0.34f
+        } else {
+            zone.centerX()
+        }
         val charHLimit = zone.height() * 0.86f * framingScale
         val charWLimit = zone.width() * 1.15f * framingScale
         val charSize = min(charWLimit, charHLimit).coerceAtLeast(100f)
@@ -585,7 +646,8 @@ class SlideCanvasRenderer(context: Context) {
             roleId = slide.characterRoleId,
             facingLeft = facingLeft,
             pose = slide.pose,
-            isSpeaking = true
+            isSpeaking = true,
+            onPhoneCall = onPhoneCall
         )
         canvas.restore()
     }
