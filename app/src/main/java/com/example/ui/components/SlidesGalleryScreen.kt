@@ -48,7 +48,10 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.CharacterScene
 import com.example.data.EmojiIconDatabase
+import com.example.data.FactCheckEngine
+import com.example.data.FactCheckOverride
 import com.example.data.MotionSlide
+import com.example.data.VerdictType
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.GraphicEq
@@ -209,6 +212,14 @@ fun SlidesGalleryScreen(
                 onTapCharacterBadge = { rolePickerSlide = slide },
                 onTapEmojiBadge = { emojiPickerSlide = slide },
                 onTapSfxBadge = { sfxPickerSlide = slide },
+                onSelectFactCheck = { mode ->
+                    onQuickUpdateSlide(slide.copy(factCheckOverride = mode))
+                    when (mode) {
+                        FactCheckOverride.RIGHT -> onPreviewSfx(SfxCueType.AGREE_RIGHT)
+                        FactCheckOverride.WRONG -> onPreviewSfx(SfxCueType.WRONG_BUZZ)
+                        FactCheckOverride.AUTO -> onPreviewSfx(SfxCueType.POP)
+                    }
+                },
                 onDelete = { onDeleteSlide(slide.id) }
             )
         }
@@ -253,6 +264,7 @@ private fun SlideItemCard(
     onTapCharacterBadge: () -> Unit,
     onTapEmojiBadge: () -> Unit,
     onTapSfxBadge: () -> Unit,
+    onSelectFactCheck: (FactCheckOverride) -> Unit,
     onDelete: () -> Unit
 ) {
     val borderColor = if (isActive) CyanPrimary else StudioBorder
@@ -365,13 +377,20 @@ private fun SlideItemCard(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MiniTag(text = slide.layoutType.label, tint = CyanPrimary)
-                    if (slide.statusPillLabel.isNotBlank()) {
+                    if (slide.speakerLabel.isNotBlank()) {
+                        MiniTag(text = slide.speakerLabel, tint = GoldPrimary)
+                    } else if (slide.statusPillLabel.isNotBlank()) {
                         MiniTag(
                             text = slide.statusPillLabel,
                             tint = Color(slide.statusPillColorHex)
                         )
                     } else {
                         MiniTag(text = slide.animation3D.label, tint = GoldPrimary)
+                    }
+                    when (FactCheckEngine.effectiveSlideVerdict(slide)) {
+                        VerdictType.RIGHT -> MiniTag(text = "✅ সঠিক", tint = Color(0xFF00E676))
+                        VerdictType.WRONG -> MiniTag(text = "❌ ভুল", tint = Color(0xFFFF2A2A))
+                        VerdictType.NONE -> {}
                     }
                 }
             }
@@ -438,6 +457,61 @@ private fun SlideItemCard(
                 testTag = "badge_sfx_${slide.index}",
                 onClick = onTapSfxBadge
             )
+        }
+
+        // Fact-Check Manual Override Segmented Toggle: [Auto | ✅ সঠিক | ❌ ভুল]
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(StudioSurfaceElevated, RoundedCornerShape(12.dp))
+                .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FactCheckOverride.entries.forEach { mode ->
+                val selected = slide.factCheckOverride == mode
+                val activeBg = when (mode) {
+                    FactCheckOverride.AUTO -> CyanPrimary.copy(alpha = 0.22f)
+                    FactCheckOverride.RIGHT -> Color(0xFF00E676).copy(alpha = 0.24f)
+                    FactCheckOverride.WRONG -> Color(0xFFFF2A2A).copy(alpha = 0.24f)
+                }
+                val activeBorder = when (mode) {
+                    FactCheckOverride.AUTO -> CyanPrimary
+                    FactCheckOverride.RIGHT -> Color(0xFF00E676)
+                    FactCheckOverride.WRONG -> Color(0xFFFF2A2A)
+                }
+                val activeText = when (mode) {
+                    FactCheckOverride.AUTO -> CyanPrimary
+                    FactCheckOverride.RIGHT -> Color(0xFF69F0AE)
+                    FactCheckOverride.WRONG -> Color(0xFFFF8A80)
+                }
+                Surface(
+                    onClick = { onSelectFactCheck(mode) },
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (selected) activeBg else Color.Transparent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .border(
+                            width = if (selected) 1.dp else 0.dp,
+                            color = if (selected) activeBorder else Color.Transparent,
+                            shape = RoundedCornerShape(9.dp)
+                        )
+                        .testTag("fact_check_${mode.name.lowercase()}_${slide.index}")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = mode.label,
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) activeText else TextMuted,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
         }
 
         // Sync & Timing Adjuster (-0.5s / +0.5s nudge + slider)

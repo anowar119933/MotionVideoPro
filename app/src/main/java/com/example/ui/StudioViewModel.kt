@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AspectRatioMode
 import com.example.data.AudioTrackInfo
 import com.example.data.ExportState
+import com.example.data.FactCheckEngine
 import com.example.data.KeywordMatcher
 import com.example.data.LocalDraftStore
 import com.example.data.MotionSlide
@@ -15,6 +16,7 @@ import com.example.data.SfxCatalog
 import com.example.data.SfxCueType
 import com.example.data.StudioTab
 import com.example.data.TextRevealStyle
+import com.example.graphics.SocialActionStep
 import com.example.media.AudioEngine
 import com.example.media.SfxEngine
 import com.example.media.VideoExporter
@@ -101,6 +103,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private var lastSfxSlideIdx: Int = -1
     private var lastPlayedSfxCue: SfxCueType? = null
     private var lastPenTickMs: Long = 0L
+    private val triggeredSlideVerdictKeys = mutableSetOf<String>()
 
     init {
         sfxEngine.isEnabled = _uiState.value.sfxEnabled
@@ -237,6 +240,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         lastSfxSlideIdx = -1
         lastPlayedSfxCue = null
         lastPenTickMs = 0L
+        triggeredSlideVerdictKeys.clear()
         _uiState.update { it.copy(isPlaying = true) }
 
         tickerJob?.cancel()
@@ -273,11 +277,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
                 _uiState.update { it.copy(playbackPositionMs = nextPos, beatLevel = amp) }
 
-                // Trigger contextual 11-category SFX with Anti-Repeat + Auto-Ducking under voiceover
+                // Trigger contextual 11-category SFX + Mandatory Fact-Check Right/Wrong SFX + Social Action SFX
                 val updated = _uiState.value
                 if (updated.sfxEnabled && updated.slides.isNotEmpty()) {
                     val activeIdx = updated.activeSlideIndex
                     val slide = updated.activeSlide
+                    val hasVoice = updated.audioTrack != null
+                    val slideProg = ((updated.playbackPositionMs - slide.startMs).toFloat() / slide.durationMs.toFloat())
+                        .coerceIn(0f, 1f)
+
                     if (activeIdx != lastSfxSlideIdx) {
                         lastSfxSlideIdx = activeIdx
                         val isIslamic = SemanticSfxMatcher.isIslamicText(slide.text.lowercase())
@@ -287,8 +295,30 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             isIslamicContext = isIslamic
                         )
                         lastPlayedSfxCue = cue
-                        val hasVoice = updated.audioTrack != null
                         launch { sfxEngine.play(cue, duckForVoiceover = hasVoice) }
+                    }
+
+                    // Mandatory synced Wrong Buzzer / Correct Ding (supports comparison slides sequentially!)
+                    val verdictSeq = FactCheckEngine.sfxSequenceForSlide(slide)
+                    verdictSeq.forEachIndexed { vIdx, (cue, delayFrac) ->
+                        val key = "${slide.id}_v_${vIdx}_${cue.name}"
+                        if (slideProg >= delayFrac && key !in triggeredSlideVerdictKeys) {
+                            triggeredSlideVerdictKeys.add(key)
+                            launch { sfxEngine.play(cue, duckForVoiceover = hasVoice) }
+                        }
+                    }
+
+                    // Sequential social action pop-up SFX (Like Pop / Ding / Whoosh / Subscribe Bell)
+                    val socialKey = "${slide.id}_social"
+                    if (slideProg >= 0.72f && socialKey !in triggeredSlideVerdictKeys) {
+                        triggeredSlideVerdictKeys.add(socialKey)
+                        val lower = slide.text.lowercase()
+                        val hasSocialCue = listOf("ফলো", "কমেন্ট", "শেয়ার", "শেয়ার", "সাবস্ক্রাইব", "follow", "comment", "share", "subscribe")
+                            .any { lower.contains(it) }
+                        if (hasSocialCue) {
+                            val step = SocialActionStep.detectOrRotate(lower, slide.index)
+                            launch { sfxEngine.play(step.sfxCue, duckForVoiceover = hasVoice) }
+                        }
                     }
                 }
                 delay(32L)

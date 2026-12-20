@@ -293,7 +293,7 @@ fun ScriptEditorScreen(
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = "Format: [00:00 - 00:04] Spoken text",
+                                    text = "Format: [00:00 - 00:04] [Speaker]: Dialogue",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary
                                 )

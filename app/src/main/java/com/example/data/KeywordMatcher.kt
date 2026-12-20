@@ -3,6 +3,7 @@ package com.example.data
 import com.example.graphics.BangladeshiPaymentBadges
 import com.example.graphics.FullBodyCharacterRig
 import com.example.graphics.NaturalSceneryPainter
+import com.example.graphics.SocialPlatform
 
 object KeywordMatcher {
 
@@ -351,8 +352,14 @@ object KeywordMatcher {
         previousSfxCue: SfxCueType?,
         previousBackdrop: SceneBackdrop?
     ): MotionSlide {
-        val lower = text.lowercase()
-        val hasBengali = text.any { it in '\u0980'..'\u09FF' }
+        // Dialogue-Aware Parser: extracts "[Speaker Role]: Dialogue text" & strips bracket from display
+        val parsedDialogue = FactCheckEngine.parseDialogueLine(text)
+        val cleanText = parsedDialogue.dialogueText
+        val speakerLabel = parsedDialogue.speakerRole
+        val lower = cleanText.lowercase()
+        val speakerLower = speakerLabel.lowercase()
+        val matchTextLower = if (speakerLower.isNotEmpty()) "$speakerLower $lower" else lower
+        val hasBengali = cleanText.any { it in '\u0980'..'\u09FF' }
 
         var bestRule: MatchRule? = null
         var bestScore = 0
@@ -379,19 +386,19 @@ object KeywordMatcher {
 
         // Also highlight big Bengali/English numbers, currency & percentages (e.g. "৪,০২৫ টাকা", "75%", "৫ ধাপে")
         val numberMatches = Regex("""[0-9০-৯]+(?:[.,/][0-9০-৯]+)*(?:\s*(?:টাকা|ধাপে|দিনে|মিনিটে|শতাংশ|ভাগ|জন|ফলোয়ার|%|৳|\$))?""")
-            .findAll(text)
+            .findAll(cleanText)
             .map { it.value.trim() }
             .filter { it.isNotEmpty() }
             .toList()
         matchedKeywords.addAll(0, numberMatches)
 
         // Extract percentage target for animated progress bars (0% -> target%)
-        val pctMatch = Regex("""([0-9০-৯]{1,3})\s*(?:%|শতাংশ|ভাগ)""").find(text)
+        val pctMatch = Regex("""([0-9০-৯]{1,3})\s*(?:%|শতাংশ|ভাগ)""").find(cleanText)
         val parsedPercent = pctMatch?.groupValues?.get(1)?.let { parseBengaliInt(it).coerceIn(1, 100) } ?: 0
 
         // Extract primary numeric counter for live rolling counter animation
         val numToken = Regex("""([0-9০-৯][0-9০-৯,]*)(?:\s*(টাকা|জন|ফলোয়ার|ফলোয়ার|দিন|মিনিট|৳|\$|followers?|users?))?""")
-            .find(text)
+            .find(cleanText)
         val counterVal = numToken?.groupValues?.get(1)?.replace(",", "")?.let { parseBengaliLong(it) } ?: 0L
         val counterSuffix = numToken?.groupValues?.get(2)?.let { if (it.isNotBlank()) " $it" else "" } ?: ""
 
@@ -483,9 +490,13 @@ object KeywordMatcher {
             else -> CharacterExpression.EXPLAINING
         }
 
+        val phraseList = FactCheckEngine.splitPhrasesForVerdict(cleanText)
+        val phraseVerdicts = FactCheckEngine.detectPhraseVerdicts(phraseList, FactCheckOverride.AUTO)
+        val isContrast = phraseVerdicts.contains(VerdictType.WRONG) && phraseVerdicts.contains(VerdictType.RIGHT)
         val highlightMark = when {
-            hasScamCall || containsKeyword(lower, "নিষেধ") || containsKeyword(lower, "ভুল") -> "CROSS"
-            containsKeyword(lower, "সফল") || containsKeyword(lower, "নিশ্চিত") || containsKeyword(lower, "সঠিক") -> "CHECK"
+            isContrast -> "GLOW"
+            phraseVerdicts.contains(VerdictType.WRONG) || hasScamCall -> "CROSS"
+            phraseVerdicts.contains(VerdictType.RIGHT) -> "CHECK"
             isTwist -> "GLOW"
             parsedPercent > 0 -> "HIGHLIGHT"
             else -> ""
@@ -580,12 +591,23 @@ object KeywordMatcher {
         }
 
         // Match full-body articulated character role across 13 Bangladeshi & universal categories
-        val matchedRole = FullBodyCharacterRig.matchRoleFromText(lower)
+        // Prioritize explicit [Speaker Role] from dialogue-structured scripts!
+        val speakerHintId = FactCheckEngine.resolveSpeakerRoleHint(speakerLabel)
+        val speakerMatchedRole = when {
+            speakerHintId.isNotEmpty() -> FullBodyCharacterRig.findById(speakerHintId)
+            speakerLower.isNotEmpty() -> FullBodyCharacterRig.matchRoleFromText(speakerLower)
+            else -> null
+        }
+        val matchedRole = speakerMatchedRole ?: FullBodyCharacterRig.matchRoleFromText(matchTextLower)
         val resolvedRoleId = matchedRole?.id ?: FullBodyCharacterRig.defaultRoleForScene(boundCharacter).id
 
         // Match Bangladeshi MFS, commercial bank, or payment gateway badge
-        val matchedBrand = BangladeshiPaymentBadges.matchBrand(lower)
+        val matchedBrand = BangladeshiPaymentBadges.matchBrand(matchTextLower)
         val resolvedBrandKey = matchedBrand?.key ?: ""
+
+        // Match official social media brand logo / page card from script
+        val matchedSocial = SocialPlatform.detectFromText(lower)
+        val resolvedSocialKey = matchedSocial?.key ?: ""
 
         // 4-Way Semantic SFX Matcher across ALL 11 categories (Anti-Repeat + Strict Islamic Guard!)
         val moodSfx = SemanticSfxMatcher.selectSfx(
@@ -620,6 +642,8 @@ object KeywordMatcher {
         val castMode = when {
             crowdType.isNotEmpty() -> CastMode.CROWD_RALLY
             matchedRoles.size >= 3 || hasGroup3Cue -> CastMode.GROUP_3
+            parsedDialogue.isDialogueLabeled && speakerLabel.isNotBlank() &&
+                !listOf("narrator", "উপস্থাপক", "বর্ণনাকারী").any { speakerLower.contains(it) } -> CastMode.DIALOGUE_2
             matchedRoles.size == 2 || hasDialogueCue -> CastMode.DIALOGUE_2
             else -> CastMode.SOLO
         }
@@ -655,7 +679,7 @@ object KeywordMatcher {
             index = index,
             startMs = startMs,
             endMs = endMs,
-            text = text,
+            text = cleanText,
             highlightedKeywords = matchedKeywords.distinct().take(6),
             badgeLabel = bestRule?.badgeLabel ?: "লাইভ আপডেট",
             statusPillLabel = bestRule?.statusPillLabel ?: if (index % 2 == 0) "ঘরে বসে" else "অফিসে",
@@ -671,11 +695,14 @@ object KeywordMatcher {
             characterScene = matchedRole?.fallbackScene ?: boundCharacter,
             characterRoleId = resolvedRoleId,
             paymentBrandKey = resolvedBrandKey,
-            isDialogue = castMode != CastMode.SOLO,
+            isDialogue = castMode != CastMode.SOLO || parsedDialogue.isDialogueLabeled,
             secondaryCharacterRoleId = secondaryRoleId,
             castMode = castMode,
             tertiaryCharacterRoleId = tertiaryRoleId,
             crowdType = crowdType,
+            factCheckOverride = FactCheckOverride.AUTO,
+            speakerLabel = speakerLabel,
+            socialPlatformKey = resolvedSocialKey,
             characterExpression = expression,
             humanMotionIcon = humanMotion,
             cardBoxStyle = cardBoxStyle,
@@ -735,10 +762,10 @@ object KeywordMatcher {
     }
 
     val SAMPLE_DEMO_SCRIPT = """
-[00:00 - 00:04] মাত্র ৪,০২৫ টাকা বোনাস পেতে ৮৫% সফল প্রক্রিয়ায় ৫ ধাপে আবেদন করুন!
-[00:04 - 00:08] সাবধান! অজানা কলে ওটিপি বা বিকাশ পিন কখনো শেয়ার করবেন না।
-[00:08 - 00:12] অনলাইন ফর্ম পূরণ করে সরাসরি ঢাকা মেট্রো ও কাস্টমার কেয়ার অফিসে যান।
-[00:12 - 00:16] ভোটার এনআইডি কার্ড ও পাসপোর্ট যাচাই করা বাধ্যতামূলক।
-[00:16 - 00:20] সফল হলে অভিনন্দন! এখনই এই জরুরি আপডেটটি দ্রুত শেয়ার করুন!
+[00:00 - 00:04] [Narrator]: মাত্র ৪,০২৫ টাকা বোনাস পেতে ৮৫% সফল প্রক্রিয়ায় ৫ ধাপে আবেদন করুন!
+[00:04 - 00:08] [প্রতারক]: অজানা কলে ওটিপি বা বিকাশ পিন দিয়ে দিন, এটা করবেন না!
+[00:08 - 00:12] [পুলিশ]: গুজবে কান দেবেন না, বরং অফিসিয়াল এনআইডি ও সরকারি তথ্য যাচাই করুন!
+[00:12 - 00:16] [কৃষক]: ফেসবুক পেজ ও ইউটিউব চ্যানেল ফলো করে নিরাপদ ও সঠিক সমাধান জানুন।
+[00:16 - 00:20] [Narrator]: সফল হলে অভিনন্দন! এখনই কমেন্ট করুন এবং সবার সাথে শেয়ার করুন!
 """.trimIndent()
 }

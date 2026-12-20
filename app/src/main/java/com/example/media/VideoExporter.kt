@@ -12,12 +12,14 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import com.example.data.AspectRatioMode
+import com.example.data.FactCheckEngine
 import com.example.data.MotionSlide
 import com.example.data.SemanticSfxMatcher
 import com.example.data.SfxCatalog
 import com.example.data.SfxCueType
 import com.example.data.TextRevealStyle
 import com.example.graphics.SlideCanvasRenderer
+import com.example.graphics.SocialActionStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -286,16 +288,37 @@ class VideoExporter(private val context: Context) {
                     isIslamicContext = isIslamic
                 )
                 lastExportCue = cue
-                val cuePcm = sfxEngine.pcmFor(cue)
-                if (cuePcm.isNotEmpty()) {
-                    val resampled = resampleLinear(cuePcm, sfxEngine.sampleRate, targetSampleRate)
-                    val offset = ((slide.startMs / 1000.0) * targetSampleRate).toInt().coerceAtLeast(0)
-                    for (i in resampled.indices) {
-                        val idx = offset + i
-                        if (idx >= totalSamples) break
-                        mixFloat[idx] += (resampled[i] / 32768f) * gain
+                fun mixCueAtMs(cue: SfxCueType, startMs: Long, gainScale: Float = 1f) {
+                    val cuePcm = sfxEngine.pcmFor(cue)
+                    if (cuePcm.isNotEmpty()) {
+                        val resampled = resampleLinear(cuePcm, sfxEngine.sampleRate, targetSampleRate)
+                        val offset = ((startMs / 1000.0) * targetSampleRate).toInt().coerceAtLeast(0)
+                        val effective = gain * gainScale
+                        for (i in resampled.indices) {
+                            val idx = offset + i
+                            if (idx >= totalSamples) break
+                            mixFloat[idx] += (resampled[i] / 32768f) * effective
+                        }
+                        hasRealAudio = true
                     }
-                    hasRealAudio = true
+                }
+
+                mixCueAtMs(cue, slide.startMs)
+
+                // Mandatory Right/Wrong Fact-Check SFX synced to each phrase (supports side-by-side comparison!)
+                val verdictSeq = FactCheckEngine.sfxSequenceForSlide(slide)
+                verdictSeq.forEach { (verdictCue, delayFrac) ->
+                    val offsetMs = slide.startMs + (slide.durationMs * delayFrac).toLong()
+                    mixCueAtMs(verdictCue, offsetMs, gainScale = 1.05f)
+                }
+
+                // Social engagement action pop-up SFX when requested in dialogue
+                val lowerText = slide.text.lowercase()
+                val hasSocialCue = listOf("ফলো", "কমেন্ট", "শেয়ার", "শেয়ার", "সাবস্ক্রাইব", "follow", "comment", "share", "subscribe")
+                    .any { lowerText.contains(it) }
+                if (hasSocialCue) {
+                    val step = SocialActionStep.detectOrRotate(lowerText, slide.index)
+                    mixCueAtMs(step.sfxCue, slide.startMs + (slide.durationMs * 0.70f).toLong(), gainScale = 0.85f)
                 }
             }
         }

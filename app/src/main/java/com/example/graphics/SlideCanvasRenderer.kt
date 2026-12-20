@@ -25,11 +25,13 @@ import com.example.data.CardBoxStyle
 import com.example.data.CardEntranceStyle
 import com.example.data.CharacterScene
 import com.example.data.EmojiIconDatabase
+import com.example.data.FactCheckEngine
 import com.example.data.MotionSlide
 import com.example.data.SlideFontStyle
 import com.example.data.SlideLayoutType
 import com.example.data.TextRevealStyle
 import com.example.data.TransitionStyle
+import com.example.data.VerdictType
 import com.example.data.toBengaliDigits
 import kotlin.math.abs
 import kotlin.math.cos
@@ -104,6 +106,8 @@ class SlideCanvasRenderer(context: Context) {
 
         // Top header bar: topic pill badge (left) + optional payment badge (right) — strictly above stageTop!
         drawTopTopicBadge(canvas, w, h, isPortrait, slide, totalSlides)
+        val hasPaymentBadge = slide.paymentBrandKey.isNotBlank() &&
+            BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey) != null
         if (slide.paymentBrandKey.isNotBlank()) {
             BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)?.let { brand ->
                 val badgeW = (if (isPortrait) w * 0.36f else w * 0.22f).coerceIn(150f, 320f)
@@ -113,6 +117,17 @@ class SlideCanvasRenderer(context: Context) {
                 BangladeshiPaymentBadges.drawBadge(canvas, brand, badgeCx, badgeCy, badgeW, badgeH, globalTimeSec)
             }
         }
+        // One-at-a-Time Sequential Floating Social Action Pop-Up (ফলো / কমেন্ট / শেয়ার / সাবস্ক্রাইব)
+        SocialMediaOverlays.drawFloatingSocialActionPopup(
+            canvas = canvas,
+            w = w,
+            h = h,
+            isPortrait = isPortrait,
+            slide = slide,
+            slideProgress = clampedProgress,
+            t = globalTimeSec,
+            hasPaymentBadgeTopRight = hasPaymentBadge
+        )
 
         // ZERO-OVERLAP STAGE GEOMETRY (strictly between top header bar and bottom CTA/equalizer)
         val padX = w * 0.032f
@@ -255,22 +270,20 @@ class SlideCanvasRenderer(context: Context) {
             }
         }
 
-        // Bottom Glossy Pulsing 3D CTA Action Button
-        val ctaText = slide.ctaLabel.ifBlank { "বিস্তারিত দেখুন" }
-        val ctaW = (if (isPortrait) w * 0.56f else w * 0.34f).coerceIn(220f, 440f)
-        val ctaH = if (isPortrait) h * 0.056f else h * 0.088f
+        // Dual Side-by-Side Bottom Social CTA Buttons (YouTube সাবস্ক্রাইব করুন | Facebook ফলো করুন)
+        val ctaMaxW = (if (isPortrait) w * 0.90f else w * 0.56f).coerceIn(320f, 700f)
+        val ctaH = if (isPortrait) h * 0.054f else h * 0.086f
         val ctaCy = if (showEqualizer) {
             if (isPortrait) h * 0.875f else h * 0.835f
         } else {
             if (isPortrait) h * 0.905f else h * 0.875f
         }
-        DynamicMotionWidgets.drawCtaActionButton(
+        SocialMediaOverlays.drawDualSocialCtaBar(
             canvas = canvas,
-            cx = w * 0.5f,
-            cy = ctaCy,
-            width = ctaW,
+            centerX = w * 0.5f,
+            centerY = ctaCy,
+            maxWidth = ctaMaxW,
             height = ctaH,
-            label = ctaText,
             typeface = typefaceFor(slide.fontStyle),
             progress = clampedProgress,
             t = globalTimeSec
@@ -338,8 +351,12 @@ class SlideCanvasRenderer(context: Context) {
             facingLeft = facingLeft
         )
 
-        // Upper-outer corner: 3D Physics Icon strictly inside zone
-        if (includePhysicsIcon) {
+        val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
+            ?: SocialPlatform.detectFromText(slide.text.lowercase())
+        val showSocialCard = includePhysicsIcon && socialPlatform != null
+
+        // Upper-outer corner: 3D Physics Icon strictly inside zone (yields slot to Social UI Card if matched)
+        if (includePhysicsIcon && !showSocialCard) {
             val iconR = (min(zone.width(), zone.height()) * 0.145f).coerceIn(28f, 68f)
             val iconCx = if (facingLeft) zone.right - iconR * 1.25f else zone.left + iconR * 1.25f
             val iconCy = zone.top + iconR * 1.28f
@@ -347,7 +364,7 @@ class SlideCanvasRenderer(context: Context) {
         }
 
         // Upper-inner corner: Animated Human Motion Icon Badge strictly inside zone
-        if (includeMotionBadge) {
+        if (includeMotionBadge && !showSocialCard) {
             val hmR = (min(zone.width(), zone.height()) * 0.105f).coerceIn(22f, 48f)
             val hmCx = if (facingLeft) zone.left + hmR * 1.22f else zone.right - hmR * 1.22f
             val hmCy = zone.top + hmR * 1.28f
@@ -378,6 +395,43 @@ class SlideCanvasRenderer(context: Context) {
                 progress = clampedProgress, t = globalTimeSec,
                 customAnchors = anchors, radiusScale = emojiRadiusScale
             )
+        }
+
+        // Realistic Social Media Page / Channel / Reels / Chat Card inside upper Visual Zone
+        if (showSocialCard && socialPlatform != null) {
+            val cardW = (zone.width() * 0.86f).coerceIn(130f, 290f)
+            val cardH = (zone.height() * 0.25f).coerceIn(95f, 175f)
+            val cardLeft = zone.centerX() - cardW * 0.5f
+            val cardTop = zone.top + 8f
+            SocialMediaOverlays.drawSocialPlatformCard(
+                canvas = canvas,
+                area = RectF(cardLeft, cardTop, cardLeft + cardW, cardTop + cardH),
+                platform = socialPlatform,
+                slide = slide,
+                typeface = typefaceFor(slide.fontStyle),
+                progress = clampedProgress,
+                t = globalTimeSec
+            )
+        }
+
+        // Sleek Speaker Role Pill at bottom of character zone for dialogue scripts
+        if (includePhysicsIcon && slide.speakerLabel.isNotBlank()) {
+            val label = slide.speakerLabel
+            paint.typeface = hindSiliguri ?: Typeface.SANS_SERIF
+            paint.isFakeBoldText = true
+            paint.textSize = (zone.width() * 0.068f).coerceIn(12f, 20f)
+            val pw = (paint.measureText(label) + 28f).coerceAtMost(zone.width() * 0.86f)
+            val ph = (paint.textSize * 1.9f).coerceIn(24f, 36f)
+            val pRect = RectF(zone.centerX() - pw * 0.5f, zone.bottom - ph - 6f, zone.centerX() + pw * 0.5f, zone.bottom - 6f)
+            paint.shader = null
+            paint.color = 0xDD0F172A.toInt()
+            canvas.drawRoundRect(pRect, ph * 0.5f, ph * 0.5f, paint)
+            strokePaint.color = 0xFF00F5FF.toInt()
+            strokePaint.strokeWidth = 2.4f
+            canvas.drawRoundRect(pRect, ph * 0.5f, ph * 0.5f, strokePaint)
+            paint.color = 0xFFFFE600.toInt()
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText(label, pRect.centerX(), pRect.centerY() + paint.textSize * 0.34f, paint)
         }
 
         canvas.restore()
@@ -843,9 +897,10 @@ class SlideCanvasRenderer(context: Context) {
         hasCharacter: Boolean, slide: MotionSlide, progress: Float, t: Float = 0f,
         tailPointLeft: Boolean = true
     ) {
-        val phrases = splitIntoPhraseBoxes(slide.text)
+        val phrases = FactCheckEngine.splitPhrasesForVerdict(slide.text)
+        val phraseVerdicts = FactCheckEngine.detectPhraseVerdicts(phrases, slide.factCheckOverride)
         val count = phrases.size.coerceAtLeast(1)
-        val gap = if (isPortrait) 14f else 12f
+        val gap = if (isPortrait) 16f else 12f
         val totalGap = gap * (count - 1)
         val boxH = ((cardRect.height() - totalGap) / count).coerceAtLeast(46f)
 
@@ -1024,6 +1079,38 @@ class SlideCanvasRenderer(context: Context) {
                 }
             }
 
+            // Automatic Right/Wrong Fact-Check Visual Styling (Red Warning #FF2A2A / Emerald #00E676)
+            val verdict = phraseVerdicts.getOrElse(idx) { VerdictType.NONE }
+            val hasVerdictBorder = verdict != VerdictType.NONE
+            if (hasVerdictBorder) {
+                val isRight = verdict == VerdictType.RIGHT
+                val vColor = if (isRight) 0xFF00E676.toInt() else 0xFFFF2A2A.toInt()
+                val vTint = if (isRight) Color.argb(46, 0, 230, 118) else Color.argb(54, 255, 42, 42)
+                paint.shader = null
+                paint.color = vTint
+                canvas.drawRoundRect(bRect, corner, corner, paint)
+
+                val glowPulse = 0.65f + 0.35f * sin(t * (if (isRight) 5.5f else 9.0f) + idx)
+                strokePaint.color = withAlpha(vColor, (170 + glowPulse * 85).toInt())
+                strokePaint.strokeWidth = 6.5f + glowPulse * 2.5f
+                canvas.drawRoundRect(bRect, corner, corner, strokePaint)
+
+                // Crisp status tag pill ("সঠিক / যাচাইকৃত" or "ভুল / নিষেধ")
+                val tagText = if (isRight) "সঠিক / যাচাইকৃত" else "ভুল / নিষেধ"
+                paint.typeface = hindSiliguri ?: Typeface.SANS_SERIF
+                paint.isFakeBoldText = true
+                paint.textSize = (bRect.height() * 0.14f).coerceIn(11f, 17f)
+                val tw = paint.measureText(tagText) + 20f
+                val th = paint.textSize * 1.65f
+                val tagTop = if (idx == 0) bRect.top + 5f else bRect.top - th * 0.34f
+                val tRect = RectF(bRect.left + 14f, tagTop, bRect.left + 14f + tw, tagTop + th)
+                paint.color = if (isRight) 0xFF00A854.toInt() else 0xFFE51919.toInt()
+                canvas.drawRoundRect(tRect, th * 0.5f, th * 0.5f, paint)
+                paint.color = Color.WHITE
+                paint.textAlign = Paint.Align.CENTER
+                canvas.drawText(tagText, tRect.centerX(), tRect.centerY() + paint.textSize * 0.34f, paint)
+            }
+
             // Build intact HarfBuzz Spannable with alternating bright keyword highlight pills
             val spannable = SpannableString(phrase)
             val lowerPhrase = phrase.lowercase()
@@ -1045,8 +1132,9 @@ class SlideCanvasRenderer(context: Context) {
                 }
             }
 
-            val availW = (bRect.width() - contentLeftPad - contentRightPad).toInt().coerceAtLeast(80)
-            val availH = (bRect.height() - 20f).coerceAtLeast(28f)
+            val badgeReserve = if (hasVerdictBorder) min(bRect.height() * 0.42f, 44f) else 0f
+            val availW = (bRect.width() - contentLeftPad - contentRightPad - badgeReserve).toInt().coerceAtLeast(80)
+            val availH = (bRect.height() - 22f).coerceAtLeast(28f)
             headlinePaint.typeface = tf
             headlinePaint.color = withAlpha(brightTextPalette[designIdx], alpha)
             headlinePaint.isFakeBoldText = true
@@ -1079,11 +1167,29 @@ class SlideCanvasRenderer(context: Context) {
                 canvas.restore()
             }
 
+            // Crisp animated Right (✅) / Wrong (❌) badge on right edge of phrase box
+            if (hasVerdictBorder) {
+                val badgeR = min(bRect.height() * 0.24f, 25f) * DynamicMotionWidgets.easeOutBack(rawEnter.coerceAtLeast(0.25f))
+                val bcx = bRect.right - badgeR - 14f
+                val bcy = bRect.centerY()
+                SocialBrandIcons.drawVerdictBadge(
+                    canvas = canvas,
+                    cx = bcx,
+                    cy = bcy,
+                    r = badgeR,
+                    isRight = verdict == VerdictType.RIGHT,
+                    progress = rawEnter,
+                    t = t
+                )
+            }
+
             canvas.restore()
         }
 
-        // Dynamic highlight mark / checkmark / glow border around active stack
-        DynamicMotionWidgets.drawBoxHighlightMark(canvas, cardRect, slide.highlightBoxMark, progress, t)
+        // Dynamic highlight mark only if per-phrase badges didn't already draw CHECK/CROSS
+        if (phraseVerdicts.none { it != VerdictType.NONE }) {
+            DynamicMotionWidgets.drawBoxHighlightMark(canvas, cardRect, slide.highlightBoxMark, progress, t)
+        }
     }
 
     private fun drawPenWriteReveal(

@@ -424,7 +424,10 @@ data class MotionSlide(
     val secondaryCharacterRoleId: String = "",
     val castMode: CastMode = CastMode.SOLO,
     val tertiaryCharacterRoleId: String = "",
-    val crowdType: String = ""
+    val crowdType: String = "",
+    val factCheckOverride: FactCheckOverride = FactCheckOverride.AUTO,
+    val speakerLabel: String = "",
+    val socialPlatformKey: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -474,6 +477,9 @@ data class MotionSlide(
         put("castMode", castMode.name)
         put("tertiaryCharacterRoleId", tertiaryCharacterRoleId)
         put("crowdType", crowdType)
+        put("factCheckOverride", factCheckOverride.name)
+        put("speakerLabel", speakerLabel)
+        put("socialPlatformKey", socialPlatformKey)
     }
 
     companion object {
@@ -553,7 +559,11 @@ data class MotionSlide(
                 castMode = runCatching { CastMode.valueOf(obj.optString("castMode")) }
                     .getOrDefault(if (obj.optBoolean("isDialogue", false)) CastMode.DIALOGUE_2 else CastMode.SOLO),
                 tertiaryCharacterRoleId = obj.optString("tertiaryCharacterRoleId", ""),
-                crowdType = obj.optString("crowdType", "")
+                crowdType = obj.optString("crowdType", ""),
+                factCheckOverride = runCatching { FactCheckOverride.valueOf(obj.optString("factCheckOverride")) }
+                    .getOrDefault(FactCheckOverride.AUTO),
+                speakerLabel = obj.optString("speakerLabel", ""),
+                socialPlatformKey = obj.optString("socialPlatformKey", "")
             )
         }
     }
