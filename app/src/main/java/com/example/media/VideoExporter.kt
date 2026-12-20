@@ -60,6 +60,8 @@ class VideoExporter(private val context: Context) {
         waveform: FloatArray,
         totalDurationMs: Long,
         showCharacters: Boolean = true,
+        showDualSocialCta: Boolean = true,
+        showDesignGraphics: Boolean = true,
         exportFps: Int = 30,
         sfxEnabled: Boolean = true,
         sfxVolume: Float = 0.75f,
@@ -203,7 +205,9 @@ class VideoExporter(private val context: Context) {
                             slideProgress = slideProgress,
                             globalTimeSec = globalTimeSec,
                             beatLevel = beatLevel,
-                            showCharacters = showCharacters
+                            showCharacters = showCharacters,
+                            showDualSocialCta = showDualSocialCta,
+                            showDesignGraphics = showDesignGraphics
                         )
                     } finally {
                         inputSurface.unlockCanvasAndPost(canvas)

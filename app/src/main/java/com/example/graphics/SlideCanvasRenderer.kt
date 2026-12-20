@@ -83,12 +83,15 @@ class SlideCanvasRenderer(context: Context) {
         slideProgress: Float,
         globalTimeSec: Float,
         beatLevel: Float,
-        showCharacters: Boolean = true
+        showCharacters: Boolean = true,
+        showDualSocialCta: Boolean = true,
+        showDesignGraphics: Boolean = true
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
         val isPortrait = h >= w
         val clampedProgress = slideProgress.coerceIn(0f, 1f)
+        val tf = typefaceFor(slide.fontStyle)
 
         // LAYER 1: Premium Gradient Background + Bangladeshi Environment + Moving Vehicle Props
         canvas.save()
@@ -109,44 +112,66 @@ class SlideCanvasRenderer(context: Context) {
         canvas.save()
         applyTwistTransition(canvas, w, h, slide.transitionStyle, clampedProgress)
 
-        // Top floating promo buttons ('ঘরে বসে' & blue Facebook button) are removed.
-        // All human character designs, presets, dialogue, crowd & script-driven staging remain active!
-        val padX = w * 0.045f
-        val stageTop = if (isPortrait) h * 0.065f else h * 0.085f
-        val stageBottom = if (isPortrait) h * 0.935f else h * 0.915f
+        // Top floating promo buttons ('ঘরে বসে' & blue Facebook button) stay removed.
+        // Reserve clean bottom zone for the Dual Social CTA buttons (YouTube Subscribe | Facebook Follow).
+        val padX = w * 0.042f
+        val stageTop = if (isPortrait) h * 0.055f else h * 0.072f
+        val ctaBarH = if (isPortrait) h * 0.056f else h * 0.088f
+        val ctaBottomMargin = if (isPortrait) h * 0.028f else h * 0.036f
+        val ctaCenterY = h - ctaBottomMargin - ctaBarH * 0.5f
+        val stageBottom = if (showDualSocialCta) {
+            ctaCenterY - ctaBarH * 0.5f - (if (isPortrait) 14f else 12f)
+        } else {
+            if (isPortrait) h * 0.935f else h * 0.915f
+        }
         val stageW = (w - padX * 2f).coerceAtLeast(200f)
         val stageH = (stageBottom - stageTop).coerceAtLeast(200f)
 
-        // Determine crisp official brand logo key (shown cleanly in its designated inline slot, never as a floating promo pill)
         val activeBrandLogoKey = slide.brandLogoKey.ifBlank {
             slide.socialPlatformKey.ifBlank { slide.paymentBrandKey }
         }
 
         val shouldDrawCharacters = showCharacters && slide.characterScene != CharacterScene.NONE
         if (!shouldDrawCharacters) {
-            val contentW = (stageW * if (isPortrait) 0.94f else 0.78f).coerceAtLeast(220f)
-            val contentLeft = w * 0.5f - contentW * 0.5f
-            val contentZone = RectF(contentLeft, stageTop, contentLeft + contentW, stageBottom)
-            renderTextWithOptionalBrandLogo(
-                canvas = canvas,
-                zone = contentZone,
-                brandKey = activeBrandLogoKey,
-                isPortrait = isPortrait,
-                tailPointLeft = true,
-                hasCharacter = false,
-                slide = slide,
-                progress = clampedProgress,
-                t = globalTimeSec,
-                beat = beatLevel
-            )
+            if (showDesignGraphics) {
+                // Hero visual strip + text cards when no character is selected
+                val visualH = if (isPortrait) stageH * 0.30f else stageH * 0.42f
+                val visualRect = RectF(padX, stageTop, w - padX, stageTop + visualH)
+                val dialogueRect = RectF(padX, visualRect.bottom + 14f, w - padX, stageBottom)
+                drawHeroGraphicsStrip(canvas, visualRect, slide, tf, clampedProgress, globalTimeSec, beatLevel)
+                canvas.save()
+                canvas.clipRect(dialogueRect)
+                renderTextZone(
+                    canvas = canvas, zone = dialogueRect, isPortrait = isPortrait,
+                    tailPointLeft = true, slide = slide,
+                    progress = clampedProgress, t = globalTimeSec, beat = beatLevel
+                )
+                canvas.restore()
+            } else {
+                val contentW = (stageW * if (isPortrait) 0.94f else 0.78f).coerceAtLeast(220f)
+                val contentLeft = w * 0.5f - contentW * 0.5f
+                val contentZone = RectF(contentLeft, stageTop, contentLeft + contentW, stageBottom)
+                renderTextWithOptionalBrandLogo(
+                    canvas = canvas,
+                    zone = contentZone,
+                    brandKey = activeBrandLogoKey,
+                    isPortrait = isPortrait,
+                    tailPointLeft = true,
+                    hasCharacter = false,
+                    slide = slide,
+                    progress = clampedProgress,
+                    t = globalTimeSec,
+                    beat = beatLevel
+                )
+            }
         } else {
             // Alternating zero-overlap split layout (Character stage + Dialogue cards)
             val charFirst = slide.index % 2 == 0
-            val splitGap = if (isPortrait) 16f else 22f
+            val splitGap = if (isPortrait) 14f else 20f
             val charRect: RectF
             val dialogueRect: RectF
             if (isPortrait) {
-                val charH = stageH * 0.44f
+                val charH = stageH * 0.45f
                 if (charFirst) {
                     charRect = RectF(padX, stageTop, w - padX, stageTop + charH)
                     dialogueRect = RectF(padX, charRect.bottom + splitGap, w - padX, stageBottom)
@@ -175,12 +200,8 @@ class SlideCanvasRenderer(context: Context) {
                 }
                 slide.castMode == CastMode.GROUP_3 -> {
                     when {
-                        slide.positioning == ScenePositioning.SEATED_MEETING -> {
-                            ScenePositioningRenderer.drawPositionedScene(
-                                canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress
-                            )
-                        }
-                        slide.positioning == ScenePositioning.GROUP_CIRCLE ||
+                        slide.positioning == ScenePositioning.SEATED_MEETING ||
+                            slide.positioning == ScenePositioning.GROUP_CIRCLE ||
                             slide.interactionMode == InteractionMode.ONE_TO_MANY -> {
                             ScenePositioningRenderer.drawPositionedScene(
                                 canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress
@@ -214,8 +235,20 @@ class SlideCanvasRenderer(context: Context) {
                 }
             }
 
-            // Avoid duplicating the brand logo if the storefront awning already displays it
-            val showInlineBrand = activeBrandLogoKey.isNotBlank() &&
+            // Restore rich visual design graphics inside the character zone corners (zero text overlap!)
+            if (showDesignGraphics) {
+                drawStageCornerGraphics(
+                    canvas = canvas,
+                    zone = charRect,
+                    slide = slide,
+                    tf = tf,
+                    progress = clampedProgress,
+                    t = globalTimeSec,
+                    beat = beatLevel
+                )
+            }
+
+            val showInlineBrand = !showDesignGraphics && activeBrandLogoKey.isNotBlank() &&
                 slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP
             renderTextWithOptionalBrandLogo(
                 canvas = canvas,
@@ -230,6 +263,237 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel
             )
         }
+        canvas.restore()
+
+        // Bottom Dual Social CTA Buttons (YouTube সাবস্ক্রাইব করুন | Facebook ফলো করুন) with official vector icons!
+        if (showDualSocialCta) {
+            SocialMediaOverlays.drawDualSocialCtaBar(
+                canvas = canvas,
+                centerX = w * 0.5f,
+                centerY = ctaCenterY,
+                maxWidth = w - padX * 2f,
+                height = ctaBarH,
+                typeface = tf,
+                progress = clampedProgress,
+                t = globalTimeSec
+            )
+        }
+    }
+
+    /**
+     * Draws restored design graphics inside the visual stage zone corners:
+     * - Animated 3D Glossy Icon Tile with live motion physics
+     * - Animated Human Motion Icon Badge (walking/running/thinking/celebrating/laptop/riding)
+     * - Bangladeshi Payment / Bank / MFS Brand Badge (bKash, Nagad, Rocket, DBBL, etc.)
+     * - Social Platform Interactive Card (FB Page, YT Channel, TikTok, WhatsApp, etc.)
+     * - Compact Emoji Accent
+     */
+    private fun drawStageCornerGraphics(
+        canvas: Canvas,
+        zone: RectF,
+        slide: MotionSlide,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        beat: Float
+    ) {
+        canvas.save()
+        canvas.clipRect(zone)
+        val minDim = min(zone.width(), zone.height())
+
+        // 1. Live 3D Glossy Icon Tile with Motion Physics (top-left corner of visual zone)
+        val iconR = (minDim * 0.11f).coerceIn(22f, 44f)
+        drawLivePhysicsIcon(
+            canvas = canvas,
+            slide = slide,
+            cx = zone.left + iconR + 12f,
+            cy = zone.top + iconR + 10f,
+            radius = iconR,
+            t = t,
+            beat = beat
+        )
+
+        // 2. Animated Human Motion Icon Badge (top-right corner of visual zone)
+        val hmR = (minDim * 0.095f).coerceIn(18f, 38f)
+        DynamicMotionWidgets.drawHumanMotionIconBadge(
+            canvas = canvas,
+            cx = zone.right - hmR - 12f,
+            cy = zone.top + hmR + 10f,
+            r = hmR,
+            mode = slide.humanMotionIcon,
+            accentHex = slide.theme.accentPrimaryHex,
+            t = t,
+            beat = beat
+        )
+
+        // 3. Payment / MFS / Bank Brand Badge (top-center or lower-left corner when referenced)
+        val paymentBrand = if (slide.paymentBrandKey.isNotBlank()) {
+            BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
+        } else null
+        if (paymentBrand != null) {
+            val bw = (zone.width() * 0.44f).coerceIn(135f, 240f)
+            val bh = (minDim * 0.14f).coerceIn(36f, 56f)
+            BangladeshiPaymentBadges.drawBadge(
+                canvas = canvas,
+                brand = paymentBrand,
+                cx = zone.centerX(),
+                cy = zone.top + bh * 0.5f + 10f,
+                width = bw,
+                height = bh,
+                t = t
+            )
+        }
+
+        // 4. Interactive Social Platform Mini Card (only if NOT already mounted on storefront awning)
+        val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
+        if (socialPlatform != null && slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP && paymentBrand == null) {
+            val cardW = (zone.width() * 0.44f).coerceIn(140f, 250f)
+            val cardH = (zone.height() * 0.30f).coerceIn(78f, 128f)
+            val cardRect = RectF(
+                zone.centerX() - cardW * 0.5f,
+                zone.top + 8f,
+                zone.centerX() + cardW * 0.5f,
+                zone.top + 8f + cardH
+            )
+            SocialMediaOverlays.drawSocialPlatformCard(
+                canvas = canvas,
+                area = cardRect,
+                platform = socialPlatform,
+                slide = slide,
+                typeface = tf,
+                progress = progress,
+                t = t
+            )
+        }
+
+        // 5. Crisp Emoji Accent pill (bottom-left of visual stage)
+        if (slide.emoji.isNotBlank()) {
+            val eR = (minDim * 0.082f).coerceIn(16f, 30f)
+            val ecx = zone.left + eR + 10f
+            val ecy = zone.bottom - eR - 10f
+            paint.shader = null
+            paint.color = 0xAA0F172A.toInt()
+            canvas.drawCircle(ecx, ecy, eR, paint)
+            strokePaint.color = slide.theme.accentSecondaryHex
+            strokePaint.strokeWidth = 2.5f
+            canvas.drawCircle(ecx, ecy, eR, strokePaint)
+            emojiPaint.textSize = eR * 1.1f
+            canvas.drawText(slide.emoji, ecx, ecy + eR * 0.38f, emojiPaint)
+        }
+
+        canvas.restore()
+    }
+
+    /**
+     * Full hero graphics strip displayed when a slide has CharacterScene.NONE.
+     */
+    private fun drawHeroGraphicsStrip(
+        canvas: Canvas,
+        zone: RectF,
+        slide: MotionSlide,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        beat: Float
+    ) {
+        canvas.save()
+        canvas.clipRect(zone)
+        val minDim = min(zone.width(), zone.height())
+        val iconR = (minDim * 0.32f).coerceIn(36f, 92f)
+
+        val paymentBrand = BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
+        val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
+
+        when {
+            socialPlatform != null -> {
+                val cw = (zone.width() * 0.62f).coerceIn(180f, 360f)
+                val ch = (zone.height() * 0.84f).coerceIn(92f, 200f)
+                val rectCard = RectF(zone.centerX() - cw * 0.5f, zone.centerY() - ch * 0.5f, zone.centerX() + cw * 0.5f, zone.centerY() + ch * 0.5f)
+                SocialMediaOverlays.drawSocialPlatformCard(canvas, rectCard, socialPlatform, slide, tf, progress, t)
+            }
+            paymentBrand != null -> {
+                val bw = (zone.width() * 0.60f).coerceIn(180f, 320f)
+                val bh = (zone.height() * 0.42f).coerceIn(48f, 88f)
+                BangladeshiPaymentBadges.drawBadge(canvas, paymentBrand, zone.centerX(), zone.centerY(), bw, bh, t)
+            }
+            else -> {
+                drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), iconR, t, beat)
+            }
+        }
+
+        // Flanking animated Human Motion Icon & Emoji accents
+        val sideR = (minDim * 0.16f).coerceIn(22f, 44f)
+        DynamicMotionWidgets.drawHumanMotionIconBadge(
+            canvas, zone.right - sideR - 18f, zone.centerY(), sideR,
+            slide.humanMotionIcon, slide.theme.accentPrimaryHex, t, beat
+        )
+        if (slide.emoji.isNotBlank()) {
+            emojiPaint.textSize = sideR * 1.4f
+            canvas.drawText(slide.emoji, zone.left + sideR + 18f, zone.centerY() + sideR * 0.46f, emojiPaint)
+        }
+        canvas.restore()
+    }
+
+    private fun drawLivePhysicsIcon(
+        canvas: Canvas,
+        slide: MotionSlide,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        t: Float,
+        beat: Float
+    ) {
+        val entry = EmojiIconDatabase.findIconByKey(slide.icon3DKey)
+        val topHex = entry?.badgeTopHex ?: slide.theme.accentPrimaryHex
+        val botHex = entry?.badgeBottomHex ?: slide.theme.mastheadBgHex
+        val rimHex = entry?.rimHex ?: slide.theme.accentSecondaryHex
+
+        var ox = 0f
+        var oy = 0f
+        var sx = 1f
+        var sy = 1f
+        var rot = 0f
+        when (slide.animation3D) {
+            Animation3DStyle.SPIN_3D_SPARKLE -> {
+                sx = 0.55f + 0.45f * abs(cos(t * 2.8f))
+                oy = sin(t * 3.5f) * 5f
+            }
+            Animation3DStyle.GLIDE_FORWARD -> {
+                ox = sin(t * 2.6f) * 8f
+                val sc = 0.94f + 0.08f * sin(t * 2.6f)
+                sx = sc; sy = sc
+            }
+            Animation3DStyle.PULSE_THROB -> {
+                val sc = 0.92f + 0.14f * (abs(sin(t * 5.2f)) * 0.6f + beat * 0.4f)
+                sx = sc; sy = sc
+            }
+            Animation3DStyle.RING_SHAKE -> {
+                rot = sin(t * 14f) * 11f
+            }
+            Animation3DStyle.FLOATING_BOUNCE -> {
+                oy = -abs(sin(t * 4.2f)) * 10f
+            }
+            Animation3DStyle.PERSPECTIVE_WOBBLE -> {
+                rot = sin(t * 3.8f) * 8f
+                sx = 0.94f + 0.08f * cos(t * 3.8f)
+            }
+        }
+        canvas.save()
+        canvas.translate(cx + ox, cy + oy)
+        canvas.rotate(rot)
+        canvas.scale(sx, sy)
+        PremiumIcons3D.drawIconTile(
+            canvas = canvas,
+            type = entry?.baseIcon ?: slide.icon3D,
+            badgeTopHex = topHex,
+            badgeBottomHex = botHex,
+            rimHex = rimHex,
+            cx = 0f,
+            cy = 0f,
+            radius = radius,
+            timeSec = t,
+            beatLevel = beat
+        )
         canvas.restore()
     }
 

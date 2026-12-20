@@ -47,6 +47,18 @@ class LocalDraftStore(context: Context) {
 
     fun loadCharactersEnabled(): Boolean = prefs.getBoolean(KEY_CHARACTERS_ENABLED, true)
 
+    fun saveDualSocialCtaEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DUAL_SOCIAL_CTA, enabled).apply()
+    }
+
+    fun loadDualSocialCtaEnabled(): Boolean = prefs.getBoolean(KEY_DUAL_SOCIAL_CTA, true)
+
+    fun saveDesignGraphicsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DESIGN_GRAPHICS, enabled).apply()
+    }
+
+    fun loadDesignGraphicsEnabled(): Boolean = prefs.getBoolean(KEY_DESIGN_GRAPHICS, true)
+
     fun saveSfxEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_SFX_ENABLED, enabled).apply()
     }
@@ -74,6 +86,8 @@ class LocalDraftStore(context: Context) {
         private const val KEY_SLIDES = "draft_slides"
         private const val KEY_ASPECT = "aspect_ratio"
         private const val KEY_CHARACTERS_ENABLED = "characters_enabled_v2"
+        private const val KEY_DUAL_SOCIAL_CTA = "dual_social_cta_enabled"
+        private const val KEY_DESIGN_GRAPHICS = "design_graphics_enabled"
         private const val KEY_SFX_ENABLED = "sfx_enabled"
         private const val KEY_SFX_VOLUME = "sfx_volume"
         private const val KEY_EXPORT_FPS = "export_fps"

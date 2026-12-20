@@ -37,6 +37,8 @@ data class StudioUiState(
     val slides: List<MotionSlide> = emptyList(),
     val aspectRatio: AspectRatioMode = AspectRatioMode.PORTRAIT_9_16,
     val showCharacters: Boolean = true,
+    val showDualSocialCta: Boolean = true,
+    val showDesignGraphics: Boolean = true,
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.75f,
     val exportFps: Int = 30,
@@ -91,6 +93,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             slides = store.loadSlides(),
             aspectRatio = store.loadAspectRatio(),
             showCharacters = store.loadCharactersEnabled(),
+            showDualSocialCta = store.loadDualSocialCtaEnabled(),
+            showDesignGraphics = store.loadDesignGraphicsEnabled(),
             sfxEnabled = store.loadSfxEnabled(),
             sfxVolume = store.loadSfxVolume(),
             exportFps = store.loadExportFps()
@@ -162,6 +166,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setCharactersEnabled(enabled: Boolean) {
         _uiState.update { it.copy(showCharacters = enabled) }
         store.saveCharactersEnabled(enabled)
+    }
+
+    fun setDualSocialCtaEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(showDualSocialCta = enabled) }
+        store.saveDualSocialCtaEnabled(enabled)
+    }
+
+    fun setDesignGraphicsEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(showDesignGraphics = enabled) }
+        store.saveDesignGraphicsEnabled(enabled)
     }
 
     fun setSfxEnabled(enabled: Boolean) {
@@ -485,6 +499,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 waveform = state.audioTrack?.waveform ?: FloatArray(0),
                 totalDurationMs = state.totalDurationMs,
                 showCharacters = state.showCharacters,
+                showDualSocialCta = state.showDualSocialCta,
+                showDesignGraphics = state.showDesignGraphics,
                 exportFps = state.exportFps,
                 sfxEnabled = state.sfxEnabled,
                 sfxVolume = state.sfxVolume,

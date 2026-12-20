@@ -558,30 +558,62 @@ fun SlideCustomizerSheet(
                 }
             }
 
-            // Full-Body Character Role Picker (13 Bangladeshi & Universal Categories)
+            // Full-Body Character Role Picker (All 50+ Bangladeshi & Universal Roles with live avatars)
             SectionLabel("Full-Body Character Role (${FullBodyCharacterRig.ROLES.size} Roles)")
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(248.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FullBodyCharacterRig.ROLES.forEach { role ->
+                items(FullBodyCharacterRig.ROLES, key = { it.id }) { role ->
                     val selected = draft.characterRoleId == role.id
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            draft = draft.copy(
-                                characterRoleId = role.id,
-                                characterScene = role.fallbackScene,
-                                activeSpeaker = role.id
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) CyanPrimary.copy(alpha = 0.2f) else StudioSurfaceElevated)
+                            .border(
+                                if (selected) 2.dp else 1.dp,
+                                if (selected) CyanPrimary else StudioBorder,
+                                RoundedCornerShape(14.dp)
                             )
-                        },
-                        label = { Text(role.displayLabel, fontSize = 11.sp, maxLines = 1) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
-                            selectedLabelColor = CyanPrimary
+                            .clickable {
+                                draft = draft.copy(
+                                    characterRoleId = role.id,
+                                    characterScene = role.fallbackScene,
+                                    activeSpeaker = role.id
+                                )
+                            }
+                            .padding(vertical = 8.dp, horizontal = 4.dp)
+                            .testTag("customizer_role_${role.id}"),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Canvas(modifier = Modifier.size(50.dp)) {
+                            drawIntoCanvas { c ->
+                                BangladeshiCharacters.drawCharacter(
+                                    canvas = c.nativeCanvas,
+                                    scene = role.fallbackScene,
+                                    cx = size.width / 2f,
+                                    cy = size.height * 0.56f,
+                                    size = size.minDimension * 0.90f,
+                                    t = 0.8f,
+                                    beat = 0.35f,
+                                    roleId = role.id
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = role.displayLabel,
+                            fontSize = 10.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) CyanPrimary else TextSecondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
                         )
-                    )
+                    }
                 }
             }
 

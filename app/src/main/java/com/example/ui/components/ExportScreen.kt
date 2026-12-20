@@ -27,9 +27,11 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.OfflineBolt
 import androidx.compose.material.icons.outlined.Rectangle
+import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Verified
@@ -89,6 +91,8 @@ fun ExportScreen(
     uiState: StudioUiState,
     onSelectAspect: (AspectRatioMode) -> Unit,
     onToggleCharacters: (Boolean) -> Unit,
+    onToggleDualSocialCta: (Boolean) -> Unit,
+    onToggleDesignGraphics: (Boolean) -> Unit,
     onToggleSfx: (Boolean) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
     onPreviewSfx: (SfxCueType) -> Unit,
@@ -283,10 +287,34 @@ fun ExportScreen(
                         icon = Icons.Outlined.Groups,
                         tint = CyanPrimary,
                         title = "Human Characters & Roleplay Cast",
-                        subtitle = "On • Full-body presets, dialogue, crowd & script-driven staging",
+                        subtitle = "On • All 50+ full-body presets, dialogue, crowd & staging",
                         checked = uiState.showCharacters,
                         onCheckedChange = onToggleCharacters,
                         tag = "toggle_characters"
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    ToggleOptionRow(
+                        icon = Icons.Outlined.SmartDisplay,
+                        tint = CrimsonAccent,
+                        title = "YouTube & Facebook Bottom Buttons",
+                        subtitle = "On • Official vector icons: সাবস্ক্রাইব করুন | ফলো করুন",
+                        checked = uiState.showDualSocialCta,
+                        onCheckedChange = onToggleDualSocialCta,
+                        tag = "toggle_dual_social_cta"
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    ToggleOptionRow(
+                        icon = Icons.Outlined.AutoAwesome,
+                        tint = GoldPrimary,
+                        title = "3D Icons, Motion Badges & Brand Cards",
+                        subtitle = "On • 3D physics icons, bKash/Bank badges & social cards",
+                        checked = uiState.showDesignGraphics,
+                        onCheckedChange = onToggleDesignGraphics,
+                        tag = "toggle_design_graphics"
                     )
                 }
             }

@@ -260,7 +260,9 @@ fun StudioPreviewScreen(
                         slideProgress = slideProgress,
                         globalTimeSec = renderTimeSec,
                         beatLevel = if (uiState.isPlaying) uiState.beatLevel else 0.42f,
-                        showCharacters = uiState.showCharacters
+                        showCharacters = uiState.showCharacters,
+                        showDualSocialCta = uiState.showDualSocialCta,
+                        showDesignGraphics = uiState.showDesignGraphics
                     )
                     native.restore()
                 }
