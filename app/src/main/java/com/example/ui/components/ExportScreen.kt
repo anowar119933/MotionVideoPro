@@ -32,7 +32,7 @@ import androidx.compose.material.icons.outlined.Rectangle
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -294,7 +294,7 @@ fun ExportScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     ToggleOptionRow(
-                        icon = Icons.Outlined.VolumeUp,
+                        icon = Icons.AutoMirrored.Outlined.VolumeUp,
                         tint = GoldPrimary,
                         title = "Auto-Ducking 11-Category SFX",
                         subtitle = "Balanced 20–35% under voiceover • Smart Anti-Repeat",
