@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.OfflineBolt
 import androidx.compose.material.icons.outlined.Rectangle
 import androidx.compose.material.icons.outlined.Smartphone
@@ -88,7 +87,6 @@ import java.util.Locale
 fun ExportScreen(
     uiState: StudioUiState,
     onSelectAspect: (AspectRatioMode) -> Unit,
-    onToggleEqualizer: (Boolean) -> Unit,
     onToggleSfx: (Boolean) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
     onPreviewSfx: (SfxCueType) -> Unit,
@@ -276,18 +274,6 @@ fun ExportScreen(
                             Text(text = "No app logo or branding ever rendered inside videos.", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    ToggleOptionRow(
-                        icon = Icons.Outlined.GraphicEq,
-                        tint = CyanPrimary,
-                        title = "Live Bottom Equalizer",
-                        subtitle = "Beat-synced cyan & gold spectrum bars",
-                        checked = uiState.showEqualizer,
-                        onCheckedChange = onToggleEqualizer,
-                        tag = "toggle_equalizer"
-                    )
                 }
             }
 

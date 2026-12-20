@@ -41,12 +41,6 @@ class LocalDraftStore(context: Context) {
             .getOrDefault(AspectRatioMode.PORTRAIT_9_16)
     }
 
-    fun saveEqualizerEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_EQUALIZER, enabled).apply()
-    }
-
-    fun loadEqualizerEnabled(): Boolean = prefs.getBoolean(KEY_EQUALIZER, true)
-
     fun saveSfxEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_SFX_ENABLED, enabled).apply()
     }
@@ -73,7 +67,6 @@ class LocalDraftStore(context: Context) {
         private const val KEY_SCRIPT = "draft_script"
         private const val KEY_SLIDES = "draft_slides"
         private const val KEY_ASPECT = "aspect_ratio"
-        private const val KEY_EQUALIZER = "equalizer_enabled"
         private const val KEY_SFX_ENABLED = "sfx_enabled"
         private const val KEY_SFX_VOLUME = "sfx_volume"
         private const val KEY_EXPORT_FPS = "export_fps"

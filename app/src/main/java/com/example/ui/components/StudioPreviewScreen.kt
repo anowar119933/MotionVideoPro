@@ -259,8 +259,7 @@ fun StudioPreviewScreen(
                         totalSlides = uiState.slides.size.coerceAtLeast(1),
                         slideProgress = slideProgress,
                         globalTimeSec = renderTimeSec,
-                        beatLevel = if (uiState.isPlaying) uiState.beatLevel else 0.42f,
-                        showEqualizer = uiState.showEqualizer
+                        beatLevel = if (uiState.isPlaying) uiState.beatLevel else 0.42f
                     )
                     native.restore()
                 }

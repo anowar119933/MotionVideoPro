@@ -77,8 +77,7 @@ class SlideCanvasRenderer(context: Context) {
         totalSlides: Int,
         slideProgress: Float,
         globalTimeSec: Float,
-        beatLevel: Float,
-        showEqualizer: Boolean
+        beatLevel: Float
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -129,14 +128,10 @@ class SlideCanvasRenderer(context: Context) {
             hasPaymentBadgeTopRight = hasPaymentBadge
         )
 
-        // ZERO-OVERLAP STAGE GEOMETRY (strictly between top header bar and bottom CTA/equalizer)
+        // ZERO-OVERLAP STAGE GEOMETRY (strictly between top header bar and bottom CTA)
         val padX = w * 0.032f
         val stageTop = if (isPortrait) h * 0.112f else h * 0.138f
-        val stageBottom = if (showEqualizer) {
-            if (isPortrait) h * 0.822f else h * 0.778f
-        } else {
-            if (isPortrait) h * 0.858f else h * 0.822f
-        }
+        val stageBottom = if (isPortrait) h * 0.858f else h * 0.822f
         val stageW = (w - padX * 2f).coerceAtLeast(200f)
         val effectiveCastMode = when {
             slide.castMode == com.example.data.CastMode.CROWD_RALLY -> com.example.data.CastMode.CROWD_RALLY
@@ -273,11 +268,7 @@ class SlideCanvasRenderer(context: Context) {
         // Dual Side-by-Side Bottom Social CTA Buttons (YouTube সাবস্ক্রাইব করুন | Facebook ফলো করুন)
         val ctaMaxW = (if (isPortrait) w * 0.90f else w * 0.56f).coerceIn(320f, 700f)
         val ctaH = if (isPortrait) h * 0.054f else h * 0.086f
-        val ctaCy = if (showEqualizer) {
-            if (isPortrait) h * 0.875f else h * 0.835f
-        } else {
-            if (isPortrait) h * 0.905f else h * 0.875f
-        }
+        val ctaCy = if (isPortrait) h * 0.905f else h * 0.875f
         SocialMediaOverlays.drawDualSocialCtaBar(
             canvas = canvas,
             centerX = w * 0.5f,
@@ -289,14 +280,6 @@ class SlideCanvasRenderer(context: Context) {
             t = globalTimeSec
         )
         canvas.restore()
-
-        // Clean Bottom Audio Visualizer
-        if (showEqualizer) {
-            val eqBottom = if (isPortrait) h * 0.960f else h * 0.945f
-            val eqHeight = if (isPortrait) h * 0.052f else h * 0.075f
-            val eqWidth = if (isPortrait) w * 0.80f else w * 0.60f
-            drawEqualizerBar(canvas, w * 0.5f, eqBottom, eqWidth, eqHeight, globalTimeSec, beatLevel, slide.theme.accentPrimaryHex, slide.theme.accentSecondaryHex)
-        }
     }
 
     /**
@@ -351,9 +334,11 @@ class SlideCanvasRenderer(context: Context) {
             facingLeft = facingLeft
         )
 
-        val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
-            ?: SocialPlatform.detectFromText(slide.text.lowercase())
-        val showSocialCard = includePhysicsIcon && socialPlatform != null
+        val socialPlatform = if (includePhysicsIcon) {
+            SocialPlatform.fromKey(slide.socialPlatformKey)
+                ?: SocialPlatform.detectFromText(slide.text.lowercase())
+        } else null
+        val showSocialCard = socialPlatform != null
 
         // Upper-outer corner: 3D Physics Icon strictly inside zone (yields slot to Social UI Card if matched)
         if (includePhysicsIcon && !showSocialCard) {
@@ -398,7 +383,7 @@ class SlideCanvasRenderer(context: Context) {
         }
 
         // Realistic Social Media Page / Channel / Reels / Chat Card inside upper Visual Zone
-        if (showSocialCard && socialPlatform != null) {
+        if (socialPlatform != null) {
             val cardW = (zone.width() * 0.86f).coerceIn(130f, 290f)
             val cardH = (zone.height() * 0.25f).coerceIn(95f, 175f)
             val cardLeft = zone.centerX() - cardW * 0.5f
@@ -1236,32 +1221,6 @@ class SlideCanvasRenderer(context: Context) {
             val penScale = (availWidth / 490f).coerceIn(0.65f, 1.15f)
             PremiumIcons3D.drawStylusPen(canvas, penTipX, penTipY, penScale)
         }
-    }
-
-    private fun drawEqualizerBar(
-        canvas: Canvas, cx: Float, bottomY: Float, totalWidth: Float,
-        maxHeight: Float, timeSec: Float, beatLevel: Float, accentHex: Int, secondaryHex: Int
-    ) {
-        val barCount = 30
-        val step = totalWidth / barCount
-        val barW = step * 0.54f
-        val startX = cx - totalWidth * 0.5f
-
-        paint.shader = LinearGradient(
-            startX, bottomY - maxHeight, startX + totalWidth, bottomY,
-            intArrayOf(accentHex, secondaryHex, accentHex), null, Shader.TileMode.CLAMP
-        )
-        for (i in 0 until barCount) {
-            val dist = abs(i - (barCount - 1) / 2f) / (barCount / 2f)
-            val boost = 1f - dist * 0.52f
-            val wave = abs(sin(timeSec * 6.5f + i * 0.58f)) * 0.65f + abs(cos(timeSec * 4.2f - i * 0.37f)) * 0.35f
-            val energy = (0.18f + beatLevel * 0.82f) * wave * boost
-            val barH = (maxHeight * energy).coerceAtLeast(6f)
-            val left = startX + i * step + (step - barW) * 0.5f
-            rect.set(left, bottomY - barH, left + barW, bottomY)
-            canvas.drawRoundRect(rect, barW * 0.48f, barW * 0.48f, paint)
-        }
-        paint.shader = null
     }
 
     private fun withAlpha(color: Int, alpha: Int): Int =
