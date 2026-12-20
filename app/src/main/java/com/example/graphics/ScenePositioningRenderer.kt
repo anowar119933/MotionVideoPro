@@ -146,7 +146,7 @@ object ScenePositioningRenderer {
         canvas.drawRect(lapCx - 28f, deskTopY - 3f, lapCx + 28f, deskTopY + 1f, paint)
     }
 
-    private fun drawSeatedMeetingScene(
+    internal fun drawSeatedMeetingScene(
         canvas: Canvas,
         zone: RectF,
         floorY: Float,
@@ -209,7 +209,7 @@ object ScenePositioningRenderer {
         canvas.drawCircle(micX - 6f, tableTopY - 24f, 6f, paint)
     }
 
-    private fun drawShopFrontScene(
+    internal fun drawShopFrontScene(
         canvas: Canvas,
         zone: RectF,
         floorY: Float,
@@ -270,7 +270,7 @@ object ScenePositioningRenderer {
         canvas.drawRoundRect(rect, 6f, 6f, paint)
     }
 
-    private fun drawGroupDiscussionScene(
+    internal fun drawGroupDiscussionScene(
         canvas: Canvas,
         zone: RectF,
         floorY: Float,

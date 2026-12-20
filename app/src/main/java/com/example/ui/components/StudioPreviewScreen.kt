@@ -293,7 +293,7 @@ fun StudioPreviewScreen(
                             color = GoldPrimary
                         )
                         Text(
-                            text = "${activeSlide.emoji} ${activeSlide.characterScene.shortLabel} • ${activeSlide.textReveal.label} • ${activeSlide.theme.label}",
+                            text = "${activeSlide.emoji} ${activeSlide.characterScene.shortLabel} • ${activeSlide.castMode.label} • ${activeSlide.positioning.label} • ${activeSlide.theme.label}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary,
                             maxLines = 1,

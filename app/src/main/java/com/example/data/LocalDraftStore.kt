@@ -45,7 +45,7 @@ class LocalDraftStore(context: Context) {
         prefs.edit().putBoolean(KEY_CHARACTERS_ENABLED, enabled).apply()
     }
 
-    fun loadCharactersEnabled(): Boolean = prefs.getBoolean(KEY_CHARACTERS_ENABLED, false)
+    fun loadCharactersEnabled(): Boolean = prefs.getBoolean(KEY_CHARACTERS_ENABLED, true)
 
     fun saveSfxEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_SFX_ENABLED, enabled).apply()
@@ -73,7 +73,7 @@ class LocalDraftStore(context: Context) {
         private const val KEY_SCRIPT = "draft_script"
         private const val KEY_SLIDES = "draft_slides"
         private const val KEY_ASPECT = "aspect_ratio"
-        private const val KEY_CHARACTERS_ENABLED = "characters_enabled"
+        private const val KEY_CHARACTERS_ENABLED = "characters_enabled_v2"
         private const val KEY_SFX_ENABLED = "sfx_enabled"
         private const val KEY_SFX_VOLUME = "sfx_volume"
         private const val KEY_EXPORT_FPS = "export_fps"

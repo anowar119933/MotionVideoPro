@@ -22,10 +22,16 @@ import androidx.core.content.res.ResourcesCompat
 import com.example.R
 import com.example.data.Animation3DStyle
 import com.example.data.CardBoxStyle
+import com.example.data.CameraFraming
 import com.example.data.CardEntranceStyle
+import com.example.data.CastMode
+import com.example.data.CharacterPose
+import com.example.data.CharacterScene
 import com.example.data.EmojiIconDatabase
 import com.example.data.FactCheckEngine
+import com.example.data.InteractionMode
 import com.example.data.MotionSlide
+import com.example.data.ScenePositioning
 import com.example.data.SlideFontStyle
 import com.example.data.SlideLayoutType
 import com.example.data.TextRevealStyle
@@ -77,7 +83,7 @@ class SlideCanvasRenderer(context: Context) {
         slideProgress: Float,
         globalTimeSec: Float,
         beatLevel: Float,
-        showCharacters: Boolean = false
+        showCharacters: Boolean = true
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -103,94 +109,220 @@ class SlideCanvasRenderer(context: Context) {
         canvas.save()
         applyTwistTransition(canvas, w, h, slide.transitionStyle, clampedProgress)
 
-        // CLEAN STAGE GEOMETRY: zero top-left pills, zero top-right Facebook/promo popups,
-        // zero overlaid CTA buttons during playback!
+        // Top floating promo buttons ('ঘরে বসে' & blue Facebook button) are removed.
+        // All human character designs, presets, dialogue, crowd & script-driven staging remain active!
         val padX = w * 0.045f
-        val stageTop = if (isPortrait) h * 0.075f else h * 0.095f
-        val stageBottom = if (isPortrait) h * 0.925f else h * 0.905f
+        val stageTop = if (isPortrait) h * 0.065f else h * 0.085f
+        val stageBottom = if (isPortrait) h * 0.935f else h * 0.915f
         val stageW = (w - padX * 2f).coerceAtLeast(200f)
+        val stageH = (stageBottom - stageTop).coerceAtLeast(200f)
 
-        // Determine crisp official brand logo key (shown cleanly inline inside the stage only if specified)
+        // Determine crisp official brand logo key (shown cleanly in its designated inline slot, never as a floating promo pill)
         val activeBrandLogoKey = slide.brandLogoKey.ifBlank {
             slide.socialPlatformKey.ifBlank { slide.paymentBrandKey }
         }
 
-        if (!showCharacters) {
-            // CLEAN VIDEO CANVAS (Default): No human character graphics/avatars on top of the video,
-            // zero floating badges/pills/CTAs — clean grounded scene + synced dialogue content!
+        val shouldDrawCharacters = showCharacters && slide.characterScene != CharacterScene.NONE
+        if (!shouldDrawCharacters) {
             val contentW = (stageW * if (isPortrait) 0.94f else 0.78f).coerceAtLeast(220f)
             val contentLeft = w * 0.5f - contentW * 0.5f
             val contentZone = RectF(contentLeft, stageTop, contentLeft + contentW, stageBottom)
-
-            if (activeBrandLogoKey.isNotBlank()) {
-                val logoR = (min(w, h) * 0.042f).coerceIn(22f, 44f)
-                SocialBrandIcons.drawBrandLogoByKey(
-                    canvas = canvas,
-                    key = activeBrandLogoKey,
-                    cx = w * 0.5f,
-                    cy = contentZone.top + logoR + 6f,
-                    radius = logoR
-                )
-                val cardZone = RectF(
-                    contentZone.left,
-                    contentZone.top + logoR * 2f + 22f,
-                    contentZone.right,
-                    contentZone.bottom
-                )
-                canvas.save()
-                canvas.clipRect(cardZone)
-                renderTextZone(
-                    canvas = canvas, zone = cardZone, isPortrait = isPortrait,
-                    tailPointLeft = true, slide = slide,
-                    progress = clampedProgress, t = globalTimeSec, beat = beatLevel
-                )
-                canvas.restore()
-            } else {
-                canvas.save()
-                canvas.clipRect(contentZone)
-                renderTextZone(
-                    canvas = canvas, zone = contentZone, isPortrait = isPortrait,
-                    tailPointLeft = true, slide = slide,
-                    progress = clampedProgress, t = globalTimeSec, beat = beatLevel
-                )
-                canvas.restore()
-            }
-        } else {
-            // STORY & SCRIPT-DRIVEN POSITIONING ROLEPLAY MODE (opt-in, zero floating overlays)
-            val sceneRect = if (isPortrait) {
-                RectF(padX, stageTop, w - padX, stageTop + (stageBottom - stageTop) * 0.56f)
-            } else {
-                RectF(padX, stageTop, padX + stageW * 0.54f, stageBottom)
-            }
-            val dialogueRect = if (isPortrait) {
-                RectF(padX, sceneRect.bottom + 18f, w - padX, stageBottom)
-            } else {
-                RectF(sceneRect.right + 22f, stageTop, w - padX, stageBottom)
-            }
-
-            ScenePositioningRenderer.drawPositionedScene(
+            renderTextWithOptionalBrandLogo(
                 canvas = canvas,
-                stageZone = sceneRect,
-                slide = slide,
-                t = globalTimeSec,
-                beat = beatLevel,
-                progress = clampedProgress
-            )
-
-            canvas.save()
-            canvas.clipRect(dialogueRect)
-            renderTextZone(
-                canvas = canvas,
-                zone = dialogueRect,
+                zone = contentZone,
+                brandKey = activeBrandLogoKey,
                 isPortrait = isPortrait,
-                tailPointLeft = !isPortrait,
+                tailPointLeft = true,
+                hasCharacter = false,
                 slide = slide,
                 progress = clampedProgress,
                 t = globalTimeSec,
                 beat = beatLevel
             )
+        } else {
+            // Alternating zero-overlap split layout (Character stage + Dialogue cards)
+            val charFirst = slide.index % 2 == 0
+            val splitGap = if (isPortrait) 16f else 22f
+            val charRect: RectF
+            val dialogueRect: RectF
+            if (isPortrait) {
+                val charH = stageH * 0.44f
+                if (charFirst) {
+                    charRect = RectF(padX, stageTop, w - padX, stageTop + charH)
+                    dialogueRect = RectF(padX, charRect.bottom + splitGap, w - padX, stageBottom)
+                } else {
+                    val txtH = stageH - charH - splitGap
+                    dialogueRect = RectF(padX, stageTop, w - padX, stageTop + txtH)
+                    charRect = RectF(padX, dialogueRect.bottom + splitGap, w - padX, stageBottom)
+                }
+            } else {
+                val charW = stageW * 0.48f
+                if (charFirst) {
+                    charRect = RectF(padX, stageTop, padX + charW, stageBottom)
+                    dialogueRect = RectF(charRect.right + splitGap, stageTop, w - padX, stageBottom)
+                } else {
+                    val txtW = stageW - charW - splitGap
+                    dialogueRect = RectF(padX, stageTop, padX + txtW, stageBottom)
+                    charRect = RectF(dialogueRect.right + splitGap, stageTop, w - padX, stageBottom)
+                }
+            }
+
+            // Render FULL cast preset (CROWD_RALLY / GROUP_3 / SOLO / DIALOGUE_2) blended with script-driven positioning!
+            val hasMultiList = slide.charactersList.size >= 2 || slide.targetListenersList.isNotEmpty()
+            when {
+                slide.castMode == CastMode.CROWD_RALLY -> {
+                    CrowdStageRenderer.drawCrowdScene(canvas, charRect, slide, globalTimeSec, beatLevel)
+                }
+                slide.castMode == CastMode.GROUP_3 -> {
+                    when {
+                        slide.positioning == ScenePositioning.SEATED_MEETING -> {
+                            ScenePositioningRenderer.drawPositionedScene(
+                                canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress
+                            )
+                        }
+                        slide.positioning == ScenePositioning.GROUP_CIRCLE ||
+                            slide.interactionMode == InteractionMode.ONE_TO_MANY -> {
+                            ScenePositioningRenderer.drawPositionedScene(
+                                canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress
+                            )
+                        }
+                        else -> {
+                            CrowdStageRenderer.drawGroup3Scene(
+                                canvas, charRect, slide, clampedProgress, globalTimeSec, beatLevel
+                            )
+                        }
+                    }
+                }
+                slide.castMode == CastMode.SOLO && !hasMultiList -> {
+                    if (slide.positioning == ScenePositioning.STANDING_FRONT_OF_SHOP) {
+                        ScenePositioningRenderer.drawPositionedScene(
+                            canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress
+                        )
+                    } else {
+                        drawSoloCharacterInZone(canvas, charRect, slide, globalTimeSec, beatLevel)
+                    }
+                }
+                else -> {
+                    ScenePositioningRenderer.drawPositionedScene(
+                        canvas = canvas,
+                        stageZone = charRect,
+                        slide = slide,
+                        t = globalTimeSec,
+                        beat = beatLevel,
+                        progress = clampedProgress
+                    )
+                }
+            }
+
+            // Avoid duplicating the brand logo if the storefront awning already displays it
+            val showInlineBrand = activeBrandLogoKey.isNotBlank() &&
+                slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP
+            renderTextWithOptionalBrandLogo(
+                canvas = canvas,
+                zone = dialogueRect,
+                brandKey = if (showInlineBrand) activeBrandLogoKey else "",
+                isPortrait = isPortrait,
+                tailPointLeft = !isPortrait && charFirst,
+                hasCharacter = true,
+                slide = slide,
+                progress = clampedProgress,
+                t = globalTimeSec,
+                beat = beatLevel
+            )
+        }
+        canvas.restore()
+    }
+
+    private fun renderTextWithOptionalBrandLogo(
+        canvas: Canvas,
+        zone: RectF,
+        brandKey: String,
+        isPortrait: Boolean,
+        tailPointLeft: Boolean,
+        hasCharacter: Boolean,
+        slide: MotionSlide,
+        progress: Float,
+        t: Float,
+        beat: Float
+    ) {
+        if (brandKey.isNotBlank()) {
+            val logoR = (min(zone.width(), zone.height()) * if (hasCharacter) 0.068f else 0.055f).coerceIn(20f, 38f)
+            SocialBrandIcons.drawBrandLogoByKey(
+                canvas = canvas,
+                key = brandKey,
+                cx = zone.centerX(),
+                cy = zone.top + logoR + 4f,
+                radius = logoR
+            )
+            val cardZone = RectF(zone.left, zone.top + logoR * 2f + 16f, zone.right, zone.bottom)
+            canvas.save()
+            canvas.clipRect(cardZone)
+            renderTextZone(
+                canvas = canvas, zone = cardZone, isPortrait = isPortrait,
+                tailPointLeft = tailPointLeft, slide = slide,
+                progress = progress, t = t, beat = beat
+            )
+            canvas.restore()
+        } else {
+            canvas.save()
+            canvas.clipRect(zone)
+            renderTextZone(
+                canvas = canvas, zone = zone, isPortrait = isPortrait,
+                tailPointLeft = tailPointLeft, slide = slide,
+                progress = progress, t = t, beat = beat
+            )
             canvas.restore()
         }
+    }
+
+    private fun drawSoloCharacterInZone(
+        canvas: Canvas,
+        zone: RectF,
+        slide: MotionSlide,
+        globalTimeSec: Float,
+        beatLevel: Float
+    ) {
+        canvas.save()
+        canvas.clipRect(zone)
+
+        val framingScale = when (slide.cameraFraming) {
+            CameraFraming.WIDE -> 0.86f
+            CameraFraming.MEDIUM -> 1.0f
+            CameraFraming.CLOSE_UP -> 1.18f
+            CameraFraming.OVER_SHOULDER -> 1.04f
+        }
+        val charCx = zone.centerX()
+        val charHLimit = zone.height() * 0.86f * framingScale
+        val charWLimit = zone.width() * 1.15f * framingScale
+        val charSize = min(charWLimit, charHLimit).coerceAtLeast(100f)
+        val floorY = zone.bottom - 12f
+        val charCy = if (slide.cameraFraming == CameraFraming.CLOSE_UP) {
+            floorY - charSize * 0.34f
+        } else {
+            floorY - charSize * 0.46f
+        }
+
+        // Ground shadow anchoring character cleanly to the scene floor
+        paint.color = Color.argb(65, 15, 23, 42)
+        rect.set(charCx - charSize * 0.28f, floorY - 8f, charCx + charSize * 0.28f, floorY + 8f)
+        canvas.drawOval(rect, paint)
+
+        val facingLeft = slide.index % 2 == 1
+        BangladeshiCharacters.drawCharacter(
+            canvas = canvas,
+            scene = slide.characterScene,
+            cx = charCx,
+            cy = charCy,
+            size = charSize,
+            t = globalTimeSec,
+            beat = beatLevel,
+            expression = slide.characterExpression,
+            isWalking = slide.isWalking || slide.pose == CharacterPose.WALKING,
+            roleId = slide.characterRoleId,
+            facingLeft = facingLeft,
+            pose = slide.pose,
+            isSpeaking = true
+        )
         canvas.restore()
     }
 

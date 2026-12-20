@@ -59,7 +59,7 @@ class VideoExporter(private val context: Context) {
         audioFile: File?,
         waveform: FloatArray,
         totalDurationMs: Long,
-        showCharacters: Boolean = false,
+        showCharacters: Boolean = true,
         exportFps: Int = 30,
         sfxEnabled: Boolean = true,
         sfxVolume: Float = 0.75f,

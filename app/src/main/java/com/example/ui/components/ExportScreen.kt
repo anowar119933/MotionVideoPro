@@ -272,8 +272,8 @@ fun ExportScreen(
                         Icon(imageVector = Icons.Outlined.Verified, contentDescription = null, tint = EmeraldAccent, modifier = Modifier.size(22.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "100% Clean • Zero Overlays", style = MaterialTheme.typography.titleMedium, color = EmeraldAccent)
-                            Text(text = "No floating badges, promo pills, or CTA buttons on video.", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            Text(text = "Clean Top Stage • Characters Active", style = MaterialTheme.typography.titleMedium, color = EmeraldAccent)
+                            Text(text = "Top floating promo buttons removed; all character designs remain active.", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                         }
                     }
 
@@ -282,8 +282,8 @@ fun ExportScreen(
                     ToggleOptionRow(
                         icon = Icons.Outlined.Groups,
                         tint = CyanPrimary,
-                        title = "Story Roleplay Characters",
-                        subtitle = "Off for clean stage • On for pose & speaker-synced cast",
+                        title = "Human Characters & Roleplay Cast",
+                        subtitle = "On • Full-body presets, dialogue, crowd & script-driven staging",
                         checked = uiState.showCharacters,
                         onCheckedChange = onToggleCharacters,
                         tag = "toggle_characters"

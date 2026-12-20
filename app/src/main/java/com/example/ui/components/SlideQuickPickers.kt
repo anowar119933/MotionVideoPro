@@ -113,7 +113,8 @@ fun QuickCharacterPickerSheet(
                                 onSelect(
                                     slide.copy(
                                         characterRoleId = role.id,
-                                        characterScene = role.fallbackScene
+                                        characterScene = role.fallbackScene,
+                                        activeSpeaker = role.id
                                     )
                                 )
                                 onDismiss()

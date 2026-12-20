@@ -36,7 +36,7 @@ data class StudioUiState(
     val scriptText: String = "",
     val slides: List<MotionSlide> = emptyList(),
     val aspectRatio: AspectRatioMode = AspectRatioMode.PORTRAIT_9_16,
-    val showCharacters: Boolean = false,
+    val showCharacters: Boolean = true,
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.75f,
     val exportFps: Int = 30,

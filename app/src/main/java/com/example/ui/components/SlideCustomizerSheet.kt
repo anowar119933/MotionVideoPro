@@ -571,7 +571,8 @@ fun SlideCustomizerSheet(
                         onClick = {
                             draft = draft.copy(
                                 characterRoleId = role.id,
-                                characterScene = role.fallbackScene
+                                characterScene = role.fallbackScene,
+                                activeSpeaker = role.id
                             )
                         },
                         label = { Text(role.displayLabel, fontSize = 11.sp, maxLines = 1) },
