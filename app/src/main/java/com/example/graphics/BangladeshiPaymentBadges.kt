@@ -60,6 +60,7 @@ object BangladeshiPaymentBadges {
         BrandBadge("scb", "Std Chartered", "SC", 0xFF0284C7.toInt(), 0xFF16A34A.toInt(), 0xFFFFFFFF.toInt(), "Bank", listOf("standard chartered", "স্ট্যান্ডার্ড চার্টার্ড")),
 
         // Gateways & Cards
+        BrandBadge("ekpay", "Ekpay", "EP", 0xFF006A4E.toInt(), 0xFF065F46.toInt(), 0xFFFDE047.toInt(), "Gateway", listOf("ekpay", "একপে", "এ-চালান", "ই-চালান", "echallan", "a-challan")),
         BrandBadge("uddoktapay", "UddoktaPay", "UP", 0xFF6366F1.toInt(), 0xFF4338CA.toInt(), 0xFFFFFFFF.toInt(), "Gateway", listOf("uddoktapay", "উদ্যোক্তাপে")),
         BrandBadge("sslcommerz", "SSLCommerz", "SS", 0xFF1E3A8A.toInt(), 0xFF0284C7.toInt(), 0xFFFFFFFF.toInt(), "Gateway", listOf("sslcommerz", "এসএসএলকমার্জ")),
         BrandBadge("shurjopay", "ShurjoPay", "SP", 0xFFF97316.toInt(), 0xFFEA580C.toInt(), 0xFFFFFFFF.toInt(), "Gateway", listOf("shurjopay", "সূর্যপে")),

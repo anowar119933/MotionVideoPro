@@ -194,12 +194,23 @@ class SlideCanvasRenderer(context: Context) {
                 }
             }
 
-            // Detect contextual Shop/Market interior & Phone-Call acting cues from script text
-            val detectedShop = ShopMarketPainter.detectShopType("${slide.text} ${slide.settingDetails}")
+            // Detect contextual Shop/Market, BRTA/Govt scenes, Portal UI, Fee Charts, Dalal warning & Phone-Call cues
+            val fullContext = "${slide.text} ${slide.settingDetails}"
+            val detectedShop = ShopMarketPainter.detectShopType(fullContext)
+            val detectedGovtScene = BrtaOfficeAndTestFieldPainter.detectGovtScene(fullContext)
+            val detectedFee = GovtFeeChartRenderer.detectFeeChartType(fullContext)
+            val detectedPortal = GovtPortalUiRenderer.detectPortalMode(fullContext)
+            val detectedDoc = BrtaOfficeAndTestFieldPainter.detectDocumentCard(fullContext)
+            val isDalalAlert = BrtaOfficeAndTestFieldPainter.detectDalalWarning(fullContext)
             val isPhoneCall = isPhoneCallSlide(slide)
 
-            if (detectedShop != null) {
-                ShopMarketPainter.drawShopBackdropLayer(canvas, charRect, detectedShop, tf, globalTimeSec, beatLevel)
+            when {
+                detectedGovtScene != null -> {
+                    BrtaOfficeAndTestFieldPainter.drawGovtSceneLayer(canvas, charRect, detectedGovtScene, fullContext, tf, globalTimeSec, beatLevel)
+                }
+                detectedShop != null -> {
+                    ShopMarketPainter.drawShopBackdropLayer(canvas, charRect, detectedShop, tf, globalTimeSec, beatLevel)
+                }
             }
 
             // Render FULL cast preset (CROWD_RALLY / GROUP_3 / SOLO / DIALOGUE_2) blended with script-driven positioning!
@@ -215,7 +226,7 @@ class SlideCanvasRenderer(context: Context) {
                             slide.interactionMode == InteractionMode.ONE_TO_MANY -> {
                             ScenePositioningRenderer.drawPositionedScene(
                                 canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress,
-                                onPhoneCall = isPhoneCall, drawAwning = detectedShop == null
+                                onPhoneCall = isPhoneCall, drawAwning = detectedShop == null && detectedGovtScene == null
                             )
                         }
                         else -> {
@@ -229,7 +240,7 @@ class SlideCanvasRenderer(context: Context) {
                     if (slide.positioning == ScenePositioning.STANDING_FRONT_OF_SHOP) {
                         ScenePositioningRenderer.drawPositionedScene(
                             canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress,
-                            onPhoneCall = isPhoneCall, drawAwning = detectedShop == null
+                            onPhoneCall = isPhoneCall, drawAwning = detectedShop == null && detectedGovtScene == null
                         )
                     } else {
                         drawSoloCharacterInZone(canvas, charRect, slide, globalTimeSec, beatLevel, onPhoneCall = isPhoneCall)
@@ -244,26 +255,56 @@ class SlideCanvasRenderer(context: Context) {
                         beat = beatLevel,
                         progress = clampedProgress,
                         onPhoneCall = isPhoneCall,
-                        drawAwning = detectedShop == null
+                        drawAwning = detectedShop == null && detectedGovtScene == null
                     )
                 }
             }
 
-            if (detectedShop != null) {
+            if (detectedShop != null && detectedGovtScene == null) {
                 ShopMarketPainter.drawShopCounterOverlay(canvas, charRect, detectedShop)
             }
 
-            // Floating Live Smartphone Call UI beside speaking character on phone-call slides
-            if (isPhoneCall && slide.layoutType != SlideLayoutType.PHONE_CALL_OVERLAY) {
-                val phoneH = (charRect.height() * 0.62f).coerceIn(110f, 220f)
-                val phoneW = (phoneH * 0.54f).coerceIn(66f, 128f)
-                val phoneCx = charRect.right - phoneW * 0.58f - 10f
-                val phoneCy = charRect.centerY() + charRect.height() * 0.04f
-                canvas.save()
-                canvas.clipRect(charRect)
-                DynamicMotionWidgets.drawPhoneCallMockup(canvas, phoneCx, phoneCy, phoneW, phoneH, slide, tf, globalTimeSec, beatLevel)
-                canvas.restore()
+            // Priority overlay inside Visual Zone (never overlaps text boxes!):
+            // 1. Official Govt Fee Breakdown Card  2. Live Govt Portal UI  3. Document Pop-up  4. Phone Call UI
+            val hasGovtOverlay = detectedFee != null || detectedPortal != null || detectedDoc != null
+            canvas.save()
+            canvas.clipRect(charRect)
+            when {
+                detectedFee != null -> {
+                    val fw = (charRect.width() * 0.56f).coerceIn(155f, 300f)
+                    val fh = (charRect.height() * 0.52f).coerceIn(100f, 185f)
+                    val feeRect = RectF(charRect.right - fw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + fh)
+                    GovtFeeChartRenderer.drawFeeCard(canvas, feeRect, detectedFee, tf, clampedProgress, globalTimeSec)
+                }
+                detectedPortal != null && !isPhoneCall -> {
+                    val pw = (charRect.width() * 0.56f).coerceIn(155f, 295f)
+                    val ph = (charRect.height() * 0.52f).coerceIn(98f, 180f)
+                    val portalRect = RectF(charRect.right - pw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + ph)
+                    GovtPortalUiRenderer.drawPortalSimulation(canvas, portalRect, detectedPortal, fullContext, tf, clampedProgress, globalTimeSec)
+                }
+                detectedDoc != null && !isPhoneCall -> {
+                    val dw = (charRect.width() * 0.44f).coerceIn(130f, 220f)
+                    val dh = (charRect.height() * 0.24f).coerceIn(52f, 84f)
+                    BrtaOfficeAndTestFieldPainter.drawDocumentPropCard(
+                        canvas, charRect.right - dw * 0.5f - 10f, charRect.top + dh * 0.5f + 12f,
+                        dw, dh, detectedDoc, tf, globalTimeSec
+                    )
+                }
+                isPhoneCall && slide.layoutType != SlideLayoutType.PHONE_CALL_OVERLAY -> {
+                    val phoneH = (charRect.height() * 0.62f).coerceIn(110f, 220f)
+                    val phoneW = (phoneH * 0.54f).coerceIn(66f, 128f)
+                    val phoneCx = charRect.right - phoneW * 0.58f - 10f
+                    val phoneCy = charRect.centerY() + charRect.height() * 0.04f
+                    DynamicMotionWidgets.drawPhoneCallMockup(canvas, phoneCx, phoneCy, phoneW, phoneH, slide, tf, globalTimeSec, beatLevel)
+                }
             }
+            // Bold "❌ দালাল পরিহার করুন" stamp warning when broker/dalal keywords appear!
+            if (isDalalAlert) {
+                BrtaOfficeAndTestFieldPainter.drawDalalWarningStamp(
+                    canvas, charRect.centerX(), charRect.bottom - 30f, charRect.width() * 0.62f, tf, globalTimeSec
+                )
+            }
+            canvas.restore()
 
             // Restore rich visual design graphics inside the character zone corners (zero text overlap!)
             if (showDesignGraphics) {
@@ -275,7 +316,7 @@ class SlideCanvasRenderer(context: Context) {
                     progress = clampedProgress,
                     t = globalTimeSec,
                     beat = beatLevel,
-                    suppressTopCard = detectedShop != null
+                    suppressTopCard = detectedShop != null || detectedGovtScene != null || hasGovtOverlay
                 )
             }
 
@@ -453,8 +494,21 @@ class SlideCanvasRenderer(context: Context) {
 
         val paymentBrand = BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
         val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
+        val fullContext = "${slide.text} ${slide.settingDetails}"
+        val detectedFee = GovtFeeChartRenderer.detectFeeChartType(fullContext)
+        val detectedPortal = GovtPortalUiRenderer.detectPortalMode(fullContext)
 
         when {
+            detectedFee != null -> {
+                val fw = (zone.width() * 0.78f).coerceIn(200f, 420f)
+                val fh = (zone.height() * 0.88f).coerceIn(110f, 210f)
+                GovtFeeChartRenderer.drawFeeCard(canvas, RectF(zone.centerX() - fw * 0.5f, zone.centerY() - fh * 0.5f, zone.centerX() + fw * 0.5f, zone.centerY() + fh * 0.5f), detectedFee, tf, progress, t)
+            }
+            detectedPortal != null -> {
+                val pw = (zone.width() * 0.78f).coerceIn(200f, 420f)
+                val ph = (zone.height() * 0.88f).coerceIn(110f, 210f)
+                GovtPortalUiRenderer.drawPortalSimulation(canvas, RectF(zone.centerX() - pw * 0.5f, zone.centerY() - ph * 0.5f, zone.centerX() + pw * 0.5f, zone.centerY() + ph * 0.5f), detectedPortal, fullContext, tf, progress, t)
+            }
             socialPlatform != null -> {
                 val cw = (zone.width() * 0.62f).coerceIn(180f, 360f)
                 val ch = (zone.height() * 0.84f).coerceIn(92f, 200f)

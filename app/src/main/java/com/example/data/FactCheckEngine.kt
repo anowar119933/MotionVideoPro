@@ -52,9 +52,11 @@ object FactCheckEngine {
         "ক্ষতিকর", "অবৈধ", "বিপদ", "বিপজ্জনক", "ভুয়া", "ভুয়া", "স্ক্যাম", "জালিয়াতি",
         "জালিয়াতি", "সতর্ক", "সাবধান", "ঝুঁকি", "অপরাধ", "হারাম", "বর্জন", "ফাঁদ",
         "হ্যাক", "চুরি", "নকল", "খারাপ", "ব্যর্থ", "থামুন", "বন্ধ", "নয়", "নয়",
+        "দালাল", "ব্রোকার", "ঘুষ", "মিসম্যাচ", "অতিরিক্ত টাকা",
         "wrong", "fake", "scam", "fraud", "never", "illegal", "danger", "dangerous",
         "harmful", "ban", "banned", "prohibited", "false", "myth", "lie", "lies",
-        "avoid", "stop", "bad", "unsafe", "warning", "risk", "hack", "steal", "error", "no"
+        "avoid", "stop", "bad", "unsafe", "warning", "risk", "hack", "steal", "error", "no",
+        "broker", "dalal", "bribe", "mismatch"
     )
 
     private val rightPhrases = listOf(
@@ -293,6 +295,11 @@ object FactCheckEngine {
                 cues.add(SfxCueType.AGREE_RIGHT to spacedDelay.coerceIn(0f, 0.78f))
             }
         }
+        val lower = slide.text.lowercase()
+        val isPortalError = listOf("server busy", "nid mismatch", "payment pending", "সার্ভার ব্যস্ত", "মিসম্যাচ", "পেমেন্ট পেন্ডিং", "upload error", "ছবি আপলোড").any { lower.contains(it) }
+        if (isPortalError) {
+            cues.add(SfxCueType.ERROR_BEEP to 0.18f)
+        }
         return cues
     }
 
@@ -305,6 +312,12 @@ object FactCheckEngine {
         if (lower.isEmpty()) return ""
         return when {
             listOf("সাধারণ জনগণ", "জনগণ", "পাবলিক", "public", "people", "citizen", "গ্রামবাসী").any { lower.contains(it) } -> "voter"
+            listOf("দালাল", "ব্রোকার", "broker", "dalal").any { lower.contains(it) } -> "broker_dalal"
+            listOf("মোটরযান পরিদর্শক", "পরিদর্শক", "inspector").any { lower.contains(it) } -> "brta_inspector"
+            listOf("ম্যাজিস্ট্রেট", "magistrate").any { lower.contains(it) } -> "magistrate"
+            listOf("প্রশিক্ষক", "instructor", "trainer").any { lower.contains(it) } -> "driving_instructor"
+            listOf("পাসপোর্ট অফিসার", "নির্বাচন কর্মকর্তা", "passport officer").any { lower.contains(it) } -> "passport_officer"
+            listOf("উদ্যোক্তা", "ডিজিটাল সেন্টার", "entrepreneur").any { lower.contains(it) } -> "digital_entrepreneur"
             listOf("প্রতারক", "স্ক্যামার", "scammer", "fraud", "ঠগ").any { lower.contains(it) } -> "villain"
             listOf("উপস্থাপক", "narrator", "host", "বর্ণনাকারী", "ধারাভাষ্যকার").any { lower.contains(it) } -> "narrator"
             else -> ""
