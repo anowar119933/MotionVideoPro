@@ -1,0 +1,737 @@
+package com.example.ui.components
+
+import android.content.Intent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.OfflineBolt
+import androidx.compose.material.icons.outlined.Rectangle
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.data.AspectRatioMode
+import com.example.data.ExportState
+import com.example.data.SfxCatalog
+import com.example.data.SfxCategory
+import com.example.data.SfxCueType
+import com.example.data.formatTimeMs
+import com.example.ui.StudioUiState
+import com.example.ui.theme.CrimsonAccent
+import com.example.ui.theme.CyanPrimary
+import com.example.ui.theme.EmeraldAccent
+import com.example.ui.theme.GoldPrimary
+import com.example.ui.theme.InkDark
+import com.example.ui.theme.StudioBorder
+import com.example.ui.theme.StudioSurface
+import com.example.ui.theme.StudioSurfaceElevated
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import java.util.Locale
+
+@Composable
+fun ExportScreen(
+    uiState: StudioUiState,
+    onSelectAspect: (AspectRatioMode) -> Unit,
+    onToggleEqualizer: (Boolean) -> Unit,
+    onToggleSfx: (Boolean) -> Unit,
+    onSfxVolumeChange: (Float) -> Unit,
+    onPreviewSfx: (SfxCueType) -> Unit,
+    onSelectExportFps: (Int) -> Unit,
+    onStartExport: () -> Unit,
+    onCancelExport: () -> Unit,
+    onResetExport: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var selectedSfxCat by remember { mutableStateOf(SfxCategory.TRANSITIONS) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 600.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Aspect Ratio Picker Cards
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = StudioSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, StudioBorder, RoundedCornerShape(20.dp))
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Output Format",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AspectRatioMode.entries.forEach { mode ->
+                            val selected = uiState.aspectRatio == mode
+                            val icon = if (mode == AspectRatioMode.PORTRAIT_9_16) {
+                                Icons.Outlined.Smartphone
+                            } else {
+                                Icons.Outlined.Rectangle
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (selected) CyanPrimary.copy(alpha = 0.14f) else StudioSurfaceElevated)
+                                    .border(
+                                        if (selected) 1.5.dp else 1.dp,
+                                        if (selected) CyanPrimary else StudioBorder,
+                                        RoundedCornerShape(14.dp)
+                                    )
+                                    .clickable { onSelectAspect(mode) }
+                                    .padding(14.dp)
+                                    .testTag("export_aspect_${mode.name.lowercase()}"),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (selected) CyanPrimary else TextSecondary,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = mode.label,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = if (selected) CyanPrimary else TextPrimary
+                                )
+                                Text(
+                                    text = "${mode.widthPx}×${mode.heightPx}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                                Text(
+                                    text = mode.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextMuted,
+                                    fontSize = 9.sp
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Frame Rate Selector (30 / 60 FPS)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Speed,
+                            contentDescription = null,
+                            tint = GoldPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Frame Rate",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        listOf(
+                            30 to "Smooth • Balanced",
+                            60 to "Ultra • Live Motion"
+                        ).forEach { (fps, desc) ->
+                            val selected = uiState.exportFps == fps
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) GoldPrimary.copy(alpha = 0.16f) else StudioSurfaceElevated)
+                                    .border(
+                                        if (selected) 1.5.dp else 1.dp,
+                                        if (selected) GoldPrimary else StudioBorder,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable { onSelectExportFps(fps) }
+                                    .padding(vertical = 10.dp, horizontal = 12.dp)
+                                    .testTag("export_fps_$fps"),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "$fps FPS",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    color = if (selected) GoldPrimary else TextPrimary
+                                )
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextMuted,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Visual & Clean Export Options
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = StudioSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, StudioBorder, RoundedCornerShape(20.dp))
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Overlay Options",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(EmeraldAccent.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                            .border(1.dp, EmeraldAccent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(imageVector = Icons.Outlined.Verified, contentDescription = null, tint = EmeraldAccent, modifier = Modifier.size(22.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "100% Clean • Zero Watermark", style = MaterialTheme.typography.titleMedium, color = EmeraldAccent)
+                            Text(text = "No app logo or branding ever rendered inside videos.", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    ToggleOptionRow(
+                        icon = Icons.Outlined.GraphicEq,
+                        tint = CyanPrimary,
+                        title = "Live Bottom Equalizer",
+                        subtitle = "Beat-synced cyan & gold spectrum bars",
+                        checked = uiState.showEqualizer,
+                        onCheckedChange = onToggleEqualizer,
+                        tag = "toggle_equalizer"
+                    )
+                }
+            }
+
+            // Procedural SFX Engine Card
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = StudioSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, StudioBorder, RoundedCornerShape(20.dp))
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Procedural Sound Effects (Preview)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    ToggleOptionRow(
+                        icon = Icons.Outlined.VolumeUp,
+                        tint = GoldPrimary,
+                        title = "Auto-Ducking 11-Category SFX",
+                        subtitle = "Balanced 20–35% under voiceover • Smart Anti-Repeat",
+                        checked = uiState.sfxEnabled,
+                        onCheckedChange = onToggleSfx,
+                        tag = "toggle_sfx"
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "SFX Volume",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = "${(uiState.sfxVolume * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (uiState.sfxEnabled) GoldPrimary else TextMuted
+                        )
+                    }
+                    Slider(
+                        value = uiState.sfxVolume,
+                        onValueChange = onSfxVolumeChange,
+                        valueRange = 0f..1f,
+                        enabled = uiState.sfxEnabled,
+                        colors = SliderDefaults.colors(
+                            thumbColor = GoldPrimary,
+                            activeTrackColor = GoldPrimary,
+                            inactiveTrackColor = StudioBorder
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("sfx_volume_slider")
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Audition ${SfxCueType.entries.size} offline SFX across 11 categories:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SfxCategory.entries.forEach { cat ->
+                            val selected = cat == selectedSfxCat
+                            FilterChip(
+                                selected = selected,
+                                onClick = { selectedSfxCat = cat },
+                                label = {
+                                    Text(
+                                        text = cat.shortLabel,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = GoldPrimary.copy(alpha = 0.22f),
+                                    selectedLabelColor = GoldPrimary
+                                ),
+                                modifier = Modifier.testTag("export_sfx_cat_${cat.name.lowercase()}")
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SfxCatalog.cuesIn(selectedSfxCat).forEach { cue ->
+                            FilterChip(
+                                selected = false,
+                                enabled = uiState.sfxEnabled,
+                                onClick = { onPreviewSfx(cue) },
+                                label = {
+                                    Text(
+                                        text = cue.label,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = StudioSurfaceElevated,
+                                    labelColor = CyanPrimary,
+                                    disabledContainerColor = StudioSurfaceElevated.copy(alpha = 0.5f),
+                                    disabledLabelColor = TextMuted
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = uiState.sfxEnabled,
+                                    selected = false,
+                                    borderColor = CyanPrimary.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier.testTag("sfx_preview_${cue.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Render Summary Card
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = StudioSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, StudioBorder, RoundedCornerShape(20.dp))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Project Summary",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
+                    )
+                    SummaryLine("Slides", "${uiState.slides.size} animated 3D slides")
+                    SummaryLine("Duration", formatTimeMs(uiState.totalDurationMs))
+                    SummaryLine("Codec", "H.264 MP4 • ${uiState.exportFps} FPS • Local Hardware")
+                    SummaryLine(
+                        "Audio Track",
+                        uiState.audioTrack?.fileName ?: "Silent (no local audio loaded)"
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(EmeraldAccent.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.OfflineBolt,
+                            contentDescription = null,
+                            tint = EmeraldAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Rendered 100% on-device. Zero internet or cloud uploads.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = EmeraldAccent
+                        )
+                    }
+                }
+            }
+
+            // Action / Render State Card
+            when (val state = uiState.exportState) {
+                ExportState.Idle -> {
+                    Button(
+                        onClick = onStartExport,
+                        enabled = uiState.slides.isNotEmpty(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("export_video_button"),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CyanPrimary,
+                            contentColor = InkDark,
+                            disabledContainerColor = StudioSurfaceElevated,
+                            disabledContentColor = TextMuted
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FileDownload,
+                            contentDescription = stringResource(R.string.cd_export_video),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.btn_export_mp4),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+
+                is ExportState.Rendering -> {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = StudioSurfaceElevated,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.5.dp, CyanPrimary, RoundedCornerShape(20.dp))
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Rendering MP4...",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = CyanPrimary
+                                )
+                                Text(
+                                    text = "${(state.progress * 100).toInt()}%",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = GoldPrimary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            LinearProgressIndicator(
+                                progress = { state.progress.coerceIn(0f, 1f) },
+                                color = CyanPrimary,
+                                trackColor = StudioBorder,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = state.statusMessage,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            OutlinedButton(
+                                onClick = onCancelExport,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("cancel_export_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, CrimsonAccent.copy(alpha = 0.6f))
+                            ) {
+                                Text(stringResource(R.string.btn_cancel_export), color = CrimsonAccent)
+                            }
+                        }
+                    }
+                }
+
+                is ExportState.Success -> {
+                    val mb = state.sizeBytes / (1024.0 * 1024.0)
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = StudioSurfaceElevated,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.5.dp, EmeraldAccent, RoundedCornerShape(20.dp))
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = EmeraldAccent,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "Video Saved Offline!",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = EmeraldAccent
+                                    )
+                                    Text(
+                                        text = "${state.fileName} • ${String.format(Locale.US, "%.2f", mb)} MB",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(
+                                    onClick = {
+                                        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                                            setDataAndType(state.uri, "video/mp4")
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        runCatching { context.startActivity(viewIntent) }
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("open_exported_video_button"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = CyanPrimary, contentColor = InkDark)
+                                ) {
+                                    Icon(Icons.Default.PlayCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Play", fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "video/mp4"
+                                            putExtra(Intent.EXTRA_STREAM, state.uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        runCatching { context.startActivity(Intent.createChooser(shareIntent, "Share Video")) }
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("share_exported_video_button"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.6f))
+                                ) {
+                                    Icon(Icons.Default.Share, contentDescription = null, tint = CyanPrimary, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Share", color = CyanPrimary, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = onResetExport,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, StudioBorder)
+                            ) {
+                                Text("Export Another Video", color = TextPrimary)
+                            }
+                        }
+                    }
+                }
+
+                is ExportState.Error -> {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = StudioSurfaceElevated,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.5.dp, CrimsonAccent, RoundedCornerShape(20.dp))
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = CrimsonAccent)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = state.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextPrimary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Button(
+                                onClick = onResetExport,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = CrimsonAccent, contentColor = TextPrimary)
+                            ) {
+                                Text("Try Again", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+    }
+}
+
+@Composable
+private fun ToggleOptionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    tag: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(StudioSurfaceElevated, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(tag),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = InkDark,
+                checkedTrackColor = CyanPrimary,
+                uncheckedThumbColor = TextSecondary,
+                uncheckedTrackColor = StudioBorder
+            )
+        )
+    }
+}
+
+@Composable
+private fun SummaryLine(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = TextPrimary
+        )
+    }
+}

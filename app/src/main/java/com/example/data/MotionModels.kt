@@ -1,0 +1,614 @@
+package com.example.data
+
+import android.net.Uri
+import androidx.compose.ui.graphics.Color
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+enum class AspectRatioMode(
+    val label: String,
+    val subtitle: String,
+    val widthPx: Int,
+    val heightPx: Int,
+    val ratioFloat: Float
+) {
+    PORTRAIT_9_16("9:16", "Reels • Shorts • TikTok", 720, 1280, 9f / 16f),
+    LANDSCAPE_16_9("16:9", "YouTube • Broadcast", 1280, 720, 16f / 9f)
+}
+
+enum class SlideLayoutType(val label: String) {
+    CHARACTER_SPEECH("Character Scene"),
+    STEP_CARDS("Step Cards"),
+    COMPARISON_CHECKLIST("Checklist / ID"),
+    HERO_3D_SPOTLIGHT("3D Spotlight"),
+    DATA_PROGRESS_STATS("Stats & Bars"),
+    STAGGERED_GRID_INFO("Staggered Grid"),
+    PHONE_CALL_OVERLAY("Phone Call UI"),
+    PHONE_FORM_TYPING("Phone Form UI"),
+    MAP_LOCATION_PIN("Map & Pin"),
+    ABSTRACT_KINETIC("Kinetic Motion")
+}
+
+enum class CardEntranceStyle(val label: String) {
+    POP_BOUNCE("Pop Bounce"),
+    SLIDE_LEFT("Slide Left"),
+    SLIDE_RIGHT("Slide Right"),
+    SLIDE_UP("Slide Up"),
+    DROP_DOWN("Drop Down"),
+    STAGGERED_GRID("Stagger Grid")
+}
+
+enum class TransitionStyle(val label: String) {
+    NONE("Smooth"),
+    WHIP_PAN("Whip Pan"),
+    FLIP_3D("3D Flip"),
+    ZOOM_BURST("Zoom Burst"),
+    FLYING_LAYERS("Flying Layers")
+}
+
+enum class CharacterExpression(val label: String) {
+    EXPLAINING("Explain"),
+    HAPPY("Happy"),
+    SHOCKED("Shocked"),
+    SERIOUS("Serious")
+}
+
+enum class MovingPropType(val label: String) {
+    NONE("None"),
+    AIRPLANE("Airplane"),
+    CAR("Car"),
+    MOTORCYCLE("Motorcycle"),
+    BOAT("Boat"),
+    AMBULANCE("Ambulance"),
+    RICKSHAW("Rickshaw"),
+    CNG("CNG / Auto"),
+    BUS_METRO("Bus / Metro"),
+    TRAIN("Train"),
+    HELICOPTER("Helicopter"),
+    DRONE("Drone"),
+    SHIP_LAUNCH("Launch / Ship"),
+    TRACTOR("Tractor"),
+    FIRE_TRUCK("Fire Truck"),
+    POLICE_CAR("Police Car"),
+    ROCKET("Rocket"),
+    BICYCLE("Bicycle")
+}
+
+enum class Icon3DType(val label: String, val defaultEmoji: String) {
+    COINS("3D Coins", "🪙"),
+    SMARTPHONE("3D Phone", "📱"),
+    SIM_CARD("3D SIM", "💳"),
+    VIDEO_PLAY("3D Video", "🎬"),
+    WARNING_SHIELD("3D Shield", "🛡️"),
+    TROPHY("3D Trophy", "🏆"),
+    IDEA_BULB("3D Bulb", "💡"),
+    ROCKET("3D Rocket", "🚀"),
+    MICROPHONE("3D Mic", "🎙️"),
+    NEWSPAPER("3D Press", "📰"),
+    CHART_UP("3D Chart", "📈"),
+    NID_DOCUMENT("3D NID Card", "🪪"),
+    MOSQUE("3D Mosque", "🕌"),
+    BELL_ALARM("3D Bell", "🔔"),
+    HEART_PULSE("3D Heart", "❤️"),
+    GRAD_CAP("3D Education", "🎓"),
+    MEDICAL("3D Health", "🏥"),
+    VEHICLE("3D Vehicle", "🏍️"),
+    LOCK_SECURE("3D Security", "🔒"),
+    GIFT_CELEBRATE("3D Gift", "🎁")
+}
+
+enum class CharacterScene(val label: String, val shortLabel: String) {
+    NONE("3D Icon Only", "Icon"),
+    MODERN_EXPLAINER_MAN("Narrator / Presenter", "Presenter"),
+    CUSTOMER_CARE_AGENT("Customer Care Agent", "Support"),
+    VILLAGE_PANJABI_MAN("Imam / Scholar (Panjabi)", "Imam"),
+    VILLAGE_CHECK_SHIRT_MEN("Village Duo (Shirts)", "Village Duo"),
+    ELDERLY_SAREE_WOMAN("Elderly Mother (Saree)", "Mother"),
+    POLITICIAN_LEADER("Leader / Chairman", "Leader"),
+    DOCTOR("Doctor / Medical", "Doctor"),
+    TEACHER("Teacher / Professor", "Teacher"),
+    BUSINESSMAN("Businessman / Shop", "Business"),
+    STUDENT_YOUTH("Student / Youth", "Student"),
+    FARMER_VILLAGER("Farmer / Villager", "Farmer"),
+    POLICE_OFFICER("Police / Officer", "Officer"),
+    BOY_GIRL("Boy & Girl Youth", "Boy/Girl"),
+    FATHER_MOTHER("Father & Mother", "Parents")
+}
+
+enum class HumanMotionIcon(val label: String) {
+    WALKING("Walking"),
+    RUNNING("Running"),
+    THINKING("Thinking"),
+    CELEBRATING("Clapping"),
+    WORKING_LAPTOP("Working"),
+    RIDING_VEHICLE("Riding")
+}
+
+enum class CardBoxStyle(val label: String) {
+    GLASSMORPHISM("Glass Card"),
+    NEWSPAPER_HEADLINE("News Box"),
+    SPLIT_COMPARISON("Split Check"),
+    PROGRESS_STAT("Progress Stat")
+}
+
+enum class CastMode(val label: String) {
+    SOLO("1 Person"),
+    DIALOGUE_2("2 People"),
+    GROUP_3("3 People"),
+    CROWD_RALLY("Crowd / Rally")
+}
+
+enum class SceneBackdrop(val label: String) {
+    STUDIO_DARK("Studio"),
+    MODERN_OFFICE("Office"),
+    BANGLA_VILLAGE("Village"),
+    STREET_BAZAAR("Bazaar"),
+    WARM_CREAM("Editorial"),
+    BANGLA_RIVER("River"),
+    UNION_PARISHAD("Union Parishad"),
+    SCHOOL_COLLEGE("School"),
+    CITY_SKYLINE("City Skyline"),
+    MOSQUE_GROUNDS("Mosque"),
+    SKY_CYAN_GRADIENT("Sky Cyan"),
+    CALM_MINT_GRADIENT("Calm Mint"),
+    POLITICAL_RALLY("Political Rally"),
+    MARKET_SHOP("Market / Shop"),
+    HIGHWAY_BRIDGE("Highway / Metro"),
+    LUSH_VILLAGE("Lush Village"),
+    GOLDEN_PADDY_FIELD("Golden Paddy"),
+    RIVER_SAILBOAT("River & Sailboat"),
+    MISTY_HILLS_WATERFALL("Misty Waterfall"),
+    SUNSET_HORIZON("Sunset Horizon"),
+    MONSOON_RAIN("Monsoon Rain"),
+    STARRY_NIGHT_FIREFLIES("Starry Fireflies"),
+    SEA_BEACH("Sea Beach"),
+    FLOWER_GARDEN("Flower Garden"),
+    ELECTION_POLLING_CENTER("Polling Center"),
+    HOSPITAL_WARD("Hospital Ward"),
+    COURTROOM("Courtroom"),
+    POLICE_STATION("Police Station"),
+    BANK_MFS_SHOP("Bank / MFS Shop"),
+    FACTORY_GARMENTS("Factory / Garments"),
+    STADIUM("Stadium"),
+    RAILWAY_STATION("Railway Station"),
+    AIRPORT("Airport"),
+    LAUNCH_TERMINAL("Launch Terminal"),
+    ROYAL_PALACE("Royal Palace"),
+    TEA_STALL("Tea Stall"),
+    MADRASA_CLASS("Madrasa Class"),
+    SHOPPING_MALL("Shopping Mall"),
+    FISH_VEG_MARKET("Kacha Bazaar")
+}
+
+enum class Animation3DStyle(val label: String) {
+    SPIN_3D_SPARKLE("3D Coin Spin"),
+    GLIDE_FORWARD("Glide Forward"),
+    PULSE_THROB("Pulse Throb"),
+    RING_SHAKE("Ring & Shake"),
+    FLOATING_BOUNCE("Z-Bounce"),
+    PERSPECTIVE_WOBBLE("3D Wobble")
+}
+
+enum class TextRevealStyle(val label: String) {
+    PEN_WRITE("Pen Write"),
+    SLIDE_UP("Slide Up"),
+    ZOOM_IN("Zoom In")
+}
+
+enum class SlideFontStyle(val label: String) {
+    HIND_SILIGURI("Hind Siliguri"),
+    NOTO_SANS_BENGALI("Noto Sans BN"),
+    TIRO_BANGLA("Tiro Bangla"),
+    NOTO_SERIF_BENGALI("Noto Serif BN"),
+    MERRIWEATHER("Merriweather")
+}
+
+// SfxCueType & SfxCategory live in com.example.data.SfxCatalog.kt
+
+enum class NewspaperTheme(
+    val label: String,
+    val bgTopHex: Int,
+    val bgBottomHex: Int,
+    val cardBgHex: Int,
+    val inkColorHex: Int,
+    val subInkHex: Int,
+    val accentPrimaryHex: Int,
+    val accentSecondaryHex: Int,
+    val highlightWordHex: Int,
+    val mastheadBgHex: Int,
+    val isDark: Boolean,
+    val isSpeechBubble: Boolean
+) {
+    ROYAL_NAVY_HEADLINE(
+        label = "Headline White",
+        bgTopHex = 0xFFF3F0FF.toInt(),
+        bgBottomHex = 0xFFE2E8F0.toInt(),
+        cardBgHex = 0xFFFFFFFF.toInt(),
+        inkColorHex = 0xFF14112B.toInt(),
+        subInkHex = 0xFF475569.toInt(),
+        accentPrimaryHex = 0xFF9B1FE8.toInt(),
+        accentSecondaryHex = 0xFFF97316.toInt(),
+        highlightWordHex = 0xFF9B1FE8.toInt(),
+        mastheadBgHex = 0xFF14112B.toInt(),
+        isDark = false,
+        isSpeechBubble = true
+    ),
+    DARK_PURPLE_CARD(
+        label = "Dark Purple",
+        bgTopHex = 0xFF1E1138.toInt(),
+        bgBottomHex = 0xFF0C071A.toInt(),
+        cardBgHex = 0xFF1B1233.toInt(),
+        inkColorHex = 0xFFF8FAFC.toInt(),
+        subInkHex = 0xFFC4B5FD.toInt(),
+        accentPrimaryHex = 0xFF9B1FE8.toInt(),
+        accentSecondaryHex = 0xFF10B981.toInt(),
+        highlightWordHex = 0xFFFDE047.toInt(),
+        mastheadBgHex = 0xFF4C1D95.toInt(),
+        isDark = true,
+        isSpeechBubble = false
+    ),
+    SPEECH_WHITE(
+        label = "Speech White",
+        bgTopHex = 0xFF0F2942.toInt(),
+        bgBottomHex = 0xFF081421.toInt(),
+        cardBgHex = 0xFFFFFFFF.toInt(),
+        inkColorHex = 0xFF14112B.toInt(),
+        subInkHex = 0xFF475569.toInt(),
+        accentPrimaryHex = 0xFFF97316.toInt(),
+        accentSecondaryHex = 0xFF9B1FE8.toInt(),
+        highlightWordHex = 0xFFE63946.toInt(),
+        mastheadBgHex = 0xFF0E7490.toInt(),
+        isDark = false,
+        isSpeechBubble = true
+    ),
+    EDITORIAL_CREAM(
+        label = "Daily Cream",
+        bgTopHex = 0xFF1F2B1E.toInt(),
+        bgBottomHex = 0xFF0C140C.toInt(),
+        cardBgHex = 0xFFFBF7EC.toInt(),
+        inkColorHex = 0xFF14112B.toInt(),
+        subInkHex = 0xFF475569.toInt(),
+        accentPrimaryHex = 0xFF10B981.toInt(),
+        accentSecondaryHex = 0xFFF59E0B.toInt(),
+        highlightWordHex = 0xFFF97316.toInt(),
+        mastheadBgHex = 0xFF065F46.toInt(),
+        isDark = false,
+        isSpeechBubble = true
+    ),
+    BREAKING_CRIMSON(
+        label = "Alert Banner",
+        bgTopHex = 0xFF280D16.toInt(),
+        bgBottomHex = 0xFF10060B.toInt(),
+        cardBgHex = 0xFFFFF5F5.toInt(),
+        inkColorHex = 0xFF14112B.toInt(),
+        subInkHex = 0xFF57534E.toInt(),
+        accentPrimaryHex = 0xFFE63946.toInt(),
+        accentSecondaryHex = 0xFFF97316.toInt(),
+        highlightWordHex = 0xFFE63946.toInt(),
+        mastheadBgHex = 0xFFBE123C.toInt(),
+        isDark = false,
+        isSpeechBubble = true
+    ),
+    ROYAL_GOLD(
+        label = "Gold Speech",
+        bgTopHex = 0xFF241B0A.toInt(),
+        bgBottomHex = 0xFF0D0A05.toInt(),
+        cardBgHex = 0xFFFFFBEB.toInt(),
+        inkColorHex = 0xFF14112B.toInt(),
+        subInkHex = 0xFF78350F.toInt(),
+        accentPrimaryHex = 0xFFF59E0B.toInt(),
+        accentSecondaryHex = 0xFF9B1FE8.toInt(),
+        highlightWordHex = 0xFF9B1FE8.toInt(),
+        mastheadBgHex = 0xFF92400E.toInt(),
+        isDark = false,
+        isSpeechBubble = true
+    ),
+    SKY_CYAN_STUDIO(
+        label = "Sky Cyan",
+        bgTopHex = 0xFF0EA5E9.toInt(),
+        bgBottomHex = 0xFF082F49.toInt(),
+        cardBgHex = 0xFFFFFFFF.toInt(),
+        inkColorHex = 0xFF0F172A.toInt(),
+        subInkHex = 0xFF334155.toInt(),
+        accentPrimaryHex = 0xFF06B6D4.toInt(),
+        accentSecondaryHex = 0xFFFACC15.toInt(),
+        highlightWordHex = 0xFF0284C7.toInt(),
+        mastheadBgHex = 0xFF0369A1.toInt(),
+        isDark = false,
+        isSpeechBubble = true
+    ),
+    CALM_MINT_STUDIO(
+        label = "Calm Mint",
+        bgTopHex = 0xFFD1FAE5.toInt(),
+        bgBottomHex = 0xFF064E3B.toInt(),
+        cardBgHex = 0xFFFFFFFF.toInt(),
+        inkColorHex = 0xFF064E3B.toInt(),
+        subInkHex = 0xFF374151.toInt(),
+        accentPrimaryHex = 0xFF10B981.toInt(),
+        accentSecondaryHex = 0xFF0F172A.toInt(),
+        highlightWordHex = 0xFF047857.toInt(),
+        mastheadBgHex = 0xFF047857.toInt(),
+        isDark = false,
+        isSpeechBubble = true
+    ),
+    DEEP_NAVY_STUDIO(
+        label = "Deep Navy",
+        bgTopHex = 0xFF0F172A.toInt(),
+        bgBottomHex = 0xFF020617.toInt(),
+        cardBgHex = 0xFF1E293B.toInt(),
+        inkColorHex = 0xFFF8FAFC.toInt(),
+        subInkHex = 0xFF94A3B8.toInt(),
+        accentPrimaryHex = 0xFF22D3EE.toInt(),
+        accentSecondaryHex = 0xFFFACC15.toInt(),
+        highlightWordHex = 0xFFFACC15.toInt(),
+        mastheadBgHex = 0xFF0E7490.toInt(),
+        isDark = true,
+        isSpeechBubble = false
+    ),
+    WARM_GOLDEN_STUDIO(
+        label = "Warm Gold",
+        bgTopHex = 0xFFF59E0B.toInt(),
+        bgBottomHex = 0xFF451A03.toInt(),
+        cardBgHex = 0xFFFFFBEB.toInt(),
+        inkColorHex = 0xFF1E1B18.toInt(),
+        subInkHex = 0xFF78350F.toInt(),
+        accentPrimaryHex = 0xFFEA580C.toInt(),
+        accentSecondaryHex = 0xFF0F172A.toInt(),
+        highlightWordHex = 0xFFDC2626.toInt(),
+        mastheadBgHex = 0xFFB45309.toInt(),
+        isDark = false,
+        isSpeechBubble = true
+    ),
+    CLEAN_OFFWHITE_CANVAS(
+        label = "Off-White",
+        bgTopHex = 0xFFF8FAFC.toInt(),
+        bgBottomHex = 0xFFE2E8F0.toInt(),
+        cardBgHex = 0xFFFFFFFF.toInt(),
+        inkColorHex = 0xFF0F172A.toInt(),
+        subInkHex = 0xFF475569.toInt(),
+        accentPrimaryHex = 0xFF2563EB.toInt(),
+        accentSecondaryHex = 0xFFDC2626.toInt(),
+        highlightWordHex = 0xFFDC2626.toInt(),
+        mastheadBgHex = 0xFF0F172A.toInt(),
+        isDark = false,
+        isSpeechBubble = true
+    );
+
+    val previewColor: Color get() = Color(cardBgHex)
+    val previewAccent: Color get() = Color(accentPrimaryHex)
+}
+
+data class MotionSlide(
+    val id: String = UUID.randomUUID().toString(),
+    val index: Int = 0,
+    val startMs: Long = 0L,
+    val endMs: Long = 4000L,
+    val text: String = "",
+    val highlightedKeywords: List<String> = emptyList(),
+    val badgeLabel: String = "ঘরে বসে",
+    val statusPillLabel: String = "ঘরে বসে",
+    val statusPillColorHex: Int = 0xFF10B981.toInt(),
+    val stepNumberLabel: String = "১",
+    val emoji: String = "💡",
+    val extraEmojis: List<String> = emptyList(),
+    val icon3D: Icon3DType = Icon3DType.IDEA_BULB,
+    val icon3DKey: String = "idea_bulb_gold",
+    val layoutType: SlideLayoutType = SlideLayoutType.CHARACTER_SPEECH,
+    val entranceStyle: CardEntranceStyle = CardEntranceStyle.POP_BOUNCE,
+    val transitionStyle: TransitionStyle = TransitionStyle.NONE,
+    val characterScene: CharacterScene = CharacterScene.MODERN_EXPLAINER_MAN,
+    val characterExpression: CharacterExpression = CharacterExpression.EXPLAINING,
+    val humanMotionIcon: HumanMotionIcon = HumanMotionIcon.WALKING,
+    val cardBoxStyle: CardBoxStyle = CardBoxStyle.NEWSPAPER_HEADLINE,
+    val ctaLabel: String = "বিস্তারিত দেখুন",
+    val isWalking: Boolean = false,
+    val backdrop: SceneBackdrop = SceneBackdrop.MODERN_OFFICE,
+    val movingProp: MovingPropType = MovingPropType.NONE,
+    val animation3D: Animation3DStyle = Animation3DStyle.FLOATING_BOUNCE,
+    val textReveal: TextRevealStyle = TextRevealStyle.PEN_WRITE,
+    val theme: NewspaperTheme = NewspaperTheme.ROYAL_NAVY_HEADLINE,
+    val fontStyle: SlideFontStyle = SlideFontStyle.HIND_SILIGURI,
+    val sfxCue: SfxCueType = SfxCueType.POP,
+    val showFloatingCoins: Boolean = false,
+    val showConfetti: Boolean = false,
+    val targetPercent: Int = 0,
+    val counterValue: Long = 0L,
+    val counterPrefix: String = "",
+    val counterSuffix: String = "",
+    val highlightBoxMark: String = "", // "", "CHECK", "CROSS", "GLOW", "HIGHLIGHT"
+    val phoneSubtitle: String = "",
+    val characterRoleId: String = "narrator",
+    val paymentBrandKey: String = "",
+    val isDialogue: Boolean = false,
+    val secondaryCharacterRoleId: String = "",
+    val castMode: CastMode = CastMode.SOLO,
+    val tertiaryCharacterRoleId: String = "",
+    val crowdType: String = ""
+) {
+    val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("index", index)
+        put("startMs", startMs)
+        put("endMs", endMs)
+        put("text", text)
+        put("keywords", JSONArray(highlightedKeywords))
+        put("badgeLabel", badgeLabel)
+        put("statusPillLabel", statusPillLabel)
+        put("statusPillColorHex", statusPillColorHex)
+        put("stepNumberLabel", stepNumberLabel)
+        put("emoji", emoji)
+        put("extraEmojis", JSONArray(extraEmojis))
+        put("icon3D", icon3D.name)
+        put("icon3DKey", icon3DKey)
+        put("layoutType", layoutType.name)
+        put("entranceStyle", entranceStyle.name)
+        put("transitionStyle", transitionStyle.name)
+        put("characterScene", characterScene.name)
+        put("characterExpression", characterExpression.name)
+        put("humanMotionIcon", humanMotionIcon.name)
+        put("cardBoxStyle", cardBoxStyle.name)
+        put("ctaLabel", ctaLabel)
+        put("isWalking", isWalking)
+        put("backdrop", backdrop.name)
+        put("movingProp", movingProp.name)
+        put("animation3D", animation3D.name)
+        put("textReveal", textReveal.name)
+        put("theme", theme.name)
+        put("fontStyle", fontStyle.name)
+        put("sfxCue", sfxCue.name)
+        put("showFloatingCoins", showFloatingCoins)
+        put("showConfetti", showConfetti)
+        put("targetPercent", targetPercent)
+        put("counterValue", counterValue)
+        put("counterPrefix", counterPrefix)
+        put("counterSuffix", counterSuffix)
+        put("highlightBoxMark", highlightBoxMark)
+        put("phoneSubtitle", phoneSubtitle)
+        put("characterRoleId", characterRoleId)
+        put("paymentBrandKey", paymentBrandKey)
+        put("isDialogue", isDialogue)
+        put("secondaryCharacterRoleId", secondaryCharacterRoleId)
+        put("castMode", castMode.name)
+        put("tertiaryCharacterRoleId", tertiaryCharacterRoleId)
+        put("crowdType", crowdType)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject): MotionSlide {
+            val kwArr = obj.optJSONArray("keywords")
+            val keywords = mutableListOf<String>()
+            if (kwArr != null) {
+                for (i in 0 until kwArr.length()) {
+                    keywords.add(kwArr.optString(i))
+                }
+            }
+            val extraArr = obj.optJSONArray("extraEmojis")
+            val extraEms = mutableListOf<String>()
+            if (extraArr != null) {
+                for (i in 0 until extraArr.length()) {
+                    val v = extraArr.optString(i)
+                    if (v.isNotBlank()) extraEms.add(v)
+                }
+            }
+            return MotionSlide(
+                id = obj.optString("id", UUID.randomUUID().toString()),
+                index = obj.optInt("index", 0),
+                startMs = obj.optLong("startMs", 0L),
+                endMs = obj.optLong("endMs", 4000L),
+                text = obj.optString("text", ""),
+                highlightedKeywords = keywords,
+                badgeLabel = obj.optString("badgeLabel", "ঘরে বসে"),
+                statusPillLabel = obj.optString("statusPillLabel", "ঘরে বসে"),
+                statusPillColorHex = obj.optInt("statusPillColorHex", 0xFF10B981.toInt()),
+                stepNumberLabel = obj.optString("stepNumberLabel", "১"),
+                emoji = obj.optString("emoji", "💡"),
+                extraEmojis = extraEms,
+                icon3D = runCatching { Icon3DType.valueOf(obj.optString("icon3D")) }
+                    .getOrDefault(Icon3DType.IDEA_BULB),
+                icon3DKey = obj.optString("icon3DKey", "idea_bulb_gold"),
+                layoutType = runCatching { SlideLayoutType.valueOf(obj.optString("layoutType")) }
+                    .getOrDefault(SlideLayoutType.CHARACTER_SPEECH),
+                entranceStyle = runCatching { CardEntranceStyle.valueOf(obj.optString("entranceStyle")) }
+                    .getOrDefault(CardEntranceStyle.POP_BOUNCE),
+                transitionStyle = runCatching { TransitionStyle.valueOf(obj.optString("transitionStyle")) }
+                    .getOrDefault(TransitionStyle.NONE),
+                characterScene = runCatching { CharacterScene.valueOf(obj.optString("characterScene")) }
+                    .getOrDefault(CharacterScene.MODERN_EXPLAINER_MAN),
+                characterExpression = runCatching { CharacterExpression.valueOf(obj.optString("characterExpression")) }
+                    .getOrDefault(CharacterExpression.EXPLAINING),
+                humanMotionIcon = runCatching { HumanMotionIcon.valueOf(obj.optString("humanMotionIcon")) }
+                    .getOrDefault(HumanMotionIcon.WALKING),
+                cardBoxStyle = runCatching { CardBoxStyle.valueOf(obj.optString("cardBoxStyle")) }
+                    .getOrDefault(CardBoxStyle.NEWSPAPER_HEADLINE),
+                ctaLabel = obj.optString("ctaLabel", "বিস্তারিত দেখুন"),
+                isWalking = obj.optBoolean("isWalking", false),
+                backdrop = runCatching { SceneBackdrop.valueOf(obj.optString("backdrop")) }
+                    .getOrDefault(SceneBackdrop.MODERN_OFFICE),
+                movingProp = runCatching { MovingPropType.valueOf(obj.optString("movingProp")) }
+                    .getOrDefault(MovingPropType.NONE),
+                animation3D = runCatching { Animation3DStyle.valueOf(obj.optString("animation3D")) }
+                    .getOrDefault(Animation3DStyle.FLOATING_BOUNCE),
+                textReveal = runCatching { TextRevealStyle.valueOf(obj.optString("textReveal")) }
+                    .getOrDefault(TextRevealStyle.PEN_WRITE),
+                theme = runCatching { NewspaperTheme.valueOf(obj.optString("theme")) }
+                    .getOrDefault(NewspaperTheme.ROYAL_NAVY_HEADLINE),
+                fontStyle = runCatching { SlideFontStyle.valueOf(obj.optString("fontStyle")) }
+                    .getOrDefault(SlideFontStyle.HIND_SILIGURI),
+                sfxCue = SfxCatalog.resolveFromJson(obj.optString("sfxCue")),
+                showFloatingCoins = obj.optBoolean("showFloatingCoins", false),
+                showConfetti = obj.optBoolean("showConfetti", false),
+                targetPercent = obj.optInt("targetPercent", 0),
+                counterValue = obj.optLong("counterValue", 0L),
+                counterPrefix = obj.optString("counterPrefix", ""),
+                counterSuffix = obj.optString("counterSuffix", ""),
+                highlightBoxMark = obj.optString("highlightBoxMark", ""),
+                phoneSubtitle = obj.optString("phoneSubtitle", ""),
+                characterRoleId = obj.optString("characterRoleId", "narrator"),
+                paymentBrandKey = obj.optString("paymentBrandKey", ""),
+                isDialogue = obj.optBoolean("isDialogue", false),
+                secondaryCharacterRoleId = obj.optString("secondaryCharacterRoleId", ""),
+                castMode = runCatching { CastMode.valueOf(obj.optString("castMode")) }
+                    .getOrDefault(if (obj.optBoolean("isDialogue", false)) CastMode.DIALOGUE_2 else CastMode.SOLO),
+                tertiaryCharacterRoleId = obj.optString("tertiaryCharacterRoleId", ""),
+                crowdType = obj.optString("crowdType", "")
+            )
+        }
+    }
+}
+
+data class AudioTrackInfo(
+    val uri: Uri,
+    val fileName: String,
+    val durationMs: Long,
+    val waveform: FloatArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AudioTrackInfo) return false
+        return uri == other.uri && fileName == other.fileName && durationMs == other.durationMs
+    }
+
+    override fun hashCode(): Int {
+        var result = uri.hashCode()
+        result = 31 * result + fileName.hashCode()
+        result = 31 * result + durationMs.hashCode()
+        return result
+    }
+}
+
+sealed interface ExportState {
+    data object Idle : ExportState
+    data class Rendering(val progress: Float, val statusMessage: String) : ExportState
+    data class Success(val uri: Uri, val fileName: String, val sizeBytes: Long) : ExportState
+    data class Error(val message: String) : ExportState
+}
+
+enum class StudioTab(val label: String) {
+    STUDIO("Studio"),
+    SCRIPT("Script"),
+    SLIDES("Slides"),
+    EXPORT("Export")
+}
+
+fun formatTimeMs(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    val min = totalSec / 60L
+    val sec = totalSec % 60L
+    return "%02d:%02d".format(min, sec)
+}
+
+fun formatSlideRange(startMs: Long, endMs: Long): String =
+    "${formatTimeMs(startMs)} - ${formatTimeMs(endMs)}"
+
+fun toBengaliDigits(num: Long): String = num.toString().map { ch ->
+    when (ch) {
+        '0' -> '০'; '1' -> '১'; '2' -> '২'; '3' -> '৩'; '4' -> '৪'
+        '5' -> '৫'; '6' -> '৬'; '7' -> '৭'; '8' -> '৮'; '9' -> '৯'
+        else -> ch
+    }
+}.joinToString("")
+
+fun toBengaliDigits(num: Int): String = toBengaliDigits(num.toLong())

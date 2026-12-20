@@ -1,0 +1,40 @@
+<resources>
+    <string name="app_name">MotionVideo Pro</string>
+    <string name="app_package_id">com.digitalit24.motionvideopro</string>
+    <string name="app_tagline">Offline 3D Motion Video Studio</string>
+    <string name="gemini_prompt_text">Transcribe the uploaded audio into clean, punchy 3 to 5 second segments in the original spoken language (Bengali or English). Format EVERY line strictly like this: [00:00 - 00:04] Spoken text here. Keep each line concise (8 to 18 words), preserve exact numbers/dates, and do not add markdown or extra commentary.</string>
+
+    <string name="nav_studio">Studio</string>
+    <string name="nav_script">Script</string>
+    <string name="nav_slides">Slides</string>
+    <string name="nav_export">Export</string>
+
+    <string name="cd_app_info">App Info</string>
+    <string name="cd_play_pause">Play or Pause preview</string>
+    <string name="cd_prev_slide">Previous slide</string>
+    <string name="cd_next_slide">Next slide</string>
+    <string name="cd_pick_audio">Select local audio file</string>
+    <string name="cd_clear_audio">Remove loaded audio</string>
+    <string name="cd_copy_prompt">Copy Gemini prompt</string>
+    <string name="cd_generate_slides">Generate animated slides</string>
+    <string name="cd_export_video">Export MP4 video</string>
+    <string name="cd_edit_slide">Customize slide</string>
+    <string name="cd_delete_slide">Delete slide</string>
+    <string name="cd_close">Close</string>
+
+    <string name="btn_copy_prompt">Copy Gemini Prompt</string>
+    <string name="btn_copied_prompt">Prompt copied! Paste in Gemini with your audio.</string>
+    <string name="btn_generate_slides">Slide Generate</string>
+    <string name="btn_upload_audio">Load Local Audio</string>
+    <string name="btn_replace_audio">Change Audio</string>
+    <string name="btn_export_mp4">Export Video (MP4)</string>
+    <string name="btn_cancel_export">Cancel Export</string>
+    <string name="btn_save_slide">Apply Changes</string>
+    <string name="btn_try_sample">Load Demo Script</string>
+
+    <string name="script_hint">Paste timestamped lines here:\n[00:00 - 00:04] আজকের সেরা ৩টি আইডিয়া!\n[00:04 - 00:08] মোবাইল দিয়ে ইনকাম করুন সহজে।</string>
+    <string name="audio_formats_hint">MP3, WAV, M4A • Loaded strictly in device RAM</string>
+    <string name="empty_slides_title">No slides yet</string>
+    <string name="empty_slides_desc">Paste a timestamped script in the Script tab and tap Slide Generate to auto-create 3D animated newspaper slides.</string>
+    <string name="offline_badge">100% OFFLINE • LOCAL ONLY</string>
+</resources>

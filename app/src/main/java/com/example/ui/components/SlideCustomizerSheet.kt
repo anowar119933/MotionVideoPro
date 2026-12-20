@@ -1,0 +1,907 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.Animation3DStyle
+import com.example.data.AssetCategory
+import com.example.data.CardBoxStyle
+import com.example.data.CardEntranceStyle
+import com.example.data.CastMode
+import com.example.data.CharacterExpression
+import com.example.data.CharacterScene
+import com.example.data.EmojiIconDatabase
+import com.example.data.HumanMotionIcon
+import com.example.data.MotionSlide
+import com.example.data.MovingPropType
+import com.example.data.NewspaperTheme
+import com.example.data.SceneBackdrop
+import com.example.data.SfxCatalog
+import com.example.data.SfxCategory
+import com.example.data.SfxCueType
+import com.example.data.SlideFontStyle
+import com.example.data.SlideLayoutType
+import com.example.data.TextRevealStyle
+import com.example.data.TransitionStyle
+import com.example.data.UniversalAssetCatalog
+import com.example.graphics.BangladeshiCharacters
+import com.example.graphics.BangladeshiPaymentBadges
+import com.example.graphics.FullBodyCharacterRig
+import com.example.graphics.PremiumIcons3D
+import com.example.ui.theme.CyanPrimary
+import com.example.ui.theme.GoldPrimary
+import com.example.ui.theme.HindSiliguriFamily
+import com.example.ui.theme.InkDark
+import com.example.ui.theme.StudioBorder
+import com.example.ui.theme.StudioSurface
+import com.example.ui.theme.StudioSurfaceElevated
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SlideCustomizerSheet(
+    slide: MotionSlide,
+    onDismiss: () -> Unit,
+    onSave: (MotionSlide) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var draft by remember(slide.id) { mutableStateOf(slide) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf(AssetCategory.ALL) }
+    var selectedUniversalCatId by remember { mutableStateOf(UniversalAssetCatalog.ALL_CATEGORIES.first().id) }
+    var selectedSfxCategory by remember { mutableStateOf(slide.sfxCue.category) }
+
+    val filteredEmojis = remember(searchQuery, selectedCategory) {
+        EmojiIconDatabase.searchEmojis(searchQuery, selectedCategory)
+    }
+    val filteredIcons = remember(searchQuery, selectedCategory) {
+        EmojiIconDatabase.searchIcons(searchQuery, selectedCategory)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = StudioSurface,
+        contentColor = TextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Customize Slide #${slide.index + 1}",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "${EmojiIconDatabase.totalEmojiCount}+ offline emojis, 600+ 3D icons & dynamic scenes",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                }
+                Text(text = draft.emoji, fontSize = 32.sp)
+            }
+
+            // Headline text input
+            OutlinedTextField(
+                value = draft.text,
+                onValueChange = { draft = draft.copy(text = it) },
+                label = { Text("Headline / Speech Text") },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = HindSiliguriFamily),
+                minLines = 2,
+                maxLines = 4,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CyanPrimary,
+                    unfocusedBorderColor = StudioBorder,
+                    focusedContainerColor = StudioSurfaceElevated,
+                    unfocusedContainerColor = StudioSurfaceElevated
+                ),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().testTag("customizer_text_field")
+            )
+
+            // Instant Bilingual Search Bar for Emojis & 3D Icons
+            SectionLabel("Search Emojis & 600+ 3D Icons (BN / EN)")
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search: টাকা, nid, sim, সিম, মসজিদ, bike, alert...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = CyanPrimary) },
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CyanPrimary,
+                    unfocusedBorderColor = StudioBorder,
+                    focusedContainerColor = StudioSurfaceElevated,
+                    unfocusedContainerColor = StudioSurfaceElevated
+                ),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().testTag("asset_search_input")
+            )
+
+            // Category Filter Chips
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                AssetCategory.entries.forEach { cat ->
+                    val selected = selectedCategory == cat
+                    FilterChip(
+                        selected = selected,
+                        onClick = { selectedCategory = cat },
+                        label = { Text(cat.label, fontSize = 11.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.2f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+
+            // Searchable 3D Glossy Squircle Icons Grid
+            Text(
+                text = "3D Icons (${filteredIcons.size} shown)",
+                style = MaterialTheme.typography.labelMedium,
+                color = TextSecondary
+            )
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(4),
+                modifier = Modifier.fillMaxWidth().height(168.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filteredIcons, key = { it.key }) { entry ->
+                    val selected = draft.icon3DKey == entry.key
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) CyanPrimary.copy(alpha = 0.18f) else StudioSurfaceElevated)
+                            .border(if (selected) 2.dp else 1.dp, if (selected) CyanPrimary else StudioBorder, RoundedCornerShape(12.dp))
+                            .clickable { draft = draft.copy(icon3D = entry.baseIcon, icon3DKey = entry.key) }
+                            .padding(vertical = 6.dp, horizontal = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Canvas(modifier = Modifier.size(42.dp)) {
+                            drawIntoCanvas { c ->
+                                PremiumIcons3D.drawIconTile(
+                                    canvas = c.nativeCanvas,
+                                    type = entry.baseIcon,
+                                    badgeTopHex = entry.badgeTopHex,
+                                    badgeBottomHex = entry.badgeBottomHex,
+                                    rimHex = entry.rimHex,
+                                    cx = size.width / 2f,
+                                    cy = size.height / 2f,
+                                    radius = size.minDimension * 0.42f,
+                                    timeSec = 1.0f,
+                                    beatLevel = 0.4f
+                                )
+                            }
+                        }
+                        Text(
+                            text = entry.baseIcon.label.removePrefix("3D "),
+                            fontSize = 9.sp,
+                            color = if (selected) CyanPrimary else TextSecondary,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            // Searchable Unicode Emojis Grid
+            Text(
+                text = "Emojis (${filteredEmojis.size} matches)",
+                style = MaterialTheme.typography.labelMedium,
+                color = TextSecondary
+            )
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(6),
+                modifier = Modifier.fillMaxWidth().height(144.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(filteredEmojis, key = { it.emoji }) { entry ->
+                    val selected = draft.emoji == entry.emoji
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) GoldPrimary.copy(alpha = 0.22f) else StudioSurfaceElevated)
+                            .border(if (selected) 2.dp else 1.dp, if (selected) GoldPrimary else StudioBorder, RoundedCornerShape(10.dp))
+                            .clickable { draft = draft.copy(emoji = entry.emoji) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = entry.emoji, fontSize = 22.sp)
+                    }
+                }
+            }
+
+            // Infographic Slide Layout Picker
+            SectionLabel("Infographic Layout")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SlideLayoutType.entries.forEach { layout ->
+                    val selected = draft.layoutType == layout
+                    FilterChip(
+                        selected = selected,
+                        onClick = { draft = draft.copy(layoutType = layout) },
+                        label = { Text(layout.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.2f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+
+            // Bangladeshi 2D Vector Character Scene Picker
+            SectionLabel("Bangladeshi Character Scene")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CharacterScene.entries.forEach { scene ->
+                    val selected = draft.characterScene == scene
+                    Column(
+                        modifier = Modifier
+                            .width(86.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) CyanPrimary.copy(alpha = 0.16f) else StudioSurfaceElevated)
+                            .border(if (selected) 1.5.dp else 1.dp, if (selected) CyanPrimary else StudioBorder, RoundedCornerShape(14.dp))
+                            .clickable { draft = draft.copy(characterScene = scene) }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Canvas(modifier = Modifier.size(50.dp)) {
+                            drawIntoCanvas { c ->
+                                if (scene == CharacterScene.NONE) {
+                                    PremiumIcons3D.drawIcon(
+                                        c.nativeCanvas, draft.icon3D,
+                                        size.width / 2f, size.height / 2f,
+                                        size.minDimension * 0.40f, 1.0f, 0.4f
+                                    )
+                                } else {
+                                    BangladeshiCharacters.drawCharacter(
+                                        c.nativeCanvas, scene,
+                                        size.width / 2f, size.height * 0.56f,
+                                        size.minDimension * 0.90f, 1.0f, 0.35f,
+                                        roleId = draft.characterRoleId
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = scene.shortLabel,
+                            fontSize = 10.sp,
+                            color = if (selected) CyanPrimary else TextSecondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            // Full-Body Character Role Picker (13 Bangladeshi & Universal Categories)
+            SectionLabel("Full-Body Character Role (${FullBodyCharacterRig.ROLES.size} Roles)")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FullBodyCharacterRig.ROLES.forEach { role ->
+                    val selected = draft.characterRoleId == role.id
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            draft = draft.copy(
+                                characterRoleId = role.id,
+                                characterScene = role.fallbackScene
+                            )
+                        },
+                        label = { Text(role.displayLabel, fontSize = 11.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+
+            // Dynamic Cast Mode (1 Person, 2 People, 3 People, Crowd / Rally)
+            SectionLabel("Cast Mode (Solo / 2 / 3 / Crowd)")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CastMode.entries.forEach { mode ->
+                    val selected = draft.castMode == mode
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            val fallback2 = draft.secondaryCharacterRoleId.ifBlank {
+                                FullBodyCharacterRig.ROLES.firstOrNull { it.id != draft.characterRoleId }?.id ?: "mother"
+                            }
+                            val fallback3 = draft.tertiaryCharacterRoleId.ifBlank {
+                                FullBodyCharacterRig.ROLES.firstOrNull { it.id != draft.characterRoleId && it.id != fallback2 }?.id ?: "voter"
+                            }
+                            draft = draft.copy(
+                                castMode = mode,
+                                isDialogue = mode != CastMode.SOLO,
+                                secondaryCharacterRoleId = if (mode == CastMode.DIALOGUE_2 || mode == CastMode.GROUP_3) fallback2 else draft.secondaryCharacterRoleId,
+                                tertiaryCharacterRoleId = if (mode == CastMode.GROUP_3) fallback3 else draft.tertiaryCharacterRoleId,
+                                crowdType = if (mode == CastMode.CROWD_RALLY && draft.crowdType.isBlank()) "rally" else draft.crowdType
+                            )
+                        },
+                        label = { Text(mode.label, fontSize = 11.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("cast_mode_${mode.name.lowercase()}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = GoldPrimary
+                        )
+                    )
+                }
+            }
+            if (draft.castMode == CastMode.DIALOGUE_2 || draft.castMode == CastMode.GROUP_3) {
+                SectionLabel("2nd Character Role")
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FullBodyCharacterRig.ROLES.forEach { role ->
+                        val selected = draft.secondaryCharacterRoleId == role.id
+                        FilterChip(
+                            selected = selected,
+                            onClick = { draft = draft.copy(secondaryCharacterRoleId = role.id) },
+                            label = { Text(role.displayLabel, fontSize = 11.sp, maxLines = 1) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = GoldPrimary.copy(alpha = 0.22f),
+                                selectedLabelColor = GoldPrimary
+                            )
+                        )
+                    }
+                }
+            }
+            if (draft.castMode == CastMode.GROUP_3) {
+                SectionLabel("3rd Character Role (Semi-Circle Center)")
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FullBodyCharacterRig.ROLES.forEach { role ->
+                        val selected = draft.tertiaryCharacterRoleId == role.id
+                        FilterChip(
+                            selected = selected,
+                            onClick = { draft = draft.copy(tertiaryCharacterRoleId = role.id) },
+                            label = { Text(role.displayLabel, fontSize = 11.sp, maxLines = 1) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
+                                selectedLabelColor = CyanPrimary
+                            )
+                        )
+                    }
+                }
+            }
+            if (draft.castMode == CastMode.CROWD_RALLY) {
+                SectionLabel("Crowd / Public Scene Type")
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("rally" to "Rally / Speech", "polling" to "Polling Queue", "bazaar" to "Bazaar Crowd", "school" to "School Group", "mosque" to "Mosque Crowd").forEach { (key, label) ->
+                        val selected = (draft.crowdType.ifBlank { "rally" }) == key
+                        FilterChip(
+                            selected = selected,
+                            onClick = { draft = draft.copy(crowdType = key) },
+                            label = { Text(label, fontSize = 11.sp, maxLines = 1) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
+                                selectedLabelColor = CyanPrimary
+                            )
+                        )
+                    }
+                }
+            }
+
+            // Bangladeshi MFS / Bank / Payment Gateway Badge Picker
+            SectionLabel("Payment & Bank Brand Badge")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = draft.paymentBrandKey.isBlank(),
+                    onClick = { draft = draft.copy(paymentBrandKey = "") },
+                    label = { Text("None", fontSize = 12.sp) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+                BangladeshiPaymentBadges.BRANDS.forEach { brand ->
+                    val selected = draft.paymentBrandKey == brand.key
+                    FilterChip(
+                        selected = selected,
+                        onClick = { draft = draft.copy(paymentBrandKey = brand.key) },
+                        label = { Text("${brand.displayName} (${brand.category})", fontSize = 11.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(brand.primaryHex).copy(alpha = 0.28f),
+                            selectedLabelColor = TextPrimary
+                        )
+                    )
+                }
+            }
+
+            // 11-Category Contextual SFX Picker
+            SectionLabel("11-Category Slide SFX (${SfxCueType.entries.size} Sounds)")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                SfxCategory.entries.forEach { sCat ->
+                    val selected = selectedSfxCategory == sCat
+                    FilterChip(
+                        selected = selected,
+                        onClick = { selectedSfxCategory = sCat },
+                        label = { Text(sCat.shortLabel, fontSize = 11.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.2f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SfxCatalog.cuesIn(selectedSfxCategory).forEach { sfx ->
+                    val selected = draft.sfxCue == sfx
+                    FilterChip(
+                        selected = selected,
+                        onClick = { draft = draft.copy(sfxCue = sfx) },
+                        label = { Text(sfx.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = GoldPrimary
+                        )
+                    )
+                }
+            }
+
+            // 13-Category Universal Emoji Browser
+            SectionLabel("13-Category Universal Emoji Picker")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                UniversalAssetCatalog.ALL_CATEGORIES.forEach { uCat ->
+                    val selected = selectedUniversalCatId == uCat.id
+                    FilterChip(
+                        selected = selected,
+                        onClick = { selectedUniversalCatId = uCat.id },
+                        label = { Text(uCat.title, fontSize = 11.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.2f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+            val activeUniversalCat = UniversalAssetCatalog.ALL_CATEGORIES.firstOrNull { it.id == selectedUniversalCatId }
+                ?: UniversalAssetCatalog.ALL_CATEGORIES.first()
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                activeUniversalCat.emojis.forEach { em ->
+                    val isPrimary = draft.emoji == em
+                    val isExtra = em in draft.extraEmojis
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                when {
+                                    isPrimary -> GoldPrimary.copy(alpha = 0.26f)
+                                    isExtra -> CyanPrimary.copy(alpha = 0.20f)
+                                    else -> StudioSurfaceElevated
+                                }
+                            )
+                            .border(
+                                if (isPrimary || isExtra) 2.dp else 1.dp,
+                                when {
+                                    isPrimary -> GoldPrimary
+                                    isExtra -> CyanPrimary
+                                    else -> StudioBorder
+                                },
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable {
+                                val updatedExtras = (listOf(draft.emoji) + draft.extraEmojis)
+                                    .filter { it.isNotBlank() && it != em }
+                                    .distinct()
+                                    .take(5)
+                                draft = draft.copy(emoji = em, extraEmojis = updatedExtras)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = em, fontSize = 22.sp)
+                    }
+                }
+            }
+
+            // Scene Backdrop
+            SectionLabel("Scene Backdrop")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SceneBackdrop.entries.forEach { bg ->
+                    val selected = draft.backdrop == bg
+                    FilterChip(
+                        selected = selected,
+                        onClick = { draft = draft.copy(backdrop = bg) },
+                        label = { Text(bg.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+            }
+
+            // Theme Swatches
+            SectionLabel("Card & Headline Theme")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                NewspaperTheme.entries.forEach { theme ->
+                    val selected = draft.theme == theme
+                    Column(
+                        modifier = Modifier
+                            .width(96.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(theme.cardBgHex))
+                            .border(if (selected) 2.5.dp else 1.dp, if (selected) CyanPrimary else StudioBorder, RoundedCornerShape(12.dp))
+                            .clickable { draft = draft.copy(theme = theme) }
+                            .padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(6.dp).background(Color(theme.accentPrimaryHex), RoundedCornerShape(3.dp)))
+                        Spacer(Modifier.height(6.dp))
+                        Text(theme.label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(theme.inkColorHex), maxLines = 1)
+                    }
+                }
+            }
+
+            // Contextual Live Motion Physics
+            SectionLabel("Live Motion Physics")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Animation3DStyle.entries.forEach { style ->
+                    val selected = draft.animation3D == style
+                    FilterChip(
+                        selected = selected,
+                        onClick = { draft = draft.copy(animation3D = style) },
+                        label = { Text(style.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.2f),
+                            selectedLabelColor = GoldPrimary
+                        )
+                    )
+                }
+            }
+
+            // Floating Taka Coins & Confetti toggles
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("৳ Taka Coins", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.width(6.dp))
+                    Switch(
+                        checked = draft.showFloatingCoins,
+                        onCheckedChange = { draft = draft.copy(showFloatingCoins = it) },
+                        colors = SwitchDefaults.colors(checkedThumbColor = InkDark, checkedTrackColor = GoldPrimary)
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Confetti", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.width(6.dp))
+                    Switch(
+                        checked = draft.showConfetti,
+                        onCheckedChange = { draft = draft.copy(showConfetti = it) },
+                        colors = SwitchDefaults.colors(checkedThumbColor = InkDark, checkedTrackColor = CyanPrimary)
+                    )
+                }
+            }
+
+            // Designer Card Box Style
+            SectionLabel("Card Box Design")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CardBoxStyle.entries.forEach { box ->
+                    FilterChip(
+                        selected = draft.cardBoxStyle == box,
+                        onClick = { draft = draft.copy(cardBoxStyle = box) },
+                        label = { Text(box.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.2f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+
+            // Human Motion Icon Badge
+            SectionLabel("Human Motion Icon")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HumanMotionIcon.entries.forEach { hm ->
+                    FilterChip(
+                        selected = draft.humanMotionIcon == hm,
+                        onClick = { draft = draft.copy(humanMotionIcon = hm) },
+                        label = { Text(hm.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+            }
+
+            // Animated 3D CTA Button Label
+            SectionLabel("CTA Action Button")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("বিস্তারিত দেখুন", "সাবস্ক্রাইব করুন", "লাইক ও শেয়ার করুন", "এখনই জানুন").forEach { lbl ->
+                    FilterChip(
+                        selected = draft.ctaLabel == lbl,
+                        onClick = { draft = draft.copy(ctaLabel = lbl) },
+                        label = { Text(lbl, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.2f),
+                            selectedLabelColor = GoldPrimary
+                        )
+                    )
+                }
+            }
+
+            // Multi-Directional Card Entrance
+            SectionLabel("Card Entrance Direction")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CardEntranceStyle.entries.forEach { ent ->
+                    FilterChip(
+                        selected = draft.entranceStyle == ent,
+                        onClick = { draft = draft.copy(entranceStyle = ent) },
+                        label = { Text(ent.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+            }
+
+            // Energetic Twist Transitions
+            SectionLabel("Twist Scene Transition")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TransitionStyle.entries.forEach { tr ->
+                    FilterChip(
+                        selected = draft.transitionStyle == tr,
+                        onClick = { draft = draft.copy(transitionStyle = tr) },
+                        label = { Text(tr.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.2f),
+                            selectedLabelColor = GoldPrimary
+                        )
+                    )
+                }
+            }
+
+            // Character Expression & Walking Toggle
+            SectionLabel("Expression & Motion")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CharacterExpression.entries.forEach { ex ->
+                    FilterChip(
+                        selected = draft.characterExpression == ex,
+                        onClick = { draft = draft.copy(characterExpression = ex) },
+                        label = { Text(ex.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp)) {
+                    Text("Walk", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.width(4.dp))
+                    Switch(
+                        checked = draft.isWalking,
+                        onCheckedChange = { draft = draft.copy(isWalking = it) },
+                        colors = SwitchDefaults.colors(checkedThumbColor = InkDark, checkedTrackColor = CyanPrimary)
+                    )
+                }
+            }
+
+            // Moving Vehicle Prop
+            SectionLabel("Moving Vehicle / Prop")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MovingPropType.entries.forEach { prop ->
+                    FilterChip(
+                        selected = draft.movingProp == prop,
+                        onClick = { draft = draft.copy(movingProp = prop) },
+                        label = { Text(prop.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+            }
+
+            // Box Highlight Mark
+            SectionLabel("Card Mark / Highlight")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("" to "None", "CHECK" to "✅ Check", "CROSS" to "❌ Cross", "GLOW" to "✨ Glow", "HIGHLIGHT" to "🖍 Highlight").forEach { (key, lbl) ->
+                    FilterChip(
+                        selected = draft.highlightBoxMark == key,
+                        onClick = { draft = draft.copy(highlightBoxMark = key) },
+                        label = { Text(lbl, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+            }
+
+            // Target Progress Percentage Slider (for DATA_PROGRESS_STATS)
+            if (draft.layoutType == SlideLayoutType.DATA_PROGRESS_STATS || draft.targetPercent > 0) {
+                val pctDisplay = if (draft.targetPercent in 1..100) draft.targetPercent else 78
+                SectionLabel("Progress Bar Target: $pctDisplay%")
+                Slider(
+                    value = pctDisplay.toFloat(),
+                    onValueChange = { draft = draft.copy(targetPercent = it.toInt()) },
+                    valueRange = 5f..100f,
+                    colors = SliderDefaults.colors(thumbColor = CyanPrimary, activeTrackColor = CyanPrimary),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // Text Reveal & Font Chips
+            SectionLabel("Text Reveal & Newspaper Font")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextRevealStyle.entries.forEach { reveal ->
+                    FilterChip(
+                        selected = draft.textReveal == reveal,
+                        onClick = { draft = draft.copy(textReveal = reveal) },
+                        label = { Text(reveal.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SlideFontStyle.entries.forEach { font ->
+                    FilterChip(
+                        selected = draft.fontStyle == font,
+                        onClick = { draft = draft.copy(fontStyle = font) },
+                        label = { Text(font.label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(
+                onClick = { onSave(draft) },
+                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("save_slide_customization_button"),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = CyanPrimary, contentColor = InkDark)
+            ) {
+                Text(stringResource(R.string.btn_save_slide), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = GoldPrimary,
+        letterSpacing = 0.9.sp
+    )
+}

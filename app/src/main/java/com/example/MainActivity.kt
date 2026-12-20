@@ -1,0 +1,471 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MovieCreation
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.MovieCreation
+import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.StudioTab
+import com.example.ui.StudioViewModel
+import com.example.ui.components.AppInfoDialog
+import com.example.ui.components.ExportScreen
+import com.example.ui.components.MotionVideoProLogo
+import com.example.ui.components.ScriptEditorScreen
+import com.example.ui.components.SlideCustomizerSheet
+import com.example.ui.components.SlidesGalleryScreen
+import com.example.ui.components.StudioPreviewScreen
+import com.example.ui.theme.CyanPrimary
+import com.example.ui.theme.EmeraldAccent
+import com.example.ui.theme.GoldPrimary
+import com.example.ui.theme.InkDark
+import com.example.ui.theme.MotionVideoProTheme
+import com.example.ui.theme.StudioBg
+import com.example.ui.theme.StudioBorder
+import com.example.ui.theme.StudioSurface
+import com.example.ui.theme.TextSecondary
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            MotionVideoProTheme {
+                MotionVideoProApp()
+            }
+        }
+    }
+}
+
+@Composable
+private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val copiedPromptMsg = stringResource(R.string.btn_copied_prompt)
+
+    // Zero-permission SAF audio file picker (supports MP3, WAV, M4A)
+    val audioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.loadAudioUri(uri)
+        }
+    }
+
+    // Show transient status snackbars
+    LaunchedEffect(uiState.statusBanner) {
+        val msg = uiState.statusBanner
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearStatusBanner()
+        }
+    }
+
+    // Back handler returns secondary tabs to Studio preview
+    if (uiState.activeTab != StudioTab.STUDIO) {
+        BackHandler { viewModel.selectTab(StudioTab.STUDIO) }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 700.dp
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = StudioBg,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            topBar = {
+                StudioTopHeader(
+                    onInfoClick = { viewModel.setAppInfoVisible(true) },
+                    onRestoreClick = { viewModel.setRestoreDialogVisible(true) }
+                )
+            },
+            bottomBar = {
+                if (!useRail) {
+                    StudioBottomBar(
+                        activeTab = uiState.activeTab,
+                        slideCount = uiState.slides.size,
+                        onSelectTab = viewModel::selectTab
+                    )
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useRail) {
+                    StudioSideRail(
+                        activeTab = uiState.activeTab,
+                        slideCount = uiState.slides.size,
+                        onSelectTab = viewModel::selectTab
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    when (uiState.activeTab) {
+                        StudioTab.STUDIO -> StudioPreviewScreen(
+                            uiState = uiState,
+                            onSelectAspect = viewModel::setAspectRatio,
+                            onTogglePlay = viewModel::togglePlayback,
+                            onSeek = viewModel::seekTo,
+                            onPrevSlide = { viewModel.stepSlide(-1) },
+                            onNextSlide = { viewModel.stepSlide(1) },
+                            onPickAudio = { audioPicker.launch(arrayOf("audio/*")) },
+                            onEditActiveSlide = {
+                                if (uiState.slides.isNotEmpty()) {
+                                    viewModel.openSlideEditor(uiState.activeSlide)
+                                }
+                            },
+                            onNudgeActiveSlide = { ds, de ->
+                                if (uiState.slides.isNotEmpty()) {
+                                    viewModel.nudgeSlideTiming(uiState.activeSlide.id, ds, de)
+                                }
+                            },
+                            onAutoSyncAudio = viewModel::autoSyncSlidesToAudioPauses,
+                            onLoadDemo = viewModel::loadDemoScript,
+                            onOpenScript = { viewModel.selectTab(StudioTab.SCRIPT) }
+                        )
+
+                        StudioTab.SCRIPT -> ScriptEditorScreen(
+                            uiState = uiState,
+                            onScriptChange = viewModel::updateScriptText,
+                            onPickAudio = { audioPicker.launch(arrayOf("audio/*")) },
+                            onClearAudio = viewModel::clearAudio,
+                            onTogglePlay = viewModel::togglePlayback,
+                            onPromptCopied = {
+                                viewModel.showMessage(copiedPromptMsg)
+                            },
+                            onLoadDemoScript = viewModel::loadDemoScript,
+                            onGenerateSlides = {
+                                viewModel.generateSlidesFromScript()
+                            }
+                        )
+
+                        StudioTab.SLIDES -> SlidesGalleryScreen(
+                            slides = uiState.slides,
+                            activeSlideIndex = uiState.activeSlideIndex,
+                            totalDurationMs = uiState.totalDurationMs,
+                            onEditSlide = viewModel::openSlideEditor,
+                            onDeleteSlide = viewModel::deleteSlide,
+                            onJumpToSlide = { slide ->
+                                viewModel.seekTo(slide.startMs + 80L)
+                                viewModel.selectTab(StudioTab.STUDIO)
+                            },
+                            onNudgeTiming = viewModel::nudgeSlideTiming,
+                            onSetTiming = viewModel::setSlideTiming,
+                            onAutoSyncAudio = viewModel::autoSyncSlidesToAudioPauses,
+                            onQuickUpdateSlide = viewModel::updateSlideQuick,
+                            onPreviewSfx = viewModel::previewSfx,
+                            onLoadDemo = viewModel::loadDemoScript
+                        )
+
+                        StudioTab.EXPORT -> ExportScreen(
+                            uiState = uiState,
+                            onSelectAspect = viewModel::setAspectRatio,
+                            onToggleEqualizer = viewModel::setEqualizerEnabled,
+                            onToggleSfx = viewModel::setSfxEnabled,
+                            onSfxVolumeChange = viewModel::setSfxVolume,
+                            onPreviewSfx = viewModel::previewSfx,
+                            onSelectExportFps = viewModel::setExportFps,
+                            onStartExport = viewModel::startExport,
+                            onCancelExport = viewModel::cancelExport,
+                            onResetExport = viewModel::resetExportState
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Slide Customizer Bottom Sheet
+    val editing = uiState.editingSlide
+    if (editing != null) {
+        SlideCustomizerSheet(
+            slide = editing,
+            onDismiss = viewModel::closeSlideEditor,
+            onSave = viewModel::updateSlide
+        )
+    }
+
+    // App Info Modal Dialog (displays package ID com.digitalit24.motionvideopro)
+    if (uiState.showAppInfo) {
+        AppInfoDialog(onDismiss = { viewModel.setAppInfoVisible(false) })
+    }
+
+    // Restore / New Project Confirmation Dialog
+    if (uiState.showRestoreDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewModel.setRestoreDialogVisible(false) },
+            containerColor = StudioSurface,
+            title = {
+                Text(
+                    text = "Restore / New Project?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "This clears the loaded audio from RAM, empties the script box, removes all slides, and resets local drafts so you can start a fresh video immediately.",
+                    color = TextSecondary
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = viewModel::restoreNewProject,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = CyanPrimary,
+                        contentColor = InkDark
+                    ),
+                    modifier = Modifier.testTag("confirm_restore_button")
+                ) {
+                    Text("Restore Now", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { viewModel.setRestoreDialogVisible(false) }
+                ) {
+                    Text("Cancel", color = TextSecondary)
+                }
+            }
+        )
+    }
+
+    // Reference unused string cleanly for clipboard feedback helper
+    LaunchedEffect(copiedPromptMsg) { /* bound */ }
+}
+
+@Composable
+private fun StudioTopHeader(
+    onInfoClick: () -> Unit,
+    onRestoreClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(StudioSurface, StudioBg)
+                )
+            )
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            MotionVideoProLogo(iconSize = 34.dp)
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Surface(
+                    onClick = onRestoreClick,
+                    shape = RoundedCornerShape(12.dp),
+                    color = GoldPrimary.copy(alpha = 0.14f),
+                    modifier = Modifier
+                        .border(1.dp, GoldPrimary.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                        .testTag("restore_new_project_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.Refresh,
+                            contentDescription = "Restore / New Project",
+                            tint = GoldPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "New",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GoldPrimary
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onInfoClick,
+                    modifier = Modifier.testTag("app_info_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = stringResource(R.string.cd_app_info),
+                        tint = CyanPrimary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioBottomBar(
+    activeTab: StudioTab,
+    slideCount: Int,
+    onSelectTab: (StudioTab) -> Unit
+) {
+    NavigationBar(
+        containerColor = StudioSurface,
+        windowInsets = WindowInsets.navigationBars,
+        modifier = Modifier.border(width = 1.dp, color = StudioBorder, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+    ) {
+        StudioTab.entries.forEach { tab ->
+            val selected = activeTab == tab
+            val icon = tabIcon(tab, selected)
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onSelectTab(tab) },
+                modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
+                icon = {
+                    if (tab == StudioTab.SLIDES && slideCount > 0) {
+                        BadgedBox(badge = {
+                            Badge(containerColor = GoldPrimary, contentColor = InkDark) {
+                                Text("$slideCount", fontWeight = FontWeight.Bold)
+                            }
+                        }) {
+                            Icon(imageVector = icon, contentDescription = tab.label)
+                        }
+                    } else {
+                        Icon(imageVector = icon, contentDescription = tab.label)
+                    }
+                },
+                label = {
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    )
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = InkDark,
+                    selectedTextColor = CyanPrimary,
+                    indicatorColor = CyanPrimary,
+                    unselectedIconColor = TextSecondary,
+                    unselectedTextColor = TextSecondary
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun StudioSideRail(
+    activeTab: StudioTab,
+    slideCount: Int,
+    onSelectTab: (StudioTab) -> Unit
+) {
+    NavigationRail(
+        containerColor = StudioSurface,
+        modifier = Modifier
+            .fillMaxHeight()
+            .border(width = 1.dp, color = StudioBorder)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+    ) {
+        Spacer(modifier = Modifier.size(12.dp))
+        StudioTab.entries.forEach { tab ->
+            val selected = activeTab == tab
+            val icon = tabIcon(tab, selected)
+            NavigationRailItem(
+                selected = selected,
+                onClick = { onSelectTab(tab) },
+                icon = {
+                    if (tab == StudioTab.SLIDES && slideCount > 0) {
+                        BadgedBox(badge = {
+                            Badge(containerColor = GoldPrimary, contentColor = InkDark) {
+                                Text("$slideCount", fontWeight = FontWeight.Bold)
+                            }
+                        }) {
+                            Icon(imageVector = icon, contentDescription = tab.label)
+                        }
+                    } else {
+                        Icon(imageVector = icon, contentDescription = tab.label)
+                    }
+                },
+                label = { Text(tab.label) },
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = InkDark,
+                    selectedTextColor = CyanPrimary,
+                    indicatorColor = CyanPrimary,
+                    unselectedIconColor = TextSecondary,
+                    unselectedTextColor = TextSecondary
+                )
+            )
+        }
+    }
+}
+
+private fun tabIcon(tab: StudioTab, selected: Boolean) = when (tab) {
+    StudioTab.STUDIO -> if (selected) Icons.Filled.MovieCreation else Icons.Outlined.MovieCreation
+    StudioTab.SCRIPT -> if (selected) Icons.Filled.EditNote else Icons.Outlined.EditNote
+    StudioTab.SLIDES -> if (selected) Icons.Filled.Style else Icons.Outlined.Style
+    StudioTab.EXPORT -> if (selected) Icons.Filled.FileDownload else Icons.Outlined.FileDownload
+}

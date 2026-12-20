@@ -1,0 +1,433 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.formatTimeMs
+import com.example.ui.StudioUiState
+import com.example.ui.theme.CyanPrimary
+import com.example.ui.theme.EmeraldAccent
+import com.example.ui.theme.GoldPrimary
+import com.example.ui.theme.HindSiliguriFamily
+import com.example.ui.theme.InkDark
+import com.example.ui.theme.StudioBorder
+import com.example.ui.theme.StudioSurface
+import com.example.ui.theme.StudioSurfaceElevated
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+
+@Composable
+fun ScriptEditorScreen(
+    uiState: StudioUiState,
+    onScriptChange: (String) -> Unit,
+    onPickAudio: () -> Unit,
+    onClearAudio: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onPromptCopied: () -> Unit,
+    onLoadDemoScript: () -> Unit,
+    onGenerateSlides: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val clipboard = LocalClipboardManager.current
+    val geminiPrompt = stringResource(R.string.gemini_prompt_text)
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 600.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // 1. Local Audio Loader & Waveform Player Card
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = StudioSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, StudioBorder, RoundedCornerShape(20.dp))
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .background(CyanPrimary.copy(alpha = 0.14f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AudioFile,
+                                    contentDescription = null,
+                                    tint = CyanPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "Local Audio Loader",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = TextPrimary
+                                )
+                                Text(
+                                    text = stringResource(R.string.audio_formats_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+
+                        if (uiState.audioTrack != null) {
+                            IconButton(
+                                onClick = onClearAudio,
+                                modifier = Modifier.testTag("clear_audio_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.cd_clear_audio),
+                                    tint = TextSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    if (uiState.isLoadingAudio) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = CyanPrimary,
+                                strokeWidth = 2.5.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Decoding audio waveform in RAM...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                        }
+                    } else if (uiState.audioTrack != null) {
+                        val track = uiState.audioTrack
+                        val progress = (uiState.playbackPositionMs.toFloat() / track.durationMs.coerceAtLeast(1L).toFloat())
+                            .coerceIn(0f, 1f)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(StudioSurfaceElevated, RoundedCornerShape(14.dp))
+                                .border(1.dp, CyanPrimary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                                .padding(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = onTogglePlay,
+                                    modifier = Modifier
+                                        .background(CyanPrimary, RoundedCornerShape(12.dp))
+                                        .testTag("script_audio_play_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (uiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                        contentDescription = stringResource(R.string.cd_play_pause),
+                                        tint = InkDark
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = track.fileName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${formatTimeMs(uiState.playbackPositionMs)} / ${formatTimeMs(track.durationMs)} • Loaded in RAM",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = EmeraldAccent
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            WaveformStrip(
+                                waveform = track.waveform,
+                                progressFraction = progress,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(36.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = onPickAudio,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("replace_audio_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, StudioBorder)
+                        ) {
+                            Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.btn_replace_audio), color = TextPrimary)
+                        }
+                    } else {
+                        Button(
+                            onClick = onPickAudio,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("upload_audio_button"),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CyanPrimary.copy(alpha = 0.16f),
+                                contentColor = CyanPrimary
+                            ),
+                            border = BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.6f))
+                        ) {
+                            Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.btn_upload_audio), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // 2. Slide Design & Manual Script Box
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = StudioSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, StudioBorder, RoundedCornerShape(20.dp))
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .background(GoldPrimary.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Description,
+                                    contentDescription = null,
+                                    tint = GoldPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "Slide Design & Script Box",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = TextPrimary
+                                )
+                                Text(
+                                    text = "Format: [00:00 - 00:04] Spoken text",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+
+                        TextButton(
+                            onClick = onLoadDemoScript,
+                            modifier = Modifier.testTag("load_demo_script_button")
+                        ) {
+                            Text(
+                                text = "Demo",
+                                color = GoldPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // 1-Click Copy Gemini Prompt Button
+                    Button(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(geminiPrompt))
+                            onPromptCopied()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("copy_gemini_prompt_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = GoldPrimary.copy(alpha = 0.16f),
+                            contentColor = GoldPrimary
+                        ),
+                        border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ContentCopy,
+                            contentDescription = stringResource(R.string.cd_copy_prompt),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.btn_copy_prompt),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = uiState.scriptText,
+                        onValueChange = onScriptChange,
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.script_hint),
+                                fontFamily = HindSiliguriFamily,
+                                color = TextMuted,
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp
+                            )
+                        },
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = HindSiliguriFamily,
+                            fontSize = 14.sp,
+                            lineHeight = 22.sp,
+                            color = TextPrimary
+                        ),
+                        minLines = 8,
+                        maxLines = 14,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = CyanPrimary,
+                            unfocusedBorderColor = StudioBorder,
+                            focusedContainerColor = StudioSurfaceElevated,
+                            unfocusedContainerColor = StudioSurfaceElevated,
+                            cursorColor = CyanPrimary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("script_input_field")
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    val lineCount = uiState.scriptText.lines().count { it.trim().isNotEmpty() }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "$lineCount line${if (lineCount == 1) "" else "s"} ready • Auto BN/EN 3D Matcher",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        if (uiState.scriptText.isNotEmpty()) {
+                            TextButton(onClick = { onScriptChange("") }) {
+                                Text("Clear", color = TextMuted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Button(
+                        onClick = onGenerateSlides,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("slide_generate_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CyanPrimary,
+                            contentColor = InkDark
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = stringResource(R.string.cd_generate_slides),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.btn_generate_slides),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+}

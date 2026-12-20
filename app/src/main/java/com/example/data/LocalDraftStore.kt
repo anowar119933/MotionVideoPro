@@ -1,0 +1,81 @@
+package com.example.data
+
+import android.content.Context
+import org.json.JSONArray
+
+class LocalDraftStore(context: Context) {
+    private val prefs = context.applicationContext
+        .getSharedPreferences("motionvideo_pro_local_store", Context.MODE_PRIVATE)
+
+    fun saveScript(script: String) {
+        prefs.edit().putString(KEY_SCRIPT, script).apply()
+    }
+
+    fun loadScript(): String = prefs.getString(KEY_SCRIPT, "") ?: ""
+
+    fun saveSlides(slides: List<MotionSlide>) {
+        val arr = JSONArray()
+        slides.forEach { arr.put(it.toJson()) }
+        prefs.edit().putString(KEY_SLIDES, arr.toString()).apply()
+    }
+
+    fun loadSlides(): List<MotionSlide> {
+        val raw = prefs.getString(KEY_SLIDES, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    add(MotionSlide.fromJson(arr.getJSONObject(i)))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveAspectRatio(mode: AspectRatioMode) {
+        prefs.edit().putString(KEY_ASPECT, mode.name).apply()
+    }
+
+    fun loadAspectRatio(): AspectRatioMode {
+        val raw = prefs.getString(KEY_ASPECT, null) ?: return AspectRatioMode.PORTRAIT_9_16
+        return runCatching { AspectRatioMode.valueOf(raw) }
+            .getOrDefault(AspectRatioMode.PORTRAIT_9_16)
+    }
+
+    fun saveEqualizerEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_EQUALIZER, enabled).apply()
+    }
+
+    fun loadEqualizerEnabled(): Boolean = prefs.getBoolean(KEY_EQUALIZER, true)
+
+    fun saveSfxEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SFX_ENABLED, enabled).apply()
+    }
+
+    fun loadSfxEnabled(): Boolean = prefs.getBoolean(KEY_SFX_ENABLED, true)
+
+    fun saveSfxVolume(vol: Float) {
+        prefs.edit().putFloat(KEY_SFX_VOLUME, vol.coerceIn(0f, 1f)).apply()
+    }
+
+    fun loadSfxVolume(): Float = prefs.getFloat(KEY_SFX_VOLUME, 0.75f).coerceIn(0f, 1f)
+
+    fun saveExportFps(fps: Int) {
+        prefs.edit().putInt(KEY_EXPORT_FPS, if (fps >= 60) 60 else 30).apply()
+    }
+
+    fun loadExportFps(): Int = prefs.getInt(KEY_EXPORT_FPS, 30)
+
+    fun clearAll() {
+        prefs.edit().clear().commit()
+    }
+
+    companion object {
+        private const val KEY_SCRIPT = "draft_script"
+        private const val KEY_SLIDES = "draft_slides"
+        private const val KEY_ASPECT = "aspect_ratio"
+        private const val KEY_EQUALIZER = "equalizer_enabled"
+        private const val KEY_SFX_ENABLED = "sfx_enabled"
+        private const val KEY_SFX_VOLUME = "sfx_volume"
+        private const val KEY_EXPORT_FPS = "export_fps"
+    }
+}

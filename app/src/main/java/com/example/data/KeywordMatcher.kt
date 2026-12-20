@@ -1,0 +1,744 @@
+package com.example.data
+
+import com.example.graphics.BangladeshiPaymentBadges
+import com.example.graphics.FullBodyCharacterRig
+import com.example.graphics.NaturalSceneryPainter
+
+object KeywordMatcher {
+
+    private data class MatchRule(
+        val badgeLabel: String,
+        val statusPillLabel: String,
+        val statusPillColorHex: Int,
+        val icon3D: Icon3DType,
+        val iconPalette: String,
+        val emojiPool: List<String>,
+        val layoutType: SlideLayoutType,
+        val characterScene: CharacterScene,
+        val backdrop: SceneBackdrop,
+        val theme: NewspaperTheme,
+        val animation3D: Animation3DStyle,
+        val sfxCue: SfxCueType,
+        val floatingCoins: Boolean,
+        val confetti: Boolean,
+        val keywords: List<String>
+    )
+
+    private val rules = listOf(
+        MatchRule(
+            badgeLabel = "টাকা ও বিকাশ",
+            statusPillLabel = "ঘরে বসে",
+            statusPillColorHex = 0xFF10B981.toInt(),
+            icon3D = Icon3DType.COINS,
+            iconPalette = "gold",
+            emojiPool = listOf("🪙", "💰", "💸", "💳", "💵", "🤑"),
+            layoutType = SlideLayoutType.HERO_3D_SPOTLIGHT,
+            characterScene = CharacterScene.MODERN_EXPLAINER_MAN,
+            backdrop = SceneBackdrop.WARM_CREAM,
+            theme = NewspaperTheme.ROYAL_NAVY_HEADLINE,
+            animation3D = Animation3DStyle.SPIN_3D_SPARKLE,
+            sfxCue = SfxCueType.COIN_CHIME,
+            floatingCoins = true,
+            confetti = false,
+            keywords = listOf(
+                "টাকা", "ইনকাম", "আয়", "আয়", "বিকাশ", "নগদ", "রকেট", "ব্যাংক", "লাভ", "ডলার",
+                "বেতন", "খরচ", "বাজেট", "উপার্জন", "কোটি", "লক্ষ", "হাজার", "পেমেন্ট", "ফি", "মূল্য",
+                "money", "income", "earn", "cash", "profit", "bkash", "nagad", "rocket",
+                "dollar", "taka", "salary", "pay", "payment", "price", "bank", "finance", "fee"
+            )
+        ),
+        MatchRule(
+            badgeLabel = "সিম ও কাস্টমার কেয়ার",
+            statusPillLabel = "অফিসে",
+            statusPillColorHex = 0xFFF59E0B.toInt(),
+            icon3D = Icon3DType.SIM_CARD,
+            iconPalette = "orange",
+            emojiPool = listOf("💳", "☎️", "🎧", "📱", "📲", "📡"),
+            layoutType = SlideLayoutType.CHARACTER_SPEECH,
+            characterScene = CharacterScene.CUSTOMER_CARE_AGENT,
+            backdrop = SceneBackdrop.MODERN_OFFICE,
+            theme = NewspaperTheme.SPEECH_WHITE,
+            animation3D = Animation3DStyle.FLOATING_BOUNCE,
+            sfxCue = SfxCueType.POP,
+            floatingCoins = false,
+            confetti = false,
+            keywords = listOf(
+                "সিম", "কাস্টমার কেয়ার", "কাস্টমার কেয়ার", "হেল্পলাইন", "কল সেন্টার", "সাপোর্ট",
+                "অপারেটর", "জিপি", "গ্রামীণ", "রবি", "বাংলালিংক", "টেলিটক", "কাস্টমার", "রেজিস্ট্রেশন",
+                "sim", "customer care", "support", "helpline", "call center", "operator", "desk"
+            )
+        ),
+        MatchRule(
+            badgeLabel = "এনআইডি ও কাগজপত্র",
+            statusPillLabel = "বাধ্যতামূলক",
+            statusPillColorHex = 0xFFE63946.toInt(),
+            icon3D = Icon3DType.NID_DOCUMENT,
+            iconPalette = "purple",
+            emojiPool = listOf("🪪", "🛂", "📄", "📋", "📝", "🏛️"),
+            layoutType = SlideLayoutType.COMPARISON_CHECKLIST,
+            characterScene = CharacterScene.NONE,
+            backdrop = SceneBackdrop.WARM_CREAM,
+            theme = NewspaperTheme.ROYAL_NAVY_HEADLINE,
+            animation3D = Animation3DStyle.PERSPECTIVE_WOBBLE,
+            sfxCue = SfxCueType.WHOOSH,
+            floatingCoins = false,
+            confetti = false,
+            keywords = listOf(
+                "এনআইডি", "ভোটার আইডি", "আইডি কার্ড", "পাসপোর্ট", "ভিসা", "আবেদন", "ফর্ম",
+                "সনদ", "কাগজপত্র", "সরকারি", "মন্ত্রণালয়", "বাধ্যতামূলক", "নিবন্ধন", "বায়োমেট্রিক",
+                "nid", "passport", "visa", "id card", "document", "form", "govt", "apply", "office"
+            )
+        ),
+        MatchRule(
+            badgeLabel = "সতর্কবার্তা",
+            statusPillLabel = "সাবধান",
+            statusPillColorHex = 0xFFE63946.toInt(),
+            icon3D = Icon3DType.WARNING_SHIELD,
+            iconPalette = "crimson",
+            emojiPool = listOf("⚠️", "🚨", "🛑", "❌", "🔒", "😱"),
+            layoutType = SlideLayoutType.CHARACTER_SPEECH,
+            characterScene = CharacterScene.MODERN_EXPLAINER_MAN,
+            backdrop = SceneBackdrop.STUDIO_DARK,
+            theme = NewspaperTheme.BREAKING_CRIMSON,
+            animation3D = Animation3DStyle.PULSE_THROB,
+            sfxCue = SfxCueType.WARNING_THUD,
+            floatingCoins = false,
+            confetti = false,
+            keywords = listOf(
+                "সাবধান", "সতর্ক", "ভুল", "বিপদ", "ক্ষতি", "প্রতারণা", "স্ক্যাম", "নিষেধ", "বন্ধ",
+                "সমস্যা", "চুরি", "হ্যাক", "ফাঁদ", "ঝুঁকি", "ওটিপি", "পিন", "জালিয়াতি",
+                "warning", "danger", "mistake", "error", "scam", "fraud", "avoid", "stop", "risk", "alert", "ban"
+            )
+        ),
+        MatchRule(
+            badgeLabel = "ইসলামিক তথ্য",
+            statusPillLabel = "জানুন",
+            statusPillColorHex = 0xFF10B981.toInt(),
+            icon3D = Icon3DType.MOSQUE,
+            iconPalette = "emerald",
+            emojiPool = listOf("🕌", "🌙", "🕋", "🤲", "📿", "✨"),
+            layoutType = SlideLayoutType.CHARACTER_SPEECH,
+            characterScene = CharacterScene.VILLAGE_PANJABI_MAN,
+            backdrop = SceneBackdrop.BANGLA_VILLAGE,
+            theme = NewspaperTheme.EDITORIAL_CREAM,
+            animation3D = Animation3DStyle.FLOATING_BOUNCE,
+            sfxCue = SfxCueType.COIN_CHIME,
+            floatingCoins = false,
+            confetti = false,
+            keywords = listOf(
+                "মসজিদ", "নামাজ", "ঈদ", "রমজান", "হজ", "ওমরাহ", "দোয়া", "দোয়া", "কুরআন",
+                "ইসলাম", "পাঞ্জাবি", "টুপি", "হুজুর", "আল্লাহ", "যাকাত",
+                "mosque", "islam", "prayer", "eid", "ramadan", "hajj", "dua", "quran", "zakat"
+            )
+        ),
+        MatchRule(
+            badgeLabel = "ধাপে ধাপে নিয়ম",
+            statusPillLabel = "ঘরে বসে",
+            statusPillColorHex = 0xFF10B981.toInt(),
+            icon3D = Icon3DType.IDEA_BULB,
+            iconPalette = "purple",
+            emojiPool = listOf("💡", "1️⃣", "2️⃣", "✅", "🎯", "📌"),
+            layoutType = SlideLayoutType.STEP_CARDS,
+            characterScene = CharacterScene.NONE,
+            backdrop = SceneBackdrop.STUDIO_DARK,
+            theme = NewspaperTheme.DARK_PURPLE_CARD,
+            animation3D = Animation3DStyle.FLOATING_BOUNCE,
+            sfxCue = SfxCueType.POP,
+            floatingCoins = false,
+            confetti = false,
+            keywords = listOf(
+                "ধাপে", "ধাপ", "নিয়ম", "নিয়ম", "উপায়", "উপায়", "টিপস", "আইডিয়া", "আইডিয়া",
+                "পদ্ধতি", "কিভাবে", "কীভাবে", "প্রথম", "দ্বিতীয়", "তৃতীয়", "চতুর্থ",
+                "step", "steps", "guide", "how", "tips", "idea", "rule", "method", "checklist"
+            )
+        ),
+        MatchRule(
+            badgeLabel = "শিক্ষা ও পরীক্ষা",
+            statusPillLabel = "গুরুত্বপূর্ণ",
+            statusPillColorHex = 0xFF9B1FE8.toInt(),
+            icon3D = Icon3DType.GRAD_CAP,
+            iconPalette = "indigo",
+            emojiPool = listOf("🎓", "📚", "📝", "🏫", "✏️", "🧠"),
+            layoutType = SlideLayoutType.STEP_CARDS,
+            characterScene = CharacterScene.NONE,
+            backdrop = SceneBackdrop.WARM_CREAM,
+            theme = NewspaperTheme.ROYAL_NAVY_HEADLINE,
+            animation3D = Animation3DStyle.PERSPECTIVE_WOBBLE,
+            sfxCue = SfxCueType.POP,
+            floatingCoins = false,
+            confetti = false,
+            keywords = listOf(
+                "পরীক্ষা", "স্কুল", "কলেজ", "বিশ্ববিদ্যালয়", "বই", "ছাত্র", "শিক্ষা", "রেজাল্ট", "ক্লাস", "ভর্তি",
+                "exam", "school", "college", "university", "book", "student", "education", "result", "study"
+            )
+        ),
+        MatchRule(
+            badgeLabel = "স্বাস্থ্য ও চিকিৎসা",
+            statusPillLabel = "জরুরি",
+            statusPillColorHex = 0xFFE63946.toInt(),
+            icon3D = Icon3DType.HEART_PULSE,
+            iconPalette = "rose",
+            emojiPool = listOf("❤️", "🏥", "🩺", "💊", "🚑", "💉"),
+            layoutType = SlideLayoutType.CHARACTER_SPEECH,
+            characterScene = CharacterScene.ELDERLY_SAREE_WOMAN,
+            backdrop = SceneBackdrop.BANGLA_VILLAGE,
+            theme = NewspaperTheme.SPEECH_WHITE,
+            animation3D = Animation3DStyle.PULSE_THROB,
+            sfxCue = SfxCueType.POP,
+            floatingCoins = false,
+            confetti = false,
+            keywords = listOf(
+                "স্বাস্থ্য", "ডাক্তার", "হাসপাতাল", "ওষুধ", "রোগ", "চিকিৎসা", "টিকা", "মা", "দাদি", "বয়স্ক",
+                "health", "doctor", "hospital", "medicine", "heart", "clinic", "vaccine", "care"
+            )
+        ),
+        MatchRule(
+            badgeLabel = "যানবাহন ও যাত্রা",
+            statusPillLabel = "আপডেট",
+            statusPillColorHex = 0xFFF97316.toInt(),
+            icon3D = Icon3DType.VEHICLE,
+            iconPalette = "cyan",
+            emojiPool = listOf("🚀", "🏍️", "🚗", "🚆", "✈️", "🚌"),
+            layoutType = SlideLayoutType.HERO_3D_SPOTLIGHT,
+            characterScene = CharacterScene.NONE,
+            backdrop = SceneBackdrop.STREET_BAZAAR,
+            theme = NewspaperTheme.DARK_PURPLE_CARD,
+            animation3D = Animation3DStyle.GLIDE_FORWARD,
+            sfxCue = SfxCueType.WHOOSH,
+            floatingCoins = false,
+            confetti = false,
+            keywords = listOf(
+                "রকেট", "দ্রুত", "বাইক", "মোটরসাইকেল", "গাড়ি", "বাস", "ট্রেন", "মেট্রোরেল", "বিমান", "রাস্তা",
+                "rocket", "fast", "speed", "bike", "car", "bus", "train", "metro", "flight", "road", "travel"
+            )
+        ),
+        MatchRule(
+            badgeLabel = "ঘোষণা ও নোটিশ",
+            statusPillLabel = "নতুন",
+            statusPillColorHex = 0xFFF59E0B.toInt(),
+            icon3D = Icon3DType.BELL_ALARM,
+            iconPalette = "orange",
+            emojiPool = listOf("🔔", "⏰", "📢", "🗓️", "⏳", "❗"),
+            layoutType = SlideLayoutType.HERO_3D_SPOTLIGHT,
+            characterScene = CharacterScene.NONE,
+            backdrop = SceneBackdrop.STUDIO_DARK,
+            theme = NewspaperTheme.ROYAL_GOLD,
+            animation3D = Animation3DStyle.RING_SHAKE,
+            sfxCue = SfxCueType.COIN_CHIME,
+            floatingCoins = false,
+            confetti = false,
+            keywords = listOf(
+                "ঘোষণা", "নোটিশ", "তারিখ", "সময়", "সময়", "ঘণ্টা", "এখনই", "আজ", "কাল", "২০২৬", "২০২৭",
+                "notice", "bell", "alarm", "date", "time", "deadline", "today", "now", "update", "news"
+            )
+        ),
+        MatchRule(
+            badgeLabel = "গ্রামের গল্প ও বাজার",
+            statusPillLabel = "বাস্তব তথ্য",
+            statusPillColorHex = 0xFF10B981.toInt(),
+            icon3D = Icon3DType.CHART_UP,
+            iconPalette = "teal",
+            emojiPool = listOf("🌾", "🏘️", "📈", "☕", "🤝", "🇧🇩"),
+            layoutType = SlideLayoutType.CHARACTER_SPEECH,
+            characterScene = CharacterScene.VILLAGE_CHECK_SHIRT_MEN,
+            backdrop = SceneBackdrop.STREET_BAZAAR,
+            theme = NewspaperTheme.EDITORIAL_CREAM,
+            animation3D = Animation3DStyle.PERSPECTIVE_WOBBLE,
+            sfxCue = SfxCueType.WHOOSH,
+            floatingCoins = false,
+            confetti = false,
+            keywords = listOf(
+                "গ্রাম", "বাজার", "দোকান", "বন্ধু", "আড্ডা", "ব্যবসা", "ভোট", "নির্বাচন", "কৃষক", "বাংলাদেশ",
+                "village", "bazaar", "market", "shop", "friend", "election", "vote", "bangladesh", "business"
+            )
+        ),
+        MatchRule(
+            badgeLabel = "সফল সমাধান ও উপহার",
+            statusPillLabel = "সফল",
+            statusPillColorHex = 0xFF10B981.toInt(),
+            icon3D = Icon3DType.TROPHY,
+            iconPalette = "gold",
+            emojiPool = listOf("🏆", "🎉", "🎊", "🎁", "💯", "🥇"),
+            layoutType = SlideLayoutType.HERO_3D_SPOTLIGHT,
+            characterScene = CharacterScene.MODERN_EXPLAINER_MAN,
+            backdrop = SceneBackdrop.WARM_CREAM,
+            theme = NewspaperTheme.ROYAL_NAVY_HEADLINE,
+            animation3D = Animation3DStyle.SPIN_3D_SPARKLE,
+            sfxCue = SfxCueType.COIN_CHIME,
+            floatingCoins = true,
+            confetti = true,
+            keywords = listOf(
+                "সফল", "ফ্রি", "সমাধান", "জয়", "জয়", "সেরা", "অভিনন্দন", "পুরস্কার", "বোনাস", "উপহার", "নিশ্চিত",
+                "success", "free", "solution", "win", "winner", "best", "gift", "bonus", "congrats", "verified"
+            )
+        )
+    )
+
+    private val rangeRegex = Regex(
+        """^\s*\[?\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*(?:[-–—]|to)\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*\]?\s*[:|\-–—]?\s*(.+)$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val singleTsRegex = Regex(
+        """^\s*\[?\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*\]?\s*[:|\-–—]?\s*(.+)$"""
+    )
+
+    fun parseScript(rawScript: String): List<MotionSlide> {
+        val lines = rawScript.lines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("```") }
+
+        if (lines.isEmpty()) return emptyList()
+
+        val result = mutableListOf<MotionSlide>()
+        val usedEmojis = mutableSetOf<String>()
+        val usedIconKeys = mutableSetOf<String>()
+        var previousSfxCue: SfxCueType? = null
+        var previousBackdrop: SceneBackdrop? = null
+        var cursorMs = 0L
+
+        lines.forEach { line ->
+            val rangeMatch = rangeRegex.find(line)
+            val singleMatch = if (rangeMatch == null) singleTsRegex.find(line) else null
+
+            val (startMs, endMs, text) = when {
+                rangeMatch != null -> {
+                    val s = parseTimeToMs(rangeMatch.groupValues[1])
+                    val e = parseTimeToMs(rangeMatch.groupValues[2])
+                    val safeEnd = if (e > s) e else s + 4000L
+                    Triple(s, safeEnd, rangeMatch.groupValues[3].trim())
+                }
+                singleMatch != null -> {
+                    val s = parseTimeToMs(singleMatch.groupValues[1])
+                    Triple(s, s + 4000L, singleMatch.groupValues[2].trim())
+                }
+                else -> {
+                    val s = cursorMs
+                    val e = s + 4000L
+                    Triple(s, e, line)
+                }
+            }
+
+            if (text.isNotEmpty()) {
+                cursorMs = endMs
+                val slide = buildAutoSlide(result.size, startMs, endMs, text, usedEmojis, usedIconKeys, previousSfxCue, previousBackdrop)
+                usedEmojis.add(slide.emoji)
+                usedIconKeys.add(slide.icon3DKey)
+                previousSfxCue = slide.sfxCue
+                previousBackdrop = slide.backdrop
+                result.add(slide)
+            }
+        }
+
+        for (i in 0 until result.size - 1) {
+            if (result[i + 1].startMs > result[i].startMs && result[i].endMs == result[i].startMs + 4000L) {
+                val gap = result[i + 1].startMs - result[i].startMs
+                if (gap in 1500L..12000L) {
+                    result[i] = result[i].copy(endMs = result[i + 1].startMs)
+                }
+            }
+        }
+
+        return result
+    }
+
+    private fun buildAutoSlide(
+        index: Int,
+        startMs: Long,
+        endMs: Long,
+        text: String,
+        usedEmojis: Set<String>,
+        usedIconKeys: Set<String>,
+        previousSfxCue: SfxCueType?,
+        previousBackdrop: SceneBackdrop?
+    ): MotionSlide {
+        val lower = text.lowercase()
+        val hasBengali = text.any { it in '\u0980'..'\u09FF' }
+
+        var bestRule: MatchRule? = null
+        var bestScore = 0
+        val matchedKeywords = mutableListOf<String>()
+
+        for (rule in rules) {
+            var score = 0
+            val hits = mutableListOf<String>()
+            for (kw in rule.keywords) {
+                if (containsKeyword(lower, kw)) {
+                    score += if (kw.length >= 4) 3 else 2
+                    hits.add(kw)
+                }
+            }
+            if (score > bestScore) {
+                bestScore = score
+                bestRule = rule
+                matchedKeywords.clear()
+                matchedKeywords.addAll(hits)
+            } else if (score > 0) {
+                matchedKeywords.addAll(hits.take(2))
+            }
+        }
+
+        // Also highlight big Bengali/English numbers, currency & percentages (e.g. "৪,০২৫ টাকা", "75%", "৫ ধাপে")
+        val numberMatches = Regex("""[0-9০-৯]+(?:[.,/][0-9০-৯]+)*(?:\s*(?:টাকা|ধাপে|দিনে|মিনিটে|শতাংশ|ভাগ|জন|ফলোয়ার|%|৳|\$))?""")
+            .findAll(text)
+            .map { it.value.trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+        matchedKeywords.addAll(0, numberMatches)
+
+        // Extract percentage target for animated progress bars (0% -> target%)
+        val pctMatch = Regex("""([0-9০-৯]{1,3})\s*(?:%|শতাংশ|ভাগ)""").find(text)
+        val parsedPercent = pctMatch?.groupValues?.get(1)?.let { parseBengaliInt(it).coerceIn(1, 100) } ?: 0
+
+        // Extract primary numeric counter for live rolling counter animation
+        val numToken = Regex("""([0-9০-৯][0-9০-৯,]*)(?:\s*(টাকা|জন|ফলোয়ার|ফলোয়ার|দিন|মিনিট|৳|\$|followers?|users?))?""")
+            .find(text)
+        val counterVal = numToken?.groupValues?.get(1)?.replace(",", "")?.let { parseBengaliLong(it) } ?: 0L
+        val counterSuffix = numToken?.groupValues?.get(2)?.let { if (it.isNotBlank()) " $it" else "" } ?: ""
+
+        // Contextual detection for interactive mobile frames, maps, moving props, locations & twist transitions
+        val hasScamCall = listOf("কল", "অজানা", "ওটিপি", "পিন", "স্ক্যাম", "প্রতারণা", "call", "unknown", "scam", "otp", "ring").any { containsKeyword(lower, it) }
+        val hasForm = listOf("ফর্ম", "আবেদন", "অনলাইন", "রেজিস্ট্রেশন", "মেসেজ", "চ্যাট", "form", "apply", "online", "sms", "chat", "app").any { containsKeyword(lower, it) }
+        val locationHit = listOf(
+            "ঢাকা", "চট্টগ্রাম", "সিলেট", "রাজশাহী", "খুলনা", "বরিশাল", "রংপুর", "ময়মনসিংহ", "কুমিল্লা", "গাজীপুর", "নারায়ণগঞ্জ",
+            "dhaka", "chittagong", "sylhet", "rajshahi", "khulna", "barisal", "rangpur", "map", "route", "রাস্তা", "লোকেশন", "ঠিকানা", "ম্যাপ"
+        ).firstOrNull { containsKeyword(lower, it) }
+
+        val movingProp = when {
+            listOf("রকেট", "মহাকাশ", "নভোযান", "space", "launch").any { containsKeyword(lower, it) } -> MovingPropType.ROCKET
+            listOf("হেলিকপ্টার", "helicopter", "chopper").any { containsKeyword(lower, it) } -> MovingPropType.HELICOPTER
+            listOf("ড্রোন", "drone").any { containsKeyword(lower, it) } -> MovingPropType.DRONE
+            listOf("বিমান", "ফ্লাইট", "airport", "flight", "airplane", "plane").any { containsKeyword(lower, it) } -> MovingPropType.AIRPLANE
+            listOf("ফায়ার সার্ভিস", "ফায়ার সার্ভিস", "দমকল", "fire truck", "fire engine").any { containsKeyword(lower, it) } -> MovingPropType.FIRE_TRUCK
+            listOf("পুলিশ গাড়ি", "পুলিশের গাড়ি", "police car", "patrol").any { containsKeyword(lower, it) } -> MovingPropType.POLICE_CAR
+            listOf("অ্যাম্বুলেন্স", "জরুরি", "হাসপাতাল", "ambulance", "emergency").any { containsKeyword(lower, it) } -> MovingPropType.AMBULANCE
+            listOf("ট্র্যাক্টর", "ট্রাক্টর", "হাল", "tractor").any { containsKeyword(lower, it) } -> MovingPropType.TRACTOR
+            listOf("জাহাজ", "লঞ্চ", "ফেরি", "ship", "launch", "ferry").any { containsKeyword(lower, it) } -> MovingPropType.SHIP_LAUNCH
+            listOf("নৌকা", "নদী", "boat", "river").any { containsKeyword(lower, it) } -> MovingPropType.BOAT
+            listOf("মেট্রো", "ট্রেন", "রেল", "train", "railway", "metro rail").any { containsKeyword(lower, it) } -> MovingPropType.TRAIN
+            listOf("বাস", "bus", "coach", "মেট্রোবাস").any { containsKeyword(lower, it) } -> MovingPropType.BUS_METRO
+            listOf("সিএনজি", "cng", "অটো", "auto rickshaw").any { containsKeyword(lower, it) } -> MovingPropType.CNG
+            listOf("রিকশা", "রিক্সা", "ভ্যান", "rickshaw").any { containsKeyword(lower, it) } -> MovingPropType.RICKSHAW
+            listOf("সাইকেল", "বাইসাইকেল", "bicycle", "cycle").any { containsKeyword(lower, it) } -> MovingPropType.BICYCLE
+            listOf("বাইক", "মোটরসাইকেল", "bike", "motorcycle").any { containsKeyword(lower, it) } -> MovingPropType.MOTORCYCLE
+            listOf("গাড়ি", "রাস্তা", "car", "drive", "traffic").any { containsKeyword(lower, it) } -> MovingPropType.CAR
+            else -> MovingPropType.NONE
+        }
+
+        // Location-Locked Scene Engine (matches WHERE characters are talking; falls back to rotating natural scenery!)
+        val naturalPool = NaturalSceneryPainter.NATURAL_ROTATION_POOL
+        val preferredBackdrop = when {
+            listOf("ভোটকেন্দ্র", "পোলিং", "ব্যালট", "ভোটের লাইন", "polling center", "ballot", "voter queue").any { containsKeyword(lower, it) } -> SceneBackdrop.ELECTION_POLLING_CENTER
+            listOf("জনসভা", "মিছিল", "নির্বাচন", "ভোট", "সমাবেশ", "র‍্যালি", "rally", "election", "procession").any { containsKeyword(lower, it) } -> SceneBackdrop.POLITICAL_RALLY
+            listOf("হাসপাতাল", "ক্লিনিক", "রোগী", "ওয়ার্ড", "অপারেশন", "hospital", "clinic", "ward").any { containsKeyword(lower, it) } -> SceneBackdrop.HOSPITAL_WARD
+            listOf("আদালত", "কোর্ট", "বিচারক", "জজ", "উকিল", "হাইকোর্ট", "court", "judge", "witness").any { containsKeyword(lower, it) } -> SceneBackdrop.COURTROOM
+            listOf("থানা", "পুলিশ স্টেশন", "হাজত", "ওসি", "police station", "jail").any { containsKeyword(lower, it) } -> SceneBackdrop.POLICE_STATION
+            listOf("ব্যাংক", "বিকাশ এজেন্ট", "নগদ এজেন্ট", "এজেন্ট শপ", "bank", "atm", "agent shop").any { containsKeyword(lower, it) } -> SceneBackdrop.BANK_MFS_SHOP
+            listOf("গার্মেন্টস", "কারখানা", "ফ্যাক্টরি", "শ্রমিক", "garments", "factory").any { containsKeyword(lower, it) } -> SceneBackdrop.FACTORY_GARMENTS
+            listOf("স্টেডিয়াম", "মাঠ", "ক্রিকেট মাঠ", "ফুটবল মাঠ", "stadium", "cricket field", "football field").any { containsKeyword(lower, it) } -> SceneBackdrop.STADIUM
+            listOf("রেলস্টেশন", "স্টেশন", "ট্রেন স্টেশন", "railway station", "platform").any { containsKeyword(lower, it) } -> SceneBackdrop.RAILWAY_STATION
+            listOf("বিমানবন্দর", "এয়ারপোর্ট", "ফ্লাইট", "airport", "terminal flight").any { containsKeyword(lower, it) } -> SceneBackdrop.AIRPORT
+            listOf("লঞ্চঘাট", "লঞ্চ টার্মিনাল", "ফেরিঘাট", "launch terminal", "ghat").any { containsKeyword(lower, it) } -> SceneBackdrop.LAUNCH_TERMINAL
+            listOf("রাজপ্রাসাদ", "জমিদার বাড়ি", "জমিদার", "রাজা", "রানি", "palace", "zamindar", "kingdom").any { containsKeyword(lower, it) } -> SceneBackdrop.ROYAL_PALACE
+            listOf("টং দোকান", "চায়ের দোকান", "চায়ের দোকান", "চায়ের টং", "tea stall").any { containsKeyword(lower, it) } -> SceneBackdrop.TEA_STALL
+            listOf("মাদ্রাসা", "মাদরাসা", "হুজুরের ক্লাস", "madrasa", "madrasah").any { containsKeyword(lower, it) } -> SceneBackdrop.MADRASA_CLASS
+            listOf("শপিং মল", "মল", "সুপারশপ", "shopping mall", "mall").any { containsKeyword(lower, it) } -> SceneBackdrop.SHOPPING_MALL
+            listOf("কাঁচাবাজার", "মাছের বাজার", "সবজি বাজার", "kacha bazaar", "fish market").any { containsKeyword(lower, it) } -> SceneBackdrop.FISH_VEG_MARKET
+            listOf("মসজিদ", "নামাজ", "ঈদ", "রমজান", "mosque", "prayer").any { containsKeyword(lower, it) } -> SceneBackdrop.MOSQUE_GROUNDS
+            listOf("বৃষ্টি", "বর্ষা", "rain", "monsoon").any { containsKeyword(lower, it) } -> SceneBackdrop.MONSOON_RAIN
+            listOf("রাত", "তারা", "জোনাকি", "night", "star", "firefly").any { containsKeyword(lower, it) } -> SceneBackdrop.STARRY_NIGHT_FIREFLIES
+            listOf("সমুদ্র", "সাগর", "সৈকত", "beach", "sea", "ocean").any { containsKeyword(lower, it) } -> SceneBackdrop.SEA_BEACH
+            listOf("ঝরনা", "পাহাড়", "পাহাড়", "কুয়াশা", "waterfall", "hill", "mist").any { containsKeyword(lower, it) } -> SceneBackdrop.MISTY_HILLS_WATERFALL
+            listOf("সূর্যাস্ত", "সন্ধ্যা", "sunset", "evening").any { containsKeyword(lower, it) } -> SceneBackdrop.SUNSET_HORIZON
+            listOf("ফুল", "বাগান", "flower", "garden").any { containsKeyword(lower, it) } -> SceneBackdrop.FLOWER_GARDEN
+            listOf("ধান", "ফসল", "ক্ষেত", "paddy", "harvest").any { containsKeyword(lower, it) } -> SceneBackdrop.GOLDEN_PADDY_FIELD
+            listOf("নদী", "নৌকা", "river", "boat", "padma", "পদ্মা").any { containsKeyword(lower, it) } -> SceneBackdrop.RIVER_SAILBOAT
+            listOf("বাজার", "দোকান", "শপ", "রেস্টুরেন্ট", "market", "shop").any { containsKeyword(lower, it) } -> SceneBackdrop.MARKET_SHOP
+            listOf("মেট্রো", "ফ্লাইওভার", "হাইওয়ে", "হাইওয়ে", "ব্রিজ", "রেললাইন", "bridge", "highway", "flyover", "metro").any { containsKeyword(lower, it) } -> SceneBackdrop.HIGHWAY_BRIDGE
+            listOf("ইউনিয়ন", "পরিষদ", "চেয়ারম্যান", "union parishad", "parishad", "সরকারি অফিস").any { containsKeyword(lower, it) } -> SceneBackdrop.UNION_PARISHAD
+            listOf("স্কুল", "কলেজ", "পরীক্ষা", "ছাত্র", "শিক্ষা", "school", "college", "university").any { containsKeyword(lower, it) } -> SceneBackdrop.SCHOOL_COLLEGE
+            listOf("গ্রাম", "village").any { containsKeyword(lower, it) } -> SceneBackdrop.LUSH_VILLAGE
+            else -> naturalPool[index % naturalPool.size]
+        }
+        val contextualBackdrop = if (preferredBackdrop == previousBackdrop) {
+            naturalPool.firstOrNull { it != previousBackdrop } ?: SceneBackdrop.GOLDEN_PADDY_FIELD
+        } else {
+            preferredBackdrop
+        }
+
+        val isTwist = listOf("সাবধান", "চমক", "ব্রেকিং", "অবশেষে", "জানেন কি", "কিন্তু", "twist", "breaking", "alert", "warning", "shock", "suddenly").any { containsKeyword(lower, it) }
+        val transition = when {
+            isTwist -> listOf(TransitionStyle.WHIP_PAN, TransitionStyle.FLIP_3D, TransitionStyle.ZOOM_BURST)[index % 3]
+            locationHit != null -> TransitionStyle.WHIP_PAN
+            parsedPercent > 0 -> TransitionStyle.FLYING_LAYERS
+            index % 3 == 0 -> TransitionStyle.ZOOM_BURST
+            else -> TransitionStyle.NONE
+        }
+
+        val entrance = CardEntranceStyle.entries[index % CardEntranceStyle.entries.size]
+
+        val expression = when {
+            hasScamCall || isTwist -> CharacterExpression.SHOCKED
+            bestRule?.confetti == true || containsKeyword(lower, "সফল") || containsKeyword(lower, "অভিনন্দন") -> CharacterExpression.HAPPY
+            bestRule?.badgeLabel?.contains("এনআইডি") == true || containsKeyword(lower, "বাধ্যতামূলক") -> CharacterExpression.SERIOUS
+            else -> CharacterExpression.EXPLAINING
+        }
+
+        val highlightMark = when {
+            hasScamCall || containsKeyword(lower, "নিষেধ") || containsKeyword(lower, "ভুল") -> "CROSS"
+            containsKeyword(lower, "সফল") || containsKeyword(lower, "নিশ্চিত") || containsKeyword(lower, "সঠিক") -> "CHECK"
+            isTwist -> "GLOW"
+            parsedPercent > 0 -> "HIGHLIGHT"
+            else -> ""
+        }
+
+        // Mood-matched premium theme palette
+        val moodThemes = listOf(
+            NewspaperTheme.SKY_CYAN_STUDIO,
+            NewspaperTheme.CALM_MINT_STUDIO,
+            NewspaperTheme.DEEP_NAVY_STUDIO,
+            NewspaperTheme.WARM_GOLDEN_STUDIO,
+            NewspaperTheme.CLEAN_OFFWHITE_CANVAS
+        )
+        val chosenTheme = bestRule?.theme ?: moodThemes[index % moodThemes.size]
+
+        // Match 13-category universal Bengali/English emoji hits (animals, birds, insects, fruits, flowers, moods, flags)
+        val universalHits = UniversalAssetCatalog.extractMatchingEmojis(lower, limit = 5)
+        // Pick non-repeating emoji preferring universal hit, then bestRule pool, then massive offline dictionary
+        val candidateEmoji = universalHits.firstOrNull { it !in usedEmojis }
+            ?: bestRule?.emojiPool?.firstOrNull { it !in usedEmojis }
+            ?: EmojiIconDatabase.searchEmojis(lower.split(" ").firstOrNull { it.length >= 3 } ?: "", AssetCategory.ALL)
+                .firstOrNull { it.emoji !in usedEmojis }?.emoji
+            ?: universalHits.firstOrNull()
+            ?: bestRule?.emojiPool?.getOrNull(index % bestRule.emojiPool.size)
+            ?: EmojiIconDatabase.allEmojis[index % EmojiIconDatabase.allEmojis.size].emoji
+        val extraEmojis = (universalHits + EmojiIconDatabase.matchMultipleEmojis(text, candidateEmoji, limit = 3))
+            .filter { it != candidateEmoji }
+            .distinct()
+            .take(5)
+
+        // Pick distinct 3D icon variant from our 600-variant registry
+        val baseIcon = bestRule?.icon3D ?: Icon3DType.entries[index % Icon3DType.entries.size]
+        val palette = bestRule?.iconPalette ?: "purple"
+        val finish = listOf("gloss", "neon", "pro")[index % 3]
+        var iconKey = "${baseIcon.name.lowercase()}_${palette}_$finish"
+        if (iconKey in usedIconKeys) {
+            iconKey = EmojiIconDatabase.allIcons3D
+                .firstOrNull { it.baseIcon == baseIcon && it.key !in usedIconKeys }?.key ?: iconKey
+        }
+
+        // Intelligent dynamic layout routing — falls back to ABSTRACT_KINETIC when no specific rule matches!
+        val chosenLayout = when {
+            hasScamCall && (containsKeyword(lower, "কল") || containsKeyword(lower, "call")) -> SlideLayoutType.PHONE_CALL_OVERLAY
+            parsedPercent > 0 -> SlideLayoutType.DATA_PROGRESS_STATS
+            locationHit != null -> SlideLayoutType.MAP_LOCATION_PIN
+            hasForm -> SlideLayoutType.PHONE_FORM_TYPING
+            containsKeyword(lower, "ধাপে") || containsKeyword(lower, "পয়েন্ট") || containsKeyword(lower, "পয়েন্ট") || containsKeyword(lower, "তালিকা") ->
+                if (index % 2 == 0) SlideLayoutType.STEP_CARDS else SlideLayoutType.STAGGERED_GRID_INFO
+            bestRule != null -> bestRule.layoutType
+            else -> SlideLayoutType.ABSTRACT_KINETIC
+        }
+
+        val phoneSub = when (chosenLayout) {
+            SlideLayoutType.PHONE_CALL_OVERLAY -> "⚠️ Unknown / Scam Call"
+            SlideLayoutType.PHONE_FORM_TYPING -> "অনলাইন আবেদন ও যাচাই"
+            SlideLayoutType.MAP_LOCATION_PIN -> locationHit?.replaceFirstChar { it.uppercase() } ?: "বাংলাদেশ"
+            else -> ""
+        }
+
+        // Keyword-to-Character Auto-Binder covering ALL 14 roles (NEVER NONE!)
+        val boundCharacter = when {
+            listOf("নেতা", "চেয়ারম্যান", "চেয়ারম্যান", "এমপি", "মন্ত্রী", "ভোট", "নির্বাচন", "leader", "chairman", "politics", "vote").any { containsKeyword(lower, it) } -> CharacterScene.POLITICIAN_LEADER
+            listOf("হুজুর", "ইমাম", "মসজিদ", "নামাজ", "ইসলাম", "কুরআন", "রমজান", "ঈদ", "imam", "mosque", "islam", "prayer").any { containsKeyword(lower, it) } -> CharacterScene.VILLAGE_PANJABI_MAN
+            listOf("ডাক্তার", "হাসপাতাল", "চিকিৎসা", "ওষুধ", "রোগ", "স্বাস্থ্য", "doctor", "hospital", "medical", "health").any { containsKeyword(lower, it) } -> CharacterScene.DOCTOR
+            listOf("শিক্ষক", "স্যার", "ম্যাডাম", "ক্লাস", "teacher", "professor", "lecturer").any { containsKeyword(lower, it) } -> CharacterScene.TEACHER
+            listOf("ব্যবসা", "দোকান", "লাভ", "টাকা", "বিকাশ", "নগদ", "ইনকাম", "business", "shop", "money", "profit", "income").any { containsKeyword(lower, it) } -> CharacterScene.BUSINESSMAN
+            listOf("ছাত্র", "শিক্ষার্থী", "পরীক্ষা", "স্কুল", "কলেজ", "বিশ্ববিদ্যালয়", "student", "exam", "school", "college").any { containsKeyword(lower, it) } -> CharacterScene.STUDENT_YOUTH
+            listOf("কৃষক", "চাষ", "ফসল", "ধান", "গ্রাম", "farmer", "agriculture", "village").any { containsKeyword(lower, it) } -> CharacterScene.FARMER_VILLAGER
+            listOf("পুলিশ", "থানা", "অফিসার", "আইন", "গ্রেপ্তার", "মামলা", "police", "officer", "law", "security").any { containsKeyword(lower, it) } -> CharacterScene.POLICE_OFFICER
+            listOf("সিম", "কাস্টমার", "সাপোর্ট", "হেল্পলাইন", "sim", "support", "helpline").any { containsKeyword(lower, it) } -> CharacterScene.CUSTOMER_CARE_AGENT
+            listOf("মা", "বাবা", "পরিবার", "সন্তান", "parent", "father", "mother", "family").any { containsKeyword(lower, it) } -> CharacterScene.FATHER_MOTHER
+            listOf("ছেলে", "মেয়ে", "মেয়ে", "বন্ধু", "তরুণ", "boy", "girl", "youth", "friend").any { containsKeyword(lower, it) } -> CharacterScene.BOY_GIRL
+            bestRule != null && bestRule.characterScene != CharacterScene.NONE -> bestRule.characterScene
+            else -> CharacterScene.MODERN_EXPLAINER_MAN
+        }
+
+        // Dynamic Human Motion Icon matched to action/topic
+        val humanMotion = when {
+            movingProp != MovingPropType.NONE -> HumanMotionIcon.RIDING_VEHICLE
+            hasForm || containsKeyword(lower, "অনলাইন") || containsKeyword(lower, "মোবাইল") || containsKeyword(lower, "app") -> HumanMotionIcon.WORKING_LAPTOP
+            bestRule?.confetti == true || containsKeyword(lower, "সফল") || containsKeyword(lower, "অভিনন্দন") -> HumanMotionIcon.CELEBRATING
+            isTwist || containsKeyword(lower, "প্রশ্ন") || containsKeyword(lower, "জানেন") || containsKeyword(lower, "কীভাবে") -> HumanMotionIcon.THINKING
+            containsKeyword(lower, "দ্রুত") || containsKeyword(lower, "এখনই") || containsKeyword(lower, "fast") -> HumanMotionIcon.RUNNING
+            else -> HumanMotionIcon.WALKING
+        }
+
+        // Auto-alternate all 4 rich designer Card Box styles across slides
+        val cardBoxStyle = when {
+            parsedPercent > 0 -> CardBoxStyle.PROGRESS_STAT
+            chosenLayout == SlideLayoutType.COMPARISON_CHECKLIST -> CardBoxStyle.SPLIT_COMPARISON
+            else -> CardBoxStyle.entries[index % CardBoxStyle.entries.size]
+        }
+
+        // Match full-body articulated character role across 13 Bangladeshi & universal categories
+        val matchedRole = FullBodyCharacterRig.matchRoleFromText(lower)
+        val resolvedRoleId = matchedRole?.id ?: FullBodyCharacterRig.defaultRoleForScene(boundCharacter).id
+
+        // Match Bangladeshi MFS, commercial bank, or payment gateway badge
+        val matchedBrand = BangladeshiPaymentBadges.matchBrand(lower)
+        val resolvedBrandKey = matchedBrand?.key ?: ""
+
+        // 4-Way Semantic SFX Matcher across ALL 11 categories (Anti-Repeat + Strict Islamic Guard!)
+        val moodSfx = SemanticSfxMatcher.selectSfx(
+            lower = lower,
+            movingProp = movingProp,
+            hasPaymentBrand = matchedBrand != null,
+            hasMoneyNumber = numberMatches.any { it.contains("টাকা") || it.contains("৳") },
+            hasPhoneOverlay = chosenLayout == SlideLayoutType.PHONE_CALL_OVERLAY || chosenLayout == SlideLayoutType.PHONE_FORM_TYPING,
+            hasForm = hasForm,
+            isTwist = isTwist,
+            ruleDefault = bestRule?.sfxCue,
+            previousCue = previousSfxCue,
+            slideIndex = index
+        )
+
+        val ctaOptions = listOf("বিস্তারিত দেখুন", "সাবস্ক্রাইব করুন", "লাইক ও শেয়ার করুন", "এখনই জানুন")
+        val ctaLabel = ctaOptions[index % ctaOptions.size]
+
+        // Dynamic Cast Scaling: SOLO (1), DIALOGUE_2 (2), GROUP_3 (3), or CROWD_RALLY (10-14+)
+        val matchedRoles = FullBodyCharacterRig.matchAllRolesFromText(lower)
+        val crowdType = when {
+            listOf("জনসভা", "সমাবেশ", "মিছিল", "র‍্যালি", "জনতা", "স্লোগান", "rally", "procession", "crowd").any { lower.contains(it) } -> "rally"
+            listOf("ভোটকেন্দ্র", "ভোটারদের লাইন", "পোলিং", "ব্যালট", "polling", "voter queue").any { lower.contains(it) } -> "polling"
+            listOf("কাঁচাবাজার", "মাছের বাজার", "বাজার", "হাট", "bazaar", "market").any { lower.contains(it) } -> "bazaar"
+            listOf("স্কুল", "মাদ্রাসা", "ক্লাস", "সমাবেশ স্কুল", "classroom", "school assembly").any { lower.contains(it) } -> "school"
+            listOf("জুম্মা", "ঈদগাহ", "মসজিদ", "জামাত", "mosque", "eidgah").any { lower.contains(it) } -> "mosque"
+            else -> ""
+        }
+        val hasGroup3Cue = listOf("পরিবার", "তিনজন", "সবার", "সবাই মিলে", "আদালত", "বিচার", "ডাক্তার ও নার্স", "family", "group", "team", "courtroom").any { lower.contains(it) }
+        val hasDialogueCue = listOf("বলে", "বললেন", "জিজ্ঞেস", "উত্তর", "সংলাপ", "কথোপকথন", "কথা বল", "সাক্ষাৎকার", "\"", "“", "ask", "said", "reply", "dialogue", "conversation").any { lower.contains(it) }
+
+        val castMode = when {
+            crowdType.isNotEmpty() -> CastMode.CROWD_RALLY
+            matchedRoles.size >= 3 || hasGroup3Cue -> CastMode.GROUP_3
+            matchedRoles.size == 2 || hasDialogueCue -> CastMode.DIALOGUE_2
+            else -> CastMode.SOLO
+        }
+
+        val secondaryRoleId = if (castMode == CastMode.DIALOGUE_2 || castMode == CastMode.GROUP_3) {
+            matchedRoles.firstOrNull { it.id != resolvedRoleId }?.id
+                ?: when (resolvedRoleId) {
+                    "police", "traffic_police", "db_police" -> "villain"
+                    "doctor" -> "nurse"
+                    "judge" -> "lawyer"
+                    "teacher" -> "student"
+                    "father" -> "mother"
+                    "mother" -> "baby_child"
+                    "politician" -> "voter"
+                    "huzur_imam" -> "student"
+                    "shopkeeper" -> "customer"
+                    else -> "brother_sister"
+                }
+        } else ""
+
+        val tertiaryRoleId = if (castMode == CastMode.GROUP_3) {
+            matchedRoles.firstOrNull { it.id != resolvedRoleId && it.id != secondaryRoleId }?.id
+                ?: when (resolvedRoleId) {
+                    "doctor" -> "patient"
+                    "judge" -> "villain"
+                    "father", "mother" -> "baby_child"
+                    "shopkeeper" -> "youth"
+                    else -> "voter"
+                }
+        } else ""
+
+        return MotionSlide(
+            index = index,
+            startMs = startMs,
+            endMs = endMs,
+            text = text,
+            highlightedKeywords = matchedKeywords.distinct().take(6),
+            badgeLabel = bestRule?.badgeLabel ?: "লাইভ আপডেট",
+            statusPillLabel = bestRule?.statusPillLabel ?: if (index % 2 == 0) "ঘরে বসে" else "অফিসে",
+            statusPillColorHex = bestRule?.statusPillColorHex ?: if (index % 2 == 0) 0xFF10B981.toInt() else 0xFFF59E0B.toInt(),
+            stepNumberLabel = toBengaliDigits(index + 1),
+            emoji = candidateEmoji,
+            extraEmojis = extraEmojis,
+            icon3D = baseIcon,
+            icon3DKey = iconKey,
+            layoutType = chosenLayout,
+            entranceStyle = entrance,
+            transitionStyle = transition,
+            characterScene = matchedRole?.fallbackScene ?: boundCharacter,
+            characterRoleId = resolvedRoleId,
+            paymentBrandKey = resolvedBrandKey,
+            isDialogue = castMode != CastMode.SOLO,
+            secondaryCharacterRoleId = secondaryRoleId,
+            castMode = castMode,
+            tertiaryCharacterRoleId = tertiaryRoleId,
+            crowdType = crowdType,
+            characterExpression = expression,
+            humanMotionIcon = humanMotion,
+            cardBoxStyle = cardBoxStyle,
+            ctaLabel = ctaLabel,
+            isWalking = movingProp != MovingPropType.NONE || humanMotion == HumanMotionIcon.WALKING || humanMotion == HumanMotionIcon.RUNNING,
+            backdrop = contextualBackdrop,
+            movingProp = movingProp,
+            animation3D = bestRule?.animation3D ?: Animation3DStyle.FLOATING_BOUNCE,
+            textReveal = TextRevealStyle.PEN_WRITE,
+            theme = chosenTheme,
+            fontStyle = if (hasBengali) SlideFontStyle.HIND_SILIGURI else SlideFontStyle.MERRIWEATHER,
+            sfxCue = moodSfx,
+            showFloatingCoins = bestRule?.floatingCoins ?: numberMatches.any { it.contains("টাকা") || it.contains("৳") },
+            showConfetti = bestRule?.confetti ?: (moodSfx == SfxCueType.VICTORY),
+            targetPercent = parsedPercent,
+            counterValue = counterVal,
+            counterSuffix = counterSuffix,
+            highlightBoxMark = highlightMark,
+            phoneSubtitle = phoneSub
+        )
+    }
+
+    private fun parseBengaliLong(raw: String): Long = raw.map { ch ->
+        when (ch) {
+            '০' -> '0'; '১' -> '1'; '২' -> '2'; '৩' -> '3'; '৪' -> '4'
+            '৫' -> '5'; '৬' -> '6'; '৭' -> '7'; '৮' -> '8'; '৯' -> '9'
+            else -> ch
+        }
+    }.joinToString("").toLongOrNull() ?: 0L
+
+    private fun parseBengaliInt(raw: String): Int = parseBengaliLong(raw).toInt()
+
+    private fun containsKeyword(lowerText: String, kw: String): Boolean {
+        val isAscii = kw.all { it.code < 128 }
+        return if (isAscii) {
+            Regex("""\b${Regex.escape(kw)}\b""", RegexOption.IGNORE_CASE).containsMatchIn(lowerText)
+        } else {
+            lowerText.contains(kw)
+        }
+    }
+
+    private fun parseTimeToMs(raw: String): Long {
+        val normalized = raw.map { ch ->
+            when (ch) {
+                '০' -> '0'; '১' -> '1'; '২' -> '2'; '৩' -> '3'; '৪' -> '4'
+                '৫' -> '5'; '৬' -> '6'; '৭' -> '7'; '৮' -> '8'; '৯' -> '9'
+                else -> ch
+            }
+        }.joinToString("")
+        val parts = normalized.split(":").map { it.toLongOrNull() ?: 0L }
+        return when (parts.size) {
+            3 -> ((parts[0] * 3600L) + (parts[1] * 60L) + parts[2]) * 1000L
+            2 -> ((parts[0] * 60L) + parts[1]) * 1000L
+            1 -> parts[0] * 1000L
+            else -> 0L
+        }
+    }
+
+    val SAMPLE_DEMO_SCRIPT = """
+[00:00 - 00:04] মাত্র ৪,০২৫ টাকা বোনাস পেতে ৮৫% সফল প্রক্রিয়ায় ৫ ধাপে আবেদন করুন!
+[00:04 - 00:08] সাবধান! অজানা কলে ওটিপি বা বিকাশ পিন কখনো শেয়ার করবেন না।
+[00:08 - 00:12] অনলাইন ফর্ম পূরণ করে সরাসরি ঢাকা মেট্রো ও কাস্টমার কেয়ার অফিসে যান।
+[00:12 - 00:16] ভোটার এনআইডি কার্ড ও পাসপোর্ট যাচাই করা বাধ্যতামূলক।
+[00:16 - 00:20] সফল হলে অভিনন্দন! এখনই এই জরুরি আপডেটটি দ্রুত শেয়ার করুন!
+""".trimIndent()
+}

@@ -1,0 +1,6 @@
+{
+  "name": "MotionVideo Pro",
+  "description": "100% offline Motion Video Generator (com.digitalit24.motionvideopro) with newspaper-style Bengali & English typography, 3D animated icons/emojis, local audio waveform sync, and MP4 export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
