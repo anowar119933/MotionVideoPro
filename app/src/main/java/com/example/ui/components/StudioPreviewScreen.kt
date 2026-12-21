@@ -262,7 +262,8 @@ fun StudioPreviewScreen(
                         beatLevel = if (uiState.isPlaying) uiState.beatLevel else 0.42f,
                         showCharacters = uiState.showCharacters,
                         showDualSocialCta = uiState.showDualSocialCta,
-                        showDesignGraphics = uiState.showDesignGraphics
+                        showDesignGraphics = uiState.showDesignGraphics,
+                        showCreatorDeskHost = uiState.showCreatorDeskHost
                     )
                     native.restore()
                 }

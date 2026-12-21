@@ -231,6 +231,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onToggleCharacters = viewModel::setCharactersEnabled,
                             onToggleDualSocialCta = viewModel::setDualSocialCtaEnabled,
                             onToggleDesignGraphics = viewModel::setDesignGraphicsEnabled,
+                            onToggleCreatorDeskHost = viewModel::setCreatorDeskHostEnabled,
                             onToggleSfx = viewModel::setSfxEnabled,
                             onSfxVolumeChange = viewModel::setSfxVolume,
                             onPreviewSfx = viewModel::previewSfx,

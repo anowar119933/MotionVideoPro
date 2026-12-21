@@ -62,6 +62,7 @@ class VideoExporter(private val context: Context) {
         showCharacters: Boolean = true,
         showDualSocialCta: Boolean = true,
         showDesignGraphics: Boolean = true,
+        showCreatorDeskHost: Boolean = true,
         exportFps: Int = 30,
         sfxEnabled: Boolean = true,
         sfxVolume: Float = 0.75f,
@@ -207,7 +208,8 @@ class VideoExporter(private val context: Context) {
                             beatLevel = beatLevel,
                             showCharacters = showCharacters,
                             showDualSocialCta = showDualSocialCta,
-                            showDesignGraphics = showDesignGraphics
+                            showDesignGraphics = showDesignGraphics,
+                            showCreatorDeskHost = showCreatorDeskHost
                         )
                     } finally {
                         inputSurface.unlockCanvasAndPost(canvas)

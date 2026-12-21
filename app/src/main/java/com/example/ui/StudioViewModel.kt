@@ -39,6 +39,7 @@ data class StudioUiState(
     val showCharacters: Boolean = true,
     val showDualSocialCta: Boolean = true,
     val showDesignGraphics: Boolean = true,
+    val showCreatorDeskHost: Boolean = true,
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.75f,
     val exportFps: Int = 30,
@@ -95,6 +96,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             showCharacters = store.loadCharactersEnabled(),
             showDualSocialCta = store.loadDualSocialCtaEnabled(),
             showDesignGraphics = store.loadDesignGraphicsEnabled(),
+            showCreatorDeskHost = store.loadCreatorDeskHostEnabled(),
             sfxEnabled = store.loadSfxEnabled(),
             sfxVolume = store.loadSfxVolume(),
             exportFps = store.loadExportFps()
@@ -176,6 +178,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setDesignGraphicsEnabled(enabled: Boolean) {
         _uiState.update { it.copy(showDesignGraphics = enabled) }
         store.saveDesignGraphicsEnabled(enabled)
+    }
+
+    fun setCreatorDeskHostEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(showCreatorDeskHost = enabled) }
+        store.saveCreatorDeskHostEnabled(enabled)
     }
 
     fun setSfxEnabled(enabled: Boolean) {
@@ -501,6 +508,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 showCharacters = state.showCharacters,
                 showDualSocialCta = state.showDualSocialCta,
                 showDesignGraphics = state.showDesignGraphics,
+                showCreatorDeskHost = state.showCreatorDeskHost,
                 exportFps = state.exportFps,
                 sfxEnabled = state.sfxEnabled,
                 sfxVolume = state.sfxVolume,

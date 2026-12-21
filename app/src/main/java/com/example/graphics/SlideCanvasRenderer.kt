@@ -64,6 +64,7 @@ class SlideCanvasRenderer(context: Context) {
     private val emojiPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val rect = RectF()
     private val path = Path()
+    private val creatorDeskHost = CreatorDeskHostRenderer(context)
 
     private fun typefaceFor(style: SlideFontStyle): Typeface = when (style) {
         SlideFontStyle.HIND_SILIGURI -> hindSiliguri ?: notoSansBn ?: Typeface.SANS_SERIF
@@ -84,7 +85,8 @@ class SlideCanvasRenderer(context: Context) {
         beatLevel: Float,
         showCharacters: Boolean = true,
         showDualSocialCta: Boolean = true,
-        showDesignGraphics: Boolean = true
+        showDesignGraphics: Boolean = true,
+        showCreatorDeskHost: Boolean = true
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -125,7 +127,26 @@ class SlideCanvasRenderer(context: Context) {
         } else {
             if (isPortrait) h * 0.935f else h * 0.915f
         }
-        val stageW = (w - padX * 2f).coerceAtLeast(200f)
+        val stageRight = w - padX
+        val hostBottomY = if (showDualSocialCta) seqPromptCenterY - seqPromptH * 0.5f - 2f else h * 0.965f
+        val hostBounds = if (showCreatorDeskHost) {
+            creatorDeskHost.getHostBounds(w, h, hostBottomY, isPortrait)
+        } else {
+            null
+        }
+        // On Landscape (16:9), reserve the entire left column for the Tech-Creator Host Desk so all
+        // scripts, scenes, vehicles, docs, portals & icons stay 100% crisp on the right side.
+        val stageLeft = if (!isPortrait && hostBounds != null) {
+            (hostBounds.right + w * 0.012f).coerceAtMost(w * 0.34f)
+        } else {
+            padX
+        }
+        val portraitBottomLeft = if (isPortrait && hostBounds != null) {
+            (hostBounds.right + w * 0.014f).coerceAtMost(w * 0.45f)
+        } else {
+            padX
+        }
+        val stageW = (stageRight - stageLeft).coerceAtLeast(200f)
         val stageH = (stageBottom - stageTop).coerceAtLeast(200f)
 
         val activeBrandLogoKey = slide.brandLogoKey.ifBlank {
@@ -137,8 +158,9 @@ class SlideCanvasRenderer(context: Context) {
             if (showDesignGraphics) {
                 // Hero visual strip + text cards when no character is selected
                 val visualH = if (isPortrait) stageH * 0.30f else stageH * 0.42f
-                val visualRect = RectF(padX, stageTop, w - padX, stageTop + visualH)
-                val dialogueRect = RectF(padX, visualRect.bottom + 14f, w - padX, stageBottom)
+                val visualRect = RectF(stageLeft, stageTop, stageRight, stageTop + visualH)
+                val dialogueLeft = if (isPortrait && hostBounds != null) portraitBottomLeft else stageLeft
+                val dialogueRect = RectF(dialogueLeft, visualRect.bottom + 14f, stageRight, stageBottom)
                 drawHeroGraphicsStrip(canvas, visualRect, slide, tf, clampedProgress, globalTimeSec, beatLevel)
                 canvas.save()
                 canvas.clipRect(dialogueRect)
@@ -149,8 +171,10 @@ class SlideCanvasRenderer(context: Context) {
                 )
                 canvas.restore()
             } else {
-                val contentW = (stageW * if (isPortrait) 0.94f else 0.78f).coerceAtLeast(220f)
-                val contentLeft = w * 0.5f - contentW * 0.5f
+                val baseLeft = if (isPortrait && hostBounds != null) portraitBottomLeft else stageLeft
+                val availW = (stageRight - baseLeft).coerceAtLeast(200f)
+                val contentW = (availW * if (isPortrait) 0.98f else 0.88f).coerceAtLeast(200f)
+                val contentLeft = baseLeft + (availW - contentW) * 0.5f
                 val contentZone = RectF(contentLeft, stageTop, contentLeft + contentW, stageBottom)
                 renderTextWithOptionalBrandLogo(
                     canvas = canvas,
@@ -172,24 +196,24 @@ class SlideCanvasRenderer(context: Context) {
             val charRect: RectF
             val dialogueRect: RectF
             if (isPortrait) {
-                val charH = stageH * 0.45f
+                val charH = if (hostBounds != null && charFirst) stageH * 0.42f else stageH * 0.45f
                 if (charFirst) {
-                    charRect = RectF(padX, stageTop, w - padX, stageTop + charH)
-                    dialogueRect = RectF(padX, charRect.bottom + splitGap, w - padX, stageBottom)
+                    charRect = RectF(stageLeft, stageTop, stageRight, stageTop + charH)
+                    dialogueRect = RectF(portraitBottomLeft, charRect.bottom + splitGap, stageRight, stageBottom)
                 } else {
                     val txtH = stageH - charH - splitGap
-                    dialogueRect = RectF(padX, stageTop, w - padX, stageTop + txtH)
-                    charRect = RectF(padX, dialogueRect.bottom + splitGap, w - padX, stageBottom)
+                    dialogueRect = RectF(stageLeft, stageTop, stageRight, stageTop + txtH)
+                    charRect = RectF(portraitBottomLeft, dialogueRect.bottom + splitGap, stageRight, stageBottom)
                 }
             } else {
                 val charW = stageW * 0.48f
                 if (charFirst) {
-                    charRect = RectF(padX, stageTop, padX + charW, stageBottom)
-                    dialogueRect = RectF(charRect.right + splitGap, stageTop, w - padX, stageBottom)
+                    charRect = RectF(stageLeft, stageTop, stageLeft + charW, stageBottom)
+                    dialogueRect = RectF(charRect.right + splitGap, stageTop, stageRight, stageBottom)
                 } else {
                     val txtW = stageW - charW - splitGap
-                    dialogueRect = RectF(padX, stageTop, padX + txtW, stageBottom)
-                    charRect = RectF(dialogueRect.right + splitGap, stageTop, w - padX, stageBottom)
+                    dialogueRect = RectF(stageLeft, stageTop, stageLeft + txtW, stageBottom)
+                    charRect = RectF(dialogueRect.right + splitGap, stageTop, stageRight, stageBottom)
                 }
             }
 
@@ -403,6 +427,22 @@ class SlideCanvasRenderer(context: Context) {
             )
         }
         canvas.restore()
+
+        // Tech-Creator Desk Host (user's real photo cutout) seated steady in the bottom-left corner,
+        // waving/pointing hands right toward the text scripts & slides and lip-syncing with audio & script!
+        if (showCreatorDeskHost) {
+            creatorDeskHost.drawHostAtDesk(
+                canvas = canvas,
+                width = w,
+                height = h,
+                ctaTopY = hostBottomY,
+                isPortrait = isPortrait,
+                isSpeaking = true,
+                scriptText = slide.text,
+                globalTimeSec = globalTimeSec,
+                beatLevel = beatLevel
+            )
+        }
 
         // Bottom One-at-a-Time Sequential Social Action Prompt (ফলো -> কমেন্ট -> শেয়ার -> সাবস্ক্রাইব)
         // anchored cleanly ABOVE the Dual Bottom CTA bar (keeping top-left/top-right spots completely empty).

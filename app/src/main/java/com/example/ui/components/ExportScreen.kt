@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.OfflineBolt
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Rectangle
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Smartphone
@@ -93,6 +94,7 @@ fun ExportScreen(
     onToggleCharacters: (Boolean) -> Unit,
     onToggleDualSocialCta: (Boolean) -> Unit,
     onToggleDesignGraphics: (Boolean) -> Unit,
+    onToggleCreatorDeskHost: (Boolean) -> Unit,
     onToggleSfx: (Boolean) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
     onPreviewSfx: (SfxCueType) -> Unit,
@@ -315,6 +317,18 @@ fun ExportScreen(
                         checked = uiState.showDesignGraphics,
                         onCheckedChange = onToggleDesignGraphics,
                         tag = "toggle_design_graphics"
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    ToggleOptionRow(
+                        icon = Icons.Outlined.RecordVoiceOver,
+                        tint = CyanPrimary,
+                        title = "Creator Desk Host (My Photo)",
+                        subtitle = "On • Bottom-left desk with lip-sync & hand gestures",
+                        checked = uiState.showCreatorDeskHost,
+                        onCheckedChange = onToggleCreatorDeskHost,
+                        tag = "toggle_creator_desk_host"
                     )
                 }
             }
