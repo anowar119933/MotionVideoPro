@@ -310,8 +310,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     if (activeIdx != lastSfxSlideIdx) {
                         lastSfxSlideIdx = activeIdx
                         val isIslamic = SemanticSfxMatcher.isIslamicText(slide.text.lowercase())
+                        val noisyClickCues = setOf(
+                            SfxCueType.TYPEWRITER,
+                            SfxCueType.KEYBOARD_TYPING,
+                            SfxCueType.PEN_WRITING,
+                            SfxCueType.PENCIL_SCRIBBLE,
+                            SfxCueType.CHALK_WRITING,
+                            SfxCueType.DATA_TELEMETRY
+                        )
+                        val cleanCandidate = if (slide.sfxCue in noisyClickCues) SfxCueType.AIR_SWISH else slide.sfxCue
                         val cue = SfxCatalog.pickNonRepeating(
-                            candidates = listOf(slide.sfxCue),
+                            candidates = listOf(cleanCandidate),
                             previousCue = lastPlayedSfxCue,
                             isIslamicContext = isIslamic
                         )
@@ -319,30 +328,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         launch { sfxEngine.play(cue, duckForVoiceover = hasVoice) }
                     }
 
-                    // Synced text-box entrance / writing sound effects (TEXT_POP / TYPEWRITER / PEN_WRITING)
-                    val phraseCount = FactCheckEngine.splitPhrasesForVerdict(slide.text).size.coerceAtLeast(1)
-                    for (pIdx in 0 until phraseCount) {
-                        val enterAt = pIdx * 0.14f
-                        val boxKey = "${slide.id}_txtbox_$pIdx"
-                        if (slideProg >= enterAt && boxKey !in triggeredSlideVerdictKeys) {
-                            triggeredSlideVerdictKeys.add(boxKey)
-                            val txtCue = when {
-                                pIdx == 0 && slide.textReveal == TextRevealStyle.PEN_WRITE -> SfxCueType.PEN_WRITING
-                                pIdx % 2 == 1 -> SfxCueType.TEXT_POP
-                                else -> SfxCueType.SOFT_TAP
-                            }
-                            launch { sfxEngine.play(txtCue, duckForVoiceover = hasVoice) }
-                        }
-                    }
-                    if (slide.textReveal == TextRevealStyle.PEN_WRITE && slideProg in 0.08f..0.72f) {
-                        val nowMs = updated.playbackPositionMs
-                        if (nowMs - lastPenTickMs >= 520L) {
-                            lastPenTickMs = nowMs
-                            launch { sfxEngine.play(SfxCueType.TYPEWRITER, duckForVoiceover = hasVoice) }
-                        }
-                    }
-
-                    // Mandatory synced Wrong Buzzer / Correct Ding (supports comparison slides sequentially!)
+                    // Mandatory synced Wrong Buzzer / Correct Ding (only when a box actually has a verdict!)
                     val verdictSeq = FactCheckEngine.sfxSequenceForSlide(slide)
                     verdictSeq.forEachIndexed { vIdx, (cue, delayFrac) ->
                         val key = "${slide.id}_v_${vIdx}_${cue.name}"

@@ -288,8 +288,17 @@ class VideoExporter(private val context: Context) {
             var lastExportCue: SfxCueType? = null
             slides.forEach { slide ->
                 val isIslamic = SemanticSfxMatcher.isIslamicText(slide.text.lowercase())
+                val noisyClickCues = setOf(
+                    SfxCueType.TYPEWRITER,
+                    SfxCueType.KEYBOARD_TYPING,
+                    SfxCueType.PEN_WRITING,
+                    SfxCueType.PENCIL_SCRIBBLE,
+                    SfxCueType.CHALK_WRITING,
+                    SfxCueType.DATA_TELEMETRY
+                )
+                val cleanCandidate = if (slide.sfxCue in noisyClickCues) SfxCueType.AIR_SWISH else slide.sfxCue
                 val cue = SfxCatalog.pickNonRepeating(
-                    candidates = listOf(slide.sfxCue),
+                    candidates = listOf(cleanCandidate),
                     previousCue = lastExportCue,
                     isIslamicContext = isIslamic
                 )
@@ -311,19 +320,7 @@ class VideoExporter(private val context: Context) {
 
                 mixCueAtMs(cue, slide.startMs)
 
-                // Text-reveal & writing sound effects synced to each phrase card appearance
-                val phrasesForSfx = FactCheckEngine.splitPhrasesForVerdict(slide.text)
-                phrasesForSfx.indices.forEach { pIdx ->
-                    val boxDelayMs = (slide.durationMs * (pIdx * 0.14f)).toLong().coerceAtMost((slide.durationMs * 0.7f).toLong())
-                    val txtCue = when {
-                        pIdx == 0 && slide.textReveal == com.example.data.TextRevealStyle.PEN_WRITE -> SfxCueType.PEN_WRITING
-                        pIdx % 2 == 1 -> SfxCueType.TEXT_POP
-                        else -> SfxCueType.SOFT_TAP
-                    }
-                    mixCueAtMs(txtCue, slide.startMs + boxDelayMs, gainScale = 0.58f)
-                }
-
-                // Mandatory Right/Wrong Fact-Check SFX synced to each phrase (supports side-by-side comparison!)
+                // Mandatory Right/Wrong Fact-Check SFX synced only where verdict badges appear
                 val verdictSeq = FactCheckEngine.sfxSequenceForSlide(slide)
                 verdictSeq.forEach { (verdictCue, delayFrac) ->
                     val offsetMs = slide.startMs + (slide.durationMs * delayFrac).toLong()

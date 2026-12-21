@@ -93,20 +93,8 @@ class SlideCanvasRenderer(context: Context) {
         val clampedProgress = slideProgress.coerceIn(0f, 1f)
         val tf = typefaceFor(slide.fontStyle)
 
-        // LAYER 1: Premium Gradient Background + Bangladeshi Environment + Moving Vehicle Props
-        canvas.save()
-        val camScale = 1.0f + 0.025f * sin(globalTimeSec * 0.4f)
-        canvas.scale(camScale, camScale, w * 0.5f, h * 0.5f)
-        BangladeshiCharacters.drawBackdrop(canvas, w, h, slide.backdrop, slide.theme, globalTimeSec, beatLevel)
-        BangladeshiCharacters.drawMovingProp(canvas, w, h, slide.movingProp, globalTimeSec, beatLevel)
-        canvas.restore()
-
-        if (slide.showFloatingCoins) {
-            drawFloatingTakaCoins(canvas, w, h, globalTimeSec, slide.index)
-        }
-        if (slide.showConfetti) {
-            drawFloatingConfetti(canvas, w, h, globalTimeSec, slide.index)
-        }
+        // LAYER 1: Crisp 4K Tech Creator Studio Backdrop (clean, zero clutter / zero flying icons)
+        TechStudioBackdropRenderer.drawStudioBackdrop(canvas, w, h, globalTimeSec, beatLevel)
 
         // Apply Energetic Twist Scene Transition on entry
         canvas.save()
@@ -573,18 +561,6 @@ class SlideCanvasRenderer(context: Context) {
             )
         }
 
-        // 5. Force-Visible Animated Motion Icons & Unicode Emojis Cluster (2–4 live physics badges!)
-        MotionIconOverlay.drawAnimatedIconCluster(
-            canvas = canvas,
-            zone = zone,
-            slide = slide,
-            progress = progress,
-            t = t,
-            beat = beat,
-            skipTopLeft = true,
-            skipTopRight = true
-        )
-
         canvas.restore()
     }
 
@@ -691,16 +667,6 @@ class SlideCanvasRenderer(context: Context) {
                 slide.humanMotionIcon, slide.theme.accentPrimaryHex, t, beat
             )
         }
-        MotionIconOverlay.drawAnimatedIconCluster(
-            canvas = canvas,
-            zone = zone,
-            slide = slide,
-            progress = progress,
-            t = t,
-            beat = beat,
-            skipTopLeft = false,
-            skipTopRight = true
-        )
         canvas.restore()
     }
 
