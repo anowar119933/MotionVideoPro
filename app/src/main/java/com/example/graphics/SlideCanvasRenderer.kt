@@ -200,6 +200,7 @@ class SlideCanvasRenderer(context: Context) {
             val detectedFee = GovtFeeChartRenderer.detectFeeChartType(fullContext)
             val detectedPortal = GovtPortalUiRenderer.detectPortalMode(fullContext)
             val detectedDoc = BrtaOfficeAndTestFieldPainter.detectDocumentCard(fullContext)
+            val detectedTemplate = BangladeshOriginalTemplateRenderer.matchTemplate(fullContext)
             val isDalalAlert = BrtaOfficeAndTestFieldPainter.detectDalalWarning(fullContext)
             val isPhoneCall = isPhoneCallSlide(slide)
 
@@ -209,6 +210,9 @@ class SlideCanvasRenderer(context: Context) {
                 }
                 detectedShop != null -> {
                     ShopMarketPainter.drawShopBackdropLayer(canvas, charRect, detectedShop, tf, globalTimeSec, beatLevel)
+                }
+                detectedTemplate != null -> {
+                    BangladeshOriginalTemplateRenderer.drawSceneAtmosphere(canvas, charRect, detectedTemplate, globalTimeSec)
                 }
             }
 
@@ -264,9 +268,12 @@ class SlideCanvasRenderer(context: Context) {
             }
 
             // Priority overlay inside Visual Zone (never overlaps text boxes!):
-            // Official 42-Document Original Designs, Fee Breakdown Card, Vector Illustration, Live Portal UI, or Phone Call UI
+            // Official Portals/Institutions/Banks/Shops/Markets/Roads/Houses/Areas Templates,
+            // 42-Document Original Designs, Fee Breakdown Card, Vector Illustration, Live Portal UI, or Phone Call UI
             val detectedDocLib = BangladeshDocumentLibrary.matchDocument(fullContext)
             val hasExplicitFee = BangladeshDocumentLibrary.hasExplicitFeeIntent(fullContext)
+            val hasExplicitDomain = fullContext.lowercase().let { it.contains(".gov.bd") || it.contains(".org.bd") || it.contains(".com.bd") || it.contains("mygov.bd") }
+            val preferTemplateOverDoc = detectedTemplate != null && (hasExplicitDomain || detectedDocLib == null)
             val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
             val preferVectorOverPortal = detectedVector != null && (
                 detectedPortal == null ||
@@ -282,7 +289,7 @@ class SlideCanvasRenderer(context: Context) {
                     detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.EPISODE_SERIES_BADGE ||
                     detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.ROAD_VEHICLE_ANIM
                 )
-            val hasGovtOverlay = detectedDocLib != null || detectedFee != null || detectedPortal != null || detectedDoc != null || detectedVector != null
+            val hasGovtOverlay = detectedTemplate != null || detectedDocLib != null || detectedFee != null || detectedPortal != null || detectedDoc != null || detectedVector != null
             canvas.save()
             canvas.clipRect(charRect)
             when {
@@ -292,11 +299,23 @@ class SlideCanvasRenderer(context: Context) {
                     val feeRect = RectF(charRect.right - fw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + fh)
                     GovtFeeChartRenderer.drawFeeCard(canvas, feeRect, detectedFee, tf, clampedProgress, globalTimeSec)
                 }
+                preferTemplateOverDoc && detectedTemplate != null && !isPhoneCall -> {
+                    val tw = (charRect.width() * 0.58f).coerceIn(160f, 320f)
+                    val th = (charRect.height() * 0.54f).coerceIn(112f, 200f)
+                    val tplRect = RectF(charRect.right - tw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + th)
+                    BangladeshOriginalTemplateRenderer.drawTemplateCard(canvas, tplRect, detectedTemplate, tf, clampedProgress, globalTimeSec)
+                }
                 detectedDocLib != null && !isPhoneCall -> {
                     val dw = (charRect.width() * 0.57f).coerceIn(158f, 312f)
                     val dh = (charRect.height() * 0.52f).coerceIn(108f, 192f)
                     val docRect = RectF(charRect.right - dw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + dh)
                     BangladeshDocumentLibrary.drawDocumentSlide(canvas, docRect, detectedDocLib, tf, clampedProgress, globalTimeSec)
+                }
+                detectedTemplate != null && !isPhoneCall -> {
+                    val tw = (charRect.width() * 0.58f).coerceIn(160f, 320f)
+                    val th = (charRect.height() * 0.54f).coerceIn(112f, 200f)
+                    val tplRect = RectF(charRect.right - tw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + th)
+                    BangladeshOriginalTemplateRenderer.drawTemplateCard(canvas, tplRect, detectedTemplate, tf, clampedProgress, globalTimeSec)
                 }
                 detectedFee != null -> {
                     val fw = (charRect.width() * 0.56f).coerceIn(155f, 300f)
@@ -529,8 +548,11 @@ class SlideCanvasRenderer(context: Context) {
         val paymentBrand = BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
         val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
         val fullContext = "${slide.text} ${slide.settingDetails}"
+        val detectedTemplate = BangladeshOriginalTemplateRenderer.matchTemplate(fullContext)
         val detectedDocLib = BangladeshDocumentLibrary.matchDocument(fullContext)
         val hasExplicitFee = BangladeshDocumentLibrary.hasExplicitFeeIntent(fullContext)
+        val hasExplicitDomain = fullContext.lowercase().let { it.contains(".gov.bd") || it.contains(".org.bd") || it.contains(".com.bd") || it.contains("mygov.bd") }
+        val preferTemplateOverDoc = detectedTemplate != null && (hasExplicitDomain || detectedDocLib == null)
         val detectedFee = GovtFeeChartRenderer.detectFeeChartType(fullContext)
         val detectedPortal = GovtPortalUiRenderer.detectPortalMode(fullContext)
         val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
@@ -541,10 +563,20 @@ class SlideCanvasRenderer(context: Context) {
                 val fh = (zone.height() * 0.88f).coerceIn(110f, 210f)
                 GovtFeeChartRenderer.drawFeeCard(canvas, RectF(zone.centerX() - fw * 0.5f, zone.centerY() - fh * 0.5f, zone.centerX() + fw * 0.5f, zone.centerY() + fh * 0.5f), detectedFee, tf, progress, t)
             }
+            preferTemplateOverDoc && detectedTemplate != null -> {
+                val tw = (zone.width() * 0.78f).coerceIn(200f, 440f)
+                val th = (zone.height() * 0.90f).coerceIn(120f, 224f)
+                BangladeshOriginalTemplateRenderer.drawTemplateCard(canvas, RectF(zone.centerX() - tw * 0.5f, zone.centerY() - th * 0.5f, zone.centerX() + tw * 0.5f, zone.centerY() + th * 0.5f), detectedTemplate, tf, progress, t)
+            }
             detectedDocLib != null -> {
                 val dw = (zone.width() * 0.78f).coerceIn(200f, 430f)
                 val dh = (zone.height() * 0.90f).coerceIn(118f, 220f)
                 BangladeshDocumentLibrary.drawDocumentSlide(canvas, RectF(zone.centerX() - dw * 0.5f, zone.centerY() - dh * 0.5f, zone.centerX() + dw * 0.5f, zone.centerY() + dh * 0.5f), detectedDocLib, tf, progress, t)
+            }
+            detectedTemplate != null -> {
+                val tw = (zone.width() * 0.78f).coerceIn(200f, 440f)
+                val th = (zone.height() * 0.90f).coerceIn(120f, 224f)
+                BangladeshOriginalTemplateRenderer.drawTemplateCard(canvas, RectF(zone.centerX() - tw * 0.5f, zone.centerY() - th * 0.5f, zone.centerX() + tw * 0.5f, zone.centerY() + th * 0.5f), detectedTemplate, tf, progress, t)
             }
             detectedFee != null -> {
                 val fw = (zone.width() * 0.78f).coerceIn(200f, 420f)
