@@ -52,6 +52,7 @@ data class StudioUiState(
     val isProcessingStudioBg: Boolean = false,
     val brandName: String = LocalDraftStore.DEFAULT_BRAND_NAME,
     val brandPhone: String = LocalDraftStore.DEFAULT_BRAND_PHONE,
+    val showStudioWallLogo: Boolean = true,
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.75f,
     val exportFps: Int = 30,
@@ -121,6 +122,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             hasCustomStudioBg = StudioBackgroundManager.hasCustomBackground(application),
             brandName = store.loadBrandName(),
             brandPhone = store.loadBrandPhone(),
+            showStudioWallLogo = store.loadStudioWallLogoEnabled(),
             sfxEnabled = store.loadSfxEnabled(),
             sfxVolume = store.loadSfxVolume(),
             exportFps = store.loadExportFps(),
@@ -323,6 +325,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun updateBrandPhone(newPhone: String) {
         _uiState.update { it.copy(brandPhone = newPhone) }
         store.saveBrandPhone(newPhone)
+    }
+
+    fun setStudioWallLogoEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(showStudioWallLogo = enabled) }
+        store.saveStudioWallLogoEnabled(enabled)
+        _uiState.update {
+            it.copy(
+                statusBanner = if (enabled) {
+                    "স্টুডিও পেছনের লোগো চালু করা হয়েছে ✓"
+                } else {
+                    "স্টুডিও পেছনের লোগো বন্ধ করা হয়েছে ✓"
+                }
+            )
+        }
     }
 
     fun resetBrandIdentity() {
@@ -696,6 +712,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             hasCustomStudioBg = StudioBackgroundManager.hasCustomBackground(getApplication()),
             brandName = store.loadBrandName(),
             brandPhone = store.loadBrandPhone(),
+            showStudioWallLogo = store.loadStudioWallLogoEnabled(),
             statusBanner = "Project restored! Ready for a brand-new video."
         )
     }
@@ -744,6 +761,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 showCreatorDeskHost = state.showCreatorDeskHost,
                 brandName = state.brandName.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_NAME },
                 brandPhone = state.brandPhone.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_PHONE },
+                showStudioWallLogo = state.showStudioWallLogo,
                 studioBgVersion = state.studioBgVersion,
                 exportFps = state.exportFps,
                 exportQuality = state.exportQuality,

@@ -52,6 +52,7 @@ object TechStudioBackdropRenderer {
     private var cachedBgVersion = -1
     private var cachedBrandName = ""
     private var cachedBrandPhone = ""
+    private var cachedShowWallLogo = true
 
     @Synchronized
     private fun ensureStaticBackdrop(
@@ -62,6 +63,7 @@ object TechStudioBackdropRenderer {
         customBgVersion: Int,
         brandName: String,
         brandPhone: String,
+        showWallLogo: Boolean,
         isPreview: Boolean
     ): Bitmap {
         val tfHash = System.identityHashCode(bengaliTypeface)
@@ -72,7 +74,8 @@ object TechStudioBackdropRenderer {
             cachedTypefaceHash == tfHash &&
             cachedBgVersion == customBgVersion &&
             cachedBrandName == brandName &&
-            cachedBrandPhone == brandPhone
+            cachedBrandPhone == brandPhone &&
+            cachedShowWallLogo == showWallLogo
         ) {
             return existing
         }
@@ -90,7 +93,8 @@ object TechStudioBackdropRenderer {
             bengaliTypeface = bengaliTypeface,
             customBgBmp = customBgBmp,
             brandName = brandName,
-            brandPhone = brandPhone
+            brandPhone = brandPhone,
+            showWallLogo = showWallLogo
         )
         cachedBackdrop = bmp
         cachedW = w
@@ -99,6 +103,7 @@ object TechStudioBackdropRenderer {
         cachedBgVersion = customBgVersion
         cachedBrandName = brandName
         cachedBrandPhone = brandPhone
+        cachedShowWallLogo = showWallLogo
         return bmp
     }
 
@@ -113,6 +118,7 @@ object TechStudioBackdropRenderer {
         customBgVersion: Int = StudioBackgroundManager.currentVersion(),
         brandName: String = DEFAULT_STUDIO_LOGO_NAME,
         brandPhone: String = DEFAULT_STUDIO_LOGO_PHONE,
+        showWallLogo: Boolean = true,
         isPreview: Boolean = false
     ) {
         val safeBeat = beat.coerceIn(0f, 1f)
@@ -137,6 +143,7 @@ object TechStudioBackdropRenderer {
             customBgVersion = customBgVersion,
             brandName = cleanName,
             brandPhone = cleanPhone,
+            showWallLogo = showWallLogo,
             isPreview = isPreview
         )
         val blitPaint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -209,7 +216,8 @@ object TechStudioBackdropRenderer {
         bengaliTypeface: Typeface,
         customBgBmp: Bitmap?,
         brandName: String,
-        brandPhone: String
+        brandPhone: String,
+        showWallLogo: Boolean
     ) {
         val isPortrait = h > w * 1.05f
         val horizonY = if (isPortrait) h * 0.72f else h * 0.68f
@@ -291,8 +299,10 @@ object TechStudioBackdropRenderer {
             w = w
         )
 
-        // 6. Backlit Premium Studio Wall Logo Plaque (dynamic custom Name & Phone!)
-        drawStudioWallLogo(canvas, w, horizonY, isPortrait, bengaliTypeface, 0f, brandName, brandPhone)
+        // 6. Backlit Premium Studio Wall Logo Plaque (dynamic custom Name & Phone, optional ON/OFF!)
+        if (showWallLogo) {
+            drawStudioWallLogo(canvas, w, horizonY, isPortrait, bengaliTypeface, 0f, brandName, brandPhone)
+        }
 
         // 7. Three Glowing Top Studio Spotlights + Volumetric Cones (ALWAYS kept on custom bg too!)
         drawTopSpotlightCone(

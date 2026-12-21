@@ -121,12 +121,21 @@ class LocalDraftStore(context: Context) {
     fun loadBrandPhone(): String =
         prefs.getString(KEY_BRAND_PHONE, DEFAULT_BRAND_PHONE) ?: DEFAULT_BRAND_PHONE
 
+    fun saveStudioWallLogoEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_STUDIO_WALL_LOGO, enabled).apply()
+    }
+
+    fun loadStudioWallLogoEnabled(): Boolean =
+        prefs.getBoolean(KEY_SHOW_STUDIO_WALL_LOGO, true)
+
     fun clearAll() {
         val keepName = loadBrandName()
         val keepPhone = loadBrandPhone()
+        val keepWallLogo = loadStudioWallLogoEnabled()
         prefs.edit().clear()
             .putString(KEY_BRAND_NAME, keepName)
             .putString(KEY_BRAND_PHONE, keepPhone)
+            .putBoolean(KEY_SHOW_STUDIO_WALL_LOGO, keepWallLogo)
             .commit()
     }
 
@@ -146,6 +155,7 @@ class LocalDraftStore(context: Context) {
         private const val KEY_EXPORT_CODEC = "export_codec_v1"
         private const val KEY_BRAND_NAME = "studio_brand_name_v1"
         private const val KEY_BRAND_PHONE = "studio_brand_phone_v1"
+        private const val KEY_SHOW_STUDIO_WALL_LOGO = "show_studio_wall_logo_v1"
         const val DEFAULT_BRAND_NAME = "মো: আনোয়ার বকসী"
         const val DEFAULT_BRAND_PHONE = "01601188166"
     }

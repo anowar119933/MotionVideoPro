@@ -100,6 +100,7 @@ class SlideCanvasRenderer(context: Context) {
         showCreatorDeskHost: Boolean = true,
         brandName: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_NAME,
         brandPhone: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_PHONE,
+        showStudioWallLogo: Boolean = true,
         studioBgVersion: Int = StudioBackgroundManager.currentVersion(),
         isPreview: Boolean = false
     ) {
@@ -121,6 +122,7 @@ class SlideCanvasRenderer(context: Context) {
             customBgVersion = studioBgVersion,
             brandName = brandName,
             brandPhone = brandPhone,
+            showWallLogo = showStudioWallLogo,
             isPreview = isPreview
         )
 

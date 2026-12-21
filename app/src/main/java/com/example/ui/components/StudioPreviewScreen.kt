@@ -275,6 +275,7 @@ fun StudioPreviewScreen(
                             showCreatorDeskHost = uiState.showCreatorDeskHost,
                             brandName = uiState.brandName,
                             brandPhone = uiState.brandPhone,
+                            showStudioWallLogo = uiState.showStudioWallLogo,
                             studioBgVersion = bgVer,
                             isPreview = true
                         )

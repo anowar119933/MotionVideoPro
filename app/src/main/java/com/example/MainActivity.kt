@@ -266,6 +266,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onResetStudioBg = viewModel::resetDefaultStudioBg,
                             onBrandNameChange = viewModel::updateBrandName,
                             onBrandPhoneChange = viewModel::updateBrandPhone,
+                            onToggleStudioWallLogo = viewModel::setStudioWallLogoEnabled,
                             onResetBrandIdentity = viewModel::resetBrandIdentity,
                             onToggleSfx = viewModel::setSfxEnabled,
                             onSfxVolumeChange = viewModel::setSfxVolume,

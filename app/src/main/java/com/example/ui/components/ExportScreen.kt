@@ -123,6 +123,7 @@ fun ExportScreen(
     onResetStudioBg: () -> Unit = {},
     onBrandNameChange: (String) -> Unit = {},
     onBrandPhoneChange: (String) -> Unit = {},
+    onToggleStudioWallLogo: (Boolean) -> Unit = {},
     onResetBrandIdentity: () -> Unit = {},
     onToggleSfx: (Boolean) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
@@ -830,6 +831,20 @@ fun ExportScreen(
 
                         Spacer(modifier = Modifier.height(2.dp))
 
+                        ToggleOptionRow(
+                            icon = Icons.Outlined.Badge,
+                            tint = GoldPrimary,
+                            title = "স্টুডিও পেছনের লোগো (নাম ও নাম্বার)",
+                            subtitle = if (uiState.showStudioWallLogo) {
+                                "চালু আছে • পেছনের দেয়ালে নাম ও নাম্বার দেখাবে"
+                            } else {
+                                "বন্ধ আছে • পেছনের দেয়ালে লোগো দেখাবে না"
+                            },
+                            checked = uiState.showStudioWallLogo,
+                            onCheckedChange = onToggleStudioWallLogo,
+                            tag = "toggle_studio_wall_logo"
+                        )
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -910,7 +925,11 @@ fun ExportScreen(
                         )
 
                         Text(
-                            text = "এখানে পরিবর্তন করলে স্টুডিওর পেছনের লোগো ও টেবিলের সামনে সাথে সাথে আপডেট হবে।",
+                            text = if (uiState.showStudioWallLogo) {
+                                "এখানে পরিবর্তন করলে স্টুডিওর পেছনের লোগো ও টেবিলের সামনে সাথে সাথে আপডেট হবে।"
+                            } else {
+                                "পেছনের লোগো বন্ধ করা আছে। চাইলে উপরের সুইচ চালু করে যেকোনো সময় নাম ও নাম্বার দেখাতে পারবেন।"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = TextMuted
                         )
