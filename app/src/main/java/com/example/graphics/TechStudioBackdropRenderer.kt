@@ -8,6 +8,8 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
+import android.text.TextPaint
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -15,30 +17,38 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Renders a razor-sharp, 4K-style professional Tech YouTube Creator Studio backdrop on Canvas.
+ * Ultra-Premium 4K-style Tech YouTube Creator Studio Backdrop Renderer.
  *
  * Includes:
- * - Deep cinema-dark architectural studio room with subtle depth vignette
- * - Acoustic vertical wood-slat panels along left & right studio walls
- * - Center hexagonal sound-diffusion acoustic wall with subtle bevel lighting
- * - Dual flanking RGB vertical LED studio light tubes (cyan / emerald / violet rim glow)
- * - Soft overhead key-light beam & gentle animated volumetric light sweep
- * - Subtle blurred upper bokeh accents & glass shelf tech studio depth cues
- * - Clean perspective dark studio floor fading smoothly into the foreground
+ * - 3 distinct top studio lights with realistic metal housings & volumetric light beams:
+ *     1. Top-left corner: Electric Cyan-Blue (#22D3EE)
+ *     2. Top-center: Crisp Warm-Gold / White Key-Light (#FEF08A)
+ *     3. Top-right corner: Vibrant Magenta-Violet (#E879F9)
+ * - Backlit architectural studio wall logo plaque displaying:
+ *     "মো: আনোয়ার বকসী" and "01601188166"
+ * - Recessed walnut acoustic wood-slat wings with subtle brass trim rails
+ * - Soundproof hexagonal acoustic center wall with depth shading
+ * - Dual flanking RGB vertical LED light tubes
+ * - Reflective dark slate perspective studio floor matching the 3 overhead light colors
  */
 object TechStudioBackdropRenderer {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val rect = RectF()
+
+    private const val STUDIO_LOGO_NAME = "মো: আনোয়ার বকসী"
+    private const val STUDIO_LOGO_PHONE = "01601188166"
 
     fun drawStudioBackdrop(
         canvas: Canvas,
         w: Float,
         h: Float,
         t: Float,
-        beat: Float
+        beat: Float,
+        bengaliTypeface: Typeface = Typeface.SANS_SERIF
     ) {
         val safeBeat = beat.coerceIn(0f, 1f)
         val isPortrait = h > w * 1.05f
@@ -47,42 +57,42 @@ object TechStudioBackdropRenderer {
         // 1. Deep 4K Cinema-Dark Studio Base Wall
         paint.shader = LinearGradient(
             0f, 0f, w, h,
-            intArrayOf(0xFF050811.toInt(), 0xFF0B1324.toInt(), 0xFF060A14.toInt()),
-            floatArrayOf(0f, 0.52f, 1f),
+            intArrayOf(0xFF040710.toInt(), 0xFF0B1426.toInt(), 0xFF050914.toInt()),
+            floatArrayOf(0f, 0.50f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w, h, paint)
         paint.shader = null
 
-        // 2. Overhead Softbox Key-Light Ambient Halo
-        paint.shader = RadialGradient(
-            w * 0.50f, h * 0.08f, max(w, h) * 0.72f,
-            intArrayOf(
-                Color.argb(66, 30, 58, 138),
-                Color.argb(32, 14, 116, 144),
-                Color.argb(0, 5, 8, 17)
-            ),
-            floatArrayOf(0f, 0.45f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, 0f, w, horizonY + h * 0.08f, paint)
-        paint.shader = null
-
-        // 3. Recessed Acoustic Wood-Slat Wall Panels (Left & Right Wings)
+        // 2. Recessed Walnut Acoustic Wood-Slat Wall Panels (Left & Right Wings)
         drawAcousticWoodSlats(canvas, w, horizonY, isPortrait)
 
-        // 4. Center Soundproof Hexagonal Acoustic Tile Grid (subtle, 4K precision)
+        // 3. Center Soundproof Hexagonal Acoustic Tile Grid
         drawHexAcousticCenterWall(canvas, w, horizonY, isPortrait, t)
 
-        // 5. Subtle Glass Tech Studio Wall Shelf (depth-of-field low-contrast silhouette)
-        drawBackgroundTechShelf(canvas, w, horizonY, isPortrait, t)
+        // 4. Brushed Champagne-Gold Horizontal Wall Rail Trim (architectural polish)
+        val railY = horizonY * 0.14f
+        paint.shader = LinearGradient(
+            0f, railY, w, railY,
+            intArrayOf(
+                Color.argb(25, 251, 191, 36),
+                Color.argb(120, 251, 191, 36),
+                Color.argb(150, 255, 255, 255),
+                Color.argb(120, 251, 191, 36),
+                Color.argb(25, 251, 191, 36)
+            ),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, railY, w, railY + 2f, paint)
+        paint.shader = null
 
-        // 6. Dual Vertical RGB Studio LED Light Tubes (Cyan left, Emerald/Violet right)
+        // 5. Dual Flanking Vertical RGB LED Tubes (Cyan left, Violet right)
         val tubePulse = 0.78f + 0.22f * safeBeat + 0.08f * sin(t * 1.4f)
         drawVerticalLedTube(
             canvas = canvas,
-            x = if (isPortrait) w * 0.055f else w * 0.045f,
-            topY = h * 0.09f,
+            x = if (isPortrait) w * 0.048f else w * 0.038f,
+            topY = h * 0.10f,
             bottomY = horizonY - h * 0.03f,
             tubeW = (w * 0.0085f).coerceIn(4f, 10f),
             coreColor = 0xFF22D3EE.toInt(),
@@ -92,105 +102,322 @@ object TechStudioBackdropRenderer {
         )
         drawVerticalLedTube(
             canvas = canvas,
-            x = if (isPortrait) w * 0.945f else w * 0.955f,
-            topY = h * 0.09f,
+            x = if (isPortrait) w * 0.952f else w * 0.962f,
+            topY = h * 0.10f,
             bottomY = horizonY - h * 0.03f,
             tubeW = (w * 0.0085f).coerceIn(4f, 10f),
-            coreColor = 0xFFC084FC.toInt(),
-            glowColor = 0xFF7C3AED.toInt(),
-            intensity = 0.74f + 0.20f * safeBeat + 0.08f * cos(t * 1.2f),
+            coreColor = 0xFFE879F9.toInt(),
+            glowColor = 0xFFA21CAF.toInt(),
+            intensity = 0.76f + 0.20f * safeBeat + 0.08f * cos(t * 1.2f),
             w = w
         )
 
-        // Top Horizontal Studio Practical RGB Light Bar (thin razor-sharp accent)
-        val barTopY = h * 0.025f
-        paint.shader = LinearGradient(
-            w * 0.14f, barTopY, w * 0.86f, barTopY,
-            intArrayOf(
-                Color.argb(0, 34, 211, 238),
-                Color.argb(185, 34, 211, 238),
-                Color.argb(215, 16, 185, 129),
-                Color.argb(185, 168, 85, 247),
-                Color.argb(0, 168, 85, 247)
-            ),
-            floatArrayOf(0f, 0.22f, 0.50f, 0.78f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(w * 0.14f, barTopY, w * 0.86f, barTopY + 3.5f, paint)
-        paint.shader = null
+        // 6. Backlit Premium Studio Wall Logo Plaque ("মো: আনোয়ার বকসী • 01601188166")
+        drawStudioWallLogo(canvas, w, horizonY, isPortrait, bengaliTypeface, t)
 
-        // 7. Gentle Animated Volumetric Cinema Light Sweep across back wall
-        val sweepPos = ((t * 0.08f) % 1.4f) - 0.2f
-        val sweepX = w * sweepPos
-        val sweepW = w * 0.28f
-        paint.shader = LinearGradient(
-            sweepX - sweepW, 0f, sweepX + sweepW, horizonY,
-            intArrayOf(
-                Color.argb(0, 56, 189, 248),
-                Color.argb(24, 56, 189, 248),
-                Color.argb(0, 56, 189, 248)
-            ),
-            floatArrayOf(0f, 0.5f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, 0f, w, horizonY, paint)
-        paint.shader = null
+        // 7. Three Glowing Top Studio Spotlights + Volumetric Cones:
+        //    - Left corner: Electric Cyan-Blue
+        //    - Center top: Warm Gold-White Key-Light
+        //    - Right corner: Vibrant Magenta-Violet
+        val leftPulse = 0.85f + 0.15f * sin(t * 1.8f)
+        val midPulse = 0.88f + 0.12f * sin(t * 1.3f + 0.9f)
+        val rightPulse = 0.85f + 0.15f * cos(t * 1.6f)
 
-        // 8. Studio Horizon Trim Glow + Reflective Dark Slate Floor with Subtle Perspective Lines
+        drawTopSpotlightCone(
+            canvas = canvas,
+            srcX = w * 0.09f,
+            srcY = h * 0.012f,
+            targetX = w * 0.28f,
+            targetY = horizonY + h * 0.06f,
+            spreadW = w * 0.34f,
+            coreColor = 0xFF22D3EE.toInt(),
+            beamColor = 0xFF06B6D4.toInt(),
+            intensity = leftPulse,
+            fixtureRadius = (min(w, h) * 0.026f).coerceIn(14f, 28f)
+        )
+        drawTopSpotlightCone(
+            canvas = canvas,
+            srcX = w * 0.50f,
+            srcY = h * 0.010f,
+            targetX = w * 0.50f,
+            targetY = horizonY + h * 0.08f,
+            spreadW = w * 0.44f,
+            coreColor = 0xFFFFFBEB.toInt(),
+            beamColor = 0xFFFDE047.toInt(),
+            intensity = midPulse,
+            fixtureRadius = (min(w, h) * 0.028f).coerceIn(15f, 30f),
+            isCenterKeyLight = true
+        )
+        drawTopSpotlightCone(
+            canvas = canvas,
+            srcX = w * 0.91f,
+            srcY = h * 0.012f,
+            targetX = w * 0.72f,
+            targetY = horizonY + h * 0.06f,
+            spreadW = w * 0.34f,
+            coreColor = 0xFFF0ABFC.toInt(),
+            beamColor = 0xFFD946EF.toInt(),
+            intensity = rightPulse,
+            fixtureRadius = (min(w, h) * 0.026f).coerceIn(14f, 28f)
+        )
+
+        // 8. Studio Glass Shelf & Subtle Depth-of-Field Accents
+        drawBackgroundTechShelf(canvas, w, horizonY, isPortrait, t)
+
+        // 9. Reflective Dark Slate Studio Floor matching the 3 Top Light Colors
         paint.shader = LinearGradient(
             0f, horizonY, 0f, h,
-            intArrayOf(0xFF0A111F.toInt(), 0xFF04060C.toInt()),
+            intArrayOf(0xFF0C1424.toInt(), 0xFF04060C.toInt()),
             null,
             Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, horizonY, w, h, paint)
         paint.shader = null
 
-        // Subtle cyan floor reflection strip right along wall baseboard
+        // Baseboard RGB Reflection Strip (Cyan -> Gold -> Magenta)
         paint.shader = LinearGradient(
             0f, horizonY - 2f, w, horizonY - 2f,
             intArrayOf(
-                Color.argb(95, 34, 211, 238),
-                Color.argb(140, 16, 185, 129),
-                Color.argb(95, 139, 92, 246)
+                Color.argb(150, 34, 211, 238),
+                Color.argb(165, 250, 204, 21),
+                Color.argb(150, 232, 121, 249)
             ),
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
-        canvas.drawRect(0f, horizonY - 1.5f, w, horizonY + 2f, paint)
+        canvas.drawRect(0f, horizonY - 2f, w, horizonY + 2.5f, paint)
         paint.shader = null
 
-        // Crisp subtle perspective studio floor grid lines
-        strokePaint.color = Color.argb(28, 148, 163, 184)
-        strokePaint.strokeWidth = 1.2f
+        // Crisp subtle floor perspective grid lines
         val vpX = w * 0.5f
+        strokePaint.strokeWidth = 1.25f
         for (i in -5..5) {
-            val bottomX = vpX + i * (w * 0.145f)
-            canvas.drawLine(vpX + i * (w * 0.042f), horizonY + 2f, bottomX, h, strokePaint)
+            strokePaint.color = Color.argb(30, 148, 163, 184)
+            canvas.drawLine(vpX + i * (w * 0.042f), horizonY + 2f, vpX + i * (w * 0.148f), h, strokePaint)
         }
         val floorH = h - horizonY
-        val hSteps = floatArrayOf(0.14f, 0.34f, 0.58f, 0.84f)
-        for (frac in hSteps) {
+        for (frac in floatArrayOf(0.14f, 0.34f, 0.58f, 0.84f)) {
             val gy = horizonY + floorH * frac
-            strokePaint.color = Color.argb((26 * (1f - frac * 0.45f)).toInt(), 148, 163, 184)
+            strokePaint.color = Color.argb((28 * (1f - frac * 0.45f)).toInt(), 148, 163, 184)
             canvas.drawLine(0f, gy, w, gy, strokePaint)
         }
 
-        // 9. Subtle Optical Bokeh Lights (soft out-of-focus studio depth, stationary/gentle pulse — NO flying icons!)
-        drawSoftStudioBokeh(canvas, w, horizonY, t)
+        // Soft floor light pools under the 3 overhead lights
+        drawFloorLightPool(canvas, w * 0.25f, horizonY + floorH * 0.12f, w * 0.22f, Color.argb(36, 34, 211, 238))
+        drawFloorLightPool(canvas, w * 0.50f, horizonY + floorH * 0.16f, w * 0.28f, Color.argb(32, 253, 224, 71))
+        drawFloorLightPool(canvas, w * 0.75f, horizonY + floorH * 0.12f, w * 0.22f, Color.argb(36, 232, 121, 249))
 
-        // 10. Clean Cinema Edge Vignette pulling eye focus tightly to content & host desk
+        // 10. Clean Cinema Edge Vignette
         paint.shader = RadialGradient(
-            w * 0.52f, h * 0.44f, max(w, h) * 0.78f,
-            intArrayOf(
-                Color.argb(0, 0, 0, 0),
-                Color.argb(120, 2, 4, 10)
-            ),
-            floatArrayOf(0.54f, 1f),
+            w * 0.50f, h * 0.44f, max(w, h) * 0.82f,
+            intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(115, 2, 4, 10)),
+            floatArrayOf(0.56f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w, h, paint)
         paint.shader = null
+    }
+
+    private fun drawTopSpotlightCone(
+        canvas: Canvas,
+        srcX: Float,
+        srcY: Float,
+        targetX: Float,
+        targetY: Float,
+        spreadW: Float,
+        coreColor: Int,
+        beamColor: Int,
+        intensity: Float,
+        fixtureRadius: Float,
+        isCenterKeyLight: Boolean = false
+    ) {
+        val r = Color.red(beamColor)
+        val g = Color.green(beamColor)
+        val b = Color.blue(beamColor)
+
+        // Volumetric light cone sweeping cleanly down from top fixture
+        path.reset()
+        path.moveTo(srcX - fixtureRadius * 0.9f, srcY + fixtureRadius * 0.45f)
+        path.lineTo(srcX + fixtureRadius * 0.9f, srcY + fixtureRadius * 0.45f)
+        path.lineTo(targetX + spreadW * 0.5f, targetY)
+        path.lineTo(targetX - spreadW * 0.5f, targetY)
+        path.close()
+
+        paint.shader = LinearGradient(
+            srcX, srcY, targetX, targetY,
+            intArrayOf(
+                Color.argb((118f * intensity).toInt().coerceIn(55, 145), r, g, b),
+                Color.argb((42f * intensity).toInt().coerceIn(20, 62), r, g, b),
+                Color.argb(0, r, g, b)
+            ),
+            floatArrayOf(0f, 0.46f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawPath(path, paint)
+        paint.shader = null
+
+        // Bright soft halo directly around the lamp lens
+        val haloR = fixtureRadius * (if (isCenterKeyLight) 4.4f else 3.8f)
+        paint.shader = RadialGradient(
+            srcX, srcY + fixtureRadius * 0.5f, haloR,
+            intArrayOf(
+                Color.argb((195f * intensity).toInt().coerceIn(120, 235), Color.red(coreColor), Color.green(coreColor), Color.blue(coreColor)),
+                Color.argb((90f * intensity).toInt().coerceIn(40, 120), r, g, b),
+                Color.argb(0, r, g, b)
+            ),
+            floatArrayOf(0f, 0.34f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(srcX, srcY + fixtureRadius * 0.5f, haloR, paint)
+        paint.shader = null
+
+        // Realistic metallic studio ceiling lamp housing / bar
+        paint.color = 0xFF0F172A.toInt()
+        if (isCenterKeyLight) {
+            // Sleek rectangular overhead key-light softbox panel
+            val pw = fixtureRadius * 3.8f
+            val ph = fixtureRadius * 0.85f
+            rect.set(srcX - pw * 0.5f, srcY - 2f, srcX + pw * 0.5f, srcY + ph)
+            canvas.drawRoundRect(rect, ph * 0.4f, ph * 0.4f, paint)
+            strokePaint.color = 0xFF475569.toInt()
+            strokePaint.strokeWidth = 1.8f
+            canvas.drawRoundRect(rect, ph * 0.4f, ph * 0.4f, strokePaint)
+
+            // Glowing white-gold diffuser lens strip
+            paint.color = coreColor
+            rect.set(srcX - pw * 0.42f, srcY + ph * 0.38f, srcX + pw * 0.42f, srcY + ph * 0.96f)
+            canvas.drawRoundRect(rect, ph * 0.3f, ph * 0.3f, paint)
+        } else {
+            // Sleek angled corner spotlight can
+            val angleDeg = if (srcX < targetX) -22f else 22f
+            canvas.save()
+            canvas.translate(srcX, srcY + fixtureRadius * 0.3f)
+            canvas.rotate(angleDeg)
+            rect.set(-fixtureRadius * 0.95f, -fixtureRadius * 0.45f, fixtureRadius * 0.95f, fixtureRadius * 0.72f)
+            canvas.drawRoundRect(rect, fixtureRadius * 0.42f, fixtureRadius * 0.42f, paint)
+            strokePaint.color = 0xFF64748B.toInt()
+            strokePaint.strokeWidth = 1.8f
+            canvas.drawRoundRect(rect, fixtureRadius * 0.42f, fixtureRadius * 0.42f, strokePaint)
+
+            // Glowing colored lens bulb
+            paint.color = coreColor
+            rect.set(-fixtureRadius * 0.72f, fixtureRadius * 0.35f, fixtureRadius * 0.72f, fixtureRadius * 0.78f)
+            canvas.drawOval(rect, paint)
+            canvas.restore()
+        }
+    }
+
+    /**
+     * Backlit glass/aluminum studio logo wall plaque displaying:
+     * "মো: আনোয়ার বকসী" and "01601188166"
+     */
+    private fun drawStudioWallLogo(
+        canvas: Canvas,
+        w: Float,
+        horizonY: Float,
+        isPortrait: Boolean,
+        bengaliTypeface: Typeface,
+        t: Float
+    ) {
+        val plaqueW = if (isPortrait) (w * 0.56f).coerceIn(220f, 520f) else (w * 0.38f).coerceIn(260f, 520f)
+        val plaqueH = if (isPortrait) (plaqueW * 0.25f).coerceIn(66f, 128f) else (plaqueW * 0.24f).coerceIn(68f, 120f)
+        val cx = w * 0.50f
+        val cy = if (isPortrait) horizonY * 0.145f else horizonY * 0.165f
+        val left = cx - plaqueW * 0.5f
+        val top = cy - plaqueH * 0.5f
+        val right = cx + plaqueW * 0.5f
+        val bottom = cy + plaqueH * 0.5f
+        val corner = plaqueH * 0.22f
+
+        val pulse = 0.78f + 0.22f * sin(t * 2.0f)
+
+        // Subtle backlit cyan/gold halo directly behind the studio wall sign
+        paint.shader = RadialGradient(
+            cx, cy, plaqueW * 0.62f,
+            intArrayOf(
+                Color.argb((72 * pulse).toInt(), 34, 211, 238),
+                Color.argb((32 * pulse).toInt(), 251, 191, 36),
+                Color.argb(0, 0, 0, 0)
+            ),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawOval(left - plaqueW * 0.18f, top - plaqueH * 0.45f, right + plaqueW * 0.18f, bottom + plaqueH * 0.45f, paint)
+        paint.shader = null
+
+        // Brushed obsidian-glass studio sign plate
+        rect.set(left, top, right, bottom)
+        paint.shader = LinearGradient(
+            left, top, right, bottom,
+            intArrayOf(Color.argb(228, 10, 17, 32), Color.argb(232, 18, 28, 52), Color.argb(228, 10, 17, 32)),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRoundRect(rect, corner, corner, paint)
+        paint.shader = null
+
+        // Premium champagne-gold / cyan neon frame border
+        strokePaint.shader = LinearGradient(
+            left, top, right, bottom,
+            intArrayOf(0xFF22D3EE.toInt(), 0xFFFBBF24.toInt(), 0xFFE879F9.toInt()),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        strokePaint.strokeWidth = max(2f, plaqueH * 0.032f)
+        canvas.drawRoundRect(rect, corner, corner, strokePaint)
+        strokePaint.shader = null
+
+        // Geometric circular tech logo crest on the left inside the plaque
+        val crestR = plaqueH * 0.31f
+        val crestCx = left + plaqueH * 0.46f
+        val crestCy = cy
+        paint.shader = LinearGradient(
+            crestCx - crestR, crestCy - crestR, crestCx + crestR, crestCy + crestR,
+            intArrayOf(0xFF06B6D4.toInt(), 0xFFF59E0B.toInt()),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(crestCx, crestCy, crestR, paint)
+        paint.shader = null
+        paint.color = 0xFF0A1120.toInt()
+        canvas.drawCircle(crestCx, crestCy, crestR * 0.78f, paint)
+
+        textPaint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        textPaint.textAlign = Paint.Align.CENTER
+        textPaint.color = 0xFFFDE047.toInt()
+        textPaint.textSize = crestR * 0.90f
+        val abFm = textPaint.fontMetrics
+        canvas.drawText("AB", crestCx, crestCy - (abFm.ascent + abFm.descent) * 0.5f, textPaint)
+
+        // Text area to the right of the circular crest
+        val textLeft = crestCx + crestR + plaqueH * 0.18f
+        val textMaxW = (right - textLeft - plaqueH * 0.20f).coerceAtLeast(60f)
+        val textCx = textLeft + textMaxW * 0.5f
+
+        // Name: মো: আনোয়ার বকসী
+        textPaint.typeface = Typeface.create(bengaliTypeface, Typeface.BOLD)
+        textPaint.color = 0xFFFFFBEB.toInt()
+        textPaint.setShadowLayer(4f, 0f, 1.5f, Color.argb(180, 0, 0, 0))
+        textPaint.textSize = fitTextSize(textPaint, STUDIO_LOGO_NAME, textMaxW, plaqueH * 0.34f)
+        val nFm = textPaint.fontMetrics
+        canvas.drawText(STUDIO_LOGO_NAME, textCx, top + plaqueH * 0.38f - (nFm.ascent + nFm.descent) * 0.5f, textPaint)
+
+        // Phone: 01601188166
+        textPaint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        textPaint.color = 0xFF38BDF8.toInt()
+        textPaint.textSize = fitTextSize(textPaint, STUDIO_LOGO_PHONE, textMaxW, plaqueH * 0.25f)
+        val pFm = textPaint.fontMetrics
+        canvas.drawText(STUDIO_LOGO_PHONE, textCx, top + plaqueH * 0.72f - (pFm.ascent + pFm.descent) * 0.5f, textPaint)
+        textPaint.clearShadowLayer()
+    }
+
+    private fun fitTextSize(tp: TextPaint, text: String, maxWidth: Float, startSize: Float): Float {
+        var sz = startSize
+        tp.textSize = sz
+        while (sz > 9f && tp.measureText(text) > maxWidth) {
+            sz -= 1f
+            tp.textSize = sz
+        }
+        return sz
     }
 
     private fun drawAcousticWoodSlats(canvas: Canvas, w: Float, horizonY: Float, isPortrait: Boolean) {
@@ -198,37 +425,31 @@ object TechStudioBackdropRenderer {
         val slatSpacing = (wingW / 9f).coerceAtLeast(10f)
         val slatW = slatSpacing * 0.58f
 
-        // Left recessed slat panel + right recessed slat panel
-        val wings = arrayOf(
-            0f to wingW,
-            (w - wingW) to w
-        )
+        val wings = arrayOf(0f to wingW, (w - wingW) to w)
         wings.forEach { (startX, endX) ->
-            // Deep dark felt backing behind slats
-            paint.color = Color.argb(220, 4, 7, 14)
+            paint.color = Color.argb(228, 4, 7, 14)
             canvas.drawRect(startX, 0f, endX, horizonY, paint)
 
             var x = startX + slatSpacing * 0.25f
             while (x + slatW <= endX) {
                 paint.shader = LinearGradient(
                     x, 0f, x + slatW, 0f,
-                    intArrayOf(0xFF1A1412.toInt(), 0xFF332621.toInt(), 0xFF140F0E.toInt()),
+                    intArrayOf(0xFF1F1612.toInt(), 0xFF3D2B22.toInt(), 0xFF160F0D.toInt()),
                     floatArrayOf(0f, 0.38f, 1f),
                     Shader.TileMode.CLAMP
                 )
                 canvas.drawRect(x, 0f, x + slatW, horizonY, paint)
                 paint.shader = null
 
-                // Subtle rim edge highlight for 4K architectural depth
-                paint.color = Color.argb(38, 251, 191, 36)
-                canvas.drawRect(x + slatW - 1.2f, 0f, x + slatW, horizonY, paint)
+                paint.color = Color.argb(46, 251, 191, 36)
+                canvas.drawRect(x + slatW - 1.3f, 0f, x + slatW, horizonY, paint)
                 x += slatSpacing
             }
 
-            // Inner vertical frame molding separating slat wing from center wall
-            paint.color = Color.argb(115, 30, 41, 59)
-            val borderX = if (startX == 0f) endX - 3f else startX
-            canvas.drawRect(borderX, 0f, borderX + 3f, horizonY, paint)
+            // Recessed brushed metallic vertical trim border
+            paint.color = Color.argb(145, 71, 85, 105)
+            val borderX = if (startX == 0f) endX - 3.5f else startX
+            canvas.drawRect(borderX, 0f, borderX + 3.5f, horizonY, paint)
         }
     }
 
@@ -251,10 +472,10 @@ object TechStudioBackdropRenderer {
             while (cx - hexR < rightBound) {
                 buildHexPath(path, cx, cy, hexR * 0.88f)
                 val shade = (sin(cx * 0.015f + cy * 0.012f + t * 0.45f) * 0.5f + 0.5f)
-                paint.color = Color.argb((14 + (shade * 16).toInt()), 30, 58, 108)
+                paint.color = Color.argb((14 + (shade * 18).toInt()), 30, 58, 108)
                 canvas.drawPath(path, paint)
 
-                strokePaint.color = Color.argb((26 + (shade * 22).toInt()), 56, 189, 248)
+                strokePaint.color = Color.argb((24 + (shade * 26).toInt()), 56, 189, 248)
                 canvas.drawPath(path, strokePaint)
                 cx += dx
             }
@@ -265,39 +486,46 @@ object TechStudioBackdropRenderer {
     }
 
     private fun drawBackgroundTechShelf(canvas: Canvas, w: Float, horizonY: Float, isPortrait: Boolean, t: Float) {
-        val shelfY = if (isPortrait) horizonY * 0.34f else horizonY * 0.42f
-        val shelfLeft = if (isPortrait) w * 0.26f else w * 0.32f
-        val shelfRight = if (isPortrait) w * 0.74f else w * 0.68f
+        val shelfY = if (isPortrait) horizonY * 0.36f else horizonY * 0.44f
+        val shelfLeft = if (isPortrait) w * 0.26f else w * 0.31f
+        val shelfRight = if (isPortrait) w * 0.74f else w * 0.69f
         val shelfW = shelfRight - shelfLeft
 
-        // Shelf plank (subtle low-contrast studio background depth)
-        paint.color = Color.argb(145, 15, 23, 42)
+        paint.color = Color.argb(150, 15, 23, 42)
         rect.set(shelfLeft, shelfY, shelfRight, shelfY + 6f)
         canvas.drawRoundRect(rect, 3f, 3f, paint)
-        paint.color = Color.argb(65, 56, 189, 248)
+        paint.color = Color.argb(72, 251, 191, 36)
         canvas.drawRect(shelfLeft + 8f, shelfY + 6f, shelfRight - 8f, shelfY + 8f, paint)
 
-        // Subtle miniature glowing RGB accent cube / studio lamp on shelf
         val lampX = shelfLeft + shelfW * 0.14f
-        paint.color = Color.argb(135, 30, 41, 59)
+        paint.color = Color.argb(145, 30, 41, 59)
         rect.set(lampX - 10f, shelfY - 26f, lampX + 10f, shelfY)
         canvas.drawRoundRect(rect, 4f, 4f, paint)
         paint.shader = RadialGradient(
-            lampX, shelfY - 18f, 24f,
-            intArrayOf(Color.argb(72, 251, 191, 36), Color.argb(0, 251, 191, 36)),
+            lampX, shelfY - 18f, 26f,
+            intArrayOf(Color.argb(80, 251, 191, 36), Color.argb(0, 251, 191, 36)),
             null, Shader.TileMode.CLAMP
         )
-        canvas.drawCircle(lampX, shelfY - 18f, 24f, paint)
+        canvas.drawCircle(lampX, shelfY - 18f, 26f, paint)
         paint.shader = null
 
-        // Subtle vertical monitor/audio bar indicator on shelf right
         val eqBaseX = shelfRight - shelfW * 0.18f
         for (i in 0..3) {
             val bh = (10f + 10f * abs(sin(t * 1.4f + i * 0.9f)))
-            paint.color = Color.argb(65, 34, 211, 238)
+            paint.color = Color.argb(70, 34, 211, 238)
             rect.set(eqBaseX + i * 8f, shelfY - bh, eqBaseX + i * 8f + 5f, shelfY)
             canvas.drawRoundRect(rect, 2f, 2f, paint)
         }
+    }
+
+    private fun drawFloorLightPool(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+        paint.shader = RadialGradient(
+            cx, cy, r,
+            intArrayOf(color, Color.argb(0, 0, 0, 0)),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawOval(cx - r, cy - r * 0.38f, cx + r, cy + r * 0.38f, paint)
+        paint.shader = null
     }
 
     private fun drawVerticalLedTube(
@@ -313,9 +541,8 @@ object TechStudioBackdropRenderer {
     ) {
         val glowSpread = w * 0.14f
         val midY = (topY + bottomY) * 0.5f
-        val alpha = (85f * intensity).toInt().coerceIn(40, 125)
+        val alpha = (95f * intensity).toInt().coerceIn(45, 138)
 
-        // Wide volumetric wall wash glow
         paint.shader = RadialGradient(
             x, midY, glowSpread,
             intArrayOf(
@@ -328,46 +555,17 @@ object TechStudioBackdropRenderer {
         canvas.drawRect(x - glowSpread, topY - glowSpread * 0.25f, x + glowSpread, bottomY + glowSpread * 0.25f, paint)
         paint.shader = null
 
-        // Sleek black stand tube caps
         paint.color = 0xFF0F172A.toInt()
         rect.set(x - tubeW * 0.85f, topY - 4f, x + tubeW * 0.85f, bottomY + 4f)
         canvas.drawRoundRect(rect, tubeW, tubeW, paint)
 
-        // Crisp glowing neon tube core
-        paint.color = Color.argb((225 * intensity).toInt().coerceIn(160, 255), Color.red(coreColor), Color.green(coreColor), Color.blue(coreColor))
+        paint.color = Color.argb((230 * intensity).toInt().coerceIn(165, 255), Color.red(coreColor), Color.green(coreColor), Color.blue(coreColor))
         rect.set(x - tubeW * 0.45f, topY, x + tubeW * 0.45f, bottomY)
         canvas.drawRoundRect(rect, tubeW * 0.5f, tubeW * 0.5f, paint)
 
-        // Bright white filament center line
-        paint.color = Color.argb(215, 255, 255, 255)
+        paint.color = Color.argb(220, 255, 255, 255)
         rect.set(x - tubeW * 0.16f, topY + 6f, x + tubeW * 0.16f, bottomY - 6f)
         canvas.drawRoundRect(rect, tubeW * 0.2f, tubeW * 0.2f, paint)
-    }
-
-    private fun drawSoftStudioBokeh(canvas: Canvas, w: Float, horizonY: Float, t: Float) {
-        val spots = arrayOf(
-            floatArrayOf(0.26f, 0.20f, 0.045f, 0f),
-            floatArrayOf(0.76f, 0.24f, 0.055f, 1f),
-            floatArrayOf(0.38f, 0.60f, 0.038f, 2f),
-            floatArrayOf(0.66f, 0.56f, 0.042f, 0f)
-        )
-        spots.forEach { sp ->
-            val bx = w * sp[0]
-            val by = horizonY * sp[1]
-            val br = min(w, horizonY) * sp[2] * (0.94f + 0.06f * sin(t * 0.9f + sp[3] * 1.7f))
-            val color = when (sp[3].toInt()) {
-                0 -> Color.argb(28, 34, 211, 238)
-                1 -> Color.argb(24, 168, 85, 247)
-                else -> Color.argb(24, 16, 185, 129)
-            }
-            paint.shader = RadialGradient(
-                bx, by, br,
-                intArrayOf(color, Color.argb(0, 0, 0, 0)),
-                null, Shader.TileMode.CLAMP
-            )
-            canvas.drawCircle(bx, by, br, paint)
-            paint.shader = null
-        }
     }
 
     private fun buildHexPath(out: Path, cx: Float, cy: Float, r: Float) {

@@ -93,8 +93,15 @@ class SlideCanvasRenderer(context: Context) {
         val clampedProgress = slideProgress.coerceIn(0f, 1f)
         val tf = typefaceFor(slide.fontStyle)
 
-        // LAYER 1: Crisp 4K Tech Creator Studio Backdrop (clean, zero clutter / zero flying icons)
-        TechStudioBackdropRenderer.drawStudioBackdrop(canvas, w, h, globalTimeSec, beatLevel)
+        // LAYER 1: Crisp 4K Tech Creator Studio Backdrop (3 top spotlights + backlit logo plaque + zero clutter)
+        TechStudioBackdropRenderer.drawStudioBackdrop(
+            canvas = canvas,
+            w = w,
+            h = h,
+            t = globalTimeSec,
+            beat = beatLevel,
+            bengaliTypeface = tf
+        )
 
         // Apply Energetic Twist Scene Transition on entry
         canvas.save()
@@ -103,7 +110,7 @@ class SlideCanvasRenderer(context: Context) {
         // Top floating promo buttons ('ঘরে বসে' & blue Facebook button) stay removed.
         // Reserve clean bottom zone for the Dual Social CTA buttons (YouTube Subscribe | Facebook Follow).
         val padX = w * 0.042f
-        val stageTop = if (isPortrait) h * 0.055f else h * 0.072f
+        val stageTop = if (isPortrait) h * 0.165f else h * 0.20f
         val ctaBarH = if (isPortrait) h * 0.056f else h * 0.088f
         val ctaBottomMargin = if (isPortrait) h * 0.028f else h * 0.036f
         val ctaCenterY = h - ctaBottomMargin - ctaBarH * 0.5f

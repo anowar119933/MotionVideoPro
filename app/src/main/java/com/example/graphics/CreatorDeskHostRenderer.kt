@@ -16,7 +16,7 @@ import android.graphics.Typeface
 import android.text.TextPaint
 import com.example.R
 import java.util.ArrayDeque
-import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -26,12 +26,14 @@ import kotlin.math.sin
  * Tech-Creator Host anchored flush to the very bottom-left corner of the video canvas.
  *
  * Updates per user request:
+ * - NO extra animated cartoon arms/hands behind the photo!
  * - NO lip-sync / mouth animation (original mouth stays 100% untouched).
  * - Natural periodic eye blinking + smooth breathing, head tilt & body sway.
- * - Larger photo anchored tightly at the bottom-left corner.
- * - Lower studio desk with a prominent laptop sitting on top of the desk.
- * - Desk front nameplate clearly displaying: "মো: আনোয়ার বকসী" and "WhatsApp: 01601188166".
- * - Animated waving/explaining/pointing hands gesturing toward the right-side scripts & slides.
+ * - Ultra-premium dark-walnut & obsidian-glass beveled studio desk with champagne-gold rails.
+ * - Authentic SILVER metallic "HP EliteBook" laptop sitting clearly on top of the desk with "hp" logo.
+ * - Crystal-clear broadcast condenser microphone on boom arm right in front of the host's mouth level
+ *   with shock-mount ring, metallic mesh grille, and glowing live green LED.
+ * - Front desk nameplate clearly displaying: "মো: আনোয়ার বকসী" and "WhatsApp: 01601188166".
  */
 class CreatorDeskHostRenderer(private val context: Context) {
 
@@ -48,29 +50,23 @@ class CreatorDeskHostRenderer(private val context: Context) {
     private val dstRect = RectF()
 
     private companion object {
-        // Photo eye landmark ratios measured directly on host_creator_photo.jpg after 2.2% frame crop
+        // Eye coordinates calibrated directly on host_creator_photo.jpg after 2.2% frame crop
         const val LEFT_EYE_X = 0.422f
         const val RIGHT_EYE_X = 0.572f
         const val EYE_Y = 0.298f
         const val EYE_RX = 0.036f
         const val EYE_RY = 0.017f
 
-        const val POLO_DARK = 0xFF0A3A31.toInt()
-        const val POLO_BASE = 0xFF0F5246.toInt()
-        const val POLO_LIGHT = 0xFF186E5E.toInt()
+        // Mouth center coordinate for positioning the boom microphone cleanly in front of mouth/chin
+        const val MOUTH_CY = 0.436f
 
+        const val POLO_BASE = 0xFF0F5246.toInt()
         const val SKIN_BASE = 0xFFC68862.toInt()
-        const val SKIN_SHADOW = 0xFF9F6543.toInt()
-        const val SKIN_HIGHLIGHT = 0xFFD99E78.toInt()
 
         const val HOST_NAME_BN = "মো: আনোয়ার বকসী"
         const val HOST_WHATSAPP = "WhatsApp: 01601188166"
     }
 
-    /**
-     * Returns the bounding box of the larger bottom-left creator desk host anchored flush to the
-     * left edge and right down to `bottomY` so right-side scripts/slides never overlap.
-     */
     fun getHostBounds(width: Float, height: Float, bottomY: Float, isPortrait: Boolean): RectF {
         val hostW = if (isPortrait) (width * 0.475f).coerceIn(210f, 540f) else (width * 0.31f).coerceIn(250f, 610f)
         val hostH = if (isPortrait) (height * 0.335f).coerceIn(280f, 660f) else (height * 0.59f).coerceIn(290f, 670f)
@@ -90,12 +86,11 @@ class CreatorDeskHostRenderer(private val context: Context) {
     ) {
         ensureCutoutLoaded()
         val bounds = getHostBounds(width, height, bottomY, isPortrait)
-        val bx = bounds.left // 0f — flush to the very left corner
+        val bx = bounds.left
         val by = bounds.top
         val bw = bounds.width()
         val bh = bounds.height()
-        val cx = bx + bw * 0.43f
-        // Lower desk surface so much more of the host's portrait sits cleanly above the desk
+        val cx = bx + bw * 0.44f
         val deskTopY = by + bh * 0.80f
         val deskBottomY = bounds.bottom
         val safeBeat = beatLevel.coerceIn(0f, 1f)
@@ -108,34 +103,21 @@ class CreatorDeskHostRenderer(private val context: Context) {
             else -> 0f
         }.coerceIn(0f, 1f)
 
-        // Natural breathing, gentle head tilt & subtle body sway (NO lip-sync / mouth remains original)
+        // Natural breathing, gentle head tilt & subtle body sway (ZERO lip-sync / ZERO extra hands!)
         val bobY = sin(globalTimeSec * 2.15f) * (bh * 0.0085f) + sin(globalTimeSec * 1.1f) * (bh * 0.0045f)
-        val leanDeg = sin(globalTimeSec * 1.35f) * 2.2f + sin(globalTimeSec * 2.65f) * 0.85f
-        val breathScale = 1.0f + sin(globalTimeSec * 2.0f) * 0.015f
+        val leanDeg = sin(globalTimeSec * 1.35f) * 2.1f + sin(globalTimeSec * 2.65f) * 0.8f
+        val breathScale = 1.0f + sin(globalTimeSec * 2.0f) * 0.014f
 
         canvas.save()
-        canvas.clipRect(0f, (by - bh * 0.14f).coerceAtLeast(0f), (bx + bw * 1.16f).coerceAtMost(width), deskBottomY + 2f)
+        canvas.clipRect(0f, (by - bh * 0.14f).coerceAtLeast(0f), (bx + bw * 1.14f).coerceAtMost(width), deskBottomY + 2f)
 
-        // 1. Soft studio RGB backlight halo pulsing gently
+        // 1. Soft studio RGB backlight halo pulsing gently behind host
         drawStudioHalo(canvas, cx, by + bh * 0.44f, bw * 0.64f, safeBeat, globalTimeSec)
 
-        // 2. Subtle dark ergonomic studio chair backrest behind the host
+        // 2. Sleek ergonomic studio chair backrest behind shoulders
         drawChairBackrest(canvas, cx, by + bh * 0.40f, bw * 0.58f, deskTopY - by)
 
-        // 3. Back gesturing/waving arm (viewer's left side)
-        drawGesturingArms(
-            canvas = canvas,
-            cx = cx,
-            shoulderY = by + bh * 0.52f + bobY,
-            bw = bw,
-            bh = bh,
-            deskTopY = deskTopY,
-            globalTimeSec = globalTimeSec,
-            beat = safeBeat,
-            drawLeftOnly = true
-        )
-
-        // 4. Larger real user photo cutout anchored low & left — mouth completely untouched!
+        // 3. Clean real user photo cutout (NO extra cartoon arms/hands, mouth 100% original!)
         val bmp = cutoutBitmap
         val imgAspect = if (bmp != null && bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else 0.90f
         val hostHeight = bh * 0.88f
@@ -145,48 +127,36 @@ class CreatorDeskHostRenderer(private val context: Context) {
         val imgLeft = (cx - drawW * 0.5f).coerceAtLeast(0f)
         val imgBottom = deskTopY + bh * 0.12f + bobY
         val imgTop = imgBottom - drawH
+        val mouthScreenY = imgTop + drawH * MOUTH_CY
 
         canvas.save()
         canvas.translate(cx, imgBottom)
         canvas.rotate(leanDeg)
-        canvas.scale(breathScale, 1f + (breathScale - 1f) * 0.7f)
+        canvas.scale(breathScale, 1f + (breathScale - 1f) * 0.65f)
         canvas.translate(-cx, -imgBottom)
 
         if (bmp != null) {
             srcRect.set(0, 0, bmp.width, bmp.height)
             dstRect.set(imgLeft, imgTop, imgLeft + drawW, imgBottom)
-            // Soft cyan rim glow separating portrait cleanly from any background
+            // Soft cyan rim separation behind portrait
             paint.color = Color.argb(95, 6, 182, 212)
             canvas.save()
             canvas.translate(-2.5f, 1f)
-            paint.alpha = 50
+            paint.alpha = 52
             canvas.drawBitmap(bmp, srcRect, dstRect, paint)
             paint.alpha = 255
             canvas.restore()
             canvas.drawBitmap(bmp, srcRect, dstRect, bmpPaint)
 
-            // Only natural eye blinking — ZERO lip-sync or mouth modification!
+            // Natural eye blink only — mouth stays 100% untouched
             drawEyeBlinkOverlay(canvas, imgLeft, imgTop, drawW, drawH, blink)
         } else {
             drawFallbackPortrait(canvas, cx, imgTop + drawH * 0.35f, drawW * 0.32f, blink)
         }
         canvas.restore()
 
-        // 5. Right gesturing/explaining hand pointing smoothly toward the right-side scripts/slides
-        drawGesturingArms(
-            canvas = canvas,
-            cx = cx,
-            shoulderY = by + bh * 0.52f + bobY,
-            bw = bw,
-            bh = bh,
-            deskTopY = deskTopY,
-            globalTimeSec = globalTimeSec,
-            beat = safeBeat,
-            drawLeftOnly = false
-        )
-
-        // 6. Lower Foreground Tech Desk + Prominent Laptop on Top + Boom Mic + Nameplate
-        drawTechStudioDesk(
+        // 4. Ultra-Premium Desk + Silver HP EliteBook Laptop + Front Nameplate
+        drawPremiumTechDesk(
             canvas = canvas,
             bx = bx,
             bw = bw,
@@ -197,6 +167,17 @@ class CreatorDeskHostRenderer(private val context: Context) {
             t = globalTimeSec
         )
 
+        // 5. Crystal-Clear Broadcast Condenser Microphone Positioned RIGHT IN FRONT OF MOUTH LEVEL
+        drawForegroundBroadcastMic(
+            canvas = canvas,
+            bx = bx,
+            bw = bw,
+            deskTopY = deskTopY,
+            mouthX = cx - bw * 0.08f,
+            mouthY = mouthScreenY + bh * 0.03f,
+            beat = safeBeat
+        )
+
         canvas.restore()
     }
 
@@ -205,8 +186,8 @@ class CreatorDeskHostRenderer(private val context: Context) {
         paint.shader = RadialGradient(
             cx - radius * 0.12f, cy - radius * 0.1f, pulseR,
             intArrayOf(
-                Color.argb((120 + (beat * 45).toInt()).coerceAtMost(180), 14, 165, 233),
-                Color.argb(58, 99, 102, 241),
+                Color.argb((125 + (beat * 45).toInt()).coerceAtMost(185), 14, 165, 233),
+                Color.argb(62, 139, 92, 246),
                 Color.argb(0, 15, 23, 42)
             ),
             floatArrayOf(0f, 0.55f, 1f),
@@ -218,7 +199,7 @@ class CreatorDeskHostRenderer(private val context: Context) {
         val rimR = radius * 0.62f
         paint.shader = RadialGradient(
             cx + radius * 0.25f, cy + radius * 0.05f, rimR,
-            intArrayOf(Color.argb(72, 16, 185, 129), Color.argb(0, 16, 185, 129)),
+            intArrayOf(Color.argb(75, 251, 191, 36), Color.argb(0, 251, 191, 36)),
             floatArrayOf(0f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -231,14 +212,14 @@ class CreatorDeskHostRenderer(private val context: Context) {
         rect.set(cx - cw * 0.5f, topY - h * 0.04f, cx + cw * 0.5f, topY + h * 0.72f)
         paint.shader = LinearGradient(
             rect.left, rect.top, rect.right, rect.bottom,
-            intArrayOf(0xFF1F2937.toInt(), 0xFF0F172A.toInt()),
+            intArrayOf(0xFF1E293B.toInt(), 0xFF0F172A.toInt()),
             null,
             Shader.TileMode.CLAMP
         )
         canvas.drawRoundRect(rect, cw * 0.24f, cw * 0.24f, paint)
         paint.shader = null
 
-        strokePaint.color = Color.argb(120, 16, 185, 129)
+        strokePaint.color = Color.argb(125, 251, 191, 36)
         strokePaint.strokeWidth = max(1.6f, w * 0.008f)
         rect.inset(cw * 0.06f, cw * 0.06f)
         canvas.drawRoundRect(rect, cw * 0.20f, cw * 0.20f, strokePaint)
@@ -277,139 +258,11 @@ class CreatorDeskHostRenderer(private val context: Context) {
         }
     }
 
-    private fun drawGesturingArms(
-        canvas: Canvas,
-        cx: Float,
-        shoulderY: Float,
-        bw: Float,
-        bh: Float,
-        deskTopY: Float,
-        globalTimeSec: Float,
-        beat: Float,
-        drawLeftOnly: Boolean
-    ) {
-        val armScale = min(bw, bh)
-        val energy = 0.65f + 0.45f * beat
-
-        if (drawLeftOnly) {
-            val waveAngle = sin(globalTimeSec * 4.0f) * 14f * energy
-            val elbowX = (cx - bw * 0.35f).coerceAtLeast(bw * 0.04f)
-            val elbowY = deskTopY - bh * 0.03f
-            val handX = (cx - bw * 0.25f).coerceAtLeast(bw * 0.08f) + sin(globalTimeSec * 2.9f) * bw * 0.032f * energy
-            val handY = deskTopY - bh * 0.19f - abs(sin(globalTimeSec * 4.0f)) * bh * 0.045f * energy
-
-            drawArmSegment(canvas, cx - bw * 0.28f, shoulderY + bh * 0.04f, elbowX, elbowY, armScale * 0.138f, POLO_DARK, POLO_BASE)
-            drawArmSegment(canvas, elbowX, elbowY, handX, handY, armScale * 0.10f, SKIN_SHADOW, SKIN_BASE)
-            drawAnimatedHand(
-                canvas = canvas,
-                wx = handX,
-                wy = handY,
-                size = armScale * 0.125f,
-                angleDeg = -24f + waveAngle,
-                isPointingRight = false,
-                spread = 0.65f + 0.28f * abs(sin(globalTimeSec * 3.5f))
-            )
-        } else {
-            val cycle = (globalTimeSec % 8f) / 8f
-            val pointingMode = cycle in 0.45f..0.82f
-            val swingX = sin(globalTimeSec * 3.4f) * bw * 0.042f * energy
-            val swingY = sin(globalTimeSec * 4.8f) * bh * 0.038f * energy
-
-            val elbowX = cx + bw * 0.34f
-            val elbowY = deskTopY - bh * 0.02f
-            val handX = if (pointingMode) cx + bw * 0.49f + swingX * 0.55f else cx + bw * 0.41f + swingX
-            val handY = if (pointingMode) deskTopY - bh * 0.30f + swingY * 0.5f else deskTopY - bh * 0.23f - abs(sin(globalTimeSec * 3.8f)) * bh * 0.04f * energy + swingY * 0.4f
-
-            drawArmSegment(canvas, cx + bw * 0.28f, shoulderY + bh * 0.04f, elbowX, elbowY, armScale * 0.135f, POLO_BASE, POLO_LIGHT)
-            paint.color = POLO_DARK
-            canvas.drawCircle(
-                elbowX + (handX - elbowX) * 0.16f,
-                elbowY + (handY - elbowY) * 0.16f,
-                armScale * 0.07f,
-                paint
-            )
-            drawArmSegment(canvas, elbowX, elbowY, handX, handY, armScale * 0.098f, SKIN_BASE, SKIN_HIGHLIGHT)
-            val handAngle = if (pointingMode) 56f + sin(globalTimeSec * 4.6f) * 8f else 24f + sin(globalTimeSec * 5.0f) * 18f * energy
-            drawAnimatedHand(
-                canvas = canvas,
-                wx = handX,
-                wy = handY,
-                size = armScale * 0.128f,
-                angleDeg = handAngle,
-                isPointingRight = pointingMode,
-                spread = 0.72f + 0.22f * sin(globalTimeSec * 4.3f)
-            )
-        }
-    }
-
-    private fun drawArmSegment(
-        canvas: Canvas,
-        x1: Float,
-        y1: Float,
-        x2: Float,
-        y2: Float,
-        thickness: Float,
-        colorA: Int,
-        colorB: Int
-    ) {
-        strokePaint.shader = LinearGradient(x1, y1, x2, y2, colorA, colorB, Shader.TileMode.CLAMP)
-        strokePaint.strokeWidth = thickness
-        strokePaint.strokeCap = Paint.Cap.ROUND
-        canvas.drawLine(x1, y1, x2, y2, strokePaint)
-        strokePaint.shader = null
-    }
-
-    private fun drawAnimatedHand(
-        canvas: Canvas,
-        wx: Float,
-        wy: Float,
-        size: Float,
-        angleDeg: Float,
-        isPointingRight: Boolean,
-        spread: Float
-    ) {
-        canvas.save()
-        canvas.translate(wx, wy)
-        canvas.rotate(angleDeg)
-
-        paint.shader = RadialGradient(
-            -size * 0.08f, -size * 0.18f, size * 0.55f,
-            intArrayOf(SKIN_HIGHLIGHT, SKIN_BASE, SKIN_SHADOW),
-            floatArrayOf(0f, 0.65f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        rect.set(-size * 0.30f, -size * 0.52f, size * 0.30f, size * 0.10f)
-        canvas.drawRoundRect(rect, size * 0.24f, size * 0.24f, paint)
-        paint.shader = null
-
-        strokePaint.color = SKIN_BASE
-        strokePaint.strokeCap = Paint.Cap.ROUND
-
-        if (isPointingRight) {
-            strokePaint.strokeWidth = size * 0.15f
-            canvas.drawLine(size * 0.10f, -size * 0.36f, size * 0.14f, -size * 1.04f, strokePaint)
-            strokePaint.color = SKIN_SHADOW
-            strokePaint.strokeWidth = size * 0.135f
-            canvas.drawLine(-size * 0.03f, -size * 0.38f, -size * 0.03f, -size * 0.62f, strokePaint)
-            canvas.drawLine(-size * 0.15f, -size * 0.34f, -size * 0.15f, -size * 0.55f, strokePaint)
-            canvas.drawLine(-size * 0.26f, -size * 0.28f, -size * 0.26f, -size * 0.46f, strokePaint)
-        } else {
-            val sp = spread.coerceIn(0.4f, 1.05f)
-            strokePaint.strokeWidth = size * 0.13f
-            canvas.drawLine(-size * 0.21f, -size * 0.38f, -size * (0.28f + 0.12f * sp), -size * 0.78f, strokePaint)
-            canvas.drawLine(-size * 0.07f, -size * 0.44f, -size * (0.09f + 0.04f * sp), -size * 0.96f, strokePaint)
-            canvas.drawLine(size * 0.07f, -size * 0.44f, size * (0.09f + 0.04f * sp), -size * 0.93f, strokePaint)
-            canvas.drawLine(size * 0.20f, -size * 0.36f, size * (0.26f + 0.10f * sp), -size * 0.76f, strokePaint)
-        }
-
-        strokePaint.color = SKIN_HIGHLIGHT
-        strokePaint.strokeWidth = size * 0.15f
-        canvas.drawLine(size * 0.26f, -size * 0.12f, size * 0.48f, -size * 0.40f, strokePaint)
-
-        canvas.restore()
-    }
-
-    private fun drawTechStudioDesk(
+    /**
+     * Ultra-premium dark-walnut & obsidian-glass studio desk with champagne-gold rails,
+     * authentic SILVER "HP EliteBook" laptop on top, and gold-bordered nameplate card in front.
+     */
+    private fun drawPremiumTechDesk(
         canvas: Canvas,
         bx: Float,
         bw: Float,
@@ -421,231 +274,358 @@ class CreatorDeskHostRenderer(private val context: Context) {
     ) {
         val deskRight = bx + bw * 1.08f
         val deskW = deskRight - bx
-        val deskH = (deskBottomY - deskTopY).coerceAtLeast(48f)
-        val topLipH = (deskH * 0.16f).coerceIn(7f, 16f)
+        val deskH = (deskBottomY - deskTopY).coerceAtLeast(52f)
+        val topLipH = (deskH * 0.17f).coerceIn(8f, 18f)
 
-        // Desk top surface (modern beveled dark slate-walnut tech finish)
+        // Beveled dark-walnut / piano-black gloss tabletop
         paint.shader = LinearGradient(
             bx, deskTopY, deskRight, deskTopY + topLipH,
-            intArrayOf(0xFF1E293B.toInt(), 0xFF334155.toInt(), 0xFF0F172A.toInt()),
-            floatArrayOf(0f, 0.55f, 1f),
+            intArrayOf(0xFF2B211B.toInt(), 0xFF47372D.toInt(), 0xFF1A1412.toInt()),
+            floatArrayOf(0f, 0.45f, 1f),
             Shader.TileMode.CLAMP
         )
         path.reset()
         path.moveTo(bx, deskTopY)
-        path.lineTo(deskRight - bw * 0.06f, deskTopY)
+        path.lineTo(deskRight - bw * 0.05f, deskTopY)
         path.lineTo(deskRight, deskTopY + topLipH)
         path.lineTo(bx, deskTopY + topLipH)
         path.close()
         canvas.drawPath(path, paint)
         paint.shader = null
 
-        // Desk front fascia panel (deep navy-black so white/gold nameplate pops crisply)
+        // Top gloss reflection sheen line
+        paint.color = Color.argb(65, 255, 255, 255)
+        canvas.drawRect(bx, deskTopY, deskRight - bw * 0.06f, deskTopY + 1.8f, paint)
+
+        // Luxury deep obsidian-marble front fascia panel
         paint.shader = LinearGradient(
-            bx, deskTopY + topLipH, bx, deskBottomY,
-            intArrayOf(0xFF0F172A.toInt(), 0xFF05080F.toInt()),
-            null,
+            bx, deskTopY + topLipH, deskRight, deskBottomY,
+            intArrayOf(0xFF0A0F1D.toInt(), 0xFF141D32.toInt(), 0xFF060911.toInt()),
+            floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawRect(bx, deskTopY + topLipH, deskRight, deskBottomY, paint)
         paint.shader = null
 
-        // Glowing cyan-emerald-violet LED trim strip along desk edge
-        val stripAlpha = (165 + (beat * 85).toInt()).coerceIn(155, 255)
+        // Champagne-gold anodized edge rail separating tabletop & front fascia
         paint.shader = LinearGradient(
             bx, deskTopY, deskRight, deskTopY,
-            intArrayOf(
-                Color.argb(stripAlpha, 16, 185, 129),
-                Color.argb(stripAlpha, 34, 211, 238),
-                Color.argb(stripAlpha, 139, 92, 246)
-            ),
+            intArrayOf(0xFFB45309.toInt(), 0xFFFDE047.toInt(), 0xFFF59E0B.toInt(), 0xFF22D3EE.toInt()),
+            floatArrayOf(0f, 0.35f, 0.68f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(bx, deskTopY + topLipH - 2.2f, deskRight, deskTopY + topLipH + 1.6f, paint)
+        paint.shader = null
+
+        // Subtle ambient RGB glow strip underneath the gold rail pulsing smoothly
+        val glowAlpha = (95 + (beat * 65).toInt()).coerceIn(85, 165)
+        paint.shader = LinearGradient(
+            bx, deskTopY + topLipH, deskRight, deskTopY + topLipH,
+            intArrayOf(Color.argb(glowAlpha, 34, 211, 238), Color.argb(glowAlpha, 251, 191, 36), Color.argb(glowAlpha, 232, 121, 249)),
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
-        canvas.drawRect(bx, deskTopY + topLipH - 2.5f, deskRight, deskTopY + topLipH + 1.5f, paint)
+        canvas.drawRect(bx, deskTopY + topLipH + 1.6f, deskRight, deskTopY + topLipH + 5.5f, paint)
         paint.shader = null
 
-        // --- Prominent Laptop Sitting Clearly ON TOP of the Desk ---
-        val lapW = bw * 0.36f
-        val lapH = deskH * 0.96f
-        val lapLeft = bx + bw * 0.58f
-        val lapRight = lapLeft + lapW
-        val lapTop = deskTopY - lapH * 0.84f
+        // --- Authentic SILVER Metallic HP EliteBook Laptop ON TOP of the Desk ---
+        drawSilverHpEliteBook(canvas, bx, bw, deskTopY, topLipH, deskH, t)
 
-        // Soft blue glow cast onto desk surface from laptop
-        paint.shader = RadialGradient(
-            (lapLeft + lapRight) * 0.5f, deskTopY, lapW * 0.72f,
-            intArrayOf(Color.argb(115, 56, 189, 248), Color.argb(0, 56, 189, 248)),
-            null,
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawOval(lapLeft - lapW * 0.16f, deskTopY - lapW * 0.18f, lapRight + lapW * 0.16f, deskTopY + lapW * 0.2f, paint)
-        paint.shader = null
-
-        // Laptop outer lid chassis (aluminum dark-silver rim)
-        paint.shader = LinearGradient(
-            lapLeft, lapTop, lapRight, deskTopY,
-            intArrayOf(0xFF1E293B.toInt(), 0xFF0F172A.toInt(), 0xFF1E293B.toInt()),
-            null,
-            Shader.TileMode.CLAMP
-        )
-        path.reset()
-        path.moveTo(lapLeft + lapW * 0.08f, lapTop)
-        path.lineTo(lapRight, lapTop + lapH * 0.04f)
-        path.lineTo(lapRight - lapW * 0.05f, deskTopY + topLipH * 0.30f)
-        path.lineTo(lapLeft, deskTopY + topLipH * 0.25f)
-        path.close()
-        canvas.drawPath(path, paint)
-        paint.shader = null
-
-        strokePaint.color = 0xFF38BDF8.toInt()
-        strokePaint.strokeWidth = max(1.8f, bw * 0.0055f)
-        canvas.drawPath(path, strokePaint)
-
-        // Glowing tech logo emblem on back of laptop lid (pulsing gently)
-        val logoCx = (lapLeft + lapRight) * 0.51f
-        val logoCy = (lapTop + deskTopY) * 0.49f
-        val glowAlpha = (165 + 75 * sin(t * 2.6f)).toInt().coerceIn(115, 245)
-        paint.color = Color.argb(glowAlpha, 34, 211, 238)
-        canvas.drawCircle(logoCx, logoCy, lapW * 0.105f, paint)
-        paint.color = Color.argb(235, 224, 242, 254)
-        canvas.drawCircle(logoCx, logoCy, lapW * 0.052f, paint)
-
-        // Thin animated indicator bar on laptop bottom edge
-        paint.color = Color.argb(220, 16, 185, 129)
-        canvas.drawLine(lapLeft + lapW * 0.18f, deskTopY + topLipH * 0.08f, lapRight - lapW * 0.22f, deskTopY + topLipH * 0.12f, strokePaint)
-
-        // Laptop sleek metallic base slab resting on desk
-        paint.shader = LinearGradient(
-            lapLeft - lapW * 0.10f, deskTopY, lapRight, deskTopY + topLipH * 0.58f,
-            intArrayOf(0xFF94A3B8.toInt(), 0xFF475569.toInt(), 0xFF1E293B.toInt()),
-            null,
-            Shader.TileMode.CLAMP
-        )
-        rect.set(lapLeft - lapW * 0.10f, deskTopY + topLipH * 0.16f, lapRight + lapW * 0.01f, deskTopY + topLipH * 0.58f)
-        canvas.drawRoundRect(rect, 5f, 5f, paint)
-        paint.shader = null
-
-        // --- Broadcast Condenser Microphone on Boom Arm (left edge) ---
-        val armPivotX = bx + bw * 0.03f
-        val armPivotY = deskTopY + topLipH * 0.1f
-        val armElbowX = bx + bw * 0.10f
-        val armElbowY = deskTopY - deskH * 1.45f
-        val micX = bx + bw * 0.22f
-        val micY = deskTopY - deskH * 0.90f
-
-        strokePaint.color = 0xFF1E293B.toInt()
-        strokePaint.strokeWidth = max(4.5f, bw * 0.018f)
-        strokePaint.strokeCap = Paint.Cap.ROUND
-        canvas.drawLine(armPivotX, armPivotY, armElbowX, armElbowY, strokePaint)
-        canvas.drawLine(armElbowX, armElbowY, micX, micY, strokePaint)
-
-        strokePaint.color = 0xFF64748B.toInt()
-        strokePaint.strokeWidth = max(1.8f, bw * 0.007f)
-        canvas.drawLine(armPivotX, armPivotY, armElbowX, armElbowY, strokePaint)
-        canvas.drawLine(armElbowX, armElbowY, micX, micY, strokePaint)
-
-        paint.color = 0xFF334155.toInt()
-        canvas.drawCircle(armElbowX, armElbowY, max(3.5f, bw * 0.014f), paint)
-
-        val micW = (bw * 0.062f).coerceIn(12f, 26f)
-        val micH = micW * 2.1f
-        canvas.save()
-        canvas.translate(micX, micY)
-        canvas.rotate(34f)
-        paint.shader = LinearGradient(
-            -micW * 0.5f, 0f, micW * 0.5f, 0f,
-            intArrayOf(0xFF0F172A.toInt(), 0xFF334155.toInt(), 0xFF090D16.toInt()),
-            null,
-            Shader.TileMode.CLAMP
-        )
-        rect.set(-micW * 0.5f, -micH * 0.45f, micW * 0.5f, micH * 0.55f)
-        canvas.drawRoundRect(rect, micW * 0.45f, micW * 0.45f, paint)
-        paint.shader = null
-        paint.color = 0xFF475569.toInt()
-        rect.set(-micW * 0.44f, -micH * 0.44f, micW * 0.44f, micH * 0.08f)
-        canvas.drawRoundRect(rect, micW * 0.42f, micW * 0.42f, paint)
-        paint.color = Color.argb((190 + 65 * beat).toInt().coerceAtMost(255), 34, 197, 94)
-        canvas.drawCircle(0f, micH * 0.28f, micW * 0.14f, paint)
-        canvas.restore()
-
-        // --- Front Desk Nameplate Card: "মো: আনোয়ার বকসী" + "WhatsApp: 01601188166" ---
-        val plateMarginX = deskW * 0.045f
-        val plateTop = deskTopY + topLipH + deskH * 0.08f
+        // --- Luxury Gold-Rimmed Front Desk Nameplate: "মো: আনোয়ার বকসী" + "WhatsApp: 01601188166" ---
+        val plateMarginX = deskW * 0.04f
+        val plateTop = deskTopY + topLipH + deskH * 0.10f
         val plateBottom = deskBottomY - deskH * 0.08f
         val plateLeft = bx + plateMarginX
         val plateRight = deskRight - plateMarginX
         val plateW = (plateRight - plateLeft).coerceAtLeast(100f)
         val plateH = (plateBottom - plateTop).coerceAtLeast(36f)
+        val cornerR = (plateH * 0.20f).coerceIn(8f, 16f)
 
-        // Sleek brushed dark-gold bordered desk nameplate
         rect.set(plateLeft, plateTop, plateRight, plateBottom)
         paint.shader = LinearGradient(
             plateLeft, plateTop, plateRight, plateBottom,
-            intArrayOf(0xFF0B1120.toInt(), 0xFF132238.toInt(), 0xFF0B1120.toInt()),
+            intArrayOf(0xFF0A1020.toInt(), 0xFF172540.toInt(), 0xFF0A1020.toInt()),
             null,
             Shader.TileMode.CLAMP
         )
-        val cornerR = (plateH * 0.18f).coerceIn(8f, 16f)
         canvas.drawRoundRect(rect, cornerR, cornerR, paint)
         paint.shader = null
 
+        // Glossy top sheen across nameplate glass
+        paint.color = Color.argb(30, 255, 255, 255)
+        rect.set(plateLeft + 6f, plateTop + 2f, plateRight - 6f, plateTop + plateH * 0.36f)
+        canvas.drawRoundRect(rect, cornerR * 0.6f, cornerR * 0.6f, paint)
+
+        // Champagne-gold & cyan luxury frame border
+        rect.set(plateLeft, plateTop, plateRight, plateBottom)
         strokePaint.shader = LinearGradient(
             plateLeft, plateTop, plateRight, plateBottom,
-            intArrayOf(0xFFF59E0B.toInt(), 0xFF22D3EE.toInt(), 0xFF10B981.toInt()),
+            intArrayOf(0xFFFDE047.toInt(), 0xFFF59E0B.toInt(), 0xFF38BDF8.toInt(), 0xFF10B981.toInt()),
             null,
             Shader.TileMode.CLAMP
         )
-        strokePaint.strokeWidth = max(2f, deskW * 0.005f)
+        strokePaint.strokeWidth = max(2.2f, deskW * 0.0055f)
         canvas.drawRoundRect(rect, cornerR, cornerR, strokePaint)
         strokePaint.shader = null
 
+        // Tiny gold corner rivets
+        paint.color = 0xFFFDE047.toInt()
+        val rivetInset = cornerR * 0.6f
+        val rivetR = (plateH * 0.04f).coerceIn(1.8f, 3.2f)
+        canvas.drawCircle(plateLeft + rivetInset, plateTop + rivetInset, rivetR, paint)
+        canvas.drawCircle(plateRight - rivetInset, plateTop + rivetInset, rivetR, paint)
+        canvas.drawCircle(plateLeft + rivetInset, plateBottom - rivetInset, rivetR, paint)
+        canvas.drawCircle(plateRight - rivetInset, plateBottom - rivetInset, rivetR, paint)
+
         val plateCx = (plateLeft + plateRight) * 0.5f
 
-        // Line 1: মো: আনোয়ার বকসী (Bold Bengali using bundled typeface!)
+        // Name: মো: আনোয়ার বকসী
         textPaint.typeface = Typeface.create(bengaliTypeface, Typeface.BOLD)
         textPaint.textAlign = Paint.Align.CENTER
         textPaint.color = 0xFFFFFBEB.toInt()
-        textPaint.setShadowLayer(4f, 0f, 1.5f, Color.argb(210, 0, 0, 0))
-        val targetNameSize = (plateH * 0.36f).coerceIn(13f, 44f)
-        textPaint.textSize = fitTextSize(textPaint, HOST_NAME_BN, plateW * 0.90f, targetNameSize)
+        textPaint.setShadowLayer(4f, 0f, 1.5f, Color.argb(220, 0, 0, 0))
+        val targetNameSize = (plateH * 0.37f).coerceIn(13f, 44f)
+        textPaint.textSize = fitTextSize(textPaint, HOST_NAME_BN, plateW * 0.88f, targetNameSize)
         val nameFm = textPaint.fontMetrics
-        val nameCenterY = plateTop + plateH * 0.36f - (nameFm.ascent + nameFm.descent) * 0.5f
-        canvas.drawText(HOST_NAME_BN, plateCx, nameCenterY, textPaint)
+        canvas.drawText(HOST_NAME_BN, plateCx, plateTop + plateH * 0.36f - (nameFm.ascent + nameFm.descent) * 0.5f, textPaint)
 
-        // Line 2: WhatsApp: 01601188166 (with crisp WhatsApp green phone dot badge!)
+        // WhatsApp: 01601188166
         textPaint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         textPaint.color = 0xFF4ADE80.toInt()
         val targetWaSize = (plateH * 0.27f).coerceIn(10f, 32f)
-        textPaint.textSize = fitTextSize(textPaint, HOST_WHATSAPP, plateW * 0.80f, targetWaSize)
+        textPaint.textSize = fitTextSize(textPaint, HOST_WHATSAPP, plateW * 0.78f, targetWaSize)
         val waTextW = textPaint.measureText(HOST_WHATSAPP)
         val waFm = textPaint.fontMetrics
         val waMidY = plateTop + plateH * 0.73f
         val waTextY = waMidY - (waFm.ascent + waFm.descent) * 0.5f
         val dotR = (plateH * 0.115f).coerceIn(5f, 12f)
         val gap = dotR * 0.9f
-        val totalWaRowW = dotR * 2f + gap + waTextW
-        val waStartX = plateCx - totalWaRowW * 0.5f
+        val waStartX = plateCx - (dotR * 2f + gap + waTextW) * 0.5f
 
-        // Green WhatsApp badge dot
         textPaint.clearShadowLayer()
         paint.color = 0xFF22C55E.toInt()
         canvas.drawCircle(waStartX + dotR, waMidY, dotR, paint)
         paint.color = Color.WHITE
         canvas.drawCircle(waStartX + dotR, waMidY, dotR * 0.42f, paint)
 
-        // Number text
         textPaint.textAlign = Paint.Align.LEFT
         textPaint.setShadowLayer(3f, 0f, 1f, Color.argb(200, 0, 0, 0))
         canvas.drawText(HOST_WHATSAPP, waStartX + dotR * 2f + gap, waTextY, textPaint)
         textPaint.clearShadowLayer()
     }
 
+    /**
+     * Renders a sharp, sleek SILVER aluminum HP EliteBook laptop sitting cleanly on top of the desk.
+     */
+    private fun drawSilverHpEliteBook(
+        canvas: Canvas,
+        bx: Float,
+        bw: Float,
+        deskTopY: Float,
+        topLipH: Float,
+        deskH: Float,
+        t: Float
+    ) {
+        val lapW = bw * 0.39f
+        val lapH = deskH * 1.02f
+        val lapLeft = bx + bw * 0.56f
+        val lapRight = lapLeft + lapW
+        val lapTop = deskTopY - lapH * 0.88f
+
+        // Soft silver-cyan reflection onto tabletop right under laptop
+        paint.shader = RadialGradient(
+            (lapLeft + lapRight) * 0.5f, deskTopY, lapW * 0.72f,
+            intArrayOf(Color.argb(95, 226, 232, 240), Color.argb(0, 226, 232, 240)),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawOval(lapLeft - lapW * 0.14f, deskTopY - lapW * 0.14f, lapRight + lapW * 0.14f, deskTopY + lapW * 0.22f, paint)
+        paint.shader = null
+
+        // Brushed platinum-SILVER lid chassis (distinctive HP EliteBook look!)
+        path.reset()
+        path.moveTo(lapLeft + lapW * 0.08f, lapTop)
+        path.lineTo(lapRight, lapTop + lapH * 0.03f)
+        path.lineTo(lapRight - lapW * 0.045f, deskTopY + topLipH * 0.28f)
+        path.lineTo(lapLeft, deskTopY + topLipH * 0.23f)
+        path.close()
+
+        paint.shader = LinearGradient(
+            lapLeft, lapTop, lapRight, deskTopY,
+            intArrayOf(0xFFF1F5F9.toInt(), 0xFFCBD5E1.toInt(), 0xFFE2E8F0.toInt(), 0xFF94A3B8.toInt()),
+            floatArrayOf(0f, 0.35f, 0.68f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawPath(path, paint)
+        paint.shader = null
+
+        // Diagonal subtle metallic specular sheen sweeping across the silver aluminum lid
+        val sheenShift = (sin(t * 0.8f) * 0.5f + 0.5f) * lapW * 0.2f
+        paint.color = Color.argb(48, 255, 255, 255)
+        canvas.save()
+        canvas.clipPath(path)
+        canvas.drawRect(lapLeft + lapW * 0.18f + sheenShift, lapTop - 10f, lapLeft + lapW * 0.34f + sheenShift, deskTopY + 20f, paint)
+        canvas.restore()
+
+        // Crisp dark-silver chamfered rim border
+        strokePaint.color = 0xFF64748B.toInt()
+        strokePaint.strokeWidth = max(1.8f, bw * 0.005f)
+        canvas.drawPath(path, strokePaint)
+
+        // Subtle inner bright aluminum highlight edge along top of lid
+        strokePaint.color = 0xFFFFFFFF.toInt()
+        strokePaint.strokeWidth = 1.2f
+        canvas.drawLine(lapLeft + lapW * 0.09f, lapTop + 1.5f, lapRight - 2f, lapTop + lapH * 0.03f + 1.5f, strokePaint)
+
+        // Authentic polished chrome "hp" circular emblem centered on the silver lid
+        val logoCx = (lapLeft + lapRight) * 0.51f
+        val logoCy = (lapTop + deskTopY) * 0.44f
+        val logoR = (lapW * 0.135f).coerceIn(10f, 26f)
+        paint.shader = RadialGradient(
+            logoCx - logoR * 0.25f, logoCy - logoR * 0.25f, logoR * 1.2f,
+            intArrayOf(0xFF475569.toInt(), 0xFF0F172A.toInt()),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(logoCx, logoCy, logoR, paint)
+        paint.shader = null
+
+        strokePaint.color = 0xFFFFFFFF.toInt()
+        strokePaint.strokeWidth = max(1.2f, logoR * 0.09f)
+        canvas.drawCircle(logoCx, logoCy, logoR, strokePaint)
+
+        textPaint.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC)
+        textPaint.textAlign = Paint.Align.CENTER
+        textPaint.color = 0xFFF8FAFC.toInt()
+        textPaint.textSize = logoR * 1.15f
+        val hpFm = textPaint.fontMetrics
+        canvas.drawText("hp", logoCx, logoCy - (hpFm.ascent + hpFm.descent) * 0.5f, textPaint)
+
+        // Crisp subtle "ELITEBOOK" engraving near bottom center of silver lid
+        textPaint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        textPaint.color = 0xFF334155.toInt()
+        textPaint.textSize = fitTextSize(textPaint, "ELITEBOOK", lapW * 0.56f, (lapW * 0.068f).coerceIn(6f, 12f))
+        canvas.drawText("ELITEBOOK", logoCx - lapW * 0.01f, deskTopY - topLipH * 0.35f, textPaint)
+
+        // Sleek dark chrome hinge strip
+        paint.color = 0xFF334155.toInt()
+        canvas.drawRect(lapLeft + lapW * 0.08f, deskTopY + topLipH * 0.14f, lapRight - lapW * 0.12f, deskTopY + topLipH * 0.28f, paint)
+
+        // Silver aluminum unibody base slab resting cleanly on the walnut tabletop
+        paint.shader = LinearGradient(
+            lapLeft - lapW * 0.09f, deskTopY, lapRight + lapW * 0.02f, deskTopY + topLipH * 0.58f,
+            intArrayOf(0xFFF8FAFC.toInt(), 0xFFCBD5E1.toInt(), 0xFF64748B.toInt()),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        rect.set(lapLeft - lapW * 0.09f, deskTopY + topLipH * 0.22f, lapRight + lapW * 0.02f, deskTopY + topLipH * 0.60f)
+        canvas.drawRoundRect(rect, 5f, 5f, paint)
+        paint.shader = null
+    }
+
+    /**
+     * Draws a crisp, unmistakable broadcast condenser podcast microphone on a sleek articulated
+     * boom arm positioned directly in front of the host's mouth level (never blocking the eyes!).
+     */
+    private fun drawForegroundBroadcastMic(
+        canvas: Canvas,
+        bx: Float,
+        bw: Float,
+        deskTopY: Float,
+        mouthX: Float,
+        mouthY: Float,
+        beat: Float
+    ) {
+        val armClampX = bx + bw * 0.025f
+        val armClampY = deskTopY + 4f
+        val armElbowX = bx + bw * 0.06f
+        val armElbowY = mouthY - (deskTopY - mouthY) * 0.34f
+        val micCx = (mouthX).coerceIn(bx + bw * 0.26f, bx + bw * 0.44f)
+        val micCy = mouthY + (deskTopY - mouthY) * 0.16f
+
+        // Articulated double-bar matte-black boom arm
+        strokePaint.color = 0xFF090D16.toInt()
+        strokePaint.strokeWidth = max(6f, bw * 0.024f)
+        strokePaint.strokeCap = Paint.Cap.ROUND
+        canvas.drawLine(armClampX, armClampY, armElbowX, armElbowY, strokePaint)
+        canvas.drawLine(armElbowX, armElbowY, micCx - bw * 0.03f, micCy + bw * 0.025f, strokePaint)
+
+        // Metallic silver spine highlight along boom arm so it stands out sharply on dark background
+        strokePaint.color = 0xFF94A3B8.toInt()
+        strokePaint.strokeWidth = max(2f, bw * 0.008f)
+        canvas.drawLine(armClampX, armClampY, armElbowX, armElbowY, strokePaint)
+        canvas.drawLine(armElbowX, armElbowY, micCx - bw * 0.03f, micCy + bw * 0.025f, strokePaint)
+
+        // Brass pivot joint thumbscrew at elbow
+        paint.color = 0xFF334155.toInt()
+        canvas.drawCircle(armElbowX, armElbowY, max(5f, bw * 0.020f), paint)
+        paint.color = 0xFFF59E0B.toInt()
+        canvas.drawCircle(armElbowX, armElbowY, max(2.2f, bw * 0.009f), paint)
+
+        // Condenser microphone body angled toward mouth
+        val micW = (bw * 0.088f).coerceIn(18f, 36f)
+        val micH = micW * 2.35f
+
+        canvas.save()
+        canvas.translate(micCx, micCy)
+        canvas.rotate(24f)
+
+        // Outer shock-mount circular cradle ring
+        strokePaint.color = 0xFF64748B.toInt()
+        strokePaint.strokeWidth = max(2.2f, micW * 0.08f)
+        canvas.drawCircle(0f, micH * 0.08f, micW * 0.78f, strokePaint)
+
+        // Matte black & brushed titanium body
+        paint.shader = LinearGradient(
+            -micW * 0.5f, 0f, micW * 0.5f, 0f,
+            intArrayOf(0xFF090D16.toInt(), 0xFF475569.toInt(), 0xFF1E293B.toInt(), 0xFF090D16.toInt()),
+            floatArrayOf(0f, 0.35f, 0.72f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        rect.set(-micW * 0.5f, -micH * 0.45f, micW * 0.5f, micH * 0.55f)
+        canvas.drawRoundRect(rect, micW * 0.45f, micW * 0.45f, paint)
+        paint.shader = null
+
+        // Bright silver-gray mesh grille upper half (super crisp & unmistakable!)
+        paint.shader = LinearGradient(
+            -micW * 0.46f, 0f, micW * 0.46f, 0f,
+            intArrayOf(0xFF64748B.toInt(), 0xFFE2E8F0.toInt(), 0xFF475569.toInt()),
+            null, Shader.TileMode.CLAMP
+        )
+        rect.set(-micW * 0.46f, -micH * 0.44f, micW * 0.46f, micH * 0.08f)
+        canvas.drawRoundRect(rect, micW * 0.42f, micW * 0.42f, paint)
+        paint.shader = null
+
+        // Crisp dark mesh cross-hatch lines
+        strokePaint.color = 0xFF0F172A.toInt()
+        strokePaint.strokeWidth = max(1.2f, micW * 0.04f)
+        for (k in 0..5) {
+            val gy = -micH * 0.36f + k * (micH * 0.072f)
+            canvas.drawLine(-micW * 0.40f, gy, micW * 0.40f, gy, strokePaint)
+        }
+
+        // Gold collar trim ring between grille & chassis
+        paint.color = 0xFFF59E0B.toInt()
+        canvas.drawRect(-micW * 0.49f, micH * 0.06f, micW * 0.49f, micH * 0.12f, paint)
+
+        // Glowing LIVE emerald-green LED indicator dot pulsing with audio level
+        val ledR = micW * 0.15f
+        paint.shader = RadialGradient(
+            0f, micH * 0.30f, ledR * 2.2f,
+            intArrayOf(Color.argb((170 + 75 * beat).toInt().coerceAtMost(245), 34, 197, 94), Color.argb(0, 34, 197, 94)),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(0f, micH * 0.30f, ledR * 2.2f, paint)
+        paint.shader = null
+        paint.color = 0xFF4ADE80.toInt()
+        canvas.drawCircle(0f, micH * 0.30f, ledR, paint)
+
+        canvas.restore()
+    }
+
     private fun fitTextSize(tp: TextPaint, text: String, maxWidth: Float, startSize: Float): Float {
         var sz = startSize
         tp.textSize = sz
-        while (sz > 9f && tp.measureText(text) > maxWidth) {
-            sz -= 1f
+        while (sz > 6f && tp.measureText(text) > maxWidth) {
+            sz -= 0.7f
             tp.textSize = sz
         }
         return sz
