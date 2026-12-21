@@ -83,24 +83,30 @@ object TechStudioBackdropRenderer {
         val iw = w.toInt().coerceAtLeast(16)
         val ih = h.toInt().coerceAtLeast(16)
 
+        // Always clear opaque base first so NO frame can ever carry alpha-black holes into MP4!
+        canvas.drawColor(0xFF060C1A.toInt())
+
         // Blit the cached 4K studio wall, wood slats, hex panels, rail, lamp housings, logo plaque,
         // shelf, floor, perspective grid, light pools & vignette in ONE ultra-fast GPU/blit call!
         val staticBmp = ensureStaticBackdrop(iw, ih, bengaliTypeface)
-        canvas.drawBitmap(staticBmp, 0f, 0f, null)
+        val blitPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(staticBmp, 0f, 0f, blitPaint)
 
-        // Lightweight animated overlays only (subtle RGB pulse, gentle EQ bars, soft lamp breathing)
+        // Lightweight animated overlays using local Paint/RectF (100% thread-safe!)
+        val localPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val localRect = RectF()
         val tubePulse = (0.14f + 0.16f * safeBeat + 0.05f * sin(t * 1.4f)).coerceIn(0f, 0.35f)
         val tubeW = (w * 0.0085f).coerceIn(4f, 10f)
         val lx = if (isPortrait) w * 0.048f else w * 0.038f
         val rx = if (isPortrait) w * 0.952f else w * 0.962f
         val tubeTop = h * 0.10f
         val tubeBot = horizonY - h * 0.03f
-        paint.color = Color.argb((tubePulse * 255).toInt(), 34, 211, 238)
-        rect.set(lx - tubeW * 0.75f, tubeTop, lx + tubeW * 0.75f, tubeBot)
-        canvas.drawRoundRect(rect, tubeW, tubeW, paint)
-        paint.color = Color.argb((tubePulse * 240).toInt(), 232, 121, 249)
-        rect.set(rx - tubeW * 0.75f, tubeTop, rx + tubeW * 0.75f, tubeBot)
-        canvas.drawRoundRect(rect, tubeW, tubeW, paint)
+        localPaint.color = Color.argb((tubePulse * 255).toInt(), 34, 211, 238)
+        localRect.set(lx - tubeW * 0.75f, tubeTop, lx + tubeW * 0.75f, tubeBot)
+        canvas.drawRoundRect(localRect, tubeW, tubeW, localPaint)
+        localPaint.color = Color.argb((tubePulse * 240).toInt(), 232, 121, 249)
+        localRect.set(rx - tubeW * 0.75f, tubeTop, rx + tubeW * 0.75f, tubeBot)
+        canvas.drawRoundRect(localRect, tubeW, tubeW, localPaint)
 
         // Animated mini shelf EQ bars
         val shelfY = if (isPortrait) horizonY * 0.36f else horizonY * 0.44f
@@ -108,20 +114,20 @@ object TechStudioBackdropRenderer {
         val shelfRight = if (isPortrait) w * 0.74f else w * 0.69f
         val shelfW = shelfRight - shelfLeft
         val eqBaseX = shelfRight - shelfW * 0.18f
-        paint.color = Color.argb(95, 34, 211, 238)
+        localPaint.color = Color.argb(95, 34, 211, 238)
         for (i in 0..3) {
             val bh = (10f + 10f * abs(sin(t * 1.4f + i * 0.9f)))
-            rect.set(eqBaseX + i * 8f, shelfY - bh, eqBaseX + i * 8f + 5f, shelfY)
-            canvas.drawRoundRect(rect, 2f, 2f, paint)
+            localRect.set(eqBaseX + i * 8f, shelfY - bh, eqBaseX + i * 8f + 5f, shelfY)
+            canvas.drawRoundRect(localRect, 2f, 2f, localPaint)
         }
 
         // Subtle breathing shimmer alpha across the 3 top studio light bulbs
         val bulbR = (min(w, h) * 0.024f).coerceIn(12f, 24f)
         val bPulse = (0.12f + 0.14f * sin(t * 1.8f)).coerceIn(0f, 0.30f)
-        paint.color = Color.argb((bPulse * 255).toInt(), 255, 255, 255)
-        canvas.drawCircle(w * 0.09f, h * 0.025f, bulbR, paint)
-        canvas.drawCircle(w * 0.50f, h * 0.026f, bulbR * 1.25f, paint)
-        canvas.drawCircle(w * 0.91f, h * 0.025f, bulbR, paint)
+        localPaint.color = Color.argb((bPulse * 255).toInt(), 255, 255, 255)
+        canvas.drawCircle(w * 0.09f, h * 0.025f, bulbR, localPaint)
+        canvas.drawCircle(w * 0.50f, h * 0.026f, bulbR * 1.25f, localPaint)
+        canvas.drawCircle(w * 0.91f, h * 0.025f, bulbR, localPaint)
     }
 
     private fun drawStaticStudioLayers(

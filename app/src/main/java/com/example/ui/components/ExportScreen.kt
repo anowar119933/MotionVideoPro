@@ -2,10 +2,12 @@ package com.example.ui.components
 
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,12 +56,18 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import com.example.graphics.HostPhotoProcessor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -97,6 +105,8 @@ fun ExportScreen(
     onToggleDualSocialCta: (Boolean) -> Unit,
     onToggleDesignGraphics: (Boolean) -> Unit,
     onToggleCreatorDeskHost: (Boolean) -> Unit,
+    onPickHostPhoto: () -> Unit = {},
+    onResetHostPhoto: () -> Unit = {},
     onToggleSfx: (Boolean) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
     onPreviewSfx: (SfxCueType) -> Unit,
@@ -413,6 +423,140 @@ fun ExportScreen(
                         onCheckedChange = onToggleCreatorDeskHost,
                         tag = "toggle_creator_desk_host"
                     )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Manual "My Photo" customization card with live 4K cutout preview
+                    val activeHostBmp = remember(uiState.hostPhotoVersion, context) {
+                        HostPhotoProcessor.loadActiveHostBitmap(context)?.bitmap
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(StudioSurfaceElevated, RoundedCornerShape(14.dp))
+                            .border(1.dp, CyanPrimary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(62.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF0A1426))
+                                    .border(2.dp, CyanPrimary.copy(alpha = 0.85f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (activeHostBmp != null) {
+                                    Image(
+                                        bitmap = activeHostBmp.asImageBitmap(),
+                                        contentDescription = "ক্যারেক্টার ছবি প্রিভিউ",
+                                        contentScale = ContentScale.Crop,
+                                        alignment = Alignment.TopCenter,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PhotoCamera,
+                                        contentDescription = null,
+                                        tint = CyanPrimary,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
+                                if (uiState.isProcessingHostPhoto) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Color(0xAA060C1A)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator(
+                                            color = GoldPrimary,
+                                            strokeWidth = 2.5.dp,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (uiState.hasCustomHostPhoto) "কাস্টম ছবি সেট আছে (৪কে)" else "ক্যারেক্টার ছবি (My Photo)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (uiState.hasCustomHostPhoto) EmeraldAccent else TextPrimary
+                                )
+                                Text(
+                                    text = "যে কোনো ছবি দিলে অটো ৪কে ও ব্যাকগ্রাউন্ড রিমুভ হবে (১০০% অফলাইন)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onPickHostPhoto,
+                                enabled = !uiState.isProcessingHostPhoto,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CyanPrimary,
+                                    contentColor = InkDark,
+                                    disabledContainerColor = CyanPrimary.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("change_host_photo_button")
+                            ) {
+                                if (uiState.isProcessingHostPhoto) {
+                                    CircularProgressIndicator(
+                                        color = InkDark,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("৪কে হচ্ছে...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PhotoCamera,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("ছবি পরিবর্তন", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                                }
+                            }
+
+                            if (uiState.hasCustomHostPhoto) {
+                                OutlinedButton(
+                                    onClick = onResetHostPhoto,
+                                    enabled = !uiState.isProcessingHostPhoto,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.7f)),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("reset_host_photo_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.RestartAlt,
+                                        contentDescription = "ডিফল্ট ছবি ফিরিয়ে আনুন",
+                                        tint = GoldPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("ডিফল্ট", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

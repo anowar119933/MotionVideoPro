@@ -2,10 +2,11 @@ package com.example.graphics
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.Camera
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -14,8 +15,6 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.TextPaint
-import com.example.R
-import java.util.ArrayDeque
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -37,9 +36,6 @@ import kotlin.math.sin
  */
 class CreatorDeskHostRenderer(private val context: Context) {
 
-    private var cutoutBitmap: Bitmap? = null
-    private var loadAttempted = false
-
     private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -48,6 +44,8 @@ class CreatorDeskHostRenderer(private val context: Context) {
     private val rect = RectF()
     private val srcRect = Rect()
     private val dstRect = RectF()
+    private val headCamera = Camera()
+    private val headMatrix = Matrix()
 
     private companion object {
         // Eye coordinates calibrated directly on host_creator_photo.jpg after 2.2% frame crop
@@ -136,7 +134,10 @@ class CreatorDeskHostRenderer(private val context: Context) {
         globalTimeSec: Float,
         beatLevel: Float
     ) {
-        ensureCutoutLoaded()
+        val hostCutout = HostPhotoProcessor.loadActiveHostBitmap(context)
+        val bmp = hostCutout?.bitmap
+        val isCustomPhoto = hostCutout?.isCustom == true
+
         val bounds = getHostBounds(width, height, bottomY, isPortrait)
         val bx = bounds.left
         val by = bounds.top
@@ -147,28 +148,51 @@ class CreatorDeskHostRenderer(private val context: Context) {
         val deskBottomY = bounds.bottom
         val safeBeat = beatLevel.coerceIn(0f, 1f)
 
-        // Natural periodic eye blink (~every 3.4s)
-        val blinkPhase = globalTimeSec % 3.4f
-        val blink = when {
-            blinkPhase in 2.85f..2.94f -> (blinkPhase - 2.85f) / 0.09f
-            blinkPhase in 2.94f..3.03f -> 1f - (blinkPhase - 2.94f) / 0.09f
-            else -> 0f
-        }.coerceIn(0f, 1f)
+        // Natural periodic eye blink (~every 3.4s) calibrated strictly for the default photo
+        val blink = if (!isCustomPhoto) {
+            val blinkPhase = globalTimeSec % 3.4f
+            when {
+                blinkPhase in 2.85f..2.94f -> (blinkPhase - 2.85f) / 0.09f
+                blinkPhase in 2.94f..3.03f -> 1f - (blinkPhase - 2.94f) / 0.09f
+                else -> 0f
+            }.coerceIn(0f, 1f)
+        } else 0f
 
-        // Natural breathing, gentle head tilt & subtle body sway (ZERO lip-sync / ZERO extra hands!)
-        val bobY = sin(globalTimeSec * 2.15f) * (bh * 0.0085f) + sin(globalTimeSec * 1.1f) * (bh * 0.0045f)
-        val leanDeg = sin(globalTimeSec * 1.35f) * 2.1f + sin(globalTimeSec * 2.65f) * 0.8f
+        // Natural breathing + gentle 3D left/right head-turn looking toward the video slides!
+        // Host sits bottom-left -> biases gaze smoothly RIGHT toward the slides (+yaw),
+        // then glances back gently toward the viewer like a real tech creator presenting!
+        val bobY = sin(globalTimeSec * 2.15f) * (bh * 0.0080f) + sin(globalTimeSec * 1.05f) * (bh * 0.0040f)
+        val leanDeg = sin(globalTimeSec * 1.35f) * 1.9f + sin(globalTimeSec * 2.55f) * 0.6f
         val breathScale = 1.0f + sin(globalTimeSec * 2.0f) * 0.014f
+        // Smooth head look cycle: 6.5s cycle looking toward slides (+10.5 deg) & viewer (-3.5 deg)
+        val gazeWave = (sin(globalTimeSec * 1.05f) * 0.68f + sin(globalTimeSec * 2.18f + 0.8f) * 0.32f)
+        val headYawDeg = (if (isPortrait) 4.2f else 5.8f) + gazeWave * (if (isPortrait) 6.5f else 8.2f)
+        val headPitchDeg = (if (isPortrait) 2.6f else 0.9f) + sin(globalTimeSec * 1.45f) * 1.6f
+        val glanceShiftX = (headYawDeg * bw * 0.0022f)
 
         canvas.save()
-        canvas.clipRect(0f, (by - bh * 0.14f).coerceAtLeast(0f), (bx + bw * 1.14f).coerceAtMost(width), deskBottomY + 2f)
+        canvas.clipRect(0f, (by - bh * 0.16f).coerceAtLeast(0f), (bx + bw * 1.15f).coerceAtMost(width), deskBottomY + 2f)
 
-        // 1. Soft studio RGB backlight halo pulsing gently behind host (lightweight translucent circles)
-        val haloR = bw * 0.56f * (0.95f + 0.08f * safeBeat)
-        paint.color = Color.argb((42 + (safeBeat * 24).toInt()).coerceAtMost(72), 14, 165, 233)
-        canvas.drawCircle(cx - bw * 0.06f, by + bh * 0.42f, haloR, paint)
-        paint.color = Color.argb(30, 139, 92, 246)
-        canvas.drawCircle(cx + bw * 0.10f, by + bh * 0.44f, haloR * 0.72f, paint)
+        // 1. Vibrant multi-layered PREMIUM STUDIO BACKLIGHT glowing cleanly behind the host's head!
+        //    (Always stays luminous & colorful in BOTH live preview AND H.264 exported MP4 — zero black box!)
+        val imgAspect = if (bmp != null && bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else 0.90f
+        val hostHeight = bh * 0.88f
+        val drawW = (hostHeight * imgAspect).coerceAtMost(bw * 0.98f)
+        val drawH = drawW / imgAspect
+        val imgLeft = (cx - drawW * 0.5f).coerceAtLeast(0f)
+        val imgBottom = deskTopY + bh * 0.12f + bobY
+        val imgTop = imgBottom - drawH
+        val headLightCx = cx + glanceShiftX * 0.6f
+        val headLightCy = imgTop + drawH * 0.31f
+
+        drawStudioBacklightBehindHead(
+            canvas = canvas,
+            cx = headLightCx,
+            cy = headLightCy,
+            radius = max(drawW, drawH) * 0.64f,
+            beat = safeBeat,
+            t = globalTimeSec
+        )
 
         // 2. Cached ergonomic studio chair backrest behind shoulders
         val chairW = (bw * 0.58f * 0.68f).toInt().coerceAtLeast(24)
@@ -176,30 +200,37 @@ class CreatorDeskHostRenderer(private val context: Context) {
         val chairBmp = ensureChairBitmap(chairW, chairH)
         canvas.drawBitmap(chairBmp, cx - chairW * 0.5f, by + bh * 0.34f, null)
 
-        // 3. Clean real user photo cutout (NO extra cartoon arms/hands, mouth 100% original!)
-        val bmp = cutoutBitmap
-        val imgAspect = if (bmp != null && bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else 0.90f
-        val hostHeight = bh * 0.88f
-        val hostWidth = hostHeight * imgAspect
-        val drawW = hostWidth.coerceAtMost(bw * 0.98f)
-        val drawH = drawW / imgAspect
-        val imgLeft = (cx - drawW * 0.5f).coerceAtLeast(0f)
-        val imgBottom = deskTopY + bh * 0.12f + bobY
-        val imgTop = imgBottom - drawH
+        // 3. Clean 4K-enhanced transparent-cutout photo with natural 3D head-turn gaze toward slides
         val mouthScreenY = imgTop + drawH * MOUTH_CY
+        val neckPivotY = imgTop + drawH * 0.68f
 
         canvas.save()
+        // Subtle 3D perspective head/upper-body rotation pivoted at chest/neck so body stays anchored!
+        headCamera.save()
+        headCamera.setLocation(0f, 0f, -14f)
+        headCamera.rotateY(headYawDeg)
+        headCamera.rotateX(headPitchDeg)
+        headCamera.getMatrix(headMatrix)
+        headCamera.restore()
+        headMatrix.preTranslate(-cx, -neckPivotY)
+        headMatrix.postTranslate(cx + glanceShiftX, neckPivotY)
+
+        canvas.concat(headMatrix)
         canvas.translate(cx, imgBottom)
         canvas.rotate(leanDeg)
         canvas.scale(breathScale, 1f + (breathScale - 1f) * 0.65f)
         canvas.translate(-cx, -imgBottom)
 
-        if (bmp != null) {
+        if (bmp != null && !bmp.isRecycled) {
             srcRect.set(0, 0, bmp.width, bmp.height)
             dstRect.set(imgLeft, imgTop, imgLeft + drawW, imgBottom)
+            bmpPaint.alpha = 255
+            bmpPaint.isFilterBitmap = true
             canvas.drawBitmap(bmp, srcRect, dstRect, bmpPaint)
-            // Natural eye blink only — mouth stays 100% untouched
-            drawEyeBlinkOverlay(canvas, imgLeft, imgTop, drawW, drawH, blink)
+            // Natural eye blink only on calibrated default photo — mouth stays 100% untouched!
+            if (blink > 0.04f) {
+                drawEyeBlinkOverlay(canvas, imgLeft, imgTop, drawW, drawH, blink)
+            }
         } else {
             drawFallbackPortrait(canvas, cx, imgTop + drawH * 0.35f, drawW * 0.32f, blink)
         }
@@ -215,7 +246,9 @@ class CreatorDeskHostRenderer(private val context: Context) {
         val deskRight = bx + bw * 1.08f
         val deskH = (deskBottomY - deskTopY).coerceAtLeast(52f)
         val topLipH = (deskH * 0.17f).coerceIn(8f, 18f)
-        paint.color = Color.argb((40 + (safeBeat * 70).toInt()).coerceIn(30, 115), 34, 211, 238)
+        paint.shader = null
+        paint.alpha = 255
+        paint.color = Color.argb((55 + (safeBeat * 80).toInt()).coerceIn(45, 145), 34, 211, 238)
         canvas.drawRect(bx, deskTopY + topLipH + 1.5f, deskRight, deskTopY + topLipH + 5.5f, paint)
 
         // 5. Crystal-Clear Broadcast Condenser Microphone Positioned RIGHT IN FRONT OF MOUTH LEVEL
@@ -230,6 +263,68 @@ class CreatorDeskHostRenderer(private val context: Context) {
         )
 
         canvas.restore()
+    }
+
+    /**
+     * Multi-layered glowing studio backlight directly behind the host's head & shoulders:
+     * vibrant cyan-blue outer key halo + warm golden-white crown rim + subtle magenta edge light.
+     * Ensures zero dark/black background artifact after H.264 compression and gives true 4K studio depth.
+     */
+    private fun drawStudioBacklightBehindHead(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        beat: Float,
+        t: Float
+    ) {
+        val pulse = 0.94f + 0.08f * beat + 0.04f * sin(t * 2.1f)
+        val outerR = radius * 1.08f * pulse
+
+        // Outer electric cyan-blue atmospheric glow
+        paint.shader = RadialGradient(
+            cx - radius * 0.08f, cy, outerR,
+            intArrayOf(
+                Color.argb((178 + (beat * 36).toInt()).coerceAtMost(220), 34, 211, 238),
+                Color.argb(110, 14, 165, 233),
+                Color.argb(46, 79, 70, 229),
+                Color.argb(0, 6, 12, 26)
+            ),
+            floatArrayOf(0f, 0.34f, 0.68f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(cx - radius * 0.06f, cy, outerR, paint)
+        paint.shader = null
+
+        // Bright warm champagne-gold crown rim light directly behind top of head (cinematic hair-light!)
+        val crownR = radius * 0.62f * pulse
+        paint.shader = RadialGradient(
+            cx, cy - radius * 0.14f, crownR,
+            intArrayOf(
+                Color.argb((195 + (beat * 30).toInt()).coerceAtMost(235), 255, 251, 235),
+                Color.argb(135, 253, 224, 71),
+                Color.argb(55, 34, 211, 238),
+                Color.argb(0, 0, 0, 0)
+            ),
+            floatArrayOf(0f, 0.28f, 0.62f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(cx, cy - radius * 0.14f, crownR, paint)
+        paint.shader = null
+
+        // Soft magenta accent kiss on right shoulder rim (matches right studio ceiling spotlight!)
+        val rimR = radius * 0.56f
+        paint.shader = RadialGradient(
+            cx + radius * 0.28f, cy + radius * 0.14f, rimR,
+            intArrayOf(
+                Color.argb(95, 232, 121, 249),
+                Color.argb(0, 232, 121, 249)
+            ),
+            floatArrayOf(0f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(cx + radius * 0.28f, cy + radius * 0.14f, rimR, paint)
+        paint.shader = null
     }
 
     private fun drawStudioHalo(canvas: Canvas, cx: Float, cy: Float, radius: Float, beat: Float, t: Float) {
@@ -701,126 +796,4 @@ class CreatorDeskHostRenderer(private val context: Context) {
         }
     }
 
-    private fun ensureCutoutLoaded() {
-        if (loadAttempted) return
-        loadAttempted = true
-        cutoutBitmap = runCatching {
-            val raw = BitmapFactory.decodeResource(context.resources, R.drawable.host_creator_photo) ?: return@runCatching null
-            val cropX = (raw.width * 0.022f).toInt().coerceAtLeast(1)
-            val cropY = (raw.height * 0.022f).toInt().coerceAtLeast(1)
-            val cw = (raw.width - cropX * 2).coerceAtLeast(16)
-            val ch = (raw.height - cropY * 2).coerceAtLeast(16)
-            val cropped = Bitmap.createBitmap(raw, cropX, cropY, cw, ch)
-            if (cropped !== raw) raw.recycle()
-
-            val targetW = 480
-            val targetH = ((cropped.height.toFloat() / cropped.width.toFloat()) * targetW).toInt().coerceAtLeast(16)
-            val scaled = Bitmap.createScaledBitmap(cropped, targetW, targetH, true)
-            if (scaled !== cropped) cropped.recycle()
-
-            val mutable = scaled.copy(Bitmap.Config.ARGB_8888, true)
-            if (mutable !== scaled) scaled.recycle()
-
-            removeConnectedWhiteBackground(mutable)
-            mutable
-        }.getOrNull()
-    }
-
-    private fun removeConnectedWhiteBackground(bitmap: Bitmap) {
-        val w = bitmap.width
-        val h = bitmap.height
-        val total = w * h
-        val pixels = IntArray(total)
-        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-
-        val visited = BooleanArray(total)
-        val removed = BooleanArray(total)
-        val queue = ArrayDeque<Int>(w * 6)
-
-        fun isBgCandidate(argb: Int): Boolean {
-            val r = (argb shr 16) and 0xFF
-            val g = (argb shr 8) and 0xFF
-            val b = argb and 0xFF
-            val maxC = max(r, max(g, b))
-            val minC = min(r, min(g, b))
-            val chroma = maxC - minC
-            val lum = (r * 299 + g * 587 + b * 114) / 1000
-            return (lum >= 218 && chroma <= 34) || (lum >= 238 && chroma <= 48)
-        }
-
-        fun trySeed(x: Int, y: Int) {
-            val idx = y * w + x
-            if (!visited[idx] && isBgCandidate(pixels[idx])) {
-                visited[idx] = true
-                queue.add(idx)
-            }
-        }
-
-        for (x in 0 until w) trySeed(x, 0)
-        for (y in 0 until h) {
-            trySeed(0, y)
-            trySeed(w - 1, y)
-        }
-        val cornerSpan = (w * 0.08f).toInt()
-        for (x in 0 until cornerSpan) {
-            trySeed(x, h - 1)
-            trySeed(w - 1 - x, h - 1)
-        }
-
-        while (queue.isNotEmpty()) {
-            val idx = queue.removeFirst()
-            removed[idx] = true
-            val x = idx % w
-            val y = idx / w
-            if (x > 0) {
-                val n = idx - 1
-                if (!visited[n] && isBgCandidate(pixels[n])) { visited[n] = true; queue.add(n) }
-            }
-            if (x + 1 < w) {
-                val n = idx + 1
-                if (!visited[n] && isBgCandidate(pixels[n])) { visited[n] = true; queue.add(n) }
-            }
-            if (y > 0) {
-                val n = idx - w
-                if (!visited[n] && isBgCandidate(pixels[n])) { visited[n] = true; queue.add(n) }
-            }
-            if (y + 1 < h) {
-                val n = idx + w
-                if (!visited[n] && isBgCandidate(pixels[n])) { visited[n] = true; queue.add(n) }
-            }
-        }
-
-        for (y in 0 until h) {
-            val rowOffset = y * w
-            for (x in 0 until w) {
-                val idx = rowOffset + x
-                if (removed[idx]) {
-                    pixels[idx] = Color.TRANSPARENT
-                } else {
-                    val touchesRemoved =
-                        (x > 0 && removed[idx - 1]) ||
-                            (x + 1 < w && removed[idx + 1]) ||
-                            (y > 0 && removed[idx - w]) ||
-                            (y + 1 < h && removed[idx + w])
-                    if (touchesRemoved) {
-                        val c = pixels[idx]
-                        val r = (c shr 16) and 0xFF
-                        val g = (c shr 8) and 0xFF
-                        val b = c and 0xFF
-                        val maxC = max(r, max(g, b))
-                        val minC = min(r, min(g, b))
-                        val lum = (r * 299 + g * 587 + b * 114) / 1000
-                        if (lum > 180 && (maxC - minC) < 42) {
-                            val alpha = ((245 - lum) * 3.4f).toInt().coerceIn(0, 185)
-                            pixels[idx] = (alpha shl 24) or (c and 0x00FFFFFF)
-                        } else {
-                            pixels[idx] = (232 shl 24) or (c and 0x00FFFFFF)
-                        }
-                    }
-                }
-            }
-        }
-
-        bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
-    }
 }

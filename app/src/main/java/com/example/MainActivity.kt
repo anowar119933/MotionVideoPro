@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -109,6 +110,15 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
     ) { uri ->
         if (uri != null) {
             viewModel.loadAudioUri(uri)
+        }
+    }
+
+    // Zero-permission Android Photo Picker for manual Creator Desk Host photo replacement
+    val hostPhotoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.updateCustomHostPhoto(uri)
         }
     }
 
@@ -233,6 +243,12 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onToggleDualSocialCta = viewModel::setDualSocialCtaEnabled,
                             onToggleDesignGraphics = viewModel::setDesignGraphicsEnabled,
                             onToggleCreatorDeskHost = viewModel::setCreatorDeskHostEnabled,
+                            onPickHostPhoto = {
+                                hostPhotoPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            onResetHostPhoto = viewModel::resetDefaultHostPhoto,
                             onToggleSfx = viewModel::setSfxEnabled,
                             onSfxVolumeChange = viewModel::setSfxVolume,
                             onPreviewSfx = viewModel::previewSfx,

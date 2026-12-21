@@ -16,6 +16,7 @@ import com.example.data.SfxCatalog
 import com.example.data.SfxCueType
 import com.example.data.StudioTab
 import com.example.data.TextRevealStyle
+import com.example.graphics.HostPhotoProcessor
 import com.example.graphics.SocialActionStep
 import com.example.media.AudioEngine
 import com.example.media.SfxEngine
@@ -40,6 +41,9 @@ data class StudioUiState(
     val showDualSocialCta: Boolean = true,
     val showDesignGraphics: Boolean = true,
     val showCreatorDeskHost: Boolean = true,
+    val hostPhotoVersion: Int = HostPhotoProcessor.currentVersion(),
+    val hasCustomHostPhoto: Boolean = false,
+    val isProcessingHostPhoto: Boolean = false,
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.75f,
     val exportFps: Int = 30,
@@ -101,6 +105,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             showDualSocialCta = store.loadDualSocialCtaEnabled(),
             showDesignGraphics = store.loadDesignGraphicsEnabled(),
             showCreatorDeskHost = store.loadCreatorDeskHostEnabled(),
+            hostPhotoVersion = HostPhotoProcessor.currentVersion(),
+            hasCustomHostPhoto = HostPhotoProcessor.hasCustomPhoto(application),
             sfxEnabled = store.loadSfxEnabled(),
             sfxVolume = store.loadSfxVolume(),
             exportFps = store.loadExportFps(),
@@ -188,6 +194,51 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setCreatorDeskHostEnabled(enabled: Boolean) {
         _uiState.update { it.copy(showCreatorDeskHost = enabled) }
         store.saveCreatorDeskHostEnabled(enabled)
+    }
+
+    fun updateCustomHostPhoto(uri: Uri) {
+        if (_uiState.value.isProcessingHostPhoto) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isProcessingHostPhoto = true,
+                    statusBanner = "ছবি ৪কে মান ও অটো ব্যাকগ্রাউন্ড রিমুভ হচ্ছে..."
+                )
+            }
+            val result = HostPhotoProcessor.processAndSaveCustomPhoto(getApplication(), uri)
+            result.onSuccess { newVer ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingHostPhoto = false,
+                        hasCustomHostPhoto = true,
+                        hostPhotoVersion = newVer,
+                        showCreatorDeskHost = true,
+                        statusBanner = "নতুন ছবি ৪কে মান ও ব্যাকগ্রাউন্ড রিমুভ করে সেট হয়েছে ✓"
+                    )
+                }
+                store.saveCreatorDeskHostEnabled(true)
+                previewSfx(SfxCueType.COIN_CHIME)
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingHostPhoto = false,
+                        statusBanner = err.message ?: "ছবি পরিবর্তন করা যায়নি। অন্য ছবি দিন।"
+                    )
+                }
+            }
+        }
+    }
+
+    fun resetDefaultHostPhoto() {
+        val newVer = HostPhotoProcessor.clearCustomPhoto(getApplication())
+        _uiState.update {
+            it.copy(
+                hasCustomHostPhoto = false,
+                hostPhotoVersion = newVer,
+                statusBanner = "ডিফল্ট ছবি ফিরিয়ে আনা হয়েছে ✓"
+            )
+        }
+        previewSfx(SfxCueType.POP)
     }
 
     fun setSfxEnabled(enabled: Boolean) {
@@ -530,6 +581,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         sfxEngine.isEnabled = true
         sfxEngine.volume = 0.75f
         _uiState.value = StudioUiState(
+            hostPhotoVersion = HostPhotoProcessor.currentVersion(),
+            hasCustomHostPhoto = HostPhotoProcessor.hasCustomPhoto(getApplication()),
             statusBanner = "Project restored! Ready for a brand-new video."
         )
     }

@@ -248,29 +248,33 @@ fun StudioPreviewScreen(
                 .testTag("video_preview_canvas")
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
+                // Observe hostPhotoVersion so live preview refreshes immediately after photo swap
+                val photoVer = uiState.hostPhotoVersion
                 drawIntoCanvas { composeCanvas ->
                     val native = composeCanvas.nativeCanvas
                     val targetW = uiState.aspectRatio.widthPx
                     val targetH = uiState.aspectRatio.heightPx
                     val scaleX = size.width / targetW.toFloat()
                     val scaleY = size.height / targetH.toFloat()
-                    native.save()
-                    native.scale(scaleX, scaleY)
-                    renderer.renderFrame(
-                        canvas = native,
-                        width = targetW,
-                        height = targetH,
-                        slide = activeSlide,
-                        totalSlides = uiState.slides.size.coerceAtLeast(1),
-                        slideProgress = slideProgress,
-                        globalTimeSec = renderTimeSec,
-                        beatLevel = if (uiState.isPlaying) uiState.beatLevel else 0.42f,
-                        showCharacters = uiState.showCharacters,
-                        showDualSocialCta = uiState.showDualSocialCta,
-                        showDesignGraphics = uiState.showDesignGraphics,
-                        showCreatorDeskHost = uiState.showCreatorDeskHost
-                    )
-                    native.restore()
+                    if (photoVer >= 0) {
+                        native.save()
+                        native.scale(scaleX, scaleY)
+                        renderer.renderFrame(
+                            canvas = native,
+                            width = targetW,
+                            height = targetH,
+                            slide = activeSlide,
+                            totalSlides = uiState.slides.size.coerceAtLeast(1),
+                            slideProgress = slideProgress,
+                            globalTimeSec = renderTimeSec,
+                            beatLevel = if (uiState.isPlaying) uiState.beatLevel else 0.42f,
+                            showCharacters = uiState.showCharacters,
+                            showDualSocialCta = uiState.showDualSocialCta,
+                            showDesignGraphics = uiState.showDesignGraphics,
+                            showCreatorDeskHost = uiState.showCreatorDeskHost
+                        )
+                        native.restore()
+                    }
                 }
             }
         }
