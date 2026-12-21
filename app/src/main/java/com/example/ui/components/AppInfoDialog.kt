@@ -99,7 +99,7 @@ fun AppInfoDialog(onDismiss: () -> Unit) {
                             color = CyanPrimary
                         )
                         Text(
-                            text = "Version 1.0 • Build Offline Studio",
+                            text = "Version 1.0 • প্রিমিয়াম ভার্সন • Offline Studio",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )

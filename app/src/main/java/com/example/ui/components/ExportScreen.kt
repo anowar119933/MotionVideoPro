@@ -87,9 +87,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.example.ads.AdMobManager
-import com.example.ads.NativeStudioAdCard
-import com.example.ads.RewardedBoostCard
 import com.example.data.AspectRatioMode
 import com.example.data.ExportCodec
 import com.example.data.ExportQuality
@@ -139,7 +136,6 @@ fun ExportScreen(
     onStartExport: () -> Unit,
     onCancelExport: () -> Unit,
     onResetExport: () -> Unit,
-    onWatchRewardedAd: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -1071,9 +1067,6 @@ fun ExportScreen(
                 }
             }
 
-            // High-eCPM Native Advanced Ad Card (styled to match Studio dark theme)
-            NativeStudioAdCard(adUnitId = AdMobManager.NATIVE_ADVANCED_ID)
-
             // Render Summary Card
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -1189,7 +1182,6 @@ fun ExportScreen(
             // Action / Render State Card
             when (val state = uiState.exportState) {
                 ExportState.Idle -> {
-                    RewardedBoostCard(onWatchRewarded = onWatchRewardedAd)
                     Button(
                         onClick = onStartExport,
                         enabled = uiState.slides.isNotEmpty(),

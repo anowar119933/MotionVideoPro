@@ -26,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MenuBook
@@ -68,12 +67,10 @@ import com.example.ui.theme.TextSecondary
  * 1. How to make a video automatically by uploading audio + script
  * 2. How to create clean audio scripts easily using Gemini (with 1-tap prompt copy)
  * 3. What every tab, button, and option does
- * 4. Quick access to Premium (ad-free lifetime) WhatsApp support
  */
 @Composable
 fun GuidePageScreen(
     onOpenScriptTab: () -> Unit,
-    onOpenPremiumDialog: () -> Unit,
     onPromptCopied: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -347,70 +344,8 @@ fun GuidePageScreen(
                     icon = Icons.Default.AutoAwesome,
                     tint = GoldPrimary,
                     title = "উপরের হেডার বাটনগুলো",
-                    desc = "• প্রিমিয়াম অর্ডার করুন: বিজ্ঞাপন-মুক্ত লাইফটাইম ভার্সন অর্ডার ও WhatsApp (${PremiumContact.WHATSAPP_DISPLAY}) যোগাযোগ\n• New: আগের প্রজেক্ট রিসেট করে একদম নতুন ভিডিও শুরু করা\n• Info: অ্যাপের ভার্সন ও অফলাইন তথ্য দেখা"
+                    desc = "• New: আগের প্রজেক্ট রিসেট করে একদম নতুন ভিডিও শুরু করা\n• Info: অ্যাপের প্রিমিয়াম ভার্সন ও অফলাইন তথ্য দেখা"
                 )
-            }
-
-            // Bottom Premium Support Callout
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = StudioSurfaceElevated,
-                border = BorderStroke(1.2.dp, GoldPrimary.copy(alpha = 0.55f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.WorkspacePremium,
-                            contentDescription = null,
-                            tint = GoldPrimary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "বিজ্ঞাপন ছাড়া লাইফটাইম প্রিমিয়াম ভার্সন",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = GoldPrimary
-                            )
-                            Text(
-                                text = "এককালীন সাবস্ক্রিপশন • আনলিমিটেড ভিডিও • সব নতুন আপডেট • WhatsApp: ${PremiumContact.WHATSAPP_DISPLAY}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary
-                            )
-                        }
-                    }
-                    Button(
-                        onClick = onOpenPremiumDialog,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = GoldPrimary,
-                            contentColor = InkDark
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("guide_open_premium_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.WorkspacePremium,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "প্রিমিয়াম ভার্সন ও WhatsApp যোগাযোগ",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 13.sp
-                        )
-                    }
-                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))

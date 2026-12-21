@@ -51,7 +51,7 @@ import kotlin.math.sin
 /**
  * Custom glowing 3D-style inline vector logo matching "MotionVideo Pro":
  * glossy gradient rounded play-icon with animated 3D audio equalizer bars inside,
- * paired with bold white/cyan typography and a crisp "ফ্রি ভার্সন" badge.
+ * paired with bold white/cyan typography and a crisp "প্রিমিয়াম ভার্সন" badge.
  */
 @Composable
 fun MotionVideoProLogo(
@@ -190,7 +190,7 @@ fun MotionVideoProLogo(
                         )
                     }
                     Spacer(modifier = Modifier.height(1.dp))
-                    FreeVersionBadge(compact = true)
+                    PremiumVersionBadge(compact = true)
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +217,7 @@ fun MotionVideoProLogo(
                         softWrap = false
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    FreeVersionBadge(compact = false)
+                    PremiumVersionBadge(compact = false)
                 }
             }
         }
@@ -225,20 +225,20 @@ fun MotionVideoProLogo(
 }
 
 @Composable
-private fun FreeVersionBadge(compact: Boolean) {
+private fun PremiumVersionBadge(compact: Boolean) {
     val shape = RoundedCornerShape(if (compact) 4.dp else 6.dp)
     Box(
         modifier = Modifier
             .background(
                 brush = Brush.linearGradient(
                     listOf(
-                        CyanPrimary.copy(alpha = 0.24f),
-                        ElectricBlue.copy(alpha = 0.22f)
+                        GoldPrimary.copy(alpha = 0.28f),
+                        GoldDeep.copy(alpha = 0.24f)
                     )
                 ),
                 shape = shape
             )
-            .border(0.8.dp, CyanPrimary.copy(alpha = 0.7f), shape)
+            .border(0.8.dp, GoldPrimary.copy(alpha = 0.85f), shape)
             .padding(
                 horizontal = if (compact) 5.dp else 7.dp,
                 vertical = if (compact) 1.dp else 2.dp
@@ -246,8 +246,8 @@ private fun FreeVersionBadge(compact: Boolean) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "ফ্রি ভার্সন",
-            color = CyanBright,
+            text = "প্রিমিয়াম ভার্সন",
+            color = GoldBright,
             fontSize = if (compact) 8.5.sp else 10.sp,
             lineHeight = if (compact) 10.sp else 12.sp,
             fontWeight = FontWeight.ExtraBold,
