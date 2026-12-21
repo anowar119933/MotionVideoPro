@@ -31,13 +31,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MovieCreation
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MovieCreation
 import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -75,7 +79,9 @@ import com.example.data.StudioTab
 import com.example.ui.StudioViewModel
 import com.example.ui.components.AppInfoDialog
 import com.example.ui.components.ExportScreen
+import com.example.ui.components.GuidePageScreen
 import com.example.ui.components.MotionVideoProLogo
+import com.example.ui.components.PremiumVersionDialog
 import com.example.ui.components.ScriptEditorScreen
 import com.example.ui.components.SlideCustomizerSheet
 import com.example.ui.components.SlidesGalleryScreen
@@ -175,6 +181,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 StudioTopHeader(
+                    onPremiumClick = { viewModel.setPremiumDialogVisible(true) },
                     onInfoClick = { viewModel.setAppInfoVisible(true) },
                     onRestoreClick = { viewModel.setRestoreDialogVisible(true) }
                 )
@@ -334,6 +341,14 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                                 }
                             }
                         )
+
+                        StudioTab.GUIDE -> GuidePageScreen(
+                            onOpenScriptTab = { viewModel.selectTab(StudioTab.SCRIPT) },
+                            onOpenPremiumDialog = { viewModel.setPremiumDialogVisible(true) },
+                            onPromptCopied = {
+                                viewModel.showMessage(copiedPromptMsg)
+                            }
+                        )
                     }
                 }
             }
@@ -353,6 +368,14 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
     // App Info Modal Dialog (displays package ID com.digitalit24.motionvideopro)
     if (uiState.showAppInfo) {
         AppInfoDialog(onDismiss = { viewModel.setAppInfoVisible(false) })
+    }
+
+    // Premium Version Dialog (ad-free lifetime + WhatsApp 01601188166)
+    if (uiState.showPremiumDialog) {
+        PremiumVersionDialog(
+            onDismiss = { viewModel.setPremiumDialogVisible(false) },
+            onShowMessage = viewModel::showMessage
+        )
     }
 
     // Restore / New Project Confirmation Dialog
@@ -400,6 +423,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
 
 @Composable
 private fun StudioTopHeader(
+    onPremiumClick: () -> Unit,
     onInfoClick: () -> Unit,
     onRestoreClick: () -> Unit
 ) {
@@ -412,40 +436,75 @@ private fun StudioTopHeader(
                 )
             )
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            MotionVideoProLogo(iconSize = 34.dp)
+            MotionVideoProLogo(iconSize = 26.dp, compact = true)
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 androidx.compose.material3.Surface(
-                    onClick = onRestoreClick,
-                    shape = RoundedCornerShape(12.dp),
-                    color = GoldPrimary.copy(alpha = 0.14f),
+                    onClick = onPremiumClick,
+                    shape = RoundedCornerShape(10.dp),
+                    color = GoldPrimary,
                     modifier = Modifier
-                        .border(1.dp, GoldPrimary.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                        .testTag("restore_new_project_button")
+                        .minimumInteractiveComponentSize()
+                        .testTag("header_premium_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Refresh,
+                            imageVector = Icons.Default.WorkspacePremium,
+                            contentDescription = "প্রিমিয়াম ভার্সন",
+                            tint = InkDark,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text(
+                            text = "প্রিমিয়াম",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = InkDark,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+                androidx.compose.material3.Surface(
+                    onClick = onRestoreClick,
+                    shape = RoundedCornerShape(10.dp),
+                    color = GoldPrimary.copy(alpha = 0.14f),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .border(1.dp, GoldPrimary.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                        .testTag("restore_new_project_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
                             contentDescription = "Restore / New Project",
                             tint = GoldPrimary,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(13.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(2.dp))
                         Text(
                             text = "New",
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = GoldPrimary
+                            color = GoldPrimary,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -456,7 +515,8 @@ private fun StudioTopHeader(
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = stringResource(R.string.cd_app_info),
-                        tint = CyanPrimary
+                        tint = CyanPrimary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -498,8 +558,10 @@ private fun StudioBottomBar(
                 label = {
                     Text(
                         text = tab.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
@@ -565,4 +627,5 @@ private fun tabIcon(tab: StudioTab, selected: Boolean) = when (tab) {
     StudioTab.SCRIPT -> if (selected) Icons.Filled.EditNote else Icons.Outlined.EditNote
     StudioTab.SLIDES -> if (selected) Icons.Filled.Style else Icons.Outlined.Style
     StudioTab.EXPORT -> if (selected) Icons.Filled.FileDownload else Icons.Outlined.FileDownload
+    StudioTab.GUIDE -> if (selected) Icons.Filled.MenuBook else Icons.Outlined.MenuBook
 }

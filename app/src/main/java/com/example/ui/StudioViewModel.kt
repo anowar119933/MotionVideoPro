@@ -67,6 +67,7 @@ data class StudioUiState(
     val editingSlide: MotionSlide? = null,
     val showAppInfo: Boolean = false,
     val showRestoreDialog: Boolean = false,
+    val showPremiumDialog: Boolean = false,
     val exportState: ExportState = ExportState.Idle,
     val statusBanner: String? = null
 ) {
@@ -695,6 +696,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setRestoreDialogVisible(visible: Boolean) {
         _uiState.update { it.copy(showRestoreDialog = visible) }
+    }
+
+    fun setPremiumDialogVisible(visible: Boolean) {
+        _uiState.update { it.copy(showPremiumDialog = visible) }
     }
 
     fun restoreNewProject() {

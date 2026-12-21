@@ -55,7 +55,8 @@ import kotlin.math.sin
 fun MotionVideoProLogo(
     modifier: Modifier = Modifier,
     iconSize: Dp = 36.dp,
-    showText: Boolean = true
+    showText: Boolean = true,
+    compact: Boolean = false
 ) {
     val transition = rememberInfiniteTransition(label = "logo_eq")
     val phase by transition.animateFloat(
@@ -157,43 +158,50 @@ fun MotionVideoProLogo(
         }
 
         if (showText) {
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(if (compact) 6.dp else 10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val wordSize = if (compact) 14.sp else 18.sp
                 Text(
                     text = "Motion",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp,
+                        fontSize = wordSize,
                         letterSpacing = (-0.3).sp
                     ),
-                    color = TextPrimary
+                    color = TextPrimary,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Text(
                     text = "Video",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp,
+                        fontSize = wordSize,
                         letterSpacing = (-0.3).sp
                     ),
-                    color = CyanPrimary
+                    color = CyanPrimary,
+                    maxLines = 1,
+                    softWrap = false
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
                 Box(
                     modifier = Modifier
                         .background(
                             brush = Brush.linearGradient(listOf(GoldBright, GoldPrimary, GoldDeep)),
-                            shape = RoundedCornerShape(6.dp)
+                            shape = RoundedCornerShape(if (compact) 5.dp else 6.dp)
                         )
-                        .border(0.8.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .border(0.8.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(if (compact) 5.dp else 6.dp))
+                        .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = if (compact) 1.5.dp else 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "PRO",
                         color = InkDark,
-                        fontSize = 10.sp,
+                        fontSize = if (compact) 8.5.sp else 10.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 0.8.sp
+                        letterSpacing = if (compact) 0.4.sp else 0.8.sp,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

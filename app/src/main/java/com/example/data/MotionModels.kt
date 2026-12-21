@@ -754,7 +754,8 @@ enum class StudioTab(val label: String) {
     STUDIO("Studio"),
     SCRIPT("Script"),
     SLIDES("Slides"),
-    EXPORT("Export")
+    EXPORT("Export"),
+    GUIDE("Guide")
 }
 
 fun formatTimeMs(ms: Long): String {
