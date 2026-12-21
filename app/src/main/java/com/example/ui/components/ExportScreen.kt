@@ -101,6 +101,8 @@ fun ExportScreen(
     onSfxVolumeChange: (Float) -> Unit,
     onPreviewSfx: (SfxCueType) -> Unit,
     onSelectExportFps: (Int) -> Unit,
+    onToggleExportIncludeAudio: (Boolean) -> Unit = {},
+    onAutoSyncAudio: () -> Unit = {},
     onStartExport: () -> Unit,
     onCancelExport: () -> Unit,
     onResetExport: () -> Unit,
@@ -131,6 +133,77 @@ fun ExportScreen(
                     .border(1.dp, StudioBorder, RoundedCornerShape(20.dp))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Export Mode",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val videoOnlySelected = !uiState.exportIncludeAudio
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (videoOnlySelected) EmeraldAccent.copy(alpha = 0.18f) else StudioSurfaceElevated)
+                                .border(
+                                    if (videoOnlySelected) 1.5.dp else 1.dp,
+                                    if (videoOnlySelected) EmeraldAccent else StudioBorder,
+                                    RoundedCornerShape(14.dp)
+                                )
+                                .clickable { onToggleExportIncludeAudio(false) }
+                                .padding(vertical = 12.dp, horizontal = 10.dp)
+                                .testTag("export_mode_video_only"),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "⚡ শুধু ভিডিও",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                color = if (videoOnlySelected) EmeraldAccent else TextPrimary
+                            )
+                            Text(
+                                text = "অডিও ছাড়া • আল্ট্রা ফাস্ট",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                fontSize = 10.sp
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (!videoOnlySelected) CyanPrimary.copy(alpha = 0.16f) else StudioSurfaceElevated)
+                                .border(
+                                    if (!videoOnlySelected) 1.5.dp else 1.dp,
+                                    if (!videoOnlySelected) CyanPrimary else StudioBorder,
+                                    RoundedCornerShape(14.dp)
+                                )
+                                .clickable { onToggleExportIncludeAudio(true) }
+                                .padding(vertical = 12.dp, horizontal = 10.dp)
+                                .testTag("export_mode_with_audio"),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "🔊 ভিডিও + অডিও",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                color = if (!videoOnlySelected) CyanPrimary else TextPrimary
+                            )
+                            Text(
+                                text = "ভয়েস ও SFX সিঙ্কসহ",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
                     Text(
                         text = "Output Format",
                         style = MaterialTheme.typography.titleMedium,
@@ -487,13 +560,74 @@ fun ExportScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary
                     )
+                    val exportDurMs = if (uiState.exportIncludeAudio) uiState.totalDurationMs else uiState.scriptDurationMs.takeIf { it > 500L } ?: uiState.totalDurationMs
+                    val audioMs = uiState.audioTrack?.durationMs ?: 0L
+                    val scriptMs = uiState.scriptDurationMs
+                    val isMatched = audioMs > 500L && kotlin.math.abs(audioMs - scriptMs) <= 150L
                     SummaryLine("Slides", "${uiState.slides.size} animated 3D slides")
-                    SummaryLine("Duration", formatTimeMs(uiState.totalDurationMs))
-                    SummaryLine("Codec", "H.264 MP4 • ${uiState.exportFps} FPS • Local Hardware")
+                    SummaryLine("Export Length", formatTimeMs(exportDurMs))
+                    SummaryLine("Script Length", formatTimeMs(scriptMs))
+                    SummaryLine(
+                        "Codec",
+                        if (uiState.exportIncludeAudio) "H.264 Baseline • ${uiState.exportFps} FPS + Stereo AAC"
+                        else "H.264 Baseline • ${uiState.exportFps} FPS (শুধু ভিডিও)"
+                    )
                     SummaryLine(
                         "Audio Track",
-                        uiState.audioTrack?.fileName ?: "Silent (no local audio loaded)"
+                        if (!uiState.exportIncludeAudio) "Off • শুধু ভিডিও আল্ট্রা-ফাস্ট"
+                        else uiState.audioTrack?.fileName ?: "Silent (no local audio loaded)"
                     )
+
+                    if (audioMs > 500L) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    if (isMatched) EmeraldAccent.copy(alpha = 0.14f) else GoldPrimary.copy(alpha = 0.14f),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (isMatched) EmeraldAccent.copy(alpha = 0.45f) else GoldPrimary.copy(alpha = 0.45f),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "অডিও: ${formatTimeMs(audioMs)} | স্ক্রিপ্ট: ${formatTimeMs(scriptMs)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isMatched) EmeraldAccent else GoldPrimary
+                                )
+                                Text(
+                                    text = if (isMatched) "✓ অডিও ও স্ক্রিপ্ট সমান আছে" else "সমান করতে অটো বাটনে ক্লিক করুন",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                            }
+                            Button(
+                                onClick = onAutoSyncAudio,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isMatched) EmeraldAccent else GoldPrimary,
+                                    contentColor = InkDark
+                                ),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("export_auto_match_duration_button")
+                            ) {
+                                Text(
+                                    text = if (isMatched) "সমান ✓" else "অটো সমান",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
@@ -544,8 +678,9 @@ fun ExportScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.btn_export_mp4),
-                            fontSize = 16.sp,
+                            text = if (uiState.exportIncludeAudio) stringResource(R.string.btn_export_mp4)
+                            else "⚡ শুধু ভিডিও ডাউনলোড (আল্ট্রা ফাস্ট)",
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }

@@ -43,6 +43,7 @@ data class StudioUiState(
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.75f,
     val exportFps: Int = 30,
+    val exportIncludeAudio: Boolean = false,
     val audioTrack: AudioTrackInfo? = null,
     val isLoadingAudio: Boolean = false,
     val isPlaying: Boolean = false,
@@ -54,6 +55,9 @@ data class StudioUiState(
     val exportState: ExportState = ExportState.Idle,
     val statusBanner: String? = null
 ) {
+    val scriptDurationMs: Long
+        get() = (slides.maxOfOrNull { it.endMs } ?: 0L).coerceAtLeast(0L)
+
     val totalDurationMs: Long
         get() {
             val slidesEnd = slides.maxOfOrNull { it.endMs } ?: 4000L
@@ -99,7 +103,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             showCreatorDeskHost = store.loadCreatorDeskHostEnabled(),
             sfxEnabled = store.loadSfxEnabled(),
             sfxVolume = store.loadSfxVolume(),
-            exportFps = store.loadExportFps()
+            exportFps = store.loadExportFps(),
+            exportIncludeAudio = store.loadExportIncludeAudio()
         )
     )
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
@@ -203,6 +208,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val clean = if (fps >= 60) 60 else 30
         _uiState.update { it.copy(exportFps = clean) }
         store.saveExportFps(clean)
+    }
+
+    fun setExportIncludeAudio(include: Boolean) {
+        _uiState.update { it.copy(exportIncludeAudio = include) }
+        store.saveExportIncludeAudio(include)
     }
 
     fun previewSfx(type: SfxCueType) {
@@ -445,23 +455,57 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val state = _uiState.value
         val slides = state.slides
         if (slides.isEmpty()) {
-            _uiState.update { it.copy(statusBanner = "Generate slides first before auto-syncing.") }
+            _uiState.update { it.copy(statusBanner = "আগে স্ক্রিপ্ট থেকে স্লাইড তৈরি করুন।") }
             return
         }
-        val boundaries = audioEngine.detectSlideBoundariesMs(slides.size, state.totalDurationMs)
-        val synced = slides.mapIndexed { i, s ->
-            val st = boundaries.getOrElse(i) { s.startMs }
-            val en = boundaries.getOrElse(i + 1) { st + 3000L }.coerceAtLeast(st + 500L)
-            s.copy(startMs = st, endMs = en, index = i)
+        val audioDur = state.audioTrack?.durationMs ?: 0L
+        val targetTotalMs = if (audioDur > 500L) {
+            audioDur
+        } else {
+            slides.maxOfOrNull { it.endMs }?.coerceAtLeast(slides.size * 1500L) ?: (slides.size * 3000L)
         }
+
+        // Compute exact boundaries spanning 0..targetTotalMs so script length == audio length!
+        val synced = if (audioDur > 500L) {
+            val weights = slides.map { s -> s.text.trim().length.coerceAtLeast(8).toDouble() }
+            val weightSum = weights.sum().coerceAtLeast(1.0)
+            val minSlideMs = minOf(500L, targetTotalMs / slides.size.coerceAtLeast(1))
+            var cursorMs = 0L
+            slides.mapIndexed { i, s ->
+                val st = cursorMs
+                val en = if (i == slides.lastIndex) {
+                    targetTotalMs
+                } else {
+                    val share = ((weights[i] / weightSum) * targetTotalMs).toLong()
+                    val remainingSlides = slides.size - 1 - i
+                    val maxAllowed = (targetTotalMs - remainingSlides * minSlideMs).coerceAtLeast(st + minSlideMs)
+                    (st + share).coerceIn(st + minSlideMs, maxAllowed)
+                }
+                cursorMs = en
+                s.copy(startMs = st, endMs = en, index = i)
+            }
+        } else {
+            val boundaries = audioEngine.detectSlideBoundariesMs(slides.size, targetTotalMs)
+            slides.mapIndexed { i, s ->
+                val st = boundaries.getOrElse(i) { (i * targetTotalMs) / slides.size }
+                val en = if (i == slides.lastIndex) {
+                    targetTotalMs
+                } else {
+                    boundaries.getOrElse(i + 1) { ((i + 1) * targetTotalMs) / slides.size }.coerceAtLeast(st + 500L)
+                }
+                s.copy(startMs = st, endMs = en, index = i)
+            }
+        }
+
+        val totalSecLabel = com.example.data.formatTimeMs(targetTotalMs)
         _uiState.update {
             it.copy(
                 slides = synced,
                 playbackPositionMs = 0L,
-                statusBanner = if (state.audioTrack != null) {
-                    "Auto-synced ${synced.size} slides to voiceover pauses!"
+                statusBanner = if (audioDur > 500L) {
+                    "অডিও ও স্ক্রিপ্টের দৈর্ঘ্য অটো সমান করা হয়েছে: $totalSecLabel ✓"
                 } else {
-                    "Evenly spaced ${synced.size} slides (load audio for pause detection)."
+                    "স্লাইডগুলো সমানভাবে ভাগ করা হয়েছে: $totalSecLabel (অডিও লোড করলে অটো সমান হবে)"
                 }
             )
         }
@@ -507,19 +551,27 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         pausePlayback()
         exportJob?.cancel()
         exportJob = viewModelScope.launch {
-            _uiState.update { it.copy(exportState = ExportState.Rendering(0.01f, "Starting ${state.exportFps} FPS video render...")) }
+            val modeLabel = if (state.exportIncludeAudio) "ভিডিও + অডিও" else "শুধু ভিডিও (আল্ট্রা ফাস্ট)"
+            _uiState.update { it.copy(exportState = ExportState.Rendering(0.01f, "$modeLabel তৈরি হচ্ছে (${state.exportFps} FPS)...")) }
+            val exportDurationMs = if (state.exportIncludeAudio) {
+                state.totalDurationMs
+            } else {
+                // Video-only exports cleanly to exact script length (or audio length if synced!)
+                state.scriptDurationMs.takeIf { it > 500L } ?: state.totalDurationMs
+            }
             val result = videoExporter.exportToMp4(
                 slides = state.slides,
                 aspectRatio = state.aspectRatio,
-                audioFile = audioEngine.cachedFile,
+                audioFile = if (state.exportIncludeAudio) audioEngine.cachedFile else null,
                 waveform = state.audioTrack?.waveform ?: FloatArray(0),
-                totalDurationMs = state.totalDurationMs,
+                totalDurationMs = exportDurationMs,
                 showCharacters = state.showCharacters,
                 showDualSocialCta = state.showDualSocialCta,
                 showDesignGraphics = state.showDesignGraphics,
                 showCreatorDeskHost = state.showCreatorDeskHost,
                 exportFps = state.exportFps,
-                sfxEnabled = state.sfxEnabled,
+                includeAudio = state.exportIncludeAudio,
+                sfxEnabled = state.exportIncludeAudio && state.sfxEnabled,
                 sfxVolume = state.sfxVolume,
                 onProgress = { prog, msg ->
                     _uiState.update { it.copy(exportState = ExportState.Rendering(prog, msg)) }
@@ -527,9 +579,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
             result.onSuccess { res ->
                 val note = if (res.includesAudio) {
-                    "Synced video + audio MP4 saved to Movies/MotionVideoPro!"
+                    "সিঙ্কড ভিডিও + অডিও MP4 সেভ হয়েছে Movies/MotionVideoPro!"
                 } else {
-                    "Clean watermark-free video saved to Movies/MotionVideoPro!"
+                    "স্মুথ শুধু ভিডিও (অডিও ছাড়া) দ্রুত ডাউনলোড হয়েছে Movies/MotionVideoPro!"
                 }
                 _uiState.update {
                     it.copy(

@@ -83,6 +83,12 @@ class LocalDraftStore(context: Context) {
 
     fun loadExportFps(): Int = prefs.getInt(KEY_EXPORT_FPS, 30)
 
+    fun saveExportIncludeAudio(include: Boolean) {
+        prefs.edit().putBoolean(KEY_EXPORT_INCLUDE_AUDIO, include).apply()
+    }
+
+    fun loadExportIncludeAudio(): Boolean = prefs.getBoolean(KEY_EXPORT_INCLUDE_AUDIO, false)
+
     fun clearAll() {
         prefs.edit().clear().commit()
     }
@@ -98,5 +104,6 @@ class LocalDraftStore(context: Context) {
         private const val KEY_SFX_ENABLED = "sfx_enabled"
         private const val KEY_SFX_VOLUME = "sfx_volume"
         private const val KEY_EXPORT_FPS = "export_fps"
+        private const val KEY_EXPORT_INCLUDE_AUDIO = "export_include_audio_v1"
     }
 }

@@ -198,6 +198,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onPickAudio = { audioPicker.launch(arrayOf("audio/*")) },
                             onClearAudio = viewModel::clearAudio,
                             onTogglePlay = viewModel::togglePlayback,
+                            onAutoSyncAudio = viewModel::autoSyncSlidesToAudioPauses,
                             onPromptCopied = {
                                 viewModel.showMessage(copiedPromptMsg)
                             },
@@ -236,6 +237,8 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onSfxVolumeChange = viewModel::setSfxVolume,
                             onPreviewSfx = viewModel::previewSfx,
                             onSelectExportFps = viewModel::setExportFps,
+                            onToggleExportIncludeAudio = viewModel::setExportIncludeAudio,
+                            onAutoSyncAudio = viewModel::autoSyncSlidesToAudioPauses,
                             onStartExport = viewModel::startExport,
                             onCancelExport = viewModel::cancelExport,
                             onResetExport = viewModel::resetExportState

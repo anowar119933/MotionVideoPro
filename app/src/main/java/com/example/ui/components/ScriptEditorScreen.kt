@@ -73,6 +73,7 @@ fun ScriptEditorScreen(
     onPickAudio: () -> Unit,
     onClearAudio: () -> Unit,
     onTogglePlay: () -> Unit,
+    onAutoSyncAudio: () -> Unit = {},
     onPromptCopied: () -> Unit,
     onLoadDemoScript: () -> Unit,
     onGenerateSlides: () -> Unit,
@@ -221,6 +222,58 @@ fun ScriptEditorScreen(
                                     .fillMaxWidth()
                                     .height(36.dp)
                             )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val audioMs = track.durationMs
+                        val scriptMs = uiState.scriptDurationMs
+                        val isSynced = kotlin.math.abs(audioMs - scriptMs) <= 150L && uiState.slides.isNotEmpty()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    if (isSynced) EmeraldAccent.copy(alpha = 0.14f) else GoldPrimary.copy(alpha = 0.12f),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (isSynced) EmeraldAccent.copy(alpha = 0.5f) else GoldPrimary.copy(alpha = 0.45f),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "অডিও: ${formatTimeMs(audioMs)}  |  স্ক্রিপ্ট: ${formatTimeMs(scriptMs)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSynced) EmeraldAccent else GoldPrimary
+                                )
+                                Text(
+                                    text = if (isSynced) "✓ অডিও ও স্ক্রিপ্টের দৈর্ঘ্য একদম সমান" else "অটো বাটনে ট্যাপ করলে দুটো সমান হবে",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                            }
+                            Button(
+                                onClick = onAutoSyncAudio,
+                                enabled = uiState.slides.isNotEmpty(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSynced) EmeraldAccent else GoldPrimary,
+                                    contentColor = InkDark
+                                ),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("script_auto_match_duration_button")
+                            ) {
+                                Text(
+                                    text = if (isSynced) "সমান ✓" else "অটো সমান",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedButton(

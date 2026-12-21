@@ -10,6 +10,7 @@ import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.opengl.EGL14
 import android.opengl.EGLConfig
@@ -106,6 +107,7 @@ class VideoExporter(private val context: Context) {
         showDesignGraphics: Boolean = true,
         showCreatorDeskHost: Boolean = true,
         exportFps: Int = 30,
+        includeAudio: Boolean = false,
         sfxEnabled: Boolean = true,
         sfxVolume: Float = 0.75f,
         onProgress: (Float, String) -> Unit
@@ -119,24 +121,38 @@ class VideoExporter(private val context: Context) {
             val durationMs = totalDurationMs.coerceAtLeast(slides.maxOf { it.endMs }).coerceAtLeast(1000L)
             val totalFrames = ((durationMs * fps) / 1000L).toInt().coerceAtLeast(fps)
 
-            val fileName = "MotionVideoPro_${System.currentTimeMillis()}.mp4"
+            val fileName = if (includeAudio) {
+                "MotionVideoPro_${System.currentTimeMillis()}.mp4"
+            } else {
+                "MotionVideoPro_Fast_${System.currentTimeMillis()}.mp4"
+            }
             val tempMp4 = File(context.cacheDir, fileName)
             if (tempMp4.exists()) tempMp4.delete()
 
-            // Step 1: Decode voiceover + mix clean cached SFX cues (fast)
-            onProgress(0.03f, "Preparing audio & SFX...")
-            val (mixedPcm, hasAudioContent) = buildMixedPcmTrack(
-                audioFile = audioFile,
-                slides = slides,
-                durationMs = durationMs,
-                sfxEnabled = sfxEnabled,
-                sfxVolume = sfxVolume
-            )
-            val frameEnvelope = computeFrameEnvelope(mixedPcm, totalFrames, targetSampleRate, fps)
+            val mixedPcm: ShortArray
+            val hasAudioContent: Boolean
+            val frameEnvelope: FloatArray
+            if (includeAudio) {
+                onProgress(0.03f, "অডিও ও SFX প্রস্তুত হচ্ছে...")
+                val mixed = buildMixedPcmTrack(
+                    audioFile = audioFile,
+                    slides = slides,
+                    durationMs = durationMs,
+                    sfxEnabled = sfxEnabled,
+                    sfxVolume = sfxVolume
+                )
+                mixedPcm = mixed.first
+                hasAudioContent = mixed.second
+                frameEnvelope = computeFrameEnvelope(mixedPcm, totalFrames, targetSampleRate, fps)
+            } else {
+                // Video-Only Ultra-Fast Mode: skip 100% of audio decoding, SFX mixing & AAC encoding!
+                mixedPcm = ShortArray(0)
+                hasAudioContent = false
+                frameEnvelope = FloatArray(0)
+            }
 
             val includesAudio = coroutineScope {
-                // Step 2: Launch Stereo AAC-LC @ 128 kbps encoding IN PARALLEL with hardware video encoding!
-                val audioDeferred: Deferred<EncodedAudioTrack?>? = if (hasAudioContent) {
+                val audioDeferred: Deferred<EncodedAudioTrack?>? = if (includeAudio && hasAudioContent) {
                     async(Dispatchers.Default) {
                         encodePcmToStereoAac(mixedPcm, targetSampleRate)
                     }
@@ -144,7 +160,7 @@ class VideoExporter(private val context: Context) {
                     null
                 }
 
-                onProgress(0.08f, "Starting turbo hardware encoder...")
+                onProgress(0.06f, if (includeAudio) "হার্ডওয়্যার এনকোডার চালু হচ্ছে..." else "আল্ট্রা-ফাস্ট শুধু ভিডিও তৈরি হচ্ছে...")
 
                 val eglOk = tryExportWithHardwareEgl(
                     outputFile = tempMp4,
@@ -255,7 +271,7 @@ class VideoExporter(private val context: Context) {
                 MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
             }
 
-            val bitrate = if (width >= 1080) 4_800_000 else 3_800_000
+            val bitrate = if (width >= 1080) 4_000_000 else 3_000_000
             val configured = configureSurfaceEncoder(encoder, width, height, fps, bitrate)
             if (!configured) {
                 return false
@@ -276,6 +292,7 @@ class VideoExporter(private val context: Context) {
             val maxUs = durationMs * 1000L
             val bufferInfo = MediaCodec.BufferInfo()
             var writtenVideoFrames = 0L
+            var lastMuxedPtsUs = -1L
 
             suspend fun ensureMuxerStarted(videoFmt: MediaFormat) {
                 if (muxerStarted) return
@@ -331,11 +348,14 @@ class VideoExporter(private val context: Context) {
                             if (outBuf != null && (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && bufferInfo.size > 0 && muxerStarted) {
                                 outBuf.position(bufferInfo.offset)
                                 outBuf.limit(bufferInfo.offset + bufferInfo.size)
-                                val exactPtsUs = (writtenVideoFrames * 1_000_000L) / fps
-                                bufferInfo.presentationTimeUs = exactPtsUs
+                                // Strictly monotonic Baseline PTS (zero B-frame reorder stutter!)
+                                val gridPtsUs = (writtenVideoFrames * 1_000_000L) / fps
+                                val safePtsUs = if (gridPtsUs > lastMuxedPtsUs) gridPtsUs else lastMuxedPtsUs + 1L
+                                bufferInfo.presentationTimeUs = safePtsUs
                                 m.writeSampleData(videoTrackIndex, outBuf, bufferInfo)
+                                lastMuxedPtsUs = safePtsUs
                                 writtenVideoFrames++
-                                flushAudioUpTo(exactPtsUs)
+                                flushAudioUpTo(safePtsUs)
                             }
                             enc.releaseOutputBuffer(status, false)
                             if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
@@ -356,12 +376,13 @@ class VideoExporter(private val context: Context) {
                         }
                         if (slot == null || aborted.get()) break
 
-                        val posMs = (frameIdx * 1000L) / fps
+                        val exactPosMs = (frameIdx.toDouble() * 1000.0) / fps.toDouble()
                         renderSlideFrameToCanvas(
                             canvas = canvases[slot],
                             width = width,
                             height = height,
-                            posMs = posMs,
+                            posMsDouble = exactPosMs,
+                            fps = fps,
                             durationMs = durationMs,
                             frameIdx = frameIdx,
                             slides = slides,
@@ -476,7 +497,7 @@ class VideoExporter(private val context: Context) {
         } else {
             MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         }
-        val bitrate = if (width >= 1080) 4_800_000 else 3_800_000
+        val bitrate = if (width >= 1080) 4_000_000 else 3_000_000
         if (!configureSurfaceEncoder(encoder, width, height, fps, bitrate)) {
             encoder.release()
             error("Unable to configure H.264 encoder for ${width}x${height}")
@@ -554,12 +575,13 @@ class VideoExporter(private val context: Context) {
             var lastReportedPct = -1
             for (frameIdx in 0 until totalFrames) {
                 coroutineContext.ensureActive()
-                val posMs = (frameIdx * 1000L) / fps
+                val exactPosMs = (frameIdx.toDouble() * 1000.0) / fps.toDouble()
                 renderSlideFrameToCanvas(
                     canvas = frameCanvas,
                     width = width,
                     height = height,
-                    posMs = posMs,
+                    posMsDouble = exactPosMs,
+                    fps = fps,
                     durationMs = durationMs,
                     frameIdx = frameIdx,
                     slides = slides,
@@ -616,23 +638,38 @@ class VideoExporter(private val context: Context) {
         fps: Int,
         bitrate: Int
     ): Boolean {
-        val primaryFmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+        // Attempt 1: AVC Baseline Profile (ZERO B-frames = 100% silky-smooth playback on every player!)
+        val baselineFmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
-            setInteger(MediaFormat.KEY_PRIORITY, 0) // Realtime priority hint for max chip clock
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
+            setInteger(MediaFormat.KEY_PRIORITY, 0)
+            setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
         }
-        val configuredPrimary = runCatching {
-            encoder.configure(primaryFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        }.isSuccess
-        if (configuredPrimary) return true
+        if (runCatching { encoder.configure(baselineFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE) }.isSuccess) {
+            return true
+        }
 
+        // Attempt 2: AVC Baseline without CBR constraint
+        val baselineVbrFmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+            setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
+        }
+        if (runCatching { encoder.configure(baselineVbrFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE) }.isSuccess) {
+            return true
+        }
+
+        // Attempt 3: Universal default profile fallback
         val basicFmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
         return runCatching {
             encoder.configure(basicFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -670,7 +707,8 @@ class VideoExporter(private val context: Context) {
         canvas: Canvas,
         width: Int,
         height: Int,
-        posMs: Long,
+        posMsDouble: Double,
+        fps: Int,
         durationMs: Long,
         frameIdx: Int,
         slides: List<MotionSlide>,
@@ -683,19 +721,22 @@ class VideoExporter(private val context: Context) {
         showDesignGraphics: Boolean,
         showCreatorDeskHost: Boolean
     ) {
+        val posMs = posMsDouble.toLong()
         val activeSlide = slides.firstOrNull { posMs in it.startMs until it.endMs }
             ?: if (posMs >= slides.last().endMs) slides.last() else slides.first()
-        val slideProgress = ((posMs - activeSlide.startMs).toFloat() / activeSlide.durationMs.toFloat())
+        val slideProgress = ((posMsDouble - activeSlide.startMs.toDouble()) / activeSlide.durationMs.toDouble().coerceAtLeast(1.0))
+            .toFloat()
             .coerceIn(0f, 1f)
-        val globalTimeSec = posMs / 1000f
+        // Perfectly uniform floating-point frame time (eliminates 33/33/34ms micro-jitter!)
+        val globalTimeSec = frameIdx.toFloat() / fps.toFloat()
 
         val beatLevel = when {
             frameIdx < frameEnvelope.size && hasAudioContent -> frameEnvelope[frameIdx]
             waveform.isNotEmpty() -> {
-                val ratio = (posMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 0.999f)
+                val ratio = (posMsDouble / durationMs.toDouble().coerceAtLeast(1.0)).toFloat().coerceIn(0f, 0.999f)
                 waveform[(ratio * waveform.size).toInt().coerceIn(0, waveform.lastIndex)]
             }
-            else -> (0.4f + 0.45f * abs(sin(globalTimeSec * 4.5f))).coerceIn(0.2f, 0.95f)
+            else -> (0.4f + 0.42f * abs(sin(globalTimeSec * 4.2f))).coerceIn(0.2f, 0.92f)
         }
 
         renderer.renderFrame(
@@ -1268,6 +1309,12 @@ class VideoExporter(private val context: Context) {
             if (!dir.exists()) dir.mkdirs()
             val outFile = File(dir, fileName)
             source.copyTo(outFile, overwrite = true)
+            MediaScannerConnection.scanFile(
+                context,
+                arrayOf(outFile.absolutePath),
+                arrayOf("video/mp4"),
+                null
+            )
             Uri.fromFile(outFile)
         }
     }
