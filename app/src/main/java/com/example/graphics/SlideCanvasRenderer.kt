@@ -268,8 +268,10 @@ class SlideCanvasRenderer(context: Context) {
             }
 
             // Priority overlay inside Visual Zone (never overlaps text boxes!):
-            // Official Portals/Institutions/Banks/Shops/Markets/Roads/Houses/Areas Templates,
+            // Taka Notes/Coins, Original Vehicles, Official Portals/Institutions/Banks/Shops/Markets/Roads/Houses/Areas,
             // 42-Document Original Designs, Fee Breakdown Card, Vector Illustration, Live Portal UI, or Phone Call UI
+            val detectedTakaNote = BangladeshTakaNotesRenderer.matchNote(fullContext)
+            val detectedVehicle = BangladeshVehiclesRenderer.matchVehicle(fullContext)
             val detectedDocLib = BangladeshDocumentLibrary.matchDocument(fullContext)
             val hasExplicitFee = BangladeshDocumentLibrary.hasExplicitFeeIntent(fullContext)
             val hasExplicitDomain = fullContext.lowercase().let { it.contains(".gov.bd") || it.contains(".org.bd") || it.contains(".com.bd") || it.contains("mygov.bd") }
@@ -289,7 +291,7 @@ class SlideCanvasRenderer(context: Context) {
                     detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.EPISODE_SERIES_BADGE ||
                     detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.ROAD_VEHICLE_ANIM
                 )
-            val hasGovtOverlay = detectedTemplate != null || detectedDocLib != null || detectedFee != null || detectedPortal != null || detectedDoc != null || detectedVector != null
+            val hasGovtOverlay = detectedTakaNote != null || detectedVehicle != null || detectedTemplate != null || detectedDocLib != null || detectedFee != null || detectedPortal != null || detectedDoc != null || detectedVector != null
             canvas.save()
             canvas.clipRect(charRect)
             when {
@@ -298,6 +300,18 @@ class SlideCanvasRenderer(context: Context) {
                     val fh = (charRect.height() * 0.52f).coerceIn(100f, 185f)
                     val feeRect = RectF(charRect.right - fw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + fh)
                     GovtFeeChartRenderer.drawFeeCard(canvas, feeRect, detectedFee, tf, clampedProgress, globalTimeSec)
+                }
+                detectedTakaNote != null && !isPhoneCall -> {
+                    val nw = (charRect.width() * 0.58f).coerceIn(160f, 320f)
+                    val nh = (charRect.height() * 0.44f).coerceIn(100f, 178f)
+                    val noteRect = RectF(charRect.right - nw - 8f, charRect.top + 12f, charRect.right - 8f, charRect.top + 12f + nh)
+                    BangladeshTakaNotesRenderer.drawTakaCard(canvas, noteRect, detectedTakaNote, tf, clampedProgress, globalTimeSec)
+                }
+                detectedVehicle != null && !isPhoneCall -> {
+                    val vw = (charRect.width() * 0.59f).coerceIn(164f, 324f)
+                    val vh = (charRect.height() * 0.54f).coerceIn(112f, 204f)
+                    val vRect = RectF(charRect.right - vw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + vh)
+                    BangladeshVehiclesRenderer.drawVehicleCard(canvas, vRect, detectedVehicle, tf, clampedProgress, globalTimeSec)
                 }
                 preferTemplateOverDoc && detectedTemplate != null && !isPhoneCall -> {
                     val tw = (charRect.width() * 0.58f).coerceIn(160f, 320f)
@@ -472,10 +486,10 @@ class SlideCanvasRenderer(context: Context) {
             beat = beat
         )
 
-        // 3. Payment / MFS / Bank Brand Badge (top-center or lower-left corner when referenced)
-        val paymentBrand = if (slide.paymentBrandKey.isNotBlank()) {
+        // 3. Payment / MFS / Bank Brand Badge (explicit key OR auto-detected from script!)
+        val paymentBrand = (if (slide.paymentBrandKey.isNotBlank()) {
             BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
-        } else null
+        } else null) ?: BangladeshiPaymentBadges.matchBrand(slide.text.lowercase())
         if (paymentBrand != null) {
             val bw = (zone.width() * 0.44f).coerceIn(135f, 240f)
             val bh = (minDim * 0.14f).coerceIn(36f, 56f)
@@ -546,8 +560,11 @@ class SlideCanvasRenderer(context: Context) {
         val iconR = (minDim * 0.32f).coerceIn(36f, 92f)
 
         val paymentBrand = BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
+            ?: BangladeshiPaymentBadges.matchBrand(slide.text.lowercase())
         val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
         val fullContext = "${slide.text} ${slide.settingDetails}"
+        val detectedTakaNote = BangladeshTakaNotesRenderer.matchNote(fullContext)
+        val detectedVehicle = BangladeshVehiclesRenderer.matchVehicle(fullContext)
         val detectedTemplate = BangladeshOriginalTemplateRenderer.matchTemplate(fullContext)
         val detectedDocLib = BangladeshDocumentLibrary.matchDocument(fullContext)
         val hasExplicitFee = BangladeshDocumentLibrary.hasExplicitFeeIntent(fullContext)
@@ -562,6 +579,16 @@ class SlideCanvasRenderer(context: Context) {
                 val fw = (zone.width() * 0.78f).coerceIn(200f, 420f)
                 val fh = (zone.height() * 0.88f).coerceIn(110f, 210f)
                 GovtFeeChartRenderer.drawFeeCard(canvas, RectF(zone.centerX() - fw * 0.5f, zone.centerY() - fh * 0.5f, zone.centerX() + fw * 0.5f, zone.centerY() + fh * 0.5f), detectedFee, tf, progress, t)
+            }
+            detectedTakaNote != null -> {
+                val nw = (zone.width() * 0.78f).coerceIn(200f, 430f)
+                val nh = (zone.height() * 0.84f).coerceIn(110f, 198f)
+                BangladeshTakaNotesRenderer.drawTakaCard(canvas, RectF(zone.centerX() - nw * 0.5f, zone.centerY() - nh * 0.5f, zone.centerX() + nw * 0.5f, zone.centerY() + nh * 0.5f), detectedTakaNote, tf, progress, t)
+            }
+            detectedVehicle != null -> {
+                val vw = (zone.width() * 0.80f).coerceIn(205f, 446f)
+                val vh = (zone.height() * 0.90f).coerceIn(120f, 226f)
+                BangladeshVehiclesRenderer.drawVehicleCard(canvas, RectF(zone.centerX() - vw * 0.5f, zone.centerY() - vh * 0.5f, zone.centerX() + vw * 0.5f, zone.centerY() + vh * 0.5f), detectedVehicle, tf, progress, t)
             }
             preferTemplateOverDoc && detectedTemplate != null -> {
                 val tw = (zone.width() * 0.78f).coerceIn(200f, 440f)
@@ -1167,35 +1194,42 @@ class SlideCanvasRenderer(context: Context) {
             val insetR = if (idx % 2 == 0 && count >= 2) cardRect.width() * 0.03f else 0f
             val bRect = RectF(cardRect.left + insetL, topY, cardRect.right - insetR, bottomY)
 
-            // Sequential staggered entrance per box (baseline visible from frame 0!)
-            val staggerDelay = idx * 0.13f
-            val rawEnter = ((progress - staggerDelay) / 0.28f).coerceIn(0f, 1f)
+            // Sequential multi-directional entrance: each card box (1, 2, 3, or 4) slides in from a DISTINCT side!
+            // 0 = Left, 1 = Right, 2 = Top, 3 = Bottom (rotated cleanly per slide index)
+            val staggerDelay = idx * 0.14f
+            val rawEnter = ((progress - staggerDelay) / 0.30f).coerceIn(0f, 1f)
             val eased = DynamicMotionWidgets.easeOutCubic(rawEnter)
             val bounce = DynamicMotionWidgets.easeOutBack(rawEnter)
-            val alpha = (205 + (eased * 50f).toInt()).coerceIn(205, 255)
+            val alpha = (210 + (eased * 45f).toInt()).coerceIn(210, 255)
 
             var tx = 0f
             var ty = 0f
-            var sx = 1f
-            var sy = 1f
+            var rot = 0f
+            val sc = 0.86f + 0.14f * bounce
             val enterMode = (idx + slide.index) % 4
             when (enterMode) {
-                0 -> tx = -(1f - eased) * bRect.width() * 0.30f           // slideInLeft
-                1 -> tx = (1f - eased) * bRect.width() * 0.30f            // slideInRight
-                2 -> {                                                     // popUp
-                    ty = (1f - eased) * bRect.height() * 0.28f
-                    val sc = 0.84f + 0.16f * bounce
-                    sx = sc; sy = sc
+                0 -> { // Slide in from LEFT
+                    tx = -(1f - bounce) * (bRect.width() * 0.65f)
+                    rot = -(1f - eased) * 5.0f
                 }
-                else -> {                                                  // flipIn
-                    sx = (0.35f + 0.65f * eased).coerceIn(0.35f, 1f)
-                    sy = 0.90f + 0.10f * bounce
+                1 -> { // Slide in from RIGHT
+                    tx = (1f - bounce) * (bRect.width() * 0.65f)
+                    rot = (1f - eased) * 5.0f
+                }
+                2 -> { // Slide in from TOP
+                    ty = -(1f - bounce) * (cardRect.height() * 0.42f).coerceAtLeast(bRect.height() * 0.85f)
+                    rot = -(1f - eased) * 3.5f
+                }
+                else -> { // Slide in from BOTTOM
+                    ty = (1f - bounce) * (cardRect.height() * 0.42f).coerceAtLeast(bRect.height() * 0.85f)
+                    rot = (1f - eased) * 3.5f
                 }
             }
 
             canvas.save()
             canvas.translate(tx, ty)
-            canvas.scale(sx, sy, bRect.centerX(), bRect.centerY())
+            canvas.rotate(rot, bRect.centerX(), bRect.centerY())
+            canvas.scale(sc, sc, bRect.centerX(), bRect.centerY())
 
             val designIdx = (idx + slide.index) % 4
             val corner = (min(bRect.height() * 0.28f, 26f))

@@ -38,6 +38,15 @@ object BangladeshiPaymentBadges {
         BrandBadge("okwallet", "OK Wallet", "OK", 0xFFDC2626.toInt(), 0xFF991B1B.toInt(), 0xFFFFFFFF.toInt(), "MFS", listOf("ok wallet", "ওকে ওয়ালেট")),
         BrandBadge("surecash", "SureCash", "S", 0xFFEA580C.toInt(), 0xFF9A3412.toInt(), 0xFFFFFFFF.toInt(), "MFS", listOf("surecash", "শিওরক্যাশ")),
         BrandBadge("telecash", "TeleCash", "৳", 0xFF2563EB.toInt(), 0xFF1E3A8A.toInt(), 0xFFFFFFFF.toInt(), "MFS", listOf("telecash", "টেলিক্যাশ")),
+        BrandBadge("islamicwallet", "Islamic Wallet", "IW", 0xFF047857.toInt(), 0xFF064E3B.toInt(), 0xFFFDE047.toInt(), "MFS", listOf("islamic wallet", "ইসলামিক ওয়ালেট", "ইসলামিক ওয়ালেট")),
+        BrandBadge("rupalicash", "Rupali Cash", "RC", 0xFF1D4ED8.toInt(), 0xFF1E3A8A.toInt(), 0xFFFDE047.toInt(), "MFS", listOf("rupali cash", "rupali bank cash", "রূপালী ব্যাংক ক্যাশ", "রূপালী ক্যাশ")),
+        BrandBadge("firstcash", "FirstCash", "FC", 0xFF059669.toInt(), 0xFF14532D.toInt(), 0xFFFFFFFF.toInt(), "MFS", listOf("firstcash", "ফার্স্টক্যাশ")),
+        BrandBadge("meghnapay", "MeghnaPay", "MP", 0xFF0284C7.toInt(), 0xFF0C4A6E.toInt(), 0xFF38BDF8.toInt(), "MFS", listOf("meghnapay", "মেঘনাপে")),
+        BrandBadge("fastpay", "FastPay", "FP", 0xFFDC2626.toInt(), 0xFF7F1D1D.toInt(), 0xFFFDE047.toInt(), "MFS", listOf("fastpay", "ফাস্টপে")),
+        BrandBadge("cellfin", "CellFin", "CF", 0xFF007A33.toInt(), 0xFF052E16.toInt(), 0xFFFACC15.toInt(), "Wallet", listOf("cellfin", "সেলফিন")),
+        BrandBadge("citytouch", "Citytouch", "CT", 0xFFDC2626.toInt(), 0xFF0F172A.toInt(), 0xFFFFFFFF.toInt(), "Wallet", listOf("citytouch", "সিটিটাচ")),
+        BrandBadge("nexuspay", "NexusPay", "NP", 0xFF005A32.toInt(), 0xFF022C22.toInt(), 0xFF34D399.toInt(), "Wallet", listOf("nexuspay", "নেক্সাসপে")),
+        BrandBadge("banglaqr", "Bangla QR", "QR", 0xFF006A4E.toInt(), 0xFFF42A41.toInt(), 0xFFFFFFFF.toInt(), "QR", listOf("bangla qr", "banglaqr", "বাংলা কিউআর")),
 
         // Banks
         BrandBadge("sonali", "Sonali Bank", "SB", 0xFF006A4E.toInt(), 0xFF064E3B.toInt(), 0xFFFACC15.toInt(), "Bank", listOf("sonali", "সোনালী ব্যাংক")),
