@@ -15,7 +15,6 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import androidx.core.content.res.ResourcesCompat
 import com.example.R
@@ -90,7 +89,7 @@ class SlideCanvasRenderer(context: Context) {
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val isPortrait = h >= w
+        val isPortrait = h > w * 1.05f
         val clampedProgress = slideProgress.coerceIn(0f, 1f)
         val tf = typefaceFor(slide.fontStyle)
 
@@ -163,7 +162,7 @@ class SlideCanvasRenderer(context: Context) {
                 val visualRect = RectF(stageLeft, stageTop, stageRight, stageTop + visualH)
                 val dialogueLeft = if (isPortrait && hostBounds != null) portraitBottomLeft else stageLeft
                 val dialogueRect = RectF(dialogueLeft, visualRect.bottom + 14f, stageRight, stageBottom)
-                drawHeroGraphicsStrip(canvas, visualRect, slide, tf, clampedProgress, globalTimeSec, beatLevel)
+                drawHeroGraphicsStrip(canvas, visualRect, slide, tf, clampedProgress, globalTimeSec, beatLevel, showHumanIconBadge = showCharacters)
                 canvas.save()
                 canvas.clipRect(dialogueRect)
                 renderTextZone(
@@ -599,7 +598,8 @@ class SlideCanvasRenderer(context: Context) {
         tf: Typeface,
         progress: Float,
         t: Float,
-        beat: Float
+        beat: Float,
+        showHumanIconBadge: Boolean = false
     ) {
         canvas.save()
         canvas.clipRect(zone)
@@ -683,12 +683,14 @@ class SlideCanvasRenderer(context: Context) {
             }
         }
 
-        // Flanking animated Human Motion Icon & Force-Visible Motion Icons Cluster
+        // Flanking Force-Visible Motion Icons Cluster (no cartoon human stickman when characters are off!)
         val sideR = (minDim * 0.16f).coerceIn(22f, 44f)
-        DynamicMotionWidgets.drawHumanMotionIconBadge(
-            canvas, zone.right - sideR - 18f, zone.centerY(), sideR,
-            slide.humanMotionIcon, slide.theme.accentPrimaryHex, t, beat
-        )
+        if (showHumanIconBadge) {
+            DynamicMotionWidgets.drawHumanMotionIconBadge(
+                canvas, zone.right - sideR - 18f, zone.centerY(), sideR,
+                slide.humanMotionIcon, slide.theme.accentPrimaryHex, t, beat
+            )
+        }
         MotionIconOverlay.drawAnimatedIconCluster(
             canvas = canvas,
             zone = zone,
@@ -980,6 +982,11 @@ class SlideCanvasRenderer(context: Context) {
         )
         val iconEntry = EmojiIconDatabase.findIconByKey(slide.icon3DKey)
 
+        val stepPalettes = arrayOf(
+            intArrayOf(0xFF0F3D8A.toInt(), 0xFF1E40AF.toInt(), 0xFF38BDF8.toInt()),
+            intArrayOf(0xFF065F46.toInt(), 0xFF047857.toInt(), 0xFF34D399.toInt()),
+            intArrayOf(0xFF5B21B6.toInt(), 0xFF7E22CE.toInt(), 0xFFC084FC.toInt())
+        )
         for (i in 0..2) {
             val enterT = ((progress - i * 0.10f) / 0.25f).coerceIn(0f, 1f)
             val eased = 1f - (1f - enterT) * (1f - enterT)
@@ -987,14 +994,20 @@ class SlideCanvasRenderer(context: Context) {
             val alpha = (eased * 255f).toInt().coerceIn(0, 255)
             val rowTop = stepsTop + i * (rowH + gap)
             val rowRect = RectF(area.left + shiftX, rowTop, area.right + shiftX, rowTop + rowH)
+            val pal = stepPalettes[(i + slide.index) % stepPalettes.size]
 
-            paint.color = Color.argb((alpha * 0.32f).toInt(), 0, 0, 0)
+            paint.color = Color.argb((alpha * 0.34f).toInt(), 0, 0, 0)
             rect.set(rowRect.left + 3f, rowRect.top + 5f, rowRect.right + 3f, rowRect.bottom + 5f)
             canvas.drawRoundRect(rect, 18f, 18f, paint)
 
-            paint.color = withAlpha(theme.cardBgHex, alpha)
+            paint.shader = LinearGradient(
+                rowRect.left, rowRect.top, rowRect.right, rowRect.bottom,
+                intArrayOf(withAlpha(pal[0], alpha), withAlpha(pal[1], alpha)),
+                null, Shader.TileMode.CLAMP
+            )
             canvas.drawRoundRect(rowRect, 18f, 18f, paint)
-            strokePaint.color = withAlpha(if (i == 0) theme.accentPrimaryHex else theme.accentSecondaryHex, alpha)
+            paint.shader = null
+            strokePaint.color = withAlpha(pal[2], alpha)
             strokePaint.strokeWidth = 3f
             canvas.drawRoundRect(rowRect, 18f, 18f, strokePaint)
 
@@ -1034,7 +1047,7 @@ class SlideCanvasRenderer(context: Context) {
             paint.textAlign = Paint.Align.CENTER
             canvas.drawText(pillStr, rect.centerX(), rect.centerY() + paint.textSize * 0.35f, paint)
 
-            paint.color = withAlpha(theme.inkColorHex, alpha)
+            paint.color = Color.argb(alpha, 255, 255, 255)
             paint.textAlign = Paint.Align.LEFT
             paint.typeface = typefaceFor(slide.fontStyle)
             paint.textSize = min(rowH * 0.25f, 22f)
@@ -1206,70 +1219,53 @@ class SlideCanvasRenderer(context: Context) {
         val totalGap = gap * (count - 1)
         val boxH = ((cardRect.height() - totalGap) / count).coerceAtLeast(46f)
 
-        // Crisp, bright, animated multi-color text palettes (NO colored background blocks!)
-        val brightTextPalette = intArrayOf(
-            0xFFFFE600.toInt(), // Bright Yellow
-            0xFFFFFFFF.toInt(), // Pure White
-            0xFF0F172A.toInt(), // Crisp Dark Ink base on White/Cream newspaper card
-            0xFF7CFF00.toInt()  // Neon Lime
+        // 6 distinct ultra-premium rich card palettes (startColor, endColor, rimColor, accentStrip)
+        val premiumBoxPalettes = arrayOf(
+            intArrayOf(0xFF0F3D8A.toInt(), 0xFF1E40AF.toInt(), 0xFF38BDF8.toInt(), 0xFF60A5FA.toInt()), // Royal Sapphire
+            intArrayOf(0xFF065F46.toInt(), 0xFF047857.toInt(), 0xFF34D399.toInt(), 0xFF6EE7B7.toInt()), // Deep Emerald Luxe
+            intArrayOf(0xFF5B21B6.toInt(), 0xFF7E22CE.toInt(), 0xFFC084FC.toInt(), 0xFFE879F9.toInt()), // Imperial Violet
+            intArrayOf(0xFF881337.toInt(), 0xFFBE123C.toInt(), 0xFFFB7185.toInt(), 0xFFFDA4AF.toInt()), // Rich Crimson Ruby
+            intArrayOf(0xFF115E59.toInt(), 0xFF0E7490.toInt(), 0xFF22D3EE.toInt(), 0xFF67E8F9.toInt()), // Ocean Teal Cyan
+            intArrayOf(0xFF78350F.toInt(), 0xFFB45309.toInt(), 0xFFFBBF24.toInt(), 0xFFFDE68A.toInt())  // Warm Bronze Amber
         )
-        val vividDarkBgWords = intArrayOf(
-            0xFFFFE600.toInt(), // Bright Yellow
-            0xFF00F5FF.toInt(), // Electric Cyan
-            0xFF7CFF00.toInt(), // Neon Lime
-            0xFFFF8A65.toInt(), // Bright Coral
-            0xFFFF6EC7.toInt(), // Luminous Pink
-            0xFFFFFFFF.toInt()  // Pure White
-        )
-        val vividLightBgWords = intArrayOf(
-            0xFF1D4ED8.toInt(), // Royal Blue
-            0xFFDC2626.toInt(), // Vivid Crimson
-            0xFF047857.toInt(), // Deep Emerald
-            0xFF7E22CE.toInt(), // Rich Purple
-            0xFFC2410C.toInt(), // Burnt Orange
-            0xFF0F766E.toInt()  // Deep Teal
-        )
-        val calloutIcons = listOf("✔", "★", "➜", "⚡")
 
         val tf = typefaceFor(slide.fontStyle)
 
         phrases.forEachIndexed { idx, phrase ->
             val topY = cardRect.top + idx * (boxH + gap)
             val bottomY = (topY + boxH).coerceAtMost(cardRect.bottom)
-            // Subtle dynamic horizontal stagger for lively editorial layout
-            val insetL = if (idx % 2 == 1 && count >= 2) cardRect.width() * 0.03f else 0f
-            val insetR = if (idx % 2 == 0 && count >= 2) cardRect.width() * 0.03f else 0f
+            val insetL = if (idx % 2 == 1 && count >= 2) cardRect.width() * 0.025f else 0f
+            val insetR = if (idx % 2 == 0 && count >= 2) cardRect.width() * 0.025f else 0f
             val bRect = RectF(cardRect.left + insetL, topY, cardRect.right - insetR, bottomY)
 
-            // Sequential multi-directional entrance: each card box (1, 2, 3, or 4) slides in from a DISTINCT side!
-            // 0 = Left, 1 = Right, 2 = Top, 3 = Bottom (rotated cleanly per slide index)
+            // Sequential multi-directional entrance: each card box slides in from a distinct side!
             val staggerDelay = idx * 0.14f
             val rawEnter = ((progress - staggerDelay) / 0.30f).coerceIn(0f, 1f)
             val eased = DynamicMotionWidgets.easeOutCubic(rawEnter)
             val bounce = DynamicMotionWidgets.easeOutBack(rawEnter)
-            val alpha = (210 + (eased * 45f).toInt()).coerceIn(210, 255)
+            val alpha = (218 + (eased * 37f).toInt()).coerceIn(218, 255)
 
             var tx = 0f
             var ty = 0f
             var rot = 0f
-            val sc = 0.86f + 0.14f * bounce
+            val sc = 0.88f + 0.12f * bounce
             val enterMode = (idx + slide.index) % 4
             when (enterMode) {
-                0 -> { // Slide in from LEFT
-                    tx = -(1f - bounce) * (bRect.width() * 0.65f)
-                    rot = -(1f - eased) * 5.0f
+                0 -> {
+                    tx = -(1f - bounce) * (bRect.width() * 0.60f)
+                    rot = -(1f - eased) * 4.2f
                 }
-                1 -> { // Slide in from RIGHT
-                    tx = (1f - bounce) * (bRect.width() * 0.65f)
-                    rot = (1f - eased) * 5.0f
+                1 -> {
+                    tx = (1f - bounce) * (bRect.width() * 0.60f)
+                    rot = (1f - eased) * 4.2f
                 }
-                2 -> { // Slide in from TOP
-                    ty = -(1f - bounce) * (cardRect.height() * 0.42f).coerceAtLeast(bRect.height() * 0.85f)
-                    rot = -(1f - eased) * 3.5f
+                2 -> {
+                    ty = -(1f - bounce) * (cardRect.height() * 0.38f).coerceAtLeast(bRect.height() * 0.78f)
+                    rot = -(1f - eased) * 3.0f
                 }
-                else -> { // Slide in from BOTTOM
-                    ty = (1f - bounce) * (cardRect.height() * 0.42f).coerceAtLeast(bRect.height() * 0.85f)
-                    rot = (1f - eased) * 3.5f
+                else -> {
+                    ty = (1f - bounce) * (cardRect.height() * 0.38f).coerceAtLeast(bRect.height() * 0.78f)
+                    rot = (1f - eased) * 3.0f
                 }
             }
 
@@ -1278,177 +1274,108 @@ class SlideCanvasRenderer(context: Context) {
             canvas.rotate(rot, bRect.centerX(), bRect.centerY())
             canvas.scale(sc, sc, bRect.centerX(), bRect.centerY())
 
-            val designIdx = (idx + slide.index) % 4
-            val corner = (min(bRect.height() * 0.28f, 26f))
+            val palIdx = (idx + slide.index * 2) % premiumBoxPalettes.size
+            val pal = premiumBoxPalettes[palIdx]
+            val corner = min(bRect.height() * 0.26f, 24f)
 
-            // Optional speech-bubble tail pointing horizontally toward the adjacent character
+            // Optional speech-bubble tail pointing toward the adjacent stage
             if (idx == 0 && hasCharacter && slide.theme.isSpeechBubble) {
                 path.reset()
                 val tipY = bRect.centerY()
                 if (tailPointLeft) {
-                    path.moveTo(bRect.left + 4f, tipY - 16f)
-                    path.lineTo(bRect.left - 18f, tipY)
-                    path.lineTo(bRect.left + 4f, tipY + 16f)
+                    path.moveTo(bRect.left + 4f, tipY - 14f)
+                    path.lineTo(bRect.left - 16f, tipY)
+                    path.lineTo(bRect.left + 4f, tipY + 14f)
                 } else {
-                    path.moveTo(bRect.right - 4f, tipY - 16f)
-                    path.lineTo(bRect.right + 18f, tipY)
-                    path.lineTo(bRect.right - 4f, tipY + 16f)
+                    path.moveTo(bRect.right - 4f, tipY - 14f)
+                    path.lineTo(bRect.right + 16f, tipY)
+                    path.lineTo(bRect.right - 4f, tipY + 14f)
                 }
                 path.close()
-                paint.color = withAlpha(0xFF0F172A.toInt(), alpha)
+                paint.color = withAlpha(pal[0], alpha)
                 canvas.drawPath(path, paint)
-                strokePaint.color = withAlpha(0xFF00F5FF.toInt(), alpha)
-                strokePaint.strokeWidth = 3.5f
+                strokePaint.color = withAlpha(pal[2], alpha)
+                strokePaint.strokeWidth = 3f
                 canvas.drawPath(path, strokePaint)
             }
 
-            // Draw 1 of 4 distinct designer box styles
-            var contentLeftPad = bRect.width() * 0.055f
-            val contentRightPad = bRect.width() * 0.045f
-            when (designIdx) {
-                0 -> {
-                    // Box Design 1: Neon-bordered dark glass pill box with glowing drop shadow
-                    paint.color = Color.argb((alpha * 0.42f).toInt(), 0, 245, 255)
-                    rect.set(bRect.left + 3f, bRect.top + 6f, bRect.right + 3f, bRect.bottom + 8f)
-                    canvas.drawRoundRect(rect, corner, corner, paint)
-                    paint.shader = LinearGradient(
-                        bRect.left, bRect.top, bRect.right, bRect.bottom,
-                        intArrayOf(withAlpha(0xFF0B1120.toInt(), 240), withAlpha(0xFF1E1B4B.toInt(), 238)),
-                        null, Shader.TileMode.CLAMP
-                    )
-                    canvas.drawRoundRect(bRect, corner, corner, paint)
-                    paint.shader = null
-                    strokePaint.color = withAlpha(0xFF00F5FF.toInt(), alpha)
-                    strokePaint.strokeWidth = 4.5f
-                    canvas.drawRoundRect(bRect, corner, corner, strokePaint)
-                }
-                1 -> {
-                    // Box Design 2: Solid bright gradient banner card (Cyan/Blue or Purple/Magenta)
-                    paint.color = Color.argb((alpha * 0.36f).toInt(), 15, 23, 42)
-                    rect.set(bRect.left + 6f, bRect.top + 9f, bRect.right + 6f, bRect.bottom + 9f)
-                    canvas.drawRoundRect(rect, corner, corner, paint)
-                    val gColors = if ((idx + slide.index) % 2 == 0) {
-                        intArrayOf(withAlpha(0xFF0284C7.toInt(), alpha), withAlpha(0xFF2563EB.toInt(), alpha))
-                    } else {
-                        intArrayOf(withAlpha(0xFF9333EA.toInt(), alpha), withAlpha(0xFFDB2777.toInt(), alpha))
-                    }
-                    paint.shader = LinearGradient(bRect.left, bRect.top, bRect.right, bRect.bottom, gColors, null, Shader.TileMode.CLAMP)
-                    canvas.drawRoundRect(bRect, corner * 0.85f, corner * 0.85f, paint)
-                    paint.shader = null
-                    strokePaint.color = withAlpha(0xFFFFE600.toInt(), 230)
-                    strokePaint.strokeWidth = 3.5f
-                    canvas.drawRoundRect(bRect, corner * 0.85f, corner * 0.85f, strokePaint)
-                }
-                2 -> {
-                    // Box Design 3: Crisp white/cream newspaper-style cutout card with colored accent bar
-                    paint.color = Color.argb((alpha * 0.38f).toInt(), 0, 0, 0)
-                    rect.set(bRect.left + 6f, bRect.top + 8f, bRect.right + 6f, bRect.bottom + 8f)
-                    canvas.drawRoundRect(rect, corner * 0.55f, corner * 0.55f, paint)
-                    paint.color = withAlpha(0xFFFFFBEB.toInt(), alpha)
-                    canvas.drawRoundRect(bRect, corner * 0.55f, corner * 0.55f, paint)
-                    // Bold left coral/orange editorial stripe
-                    paint.color = withAlpha(0xFFFF6B35.toInt(), alpha)
-                    rect.set(bRect.left, bRect.top, bRect.left + 16f, bRect.bottom)
-                    canvas.drawRoundRect(rect, 10f, 10f, paint)
-                    // Top thin cyan news rule
-                    paint.color = withAlpha(0xFF0284C7.toInt(), alpha)
-                    canvas.drawRect(bRect.left + 16f, bRect.top, bRect.right - 12f, bRect.top + 6f, paint)
-                    strokePaint.color = withAlpha(0xFF0F172A.toInt(), 220)
-                    strokePaint.strokeWidth = 3.5f
-                    canvas.drawRoundRect(bRect, corner * 0.55f, corner * 0.55f, strokePaint)
-                    contentLeftPad = bRect.width() * 0.068f
-                }
-                else -> {
-                    // Box Design 4: Floating badge/callout box with animated checkmark/star/arrow icon
-                    paint.color = Color.argb((alpha * 0.40f).toInt(), 124, 255, 0)
-                    rect.set(bRect.left + 3f, bRect.top + 6f, bRect.right + 3f, bRect.bottom + 7f)
-                    canvas.drawRoundRect(rect, corner, corner, paint)
-                    paint.shader = LinearGradient(
-                        bRect.left, bRect.top, bRect.right, bRect.bottom,
-                        intArrayOf(withAlpha(0xFF052E16.toInt(), 242), withAlpha(0xFF065F46.toInt(), 242)),
-                        null, Shader.TileMode.CLAMP
-                    )
-                    canvas.drawRoundRect(bRect, corner, corner, paint)
-                    paint.shader = null
-                    strokePaint.color = withAlpha(0xFF7CFF00.toInt(), alpha)
-                    strokePaint.strokeWidth = 4f
-                    canvas.drawRoundRect(bRect, corner, corner, strokePaint)
+            // Soft elevation shadow
+            paint.color = Color.argb((alpha * 0.42f).toInt(), 0, 0, 0)
+            rect.set(bRect.left + 3f, bRect.top + 6f, bRect.right + 3f, bRect.bottom + 8f)
+            canvas.drawRoundRect(rect, corner, corner, paint)
 
-                    val badgeR = min(bRect.height() * 0.30f, 26f)
-                    val bcx = bRect.left + badgeR + 18f
-                    val bcy = bRect.centerY()
-                    val iconPulse = 1f + 0.12f * sin(t * 7f + idx)
-                    canvas.save()
-                    canvas.scale(iconPulse, iconPulse, bcx, bcy)
-                    paint.color = 0xFFFFE600.toInt()
-                    canvas.drawCircle(bcx, bcy, badgeR, paint)
-                    paint.color = 0xFF0F172A.toInt()
-                    paint.typeface = Typeface.DEFAULT_BOLD
-                    paint.textAlign = Paint.Align.CENTER
-                    paint.textSize = badgeR * 1.15f
-                    canvas.drawText(calloutIcons[idx % calloutIcons.size], bcx, bcy + badgeR * 0.38f, paint)
-                    canvas.restore()
-                    contentLeftPad = (badgeR * 2f + 30f).coerceAtLeast(bRect.width() * 0.10f)
-                }
-            }
+            // Rich distinct premium gradient card fill
+            paint.shader = LinearGradient(
+                bRect.left, bRect.top, bRect.right, bRect.bottom,
+                intArrayOf(withAlpha(pal[0], alpha), withAlpha(pal[1], alpha)),
+                null, Shader.TileMode.CLAMP
+            )
+            canvas.drawRoundRect(bRect, corner, corner, paint)
+            paint.shader = null
 
-            // Automatic Right/Wrong Fact-Check Visual Styling (Red Warning #FF2A2A / Emerald #00E676)
+            // Left crisp accent stripe for high-end editorial look
+            paint.color = withAlpha(pal[3], alpha)
+            rect.set(bRect.left, bRect.top + corner * 0.35f, bRect.left + 9f, bRect.bottom - corner * 0.35f)
+            canvas.drawRoundRect(rect, 5f, 5f, paint)
+
+            // Top glossy sheen highlight
+            paint.color = Color.argb((alpha * 0.14f).toInt(), 255, 255, 255)
+            rect.set(bRect.left + 12f, bRect.top + 3f, bRect.right - 12f, bRect.top + bRect.height() * 0.24f)
+            canvas.drawRoundRect(rect, corner * 0.6f, corner * 0.6f, paint)
+
+            // Luminous crisp border
+            strokePaint.color = withAlpha(pal[2], alpha)
+            strokePaint.strokeWidth = 3.5f
+            canvas.drawRoundRect(bRect, corner, corner, strokePaint)
+
+            val contentLeftPad = (bRect.width() * 0.058f).coerceAtLeast(22f)
+            val contentRightPad = (bRect.width() * 0.042f).coerceAtLeast(14f)
+
+            // Automatic Right/Wrong Fact-Check Visual Styling (Green Tick / Red Cross per box!)
             val verdict = phraseVerdicts.getOrElse(idx) { VerdictType.NONE }
             val hasVerdictBorder = verdict != VerdictType.NONE
             if (hasVerdictBorder) {
                 val isRight = verdict == VerdictType.RIGHT
                 val vColor = if (isRight) 0xFF00E676.toInt() else 0xFFFF2A2A.toInt()
-                val vTint = if (isRight) Color.argb(46, 0, 230, 118) else Color.argb(54, 255, 42, 42)
-                paint.shader = null
-                paint.color = vTint
-                canvas.drawRoundRect(bRect, corner, corner, paint)
-
                 val glowPulse = 0.65f + 0.35f * sin(t * (if (isRight) 5.5f else 9.0f) + idx)
-                strokePaint.color = withAlpha(vColor, (170 + glowPulse * 85).toInt())
-                strokePaint.strokeWidth = 6.5f + glowPulse * 2.5f
+                strokePaint.color = withAlpha(vColor, (185 + glowPulse * 70).toInt())
+                strokePaint.strokeWidth = 5.5f + glowPulse * 2.0f
                 canvas.drawRoundRect(bRect, corner, corner, strokePaint)
 
-                // Crisp status tag pill ("সঠিক / যাচাইকৃত" or "ভুল / নিষেধ")
-                val tagText = if (isRight) "সঠিক / যাচাইকৃত" else "ভুল / নিষেধ"
+                // Compact status pill ("সঠিক" or "ভুল")
+                val tagText = if (isRight) "✓ সঠিক" else "✕ ভুল"
                 paint.typeface = hindSiliguri ?: Typeface.SANS_SERIF
                 paint.isFakeBoldText = true
-                paint.textSize = (bRect.height() * 0.14f).coerceIn(11f, 17f)
-                val tw = paint.measureText(tagText) + 20f
-                val th = paint.textSize * 1.65f
-                val tagTop = if (idx == 0) bRect.top + 5f else bRect.top - th * 0.34f
-                val tRect = RectF(bRect.left + 14f, tagTop, bRect.left + 14f + tw, tagTop + th)
-                paint.color = if (isRight) 0xFF00A854.toInt() else 0xFFE51919.toInt()
+                paint.textSize = (bRect.height() * 0.145f).coerceIn(11f, 16f)
+                val tw = paint.measureText(tagText) + 18f
+                val th = paint.textSize * 1.55f
+                val tagTop = if (idx == 0) bRect.top + 5f else bRect.top - th * 0.32f
+                val tRect = RectF(bRect.left + 16f, tagTop, bRect.left + 16f + tw, tagTop + th)
+                paint.color = if (isRight) 0xFF059669.toInt() else 0xFFDC2626.toInt()
                 canvas.drawRoundRect(tRect, th * 0.5f, th * 0.5f, paint)
                 paint.color = Color.WHITE
                 paint.textAlign = Paint.Align.CENTER
                 canvas.drawText(tagText, tRect.centerX(), tRect.centerY() + paint.textSize * 0.34f, paint)
+            } else {
+                // Subtle decorative dot accent on neutral info boxes
+                val dotR = min(bRect.height() * 0.08f, 7f)
+                paint.color = withAlpha(pal[3], 220)
+                canvas.drawCircle(bRect.left + 18f + dotR, bRect.top + 16f, dotR, paint)
             }
 
-            // Build intact HarfBuzz Spannable with BRIGHT animated multi-color clear text (ZERO background blocks!)
+            // Clean, pure, crisp SINGLE-COLOR WHITE text (zero rainbow multi-color words & zero highlight blocks!)
             val spannable = SpannableString(phrase)
-            val isLightCard = designIdx == 2
-            val wordPalette = if (isLightCard) vividLightBgWords else vividDarkBgWords
-            val shift = (t * 1.45f).toInt()
-            Regex("\\S+").findAll(phrase).forEachIndexed { wordIdx, match ->
-                val wStart = match.range.first
-                val wEnd = (match.range.last + 1).coerceAtMost(phrase.length)
-                val colorIdx = (wordIdx + idx * 2 + shift) % wordPalette.size
-                val fg = withAlpha(wordPalette[colorIdx], alpha)
-                spannable.setSpan(ForegroundColorSpan(fg), wStart, wEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                spannable.setSpan(StyleSpan(Typeface.BOLD), wStart, wEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (phrase.isNotEmpty()) {
+                spannable.setSpan(StyleSpan(Typeface.BOLD), 0, phrase.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
 
-            val badgeReserve = if (hasVerdictBorder) min(bRect.height() * 0.42f, 44f) else 0f
+            val badgeReserve = if (hasVerdictBorder) min(bRect.height() * 0.44f, 48f) else 0f
             val availW = (bRect.width() - contentLeftPad - contentRightPad - badgeReserve).toInt().coerceAtLeast(80)
             val availH = (bRect.height() - 22f).coerceAtLeast(28f)
             headlinePaint.typeface = tf
-            headlinePaint.color = withAlpha(brightTextPalette[designIdx], alpha)
+            headlinePaint.color = Color.argb(alpha, 255, 255, 255)
             headlinePaint.isFakeBoldText = true
-            if (isLightCard) {
-                headlinePaint.setShadowLayer(1.8f, 0f, 1f, Color.argb(65, 255, 255, 255))
-            } else {
-                headlinePaint.setShadowLayer(4.0f, 0f, 2f, Color.argb(200, 0, 0, 0))
-            }
+            headlinePaint.setShadowLayer(3.5f, 0f, 1.5f, Color.argb(185, 0, 0, 0))
 
             var fontSize = min(availH * 0.44f, if (isPortrait) bRect.width() * 0.088f else bRect.width() * 0.070f)
             val minFontSize = (fontSize * 0.48f).coerceAtLeast(18f)

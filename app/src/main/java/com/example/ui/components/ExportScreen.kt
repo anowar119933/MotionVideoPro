@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CropPortrait
+import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.OfflineBolt
 import androidx.compose.material.icons.outlined.RecordVoiceOver
@@ -135,56 +137,64 @@ fun ExportScreen(
                         color = TextPrimary
                     )
                     Spacer(modifier = Modifier.height(10.dp))
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        AspectRatioMode.entries.forEach { mode ->
-                            val selected = uiState.aspectRatio == mode
-                            val icon = if (mode == AspectRatioMode.PORTRAIT_9_16) {
-                                Icons.Outlined.Smartphone
-                            } else {
-                                Icons.Outlined.Rectangle
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (selected) CyanPrimary.copy(alpha = 0.14f) else StudioSurfaceElevated)
-                                    .border(
-                                        if (selected) 1.5.dp else 1.dp,
-                                        if (selected) CyanPrimary else StudioBorder,
-                                        RoundedCornerShape(14.dp)
-                                    )
-                                    .clickable { onSelectAspect(mode) }
-                                    .padding(14.dp)
-                                    .testTag("export_aspect_${mode.name.lowercase()}"),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                        AspectRatioMode.entries.chunked(2).forEach { rowModes ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (selected) CyanPrimary else TextSecondary,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = mode.label,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = if (selected) CyanPrimary else TextPrimary
-                                )
-                                Text(
-                                    text = "${mode.widthPx}×${mode.heightPx}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary
-                                )
-                                Text(
-                                    text = mode.subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextMuted,
-                                    fontSize = 9.sp
-                                )
+                                rowModes.forEach { mode ->
+                                    val selected = uiState.aspectRatio == mode
+                                    val icon = when (mode) {
+                                        AspectRatioMode.PORTRAIT_9_16 -> Icons.Outlined.Smartphone
+                                        AspectRatioMode.INSTAGRAM_4_5 -> Icons.Outlined.CropPortrait
+                                        AspectRatioMode.LANDSCAPE_16_9 -> Icons.Outlined.Rectangle
+                                        AspectRatioMode.FACEBOOK_1_1 -> Icons.Outlined.CropSquare
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (selected) CyanPrimary.copy(alpha = 0.14f) else StudioSurfaceElevated)
+                                            .border(
+                                                if (selected) 1.5.dp else 1.dp,
+                                                if (selected) CyanPrimary else StudioBorder,
+                                                RoundedCornerShape(14.dp)
+                                            )
+                                            .clickable { onSelectAspect(mode) }
+                                            .padding(12.dp)
+                                            .testTag("export_aspect_${mode.name.lowercase()}"),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = mode.label,
+                                            tint = if (selected) CyanPrimary else TextSecondary,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(5.dp))
+                                        Text(
+                                            text = mode.label,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = if (selected) CyanPrimary else TextPrimary
+                                        )
+                                        Text(
+                                            text = "${mode.widthPx}×${mode.heightPx}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = TextSecondary
+                                        )
+                                        Text(
+                                            text = mode.subtitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = TextMuted,
+                                            fontSize = 9.sp
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -288,8 +298,8 @@ fun ExportScreen(
                     ToggleOptionRow(
                         icon = Icons.Outlined.Groups,
                         tint = CyanPrimary,
-                        title = "Human Characters & Roleplay Cast",
-                        subtitle = "On • All 50+ full-body presets, dialogue, crowd & staging",
+                        title = "Cartoon Human Characters",
+                        subtitle = "Off by default • Toggle on only if you want cartoon cast",
                         checked = uiState.showCharacters,
                         onCheckedChange = onToggleCharacters,
                         tag = "toggle_characters"

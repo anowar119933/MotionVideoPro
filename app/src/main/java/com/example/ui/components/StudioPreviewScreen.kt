@@ -224,11 +224,16 @@ fun StudioPreviewScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Live 3D Newspaper Canvas Preview Frame (100% watermark-free!)
-        val isPortrait = uiState.aspectRatio == AspectRatioMode.PORTRAIT_9_16
+        // Live 3D Canvas Preview Frame (100% watermark-free across all 4 social sizes!)
+        val maxPreviewWidth = when (uiState.aspectRatio) {
+            AspectRatioMode.PORTRAIT_9_16 -> 300.dp
+            AspectRatioMode.INSTAGRAM_4_5 -> 340.dp
+            AspectRatioMode.FACEBOOK_1_1 -> 380.dp
+            AspectRatioMode.LANDSCAPE_16_9 -> 560.dp
+        }
         Box(
             modifier = Modifier
-                .widthIn(max = if (isPortrait) 310.dp else 560.dp)
+                .widthIn(max = maxPreviewWidth)
                 .fillMaxWidth()
                 .aspectRatio(uiState.aspectRatio.ratioFloat)
                 .shadow(

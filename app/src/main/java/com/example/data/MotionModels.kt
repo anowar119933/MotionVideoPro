@@ -13,8 +13,10 @@ enum class AspectRatioMode(
     val heightPx: Int,
     val ratioFloat: Float
 ) {
-    PORTRAIT_9_16("9:16", "Reels • Shorts • TikTok", 720, 1280, 9f / 16f),
-    LANDSCAPE_16_9("16:9", "YouTube • Broadcast", 1280, 720, 16f / 9f)
+    PORTRAIT_9_16("TikTok", "9:16 • Shorts/Reels", 720, 1280, 9f / 16f),
+    INSTAGRAM_4_5("Instagram", "4:5 • Feed Post", 864, 1080, 4f / 5f),
+    LANDSCAPE_16_9("YouTube", "16:9 • Full Video", 1280, 720, 16f / 9f),
+    FACEBOOK_1_1("Facebook", "1:1 • Square Video", 1080, 1080, 1f)
 }
 
 enum class SlideLayoutType(val label: String) {

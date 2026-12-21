@@ -36,7 +36,7 @@ data class StudioUiState(
     val scriptText: String = "",
     val slides: List<MotionSlide> = emptyList(),
     val aspectRatio: AspectRatioMode = AspectRatioMode.PORTRAIT_9_16,
-    val showCharacters: Boolean = true,
+    val showCharacters: Boolean = false,
     val showDualSocialCta: Boolean = true,
     val showDesignGraphics: Boolean = true,
     val showCreatorDeskHost: Boolean = true,
@@ -317,6 +317,29 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         )
                         lastPlayedSfxCue = cue
                         launch { sfxEngine.play(cue, duckForVoiceover = hasVoice) }
+                    }
+
+                    // Synced text-box entrance / writing sound effects (TEXT_POP / TYPEWRITER / PEN_WRITING)
+                    val phraseCount = FactCheckEngine.splitPhrasesForVerdict(slide.text).size.coerceAtLeast(1)
+                    for (pIdx in 0 until phraseCount) {
+                        val enterAt = pIdx * 0.14f
+                        val boxKey = "${slide.id}_txtbox_$pIdx"
+                        if (slideProg >= enterAt && boxKey !in triggeredSlideVerdictKeys) {
+                            triggeredSlideVerdictKeys.add(boxKey)
+                            val txtCue = when {
+                                pIdx == 0 && slide.textReveal == TextRevealStyle.PEN_WRITE -> SfxCueType.PEN_WRITING
+                                pIdx % 2 == 1 -> SfxCueType.TEXT_POP
+                                else -> SfxCueType.SOFT_TAP
+                            }
+                            launch { sfxEngine.play(txtCue, duckForVoiceover = hasVoice) }
+                        }
+                    }
+                    if (slide.textReveal == TextRevealStyle.PEN_WRITE && slideProg in 0.08f..0.72f) {
+                        val nowMs = updated.playbackPositionMs
+                        if (nowMs - lastPenTickMs >= 520L) {
+                            lastPenTickMs = nowMs
+                            launch { sfxEngine.play(SfxCueType.TYPEWRITER, duckForVoiceover = hasVoice) }
+                        }
                     }
 
                     // Mandatory synced Wrong Buzzer / Correct Ding (supports comparison slides sequentially!)
