@@ -528,17 +528,32 @@ class SlideCanvasRenderer(context: Context) {
         canvas.clipRect(zone)
         val minDim = min(zone.width(), zone.height())
 
-        // 1. Live 3D Glossy Icon Tile with Motion Physics (top-left corner of visual zone)
+        // 1. Live 3D Glossy Icon Tile / Premium Boxed Tech Icon (top-left corner of visual zone)
         val iconR = (minDim * 0.11f).coerceIn(22f, 44f)
-        drawLivePhysicsIcon(
-            canvas = canvas,
-            slide = slide,
-            cx = zone.left + iconR + 12f,
-            cy = zone.top + iconR + 10f,
-            radius = iconR,
-            t = t,
-            beat = beat
-        )
+        val stageTechMatch = PremiumTechIconCatalog.matchStrict("${slide.text} ${slide.settingDetails}")
+        if (stageTechMatch != null) {
+            PremiumTechIconBoxRenderer.drawBoxedIcon(
+                canvas = canvas,
+                spec = stageTechMatch,
+                cx = zone.left + iconR + 12f,
+                cy = zone.top + iconR + 10f,
+                boxSize = iconR * 2.0f,
+                t = t,
+                beat = beat,
+                showBadgePill = iconR >= 28f,
+                phaseOffset = slide.index * 0.4f
+            )
+        } else {
+            drawLivePhysicsIcon(
+                canvas = canvas,
+                slide = slide,
+                cx = zone.left + iconR + 12f,
+                cy = zone.top + iconR + 10f,
+                radius = iconR,
+                t = t,
+                beat = beat
+            )
+        }
 
         // 2. Animated Human Motion Icon Badge (top-right corner of visual zone)
         val hmR = (minDim * 0.095f).coerceIn(18f, 38f)
@@ -688,7 +703,22 @@ class SlideCanvasRenderer(context: Context) {
                 BangladeshiPaymentBadges.drawBadge(canvas, paymentBrand, zone.centerX(), zone.centerY(), bw, bh, t)
             }
             else -> {
-                drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), iconR, t, beat)
+                val heroTech = PremiumTechIconCatalog.matchStrict(fullContext)
+                if (heroTech != null) {
+                    PremiumTechIconBoxRenderer.drawBoxedIcon(
+                        canvas = canvas,
+                        spec = heroTech,
+                        cx = zone.centerX(),
+                        cy = zone.centerY(),
+                        boxSize = (iconR * 2.15f).coerceIn(82f, 178f),
+                        t = t,
+                        beat = beat,
+                        showBadgePill = true,
+                        phaseOffset = slide.index * 0.3f
+                    )
+                } else {
+                    drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), iconR, t, beat)
+                }
             }
         }
 
@@ -887,13 +917,13 @@ class SlideCanvasRenderer(context: Context) {
             SlideLayoutType.DATA_PROGRESS_STATS -> {
                 val headRect = RectF(zone.left, zone.top, zone.right, zone.top + zone.height() * 0.48f)
                 val statRect = RectF(zone.left, headRect.bottom + innerGap, zone.right, zone.bottom)
-                drawSpeechBubbleCard(canvas, headRect, isPortrait, true, slide, progress, t, tailPointLeft)
+                drawSpeechBubbleCard(canvas, headRect, isPortrait, true, slide, progress, t, tailPointLeft, beat)
                 DynamicMotionWidgets.drawDataProgressPanel(canvas, statRect, slide, tf, progress, t)
             }
             SlideLayoutType.STAGGERED_GRID_INFO -> {
                 val headRect = RectF(zone.left, zone.top, zone.right, zone.top + zone.height() * 0.46f)
                 val gridRect = RectF(zone.left, headRect.bottom + innerGap, zone.right, zone.bottom)
-                drawSpeechBubbleCard(canvas, headRect, isPortrait, true, slide, progress, t, tailPointLeft)
+                drawSpeechBubbleCard(canvas, headRect, isPortrait, true, slide, progress, t, tailPointLeft, beat)
                 DynamicMotionWidgets.drawStaggeredGridPanel(canvas, gridRect, slide, tf, progress)
             }
             SlideLayoutType.PHONE_CALL_OVERLAY -> {
@@ -901,20 +931,20 @@ class SlideCanvasRenderer(context: Context) {
                 val phoneW = (phoneH * 0.56f).coerceAtMost(zone.width() * 0.72f)
                 DynamicMotionWidgets.drawPhoneCallMockup(canvas, zone.centerX(), zone.top + phoneH * 0.5f, phoneW, phoneH, slide, tf, t, beat)
                 val cardRect = RectF(zone.left, zone.top + phoneH + innerGap, zone.right, zone.bottom)
-                drawSpeechBubbleCard(canvas, cardRect, isPortrait, true, slide, progress, t, tailPointLeft)
+                drawSpeechBubbleCard(canvas, cardRect, isPortrait, true, slide, progress, t, tailPointLeft, beat)
             }
             SlideLayoutType.PHONE_FORM_TYPING -> {
                 val phoneH = zone.height() * 0.42f
                 val phoneW = (phoneH * 0.62f).coerceAtMost(zone.width() * 0.78f)
                 DynamicMotionWidgets.drawPhoneFormMockup(canvas, zone.centerX(), zone.top + phoneH * 0.5f, phoneW, phoneH, slide, tf, progress)
                 val cardRect = RectF(zone.left, zone.top + phoneH + innerGap, zone.right, zone.bottom)
-                drawSpeechBubbleCard(canvas, cardRect, isPortrait, true, slide, progress, t, tailPointLeft)
+                drawSpeechBubbleCard(canvas, cardRect, isPortrait, true, slide, progress, t, tailPointLeft, beat)
             }
             SlideLayoutType.MAP_LOCATION_PIN -> {
                 val mapRect = RectF(zone.left, zone.top, zone.right, zone.top + zone.height() * 0.44f)
                 val cardRect = RectF(zone.left, mapRect.bottom + innerGap, zone.right, zone.bottom)
                 DynamicMotionWidgets.drawMapLocationPanel(canvas, mapRect, slide, tf, progress, t)
-                drawSpeechBubbleCard(canvas, cardRect, isPortrait, true, slide, progress, t, tailPointLeft)
+                drawSpeechBubbleCard(canvas, cardRect, isPortrait, true, slide, progress, t, tailPointLeft, beat)
             }
             SlideLayoutType.ABSTRACT_KINETIC -> {
                 canvas.save()
@@ -924,10 +954,10 @@ class SlideCanvasRenderer(context: Context) {
                     slide.theme.accentPrimaryHex, slide.theme.accentSecondaryHex, t, beat
                 )
                 canvas.restore()
-                drawSpeechBubbleCard(canvas, zone, isPortrait, true, slide, progress, t, tailPointLeft)
+                drawSpeechBubbleCard(canvas, zone, isPortrait, true, slide, progress, t, tailPointLeft, beat)
             }
             SlideLayoutType.CHARACTER_SPEECH, SlideLayoutType.HERO_3D_SPOTLIGHT -> {
-                drawSpeechBubbleCard(canvas, zone, isPortrait, true, slide, progress, t, tailPointLeft)
+                drawSpeechBubbleCard(canvas, zone, isPortrait, true, slide, progress, t, tailPointLeft, beat)
             }
         }
     }
@@ -962,7 +992,7 @@ class SlideCanvasRenderer(context: Context) {
     ) {
         val theme = slide.theme
         val headRect = RectF(area.left, area.top, area.right, area.top + area.height() * 0.44f)
-        drawSpeechBubbleCard(canvas, headRect, isPortrait, true, slide, progress, t, tailPointLeft)
+        drawSpeechBubbleCard(canvas, headRect, isPortrait, true, slide, progress, t, tailPointLeft, beat)
 
         val stepsTop = headRect.bottom + 14f
         val stepsAvailH = (area.bottom - stepsTop).coerceAtLeast(100f)
@@ -1209,7 +1239,7 @@ class SlideCanvasRenderer(context: Context) {
     private fun drawSpeechBubbleCard(
         canvas: Canvas, cardRect: RectF, isPortrait: Boolean,
         hasCharacter: Boolean, slide: MotionSlide, progress: Float, t: Float = 0f,
-        tailPointLeft: Boolean = true
+        tailPointLeft: Boolean = true, beat: Float = 0f
     ) {
         val phrases = FactCheckEngine.splitPhrasesForVerdict(slide.text)
         val phraseVerdicts = FactCheckEngine.detectPhraseVerdicts(phrases, slide.factCheckOverride)
@@ -1229,6 +1259,7 @@ class SlideCanvasRenderer(context: Context) {
         )
 
         val tf = typefaceFor(slide.fontStyle)
+        val usedTechIcons = mutableSetOf<TechIconId>()
 
         phrases.forEachIndexed { idx, phrase ->
             val topY = cardRect.top + idx * (boxH + gap)
@@ -1327,7 +1358,32 @@ class SlideCanvasRenderer(context: Context) {
             strokePaint.strokeWidth = 3.5f
             canvas.drawRoundRect(bRect, corner, corner, strokePaint)
 
-            val contentLeftPad = (bRect.width() * 0.058f).coerceAtLeast(22f)
+            // Matched animated 3D glassmorphic boxed tech icon on the LEFT side of the text box
+            val techSpec = PremiumTechIconCatalog.matchBestForPhrase(
+                phrase = phrase,
+                slideContext = slide.text,
+                seed = slide.index * 7 + idx,
+                usedIds = usedTechIcons
+            )
+            usedTechIcons.add(techSpec.id)
+            val iconLeft = bRect.left + 18f
+            val iconBoxSize = min(bRect.height() * 0.76f, bRect.width() * 0.24f).coerceIn(38f, 114f)
+            val iconCx = iconLeft + iconBoxSize * 0.5f
+            val iconCy = bRect.centerY()
+            val iconTextGap = (bRect.width() * 0.028f).coerceIn(12f, 22f)
+            PremiumTechIconBoxRenderer.drawBoxedIcon(
+                canvas = canvas,
+                spec = techSpec,
+                cx = iconCx,
+                cy = iconCy,
+                boxSize = iconBoxSize,
+                t = t,
+                beat = beat,
+                showBadgePill = iconBoxSize >= 60f,
+                phaseOffset = idx * 0.65f + slide.index * 0.4f
+            )
+
+            val contentLeftPad = (iconLeft - bRect.left) + iconBoxSize + iconTextGap
             val contentRightPad = (bRect.width() * 0.042f).coerceAtLeast(14f)
 
             // Automatic Right/Wrong Fact-Check Visual Styling (Green Tick / Red Cross per box!)
@@ -1341,7 +1397,7 @@ class SlideCanvasRenderer(context: Context) {
                 strokePaint.strokeWidth = 5.5f + glowPulse * 2.0f
                 canvas.drawRoundRect(bRect, corner, corner, strokePaint)
 
-                // Compact status pill ("সঠিক" or "ভুল")
+                // Compact status pill ("সঠিক" or "ভুল") aligned above text, clear of left boxed icon
                 val tagText = if (isRight) "✓ সঠিক" else "✕ ভুল"
                 paint.typeface = hindSiliguri ?: Typeface.SANS_SERIF
                 paint.isFakeBoldText = true
@@ -1349,23 +1405,20 @@ class SlideCanvasRenderer(context: Context) {
                 val tw = paint.measureText(tagText) + 18f
                 val th = paint.textSize * 1.55f
                 val tagTop = if (idx == 0) bRect.top + 5f else bRect.top - th * 0.32f
-                val tRect = RectF(bRect.left + 16f, tagTop, bRect.left + 16f + tw, tagTop + th)
+                val pillLeft = bRect.left + contentLeftPad
+                val tRect = RectF(pillLeft, tagTop, pillLeft + tw, tagTop + th)
                 paint.color = if (isRight) 0xFF059669.toInt() else 0xFFDC2626.toInt()
                 canvas.drawRoundRect(tRect, th * 0.5f, th * 0.5f, paint)
                 paint.color = Color.WHITE
                 paint.textAlign = Paint.Align.CENTER
                 canvas.drawText(tagText, tRect.centerX(), tRect.centerY() + paint.textSize * 0.34f, paint)
-            } else {
-                // Subtle decorative dot accent on neutral info boxes
-                val dotR = min(bRect.height() * 0.08f, 7f)
-                paint.color = withAlpha(pal[3], 220)
-                canvas.drawCircle(bRect.left + 18f + dotR, bRect.top + 16f, dotR, paint)
             }
 
-            // Clean, pure, crisp SINGLE-COLOR WHITE text (cached HarfBuzz StaticLayout + fast crisp shadow!)
+            // Clean, pure, crisp SINGLE-COLOR WHITE text on the RIGHT side beside the boxed icon
             val badgeReserve = if (hasVerdictBorder) min(bRect.height() * 0.44f, 48f) else 0f
             val availW = (bRect.width() - contentLeftPad - contentRightPad - badgeReserve).toInt().coerceAtLeast(80)
-            val availH = (bRect.height() - 22f).coerceAtLeast(28f)
+            val topTextReserve = if (hasVerdictBorder && idx == 0) (bRect.height() * 0.16f).coerceIn(16f, 26f) else 0f
+            val availH = (bRect.height() - 22f - topTextReserve).coerceAtLeast(28f)
             val maxFontSize = min(availH * 0.44f, if (isPortrait) bRect.width() * 0.088f else bRect.width() * 0.070f)
             val cacheKey = "${slide.fontStyle.ordinal}|${availW}|${availH.toInt()}|${maxFontSize.toInt()}|$phrase"
 
@@ -1398,7 +1451,7 @@ class SlideCanvasRenderer(context: Context) {
             val layout = cached.layout
             val tp = cached.paint
             val ox = bRect.left + contentLeftPad
-            val oy = bRect.top + ((bRect.height() - layout.height) * 0.5f).coerceAtLeast(8f)
+            val oy = bRect.top + topTextReserve + ((bRect.height() - topTextReserve - layout.height) * 0.5f).coerceAtLeast(8f)
 
             // Apply optional pen-write clip reveal sequentially across phrase boxes
             val boxLocalProgress = ((progress - idx * (0.72f / count)) / (0.80f / count)).coerceIn(0.25f, 1f)

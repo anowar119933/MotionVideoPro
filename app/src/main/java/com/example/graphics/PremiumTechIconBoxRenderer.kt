@@ -1,0 +1,216 @@
+package com.example.graphics
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Renders any of the 123 Premium Tech Icons inside a luxurious 3D glassmorphic
+ * animated box (neon aura, metallic rim, sweeping sheen, corner brackets, micro-badge,
+ * and live audio-synced motion physics).
+ */
+object PremiumTechIconBoxRenderer {
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val rect = RectF()
+    private val clipPath = Path()
+
+    fun drawBoxedIcon(
+        canvas: Canvas,
+        spec: TechIconSpec,
+        cx: Float,
+        cy: Float,
+        boxSize: Float,
+        t: Float,
+        beat: Float,
+        showBadgePill: Boolean = true,
+        phaseOffset: Float = 0f
+    ) {
+        val tt = t + phaseOffset
+        val half = boxSize * 0.5f
+        val corner = boxSize * 0.24f
+
+        // Compute dynamic motion transform per icon category/motion type
+        var tx = 0f
+        var ty = 0f
+        var rot = 0f
+        var sx = 1f
+        var sy = 1f
+        val beatPulse = beat * 0.055f
+
+        when (spec.motion) {
+            TechIconMotion.FLOAT_PULSE -> {
+                ty = sin(tt * 3.4f) * boxSize * 0.045f
+                val s = 0.96f + 0.045f * sin(tt * 4.2f) + beatPulse
+                sx = s; sy = s
+            }
+            TechIconMotion.ROTATE_SCAN -> {
+                rot = sin(tt * 2.8f) * 5.5f
+                val s = 0.97f + beatPulse
+                sx = s; sy = s
+            }
+            TechIconMotion.BOUNCE_POP -> {
+                ty = -abs(sin(tt * 4.4f)) * boxSize * 0.055f
+                val s = 0.95f + 0.06f * abs(sin(tt * 4.4f)) + beatPulse
+                sx = s; sy = s
+            }
+            TechIconMotion.WAVE_BEAT -> {
+                val s = 0.95f + 0.065f * abs(sin(tt * 5.5f)) + beatPulse * 1.2f
+                sx = s; sy = s
+                rot = sin(tt * 3.5f) * 4f
+            }
+            TechIconMotion.SHIELD_GLOW -> {
+                val s = 0.97f + 0.04f * sin(tt * 3.6f) + beatPulse
+                sx = s; sy = s
+            }
+            TechIconMotion.SPIN_GEAR -> {
+                val s = 0.96f + 0.04f * cos(tt * 3.8f) + beatPulse
+                sx = s; sy = s
+            }
+            TechIconMotion.FLIP_3D -> {
+                sx = 0.84f + 0.16f * abs(cos(tt * 2.4f)) + beatPulse * 0.5f
+                sy = 0.98f + beatPulse * 0.5f
+                ty = sin(tt * 3f) * boxSize * 0.03f
+            }
+            TechIconMotion.ROCKET_GLIDE -> {
+                tx = sin(tt * 3.6f) * boxSize * 0.035f
+                ty = -abs(cos(tt * 3.6f)) * boxSize * 0.04f
+                rot = sin(tt * 3.6f) * 5f
+            }
+            TechIconMotion.ALERT_SHAKE -> {
+                rot = sin(tt * 14f) * (5f + beat * 4f)
+                val s = 0.97f + 0.05f * abs(sin(tt * 7f))
+                sx = s; sy = s
+            }
+        }
+
+        canvas.save()
+        canvas.translate(cx + tx, cy + ty)
+        canvas.rotate(rot)
+        canvas.scale(sx, sy)
+
+        // 1. Pulsing ambient neon glow behind the box
+        val auraR = half * (1.38f + 0.12f * sin(tt * 4f) + beat * 0.16f)
+        paint.shader = RadialGradient(
+            0f, 0f, auraR,
+            intArrayOf(
+                withAlpha(spec.glowHex, (95 + beat * 65).toInt().coerceAtMost(175)),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0.25f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(0f, 0f, auraR, paint)
+        paint.shader = null
+
+        // 2. Crisp 3D cast drop shadow
+        paint.color = 0x77000000
+        rect.set(-half + boxSize * 0.04f, -half + boxSize * 0.08f, half + boxSize * 0.04f, half + boxSize * 0.08f)
+        canvas.drawRoundRect(rect, corner, corner, paint)
+
+        // 3. Glassmorphic 3D Box Background Gradient
+        paint.shader = LinearGradient(
+            -half, -half, half, half,
+            intArrayOf(spec.topHex, spec.bottomHex),
+            null, Shader.TileMode.CLAMP
+        )
+        rect.set(-half, -half, half, half)
+        canvas.drawRoundRect(rect, corner, corner, paint)
+        paint.shader = null
+
+        // 4. Frosted upper specular highlight
+        paint.shader = LinearGradient(
+            0f, -half, 0f, 0f,
+            intArrayOf(0x55FFFFFF, Color.TRANSPARENT),
+            null, Shader.TileMode.CLAMP
+        )
+        rect.set(-half * 0.90f, -half * 0.90f, half * 0.90f, 0f)
+        canvas.drawRoundRect(rect, corner * 0.72f, corner * 0.72f, paint)
+        paint.shader = null
+
+        // 5. Sweeping diagonal shimmer ray clipped strictly inside box
+        canvas.save()
+        clipPath.reset()
+        rect.set(-half, -half, half, half)
+        clipPath.addRoundRect(rect, corner, corner, Path.Direction.CW)
+        canvas.clipPath(clipPath)
+        val cycle = (tt * 0.65f) % 1.8f
+        if (cycle < 1.0f) {
+            val sxPos = -boxSize + cycle * boxSize * 2.2f
+            paint.shader = LinearGradient(
+                sxPos - boxSize * 0.25f, -half,
+                sxPos + boxSize * 0.25f, half,
+                intArrayOf(Color.TRANSPARENT, 0x33FFFFFF, Color.TRANSPARENT),
+                null, Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(-half, -half, half, half, paint)
+            paint.shader = null
+        }
+        canvas.restore()
+
+        // 6. Luminous outer rim border + glowing corner accent ticks
+        strokePaint.color = withAlpha(spec.rimHex, 235)
+        strokePaint.strokeWidth = (boxSize * 0.042f).coerceIn(2f, 5f)
+        rect.set(-half, -half, half, half)
+        canvas.drawRoundRect(rect, corner, corner, strokePaint)
+
+        // Subtle inner rim depth line
+        strokePaint.color = withAlpha(spec.glowHex, 150)
+        strokePaint.strokeWidth = (boxSize * 0.018f).coerceIn(1f, 2.5f)
+        val inPad = boxSize * 0.065f
+        rect.set(-half + inPad, -half + inPad, half - inPad, half - inPad)
+        canvas.drawRoundRect(rect, corner * 0.75f, corner * 0.75f, strokePaint)
+
+        // 7. Handcrafted Animated Vector Glyph centered inside box
+        val glyphShiftY = if (showBadgePill && boxSize >= 56f) -boxSize * 0.065f else 0f
+        val glyphR = if (showBadgePill && boxSize >= 56f) boxSize * 0.31f else boxSize * 0.36f
+        canvas.save()
+        canvas.translate(0f, glyphShiftY)
+        val drawnA = PremiumTechIconGlyphsA.draw(canvas, spec.id, glyphR, tt, beat, spec.glowHex)
+        if (!drawnA) {
+            PremiumTechIconGlyphsB.draw(canvas, spec.id, glyphR, tt, beat, spec.glowHex)
+        }
+        canvas.restore()
+
+        // 8. Optional crisp micro-badge label pill on bottom rim ("AI", "5G", "4K", "PAY", etc.)
+        if (showBadgePill && boxSize >= 56f && spec.badgeText.isNotBlank()) {
+            val pillH = (boxSize * 0.21f).coerceIn(12f, 26f)
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            paint.textSize = pillH * 0.64f
+            val tw = (paint.measureText(spec.badgeText) + pillH * 0.9f).coerceAtMost(boxSize * 0.84f)
+            val pillTop = half - pillH * 0.62f
+            rect.set(-tw * 0.5f, pillTop, tw * 0.5f, pillTop + pillH)
+            paint.color = 0xFF0F172A.toInt()
+            canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, paint)
+            strokePaint.color = spec.glowHex
+            strokePaint.strokeWidth = (boxSize * 0.022f).coerceIn(1.2f, 2.5f)
+            canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, strokePaint)
+            paint.color = Color.WHITE
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText(
+                spec.badgeText,
+                0f,
+                rect.centerY() + paint.textSize * 0.34f,
+                paint
+            )
+        }
+
+        canvas.restore()
+    }
+
+    private fun withAlpha(color: Int, alpha: Int): Int =
+        Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
+}
