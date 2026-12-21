@@ -65,8 +65,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ads.AdaptiveBannerAd
+import com.example.ads.AdMobManager
+import com.example.data.ExportState
 import com.example.data.StudioTab
 import com.example.ui.StudioViewModel
 import com.example.ui.components.AppInfoDialog
@@ -90,11 +94,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AdMobManager.initialize(this)
         setContent {
             MotionVideoProTheme {
                 MotionVideoProApp()
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AdMobManager.maybeShowAppOpenAd(this)
     }
 }
 
@@ -103,6 +113,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val copiedPromptMsg = stringResource(R.string.btn_copied_prompt)
+    val activity = LocalContext.current as? ComponentActivity
 
     // Zero-permission SAF audio file picker (supports MP3, WAV, M4A)
     val audioPicker = rememberLauncherForActivityResult(
@@ -140,6 +151,15 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
         }
     }
 
+    // Keep AdMob aware of active video rendering so fullscreen ads never interrupt encoding
+    LaunchedEffect(uiState.exportState) {
+        val state = uiState.exportState
+        AdMobManager.isExportingVideo = state is ExportState.Rendering
+        if (state is ExportState.Success && activity != null) {
+            AdMobManager.maybeShowInterstitial(activity)
+        }
+    }
+
     // Back handler returns secondary tabs to Studio preview
     if (uiState.activeTab != StudioTab.STUDIO) {
         BackHandler { viewModel.selectTab(StudioTab.STUDIO) }
@@ -161,11 +181,20 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
             },
             bottomBar = {
                 if (!useRail) {
-                    StudioBottomBar(
-                        activeTab = uiState.activeTab,
-                        slideCount = uiState.slides.size,
-                        onSelectTab = viewModel::selectTab
-                    )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // Separate Banner 1 (main tabs) and Banner 2 (Export tab) above navigation bar
+                        val bannerUnit = if (uiState.activeTab == StudioTab.EXPORT) {
+                            AdMobManager.BANNER_EXPORT_ID
+                        } else {
+                            AdMobManager.BANNER_MAIN_ID
+                        }
+                        AdaptiveBannerAd(adUnitId = bannerUnit)
+                        StudioBottomBar(
+                            activeTab = uiState.activeTab,
+                            slideCount = uiState.slides.size,
+                            onSelectTab = viewModel::selectTab
+                        )
+                    }
                 }
             }
         ) { innerPadding ->
@@ -223,7 +252,10 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             },
                             onLoadDemoScript = viewModel::loadDemoScript,
                             onGenerateSlides = {
-                                viewModel.generateSlidesFromScript()
+                                val count = viewModel.generateSlidesFromScript()
+                                if (count > 0 && activity != null) {
+                                    AdMobManager.maybeShowInterstitial(activity)
+                                }
                             }
                         )
 
@@ -278,7 +310,29 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onAutoSyncAudio = viewModel::autoSyncSlidesToAudioPauses,
                             onStartExport = viewModel::startExport,
                             onCancelExport = viewModel::cancelExport,
-                            onResetExport = viewModel::resetExportState
+                            onResetExport = {
+                                if (activity != null) {
+                                    AdMobManager.maybeShowRewardedInterstitial(
+                                        activity = activity,
+                                        onFinished = viewModel::resetExportState
+                                    )
+                                } else {
+                                    viewModel.resetExportState()
+                                }
+                            },
+                            onWatchRewardedAd = {
+                                if (activity != null) {
+                                    AdMobManager.showRewardedAd(
+                                        activity = activity,
+                                        onRewardEarned = {
+                                            viewModel.showMessage("ধন্যবাদ! আপনার সাপোর্ট সফলভাবে গ্রহণ হয়েছে ✓")
+                                        },
+                                        onUnavailableOrClosed = {
+                                            viewModel.showMessage("এই মুহূর্তে ভিডিও বিজ্ঞাপন পাওয়া যায়নি।")
+                                        }
+                                    )
+                                }
+                            }
                         )
                     }
                 }
