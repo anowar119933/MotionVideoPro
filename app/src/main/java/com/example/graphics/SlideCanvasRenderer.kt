@@ -530,18 +530,19 @@ class SlideCanvasRenderer(context: Context) {
 
         // 1. Live 3D Glossy Icon Tile / Premium Boxed Tech Icon (top-left corner of visual zone)
         val iconR = (minDim * 0.11f).coerceIn(22f, 44f)
-        val stageTechMatch = PremiumTechIconCatalog.matchStrict("${slide.text} ${slide.settingDetails}")
+        val stageTechMatch = SmartIconMatcher.matchStrict("${slide.text} ${slide.settingDetails}")
         if (stageTechMatch != null) {
-            PremiumTechIconBoxRenderer.drawBoxedIcon(
+            PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
                 canvas = canvas,
-                spec = stageTechMatch,
+                icon = stageTechMatch,
                 cx = zone.left + iconR + 12f,
                 cy = zone.top + iconR + 10f,
                 boxSize = iconR * 2.0f,
                 t = t,
                 beat = beat,
                 showBadgePill = iconR >= 28f,
-                phaseOffset = slide.index * 0.4f
+                phaseOffset = slide.index * 0.4f,
+                badgeTypeface = hindSiliguri ?: tf
             )
         } else {
             drawLivePhysicsIcon(
@@ -703,18 +704,19 @@ class SlideCanvasRenderer(context: Context) {
                 BangladeshiPaymentBadges.drawBadge(canvas, paymentBrand, zone.centerX(), zone.centerY(), bw, bh, t)
             }
             else -> {
-                val heroTech = PremiumTechIconCatalog.matchStrict(fullContext)
+                val heroTech = SmartIconMatcher.matchStrict(fullContext)
                 if (heroTech != null) {
-                    PremiumTechIconBoxRenderer.drawBoxedIcon(
+                    PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
                         canvas = canvas,
-                        spec = heroTech,
+                        icon = heroTech,
                         cx = zone.centerX(),
                         cy = zone.centerY(),
                         boxSize = (iconR * 2.15f).coerceIn(82f, 178f),
                         t = t,
                         beat = beat,
                         showBadgePill = true,
-                        phaseOffset = slide.index * 0.3f
+                        phaseOffset = slide.index * 0.3f,
+                        badgeTypeface = hindSiliguri ?: tf
                     )
                 } else {
                     drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), iconR, t, beat)
@@ -1259,7 +1261,7 @@ class SlideCanvasRenderer(context: Context) {
         )
 
         val tf = typefaceFor(slide.fontStyle)
-        val usedTechIcons = mutableSetOf<TechIconId>()
+        val usedIconKeys = mutableSetOf<String>()
 
         phrases.forEachIndexed { idx, phrase ->
             val topY = cardRect.top + idx * (boxH + gap)
@@ -1358,37 +1360,41 @@ class SlideCanvasRenderer(context: Context) {
             strokePaint.strokeWidth = 3.5f
             canvas.drawRoundRect(bRect, corner, corner, strokePaint)
 
-            // Matched animated 3D glassmorphic boxed tech icon on the LEFT side of the text box
-            val techSpec = PremiumTechIconCatalog.matchBestForPhrase(
+            // Determine verdict BEFORE icon matching so Right/Wrong phrases align with their badge!
+            val verdict = phraseVerdicts.getOrElse(idx) { VerdictType.NONE }
+            val hasVerdictBorder = verdict != VerdictType.NONE
+
+            // Matched animated 3D glassmorphic boxed icon strictly aligned with the phrase text
+            val matchedIcon = SmartIconMatcher.matchForPhrase(
                 phrase = phrase,
                 slideContext = slide.text,
+                verdict = verdict,
                 seed = slide.index * 7 + idx,
-                usedIds = usedTechIcons
+                usedKeys = usedIconKeys
             )
-            usedTechIcons.add(techSpec.id)
+            usedIconKeys.add(matchedIcon.key)
             val iconLeft = bRect.left + 18f
             val iconBoxSize = min(bRect.height() * 0.76f, bRect.width() * 0.24f).coerceIn(38f, 114f)
             val iconCx = iconLeft + iconBoxSize * 0.5f
             val iconCy = bRect.centerY()
             val iconTextGap = (bRect.width() * 0.028f).coerceIn(12f, 22f)
-            PremiumTechIconBoxRenderer.drawBoxedIcon(
+            PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
                 canvas = canvas,
-                spec = techSpec,
+                icon = matchedIcon,
                 cx = iconCx,
                 cy = iconCy,
                 boxSize = iconBoxSize,
                 t = t,
                 beat = beat,
                 showBadgePill = iconBoxSize >= 60f,
-                phaseOffset = idx * 0.65f + slide.index * 0.4f
+                phaseOffset = idx * 0.65f + slide.index * 0.4f,
+                badgeTypeface = hindSiliguri ?: tf
             )
 
             val contentLeftPad = (iconLeft - bRect.left) + iconBoxSize + iconTextGap
             val contentRightPad = (bRect.width() * 0.042f).coerceAtLeast(14f)
 
             // Automatic Right/Wrong Fact-Check Visual Styling (Green Tick / Red Cross per box!)
-            val verdict = phraseVerdicts.getOrElse(idx) { VerdictType.NONE }
-            val hasVerdictBorder = verdict != VerdictType.NONE
             if (hasVerdictBorder) {
                 val isRight = verdict == VerdictType.RIGHT
                 val vColor = if (isRight) 0xFF00E676.toInt() else 0xFFFF2A2A.toInt()

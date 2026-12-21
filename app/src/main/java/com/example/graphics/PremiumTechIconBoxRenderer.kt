@@ -39,6 +39,31 @@ object PremiumTechIconBoxRenderer {
         showBadgePill: Boolean = true,
         phaseOffset: Float = 0f
     ) {
+        drawMatchedBoxedIcon(
+            canvas = canvas,
+            icon = MatchedIcon.Tech(spec),
+            cx = cx,
+            cy = cy,
+            boxSize = boxSize,
+            t = t,
+            beat = beat,
+            showBadgePill = showBadgePill,
+            phaseOffset = phaseOffset
+        )
+    }
+
+    fun drawMatchedBoxedIcon(
+        canvas: Canvas,
+        icon: MatchedIcon,
+        cx: Float,
+        cy: Float,
+        boxSize: Float,
+        t: Float,
+        beat: Float,
+        showBadgePill: Boolean = true,
+        phaseOffset: Float = 0f,
+        badgeTypeface: Typeface? = null
+    ) {
         val tt = t + phaseOffset
         val half = boxSize * 0.5f
         val corner = boxSize * 0.24f
@@ -51,7 +76,7 @@ object PremiumTechIconBoxRenderer {
         var sy = 1f
         val beatPulse = beat * 0.055f
 
-        when (spec.motion) {
+        when (icon.motion) {
             TechIconMotion.FLOAT_PULSE -> {
                 ty = sin(tt * 3.4f) * boxSize * 0.045f
                 val s = 0.96f + 0.045f * sin(tt * 4.2f) + beatPulse
@@ -107,7 +132,7 @@ object PremiumTechIconBoxRenderer {
         paint.shader = RadialGradient(
             0f, 0f, auraR,
             intArrayOf(
-                withAlpha(spec.glowHex, (95 + beat * 65).toInt().coerceAtMost(175)),
+                withAlpha(icon.glowHex, (95 + beat * 65).toInt().coerceAtMost(175)),
                 Color.TRANSPARENT
             ),
             floatArrayOf(0.25f, 1f),
@@ -124,7 +149,7 @@ object PremiumTechIconBoxRenderer {
         // 3. Glassmorphic 3D Box Background Gradient
         paint.shader = LinearGradient(
             -half, -half, half, half,
-            intArrayOf(spec.topHex, spec.bottomHex),
+            intArrayOf(icon.topHex, icon.bottomHex),
             null, Shader.TileMode.CLAMP
         )
         rect.set(-half, -half, half, half)
@@ -161,14 +186,13 @@ object PremiumTechIconBoxRenderer {
         }
         canvas.restore()
 
-        // 6. Luminous outer rim border + glowing corner accent ticks
-        strokePaint.color = withAlpha(spec.rimHex, 235)
+        // 6. Luminous outer rim border + glowing inner depth line
+        strokePaint.color = withAlpha(icon.rimHex, 235)
         strokePaint.strokeWidth = (boxSize * 0.042f).coerceIn(2f, 5f)
         rect.set(-half, -half, half, half)
         canvas.drawRoundRect(rect, corner, corner, strokePaint)
 
-        // Subtle inner rim depth line
-        strokePaint.color = withAlpha(spec.glowHex, 150)
+        strokePaint.color = withAlpha(icon.glowHex, 150)
         strokePaint.strokeWidth = (boxSize * 0.018f).coerceIn(1f, 2.5f)
         val inPad = boxSize * 0.065f
         rect.set(-half + inPad, -half + inPad, half - inPad, half - inPad)
@@ -179,33 +203,53 @@ object PremiumTechIconBoxRenderer {
         val glyphR = if (showBadgePill && boxSize >= 56f) boxSize * 0.31f else boxSize * 0.36f
         canvas.save()
         canvas.translate(0f, glyphShiftY)
-        val drawnA = PremiumTechIconGlyphsA.draw(canvas, spec.id, glyphR, tt, beat, spec.glowHex)
-        if (!drawnA) {
-            PremiumTechIconGlyphsB.draw(canvas, spec.id, glyphR, tt, beat, spec.glowHex)
+        when (icon) {
+            is MatchedIcon.Tech -> {
+                val drawnA = PremiumTechIconGlyphsA.draw(canvas, icon.spec.id, glyphR, tt, beat, icon.glowHex)
+                if (!drawnA) {
+                    PremiumTechIconGlyphsB.draw(canvas, icon.spec.id, glyphR, tt, beat, icon.glowHex)
+                }
+            }
+            is MatchedIcon.Universal -> {
+                val drawnA = UniversalIconGlyphsA.draw(canvas, icon.spec.id, glyphR, tt, beat, icon.glowHex)
+                if (!drawnA) {
+                    val drawnB = UniversalIconGlyphsB.draw(canvas, icon.spec.id, glyphR, tt, beat, icon.glowHex)
+                    if (!drawnB) {
+                        UniversalIconGlyphsC.draw(canvas, icon.spec.id, glyphR, tt, beat, icon.glowHex)
+                    }
+                }
+            }
         }
         canvas.restore()
 
-        // 8. Optional crisp micro-badge label pill on bottom rim ("AI", "5G", "4K", "PAY", etc.)
-        if (showBadgePill && boxSize >= 56f && spec.badgeText.isNotBlank()) {
+        // 8. Optional crisp micro-badge label pill on bottom rim (supports Bengali & English!)
+        if (showBadgePill && boxSize >= 56f && icon.badgeText.isNotBlank()) {
             val pillH = (boxSize * 0.21f).coerceIn(12f, 26f)
-            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            paint.textSize = pillH * 0.64f
-            val tw = (paint.measureText(spec.badgeText) + pillH * 0.9f).coerceAtMost(boxSize * 0.84f)
+            val isAscii = icon.badgeText.all { it.code < 128 }
+            paint.typeface = if (!isAscii && badgeTypeface != null) {
+                badgeTypeface
+            } else {
+                Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            paint.isFakeBoldText = !isAscii
+            paint.textSize = pillH * (if (isAscii) 0.62f else 0.64f)
+            val tw = (paint.measureText(icon.badgeText) + pillH * 0.9f).coerceAtMost(boxSize * 0.88f)
             val pillTop = half - pillH * 0.62f
             rect.set(-tw * 0.5f, pillTop, tw * 0.5f, pillTop + pillH)
             paint.color = 0xFF0F172A.toInt()
             canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, paint)
-            strokePaint.color = spec.glowHex
+            strokePaint.color = icon.glowHex
             strokePaint.strokeWidth = (boxSize * 0.022f).coerceIn(1.2f, 2.5f)
             canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, strokePaint)
             paint.color = Color.WHITE
             paint.textAlign = Paint.Align.CENTER
             canvas.drawText(
-                spec.badgeText,
+                icon.badgeText,
                 0f,
                 rect.centerY() + paint.textSize * 0.34f,
                 paint
             )
+            paint.isFakeBoldText = false
         }
 
         canvas.restore()

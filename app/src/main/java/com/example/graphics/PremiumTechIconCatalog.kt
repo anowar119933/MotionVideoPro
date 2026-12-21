@@ -149,7 +149,7 @@ object PremiumTechIconCatalog {
         // ==================== 1. AI, AUTOMATION & FUTURE TECH ====================
         TechIconSpec(
             TechIconId.AI_ROBOT, TechIconCategory.AI_FUTURE, "AI", TechIconMotion.BOUNCE_POP,
-            listOf("রোবট", "এআই", "ai", "robot", "artificial intelligence", "কৃত্রিম বুদ্ধিমত্তা", "bot", "বট", "মেশিন লার্নিং", "machine learning")
+            listOf("রোবট", "এআই", "ai", "robot", "artificial intelligence", "কৃত্রিম বুদ্ধিমত্তা", "মেশিন লার্নিং", "machine learning")
         ),
         TechIconSpec(
             TechIconId.NEURAL_NETWORK, TechIconCategory.AI_FUTURE, "NN", TechIconMotion.FLOAT_PULSE,
@@ -157,23 +157,23 @@ object PremiumTechIconCatalog {
         ),
         TechIconSpec(
             TechIconId.AI_BRAIN_CHIP, TechIconCategory.AI_FUTURE, "AI", TechIconMotion.SHIELD_GLOW,
-            listOf("ব্রেইন চিপ", "ডিজিটাল ব্রেইন", "brain chip", "ai chip", "স্মার্ট চিপ", "npu", "neural engine", "বুদ্ধিমত্তা")
+            listOf("ব্রেইন চিপ", "ডিজিটাল ব্রেইন", "brain chip", "ai chip", "স্মার্ট চিপ", "npu", "neural engine")
         ),
         TechIconSpec(
             TechIconId.AI_CHATBOT, TechIconCategory.AI_FUTURE, "BOT", TechIconMotion.BOUNCE_POP,
-            listOf("চ্যাটবট", "chatbot", "chatgpt", "চ্যাটজিপিটি", "এআই চ্যাট", "ai chat", "অ্যাসিস্ট্যান্ট", "assistant", "প্রম্পট", "prompt")
+            listOf("চ্যাটবট", "chatbot", "chatgpt", "চ্যাটজিপিটি", "এআই চ্যাট", "ai chat", "অ্যাসিস্ট্যান্ট", "প্রম্পট", "prompt")
         ),
         TechIconSpec(
             TechIconId.AUTOMATION_GEAR, TechIconCategory.AI_FUTURE, "AUTO", TechIconMotion.SPIN_GEAR,
-            listOf("অটোমেশন", "automation", "অটোমেটিক", "automatic", "অটো", "স্বয়ংক্রিয়", "workflow", "ওয়ার্কফ্লো", "অটোমেট")
+            listOf("অটোমেশন", "automation", "অটোমেটিক", "automatic", "স্বয়ংক্রিয়", "workflow", "ওয়ার্কফ্লো", "অটোমেট")
         ),
         TechIconSpec(
             TechIconId.AI_VOICE_WAVE, TechIconCategory.AI_FUTURE, "VOICE", TechIconMotion.WAVE_BEAT,
-            listOf("ভয়েস অ্যাসিস্ট্যান্ট", "ভয়েস ওয়েভ", "voice assistant", "voice ai", "এআই ভয়েস", "siri", "alexa", "tts", "স্পিচ")
+            listOf("ভয়েস অ্যাসিস্ট্যান্ট", "ভয়েস ওয়েভ", "voice assistant", "voice ai", "এআই ভয়েস", "siri", "alexa", "tts")
         ),
         TechIconSpec(
             TechIconId.AI_MAGIC_WAND, TechIconCategory.AI_FUTURE, "GEN", TechIconMotion.FLOAT_PULSE,
-            listOf("ম্যাজিক ওয়ান্ড", "জেনারেট", "generate", "magic", "ম্যাজিক", "sparkle", "generative", "ক্রিয়েট", "বানান", "তৈরি")
+            listOf("ম্যাজিক ওয়ান্ড", "এআই জেনারেট", "ai generate", "generative ai", "ম্যাজিক টুল", "sparkle ai")
         ),
         TechIconSpec(
             TechIconId.DEEP_LEARNING_NODES, TechIconCategory.AI_FUTURE, "DL", TechIconMotion.FLOAT_PULSE,
@@ -197,7 +197,7 @@ object PremiumTechIconCatalog {
         ),
         TechIconSpec(
             TechIconId.SMART_GLASSES, TechIconCategory.AI_FUTURE, "AR", TechIconMotion.FLIP_3D,
-            listOf("স্মার্ট গ্লাস", "smart glasses", "চশমা", "ar glass", "ray-ban", "vision pro", "ভিশন প্রো")
+            listOf("স্মার্ট গ্লাস", "smart glasses", "ar glass", "ray-ban", "vision pro", "ভিশন প্রো")
         ),
 
         // ==================== 2. GADGETS, DEVICES & HARDWARE ====================
@@ -223,7 +223,7 @@ object PremiumTechIconCatalog {
         ),
         TechIconSpec(
             TechIconId.SMARTWATCH, TechIconCategory.GADGETS_HARDWARE, "WATCH", TechIconMotion.BOUNCE_POP,
-            listOf("স্মার্টওয়াচ", "ঘড়ি", "smartwatch", "apple watch", "watch", "ফিটনেস ব্যান্ড", "band")
+            listOf("স্মার্টওয়াচ", "স্মার্ট ওয়াচ", "smartwatch", "apple watch", "ফিটনেস ব্যান্ড", "fitness band")
         ),
         TechIconSpec(
             TechIconId.TWS_EARBUDS, TechIconCategory.GADGETS_HARDWARE, "TWS", TechIconMotion.WAVE_BEAT,
@@ -279,7 +279,7 @@ object PremiumTechIconCatalog {
         ),
         TechIconSpec(
             TechIconId.CONDENSER_MIC, TechIconCategory.GADGETS_HARDWARE, "MIC", TechIconMotion.WAVE_BEAT,
-            listOf("মাইক্রোফোন", "মাইক", "microphone", "condenser", "mic", "পডকাস্ট", "podcast", "রেকর্ডিং", "বয়া")
+            listOf("মাইক্রোফোন", "কনডেন্সার মাইক", "microphone", "condenser mic", "পডকাস্ট", "podcast", "রেকর্ডিং", "বয়া মাইক")
         ),
         TechIconSpec(
             TechIconId.WEBCAM, TechIconCategory.GADGETS_HARDWARE, "LIVE", TechIconMotion.ROTATE_SCAN,
@@ -411,7 +411,7 @@ object PremiumTechIconCatalog {
         ),
         TechIconSpec(
             TechIconId.WARNING_TRIANGLE, TechIconCategory.CYBER_SECURITY, "ALERT", TechIconMotion.ALERT_SHAKE,
-            listOf("সাবধান", "সতর্ক", "সতর্কতা", "বিপদ", "ঝুঁকি", "warning", "danger", "alert", "ভুল", "নিষেধ")
+            listOf("সাইবার সতর্কতা", "হ্যাক অ্যালার্ট", "cyber warning", "security alert")
         ),
         TechIconSpec(
             TechIconId.FIREWALL_BRICK, TechIconCategory.CYBER_SECURITY, "WALL", TechIconMotion.SHIELD_GLOW,
@@ -419,7 +419,7 @@ object PremiumTechIconCatalog {
         ),
         TechIconSpec(
             TechIconId.SPAM_BLOCK, TechIconCategory.CYBER_SECURITY, "BLOCK", TechIconMotion.ALERT_SHAKE,
-            listOf("স্প্যাম", "ব্লক", "বন্ধ", "নিষিদ্ধ", "spam", "block", "ban", "scam call", "ভুয়া কল")
+            listOf("স্প্যাম", "spam", "block account", "scam call", "ভুয়া কল")
         ),
 
         // ==================== 5. INTERNET, NETWORK & CLOUD ====================
@@ -473,7 +473,7 @@ object PremiumTechIconCatalog {
         ),
         TechIconSpec(
             TechIconId.PDF_DOC, TechIconCategory.NETWORK_CLOUD, "PDF", TechIconMotion.FLOAT_PULSE,
-            listOf("পিডিএফ", "pdf", "ডকুমেন্ট", "document", "ডক", "doc", "ফাইল", "file", "ফর্ম", "কাগজ", "সনদ", "nid", "এনআইডি", "পাসপোর্ট")
+            listOf("পিডিএফ", "pdf", "ডকুমেন্ট ফাইল", "pdf file", "word doc")
         ),
         TechIconSpec(
             TechIconId.HYPERLINK, TechIconCategory.NETWORK_CLOUD, "LINK", TechIconMotion.FLIP_3D,
@@ -491,31 +491,31 @@ object PremiumTechIconCatalog {
         // ==================== 6. FINTECH, DIGITAL PAYMENT & CRYPTO ====================
         TechIconSpec(
             TechIconId.DIGITAL_WALLET, TechIconCategory.FINTECH_CRYPTO, "PAY", TechIconMotion.BOUNCE_POP,
-            listOf("ওয়ালেট", "ওয়ালেট", "বিকাশ", "নগদ", "রকেট", "উপায়", "wallet", "bkash", "nagad", "rocket", "upay", "মোবাইল ব্যাংকিং", "mfs")
+            listOf("ডিজিটাল ওয়ালেট", "digital wallet", "ই-ওয়ালেট", "মোবাইল ব্যাংকিং", "mfs")
         ),
         TechIconSpec(
             TechIconId.SMART_CARD, TechIconCategory.FINTECH_CRYPTO, "CARD", TechIconMotion.FLIP_3D,
-            listOf("ক্রেডিট কার্ড", "ডেবিট কার্ড", "কার্ড", "card", "visa", "mastercard", "এটিএম", "atm", "ব্যাংক কার্ড")
+            listOf("স্মার্ট পেমেন্ট কার্ড", "contactless card", "virtual card")
         ),
         TechIconSpec(
             TechIconId.PAYMENT_VERIFIED, TechIconCategory.FINTECH_CRYPTO, "PAID", TechIconMotion.BOUNCE_POP,
-            listOf("পেমেন্ট সফল", "সঠিক", "ভেরিফাইড", "verified", "payment success", "paid", "কনফার্ম", "নিশ্চিত", "পাস", "জমা হয়েছে")
+            listOf("পেমেন্ট সফল", "payment success", "payment verified", "টাকা জমা হয়েছে")
         ),
         TechIconSpec(
             TechIconId.CASHBACK, TechIconCategory.FINTECH_CRYPTO, "BACK", TechIconMotion.BOUNCE_POP,
-            listOf("ক্যাশব্যাক", "cashback", "রিওয়ার্ড", "অফার", "ডিসকাউন্ট", "ছাড়", "বোনাস", "bonus", "উপহার")
+            listOf("ক্যাশব্যাক", "cashback", "রিওয়ার্ড", "ডিসকাউন্ট", "ছাড়", "বোনাস", "bonus", "অফার")
         ),
         TechIconSpec(
             TechIconId.SEND_MONEY, TechIconCategory.FINTECH_CRYPTO, "SEND", TechIconMotion.ROCKET_GLIDE,
-            listOf("সেন্ড মানি", "মানি ট্রান্সফার", "পাঠান", "ট্রান্সফার", "transfer", "send money", "রেমিট্যান্স", "remittance", "টাকা পাঠানো")
+            listOf("সেন্ড মানি", "মানি ট্রান্সফার", "money transfer", "send money", "রেমিট্যান্স", "remittance", "টাকা পাঠানো")
         ),
         TechIconSpec(
             TechIconId.DIGITAL_RECEIPT, TechIconCategory.FINTECH_CRYPTO, "BILL", TechIconMotion.FLOAT_PULSE,
-            listOf("রিসিট", "রশিদ", "ইনভয়েস", "বিল", "চালান", "receipt", "invoice", "bill", "ফি", "fee", "মূল্য", "দাম", "৳", "টাকা")
+            listOf("রিসিট", "রশিদ", "ইনভয়েস", "ডিজিটাল রসিদ", "digital receipt", "invoice", "bill pay", "বিল পে")
         ),
         TechIconSpec(
             TechIconId.PAYMENT_GATEWAY, TechIconCategory.FINTECH_CRYPTO, "GATE", TechIconMotion.SHIELD_GLOW,
-            listOf("পেমেন্ট গেটওয়ে", "gateway", "চেকআউট", "sslcommerz", "পেমেন্ট", "payment", "লেনদেন", "ব্যাংক", "bank")
+            listOf("পেমেন্ট গেটওয়ে", "payment gateway", "sslcommerz", "একপে গেটওয়ে", "চেকআউট")
         ),
         TechIconSpec(
             TechIconId.CRYPTO_COIN, TechIconCategory.FINTECH_CRYPTO, "BTC", TechIconMotion.FLIP_3D,
@@ -541,67 +541,67 @@ object PremiumTechIconCatalog {
         // ==================== 7. CONTENT CREATION, SOCIAL MEDIA & VIDEO EDITING ====================
         TechIconSpec(
             TechIconId.VIDEO_PLAY_BTN, TechIconCategory.CONTENT_SOCIAL, "PLAY", TechIconMotion.BOUNCE_POP,
-            listOf("ভিডিও", "video", "play", "ইউটিউব", "youtube", "রিলস", "reels", "শর্টস", "shorts", "টিকটক", "tiktok")
+            listOf("ভিডিও", "video", "প্লে বাটন", "play button", "ভিডিও প্লে")
         ),
         TechIconSpec(
             TechIconId.VIDEO_TIMELINE, TechIconCategory.CONTENT_SOCIAL, "EDIT", TechIconMotion.WAVE_BEAT,
-            listOf("টাইমলাইন", "এডিটিং", "এডিট", "timeline", "editing", "edit", "ক্যাপকাট", "capcut", "premiere", "স্লাইড")
+            listOf("টাইমলাইন", "ভিডিও এডিটিং", "এডিটিং", "timeline", "video editing", "ক্যাপকাট", "capcut", "premiere")
         ),
         TechIconSpec(
             TechIconId.CUT_TRIM, TechIconCategory.CONTENT_SOCIAL, "CUT", TechIconMotion.ALERT_SHAKE,
-            listOf("কাট", "ট্রিম", "কাঁচি", "cut", "trim", "split", "ক্রপ", "কেটে ফেলুন")
+            listOf("ভিডিও কাট", "ট্রিম", "কাঁচি", "trim", "cut video", "ক্রপ")
         ),
         TechIconSpec(
             TechIconId.AUDIO_WAVEFORM, TechIconCategory.CONTENT_SOCIAL, "WAV", TechIconMotion.WAVE_BEAT,
-            listOf("ভয়েসওভার", "ওয়েবফর্ম", "ওয়েভফর্ম", "waveform", "অডিও", "audio", "voice", "sound", "সাউন্ড", "মিউজিক", "ভয়েস")
+            listOf("ভয়েসওভার", "ওয়েভফর্ম", "waveform", "অডিও", "audio", "সাউন্ড", "sound", "মিউজিক", "music")
         ),
         TechIconSpec(
             TechIconId.VOLUME_CONTROL, TechIconCategory.CONTENT_SOCIAL, "VOL", TechIconMotion.WAVE_BEAT,
-            listOf("ভলিউম", "মিউট", "আনমিউট", "volume", "mute", "speaker", "স্পিকার", "শব্দ", "কথা")
+            listOf("ভলিউম", "মিউট", "আনমিউট", "volume", "mute", "speaker", "স্পিকার")
         ),
         TechIconSpec(
             TechIconId.BADGE_4K_HD, TechIconCategory.CONTENT_SOCIAL, "4K", TechIconMotion.SHIELD_GLOW,
-            listOf("৪কে", "4k", "full hd", "1080p", "hd", "আল্ট্রা এইচডি", "কোয়ালিটি", "quality", "শার্প", "ক্লিয়ার")
+            listOf("৪কে", "4k", "full hd", "1080p", "আল্ট্রা এইচডি", "ultra hd")
         ),
         TechIconSpec(
             TechIconId.CHROMA_KEY, TechIconCategory.CONTENT_SOCIAL, "KEY", TechIconMotion.FLOAT_PULSE,
-            listOf("গ্রিন স্ক্রিন", "ক্রোমা", "green screen", "chroma key", "ব্যাকগ্রাউন্ড রিমুভ", "bg remove")
+            listOf("গ্রিন স্ক্রিন", "ক্রোমা", "green screen", "chroma key", "ব্যাকগ্রাউন্ড রিমুভ")
         ),
         TechIconSpec(
             TechIconId.EXPORT_MP4, TechIconCategory.CONTENT_SOCIAL, "MP4", TechIconMotion.BOUNCE_POP,
-            listOf("এক্সপোর্ট", "রেন্ডার", "export", "render", "mp4", "ভিডিও সেভ", "গ্যালারি", "gallery")
+            listOf("এক্সপোর্ট", "রেন্ডার", "export", "render", "mp4", "ভিডিও সেভ")
         ),
         TechIconSpec(
             TechIconId.SUBSCRIBE_BTN, TechIconCategory.CONTENT_SOCIAL, "SUB", TechIconMotion.BOUNCE_POP,
-            listOf("সাবস্ক্রাইব", "subscribe", "চ্যানেল", "channel", "ফলো", "follow", "ফলোয়ার")
+            listOf("সাবস্ক্রাইব", "subscribe", "ফলো করুন", "ফলো", "follow", "ফলোয়ার")
         ),
         TechIconSpec(
             TechIconId.LIKE_THUMB, TechIconCategory.CONTENT_SOCIAL, "LIKE", TechIconMotion.BOUNCE_POP,
-            listOf("লাইক", "like", "ভালো লাগলে", "পছন্দ", "সাপোর্ট", "থাম্বস আপ", "thumb")
+            listOf("লাইক", "like", "থাম্বস আপ", "thumbs up", "লাইক দিন")
         ),
         TechIconSpec(
             TechIconId.LOVE_HEART, TechIconCategory.CONTENT_SOCIAL, "LOVE", TechIconMotion.BOUNCE_POP,
-            listOf("লাভ", "ভালোবাসা", "হার্ট", "heart", "love", "রিঅ্যাক্ট", "পছন্দের", "ধন্যবাদ")
+            listOf("ভালোবাসা", "হার্ট", "heart", "love", "লাভ রিঅ্যাক্ট")
         ),
         TechIconSpec(
             TechIconId.COMMENT_BOX, TechIconCategory.CONTENT_SOCIAL, "CMT", TechIconMotion.BOUNCE_POP,
-            listOf("কমেন্ট", "comment", "মতামত", "প্রশ্ন", "লিখুন", "রিভিউ", "review", "ফিডব্যাক")
+            listOf("কমেন্ট", "comment", "মতামত দিন", "রিভিউ", "ফিডব্যাক")
         ),
         TechIconSpec(
             TechIconId.SHARE_ARROW, TechIconCategory.CONTENT_SOCIAL, "SHARE", TechIconMotion.ROCKET_GLIDE,
-            listOf("শেয়ার", "share", "বন্ধুদের", "পাঠিয়ে দিন", "পোস্ট", "ভাইরাল করুন", "ছড়িয়ে দিন")
+            listOf("শেয়ার", "share", "শেয়ার করুন", "শেয়ার")
         ),
         TechIconSpec(
             TechIconId.TRENDING_FIRE, TechIconCategory.CONTENT_SOCIAL, "HOT", TechIconMotion.WAVE_BEAT,
-            listOf("ভাইরাল", "ট্রেন্ডিং", "আগুন", "viral", "trending", "fire", "জনপ্রিয়", "ব্রেকিং", "সেরা", "হিট")
+            listOf("ভাইরাল", "ট্রেন্ডিং", "viral", "trending", "ব্রেকিং নিউজ")
         ),
         TechIconSpec(
             TechIconId.ANALYTICS_GRAPH, TechIconCategory.CONTENT_SOCIAL, "VIEW", TechIconMotion.WAVE_BEAT,
-            listOf("ভিউ", "ভিউজ", "রিচ", "অ্যানালিটিক্স", "analytics", "views", "reach", "স্ট্যাটস", "পরিসংখ্যান", "রিপোর্ট", "ফলাফল")
+            listOf("ভিউ", "ভিউজ", "অ্যানালিটিক্স", "analytics", "views", "রিচ", "পরিসংখ্যান")
         ),
         TechIconSpec(
             TechIconId.MONETIZATION_DOLLAR, TechIconCategory.CONTENT_SOCIAL, "USD", TechIconMotion.FLIP_3D,
-            listOf("মনিটাইজেশন", "monetization", "অ্যাডসেন্স", "adsense", "ইনকাম ডলার", "আয় করুন", "উপার্জন", "cpm", "rpm", "earn")
+            listOf("মনিটাইজেশন", "monetization", "অ্যাডসেন্স", "adsense", "cpm", "rpm")
         ),
 
         // ==================== 8. SMART HOME, IoT & ELECTRIC VEHICLES ====================
@@ -615,43 +615,43 @@ object PremiumTechIconCatalog {
         ),
         TechIconSpec(
             TechIconId.SMART_LOCK, TechIconCategory.IOT_EV_GREEN, "DOOR", TechIconMotion.SHIELD_GLOW,
-            listOf("স্মার্ট লক", "ডোর লক", "smart lock", "door lock", "স্মার্ট হোম", "smart home", "দরজা", "বাড়ি")
+            listOf("স্মার্ট লক", "ডোর লক", "smart lock", "door lock", "স্মার্ট হোম", "smart home")
         ),
         TechIconSpec(
             TechIconId.ROBOT_VACUUM, TechIconCategory.IOT_EV_GREEN, "IOT", TechIconMotion.ROCKET_GLIDE,
-            listOf("ভ্যাকুয়াম", "ক্লিনার", "robot vacuum", "পরিষ্কার", "আইওটি", "iot", "স্মার্ট ডিভাইস")
+            listOf("ভ্যাকুয়াম", "রোবট ভ্যাকুয়াম", "robot vacuum", "আইওটি", "iot", "স্মার্ট ডিভাইস")
         ),
         TechIconSpec(
             TechIconId.SMART_BULB, TechIconCategory.IOT_EV_GREEN, "LED", TechIconMotion.FLOAT_PULSE,
-            listOf("স্মার্ট বাল্ব", "বাল্ব", "লাইট", "আইডিয়া", "টিপস", "smart bulb", "light", "bulb", "idea", "tip", "led")
+            listOf("স্মার্ট বাল্ব", "বাল্ব", "লাইট বাল্ব", "smart bulb", "led bulb")
         ),
         TechIconSpec(
             TechIconId.THERMOSTAT, TechIconCategory.IOT_EV_GREEN, "TEMP", TechIconMotion.WAVE_BEAT,
-            listOf("থার্মোস্ট্যাট", "তাপমাত্রা", "এসি", "গরম", "ঠান্ডা", "temperature", "thermostat", "ac", "আবহাওয়া", "weather")
+            listOf("থার্মোস্ট্যাট", "তাপমাত্রা", "এসি", "temperature", "thermostat", "air conditioner")
         ),
         TechIconSpec(
             TechIconId.EV_CAR, TechIconCategory.IOT_EV_GREEN, "EV", TechIconMotion.ROCKET_GLIDE,
-            listOf("ইলেকট্রিক কার", "ইভি", "গাড়ি", "টেসলা", "ev car", "electric car", "tesla", "car", "ev", "অটোমোবাইল")
+            listOf("ইলেকট্রিক কার", "ইভি গাড়ি", "টেসলা", "ev car", "electric car", "tesla")
         ),
         TechIconSpec(
             TechIconId.EV_CHARGER, TechIconCategory.IOT_EV_GREEN, "CHG", TechIconMotion.WAVE_BEAT,
-            listOf("চার্জিং স্টেশন", "ইভি চার্জার", "ev charger", "charging station", "বিদ্যুৎ", "ইলেকট্রিক", "পাওয়ার")
+            listOf("চার্জিং স্টেশন", "ইভি চার্জার", "ev charger", "charging station")
         ),
         TechIconSpec(
             TechIconId.SOLAR_PANEL, TechIconCategory.IOT_EV_GREEN, "SUN", TechIconMotion.FLOAT_PULSE,
-            listOf("সোলার", "সৌর", "solar", "solar panel", "সৌরবিদ্যুৎ", "নবায়নযোগ্য", "গ্রিন এনার্জি", "পরিবেশ", "সূর্য")
+            listOf("সোলার", "সৌর", "solar", "solar panel", "সৌরবিদ্যুৎ", "নবায়নযোগ্য", "গ্রিন এনার্জি")
         ),
         TechIconSpec(
             TechIconId.WIND_TURBINE, TechIconCategory.IOT_EV_GREEN, "WIND", TechIconMotion.SPIN_GEAR,
-            listOf("উইন্ড টারবাইন", "বায়ু বিদ্যুৎ", "বাতাস", "wind turbine", "wind power", "renewable")
+            listOf("উইন্ড টারবাইন", "বায়ু বিদ্যুৎ", "wind turbine", "wind power", "renewable")
         ),
         TechIconSpec(
             TechIconId.GPS_PIN, TechIconCategory.IOT_EV_GREEN, "GPS", TechIconMotion.BOUNCE_POP,
-            listOf("জিপিএস", "ম্যাপ", "লোকেশন", "ঠিকানা", "রাস্তা", "gps", "map", "location", "navigation", "ঢাকা", "বাংলাদেশ")
+            listOf("জিপিএস", "ম্যাপ", "লোকেশন", "ঠিকানা", "gps", "map", "location", "navigation")
         ),
         TechIconSpec(
             TechIconId.AUTOPILOT_WHEEL, TechIconCategory.IOT_EV_GREEN, "AUTO", TechIconMotion.SPIN_GEAR,
-            listOf("অটোপাইলট", "সেল্ফ ড্রাইভিং", "স্টিয়ারিং", "autopilot", "self-driving", "ড্রাইভিং", "লাইসেন্স", "বিআরটিএ", "brta")
+            listOf("অটোপাইলট", "সেল্ফ ড্রাইভিং", "স্টিয়ারিং", "autopilot", "self-driving")
         )
     )
 
