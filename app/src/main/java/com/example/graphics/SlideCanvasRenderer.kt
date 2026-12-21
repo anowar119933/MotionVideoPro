@@ -128,7 +128,9 @@ class SlideCanvasRenderer(context: Context) {
             if (isPortrait) h * 0.935f else h * 0.915f
         }
         val stageRight = w - padX
-        val hostBottomY = if (showDualSocialCta) seqPromptCenterY - seqPromptH * 0.5f - 2f else h * 0.965f
+        // Anchor the creator desk flush to the very bottom-left corner (right down to the dual CTA bar
+        // or the bottom edge of the frame when CTA is turned off).
+        val hostBottomY = if (showDualSocialCta) ctaCenterY - ctaBarH * 0.5f - 2f else h
         val hostBounds = if (showCreatorDeskHost) {
             creatorDeskHost.getHostBounds(w, h, hostBottomY, isPortrait)
         } else {
@@ -137,12 +139,12 @@ class SlideCanvasRenderer(context: Context) {
         // On Landscape (16:9), reserve the entire left column for the Tech-Creator Host Desk so all
         // scripts, scenes, vehicles, docs, portals & icons stay 100% crisp on the right side.
         val stageLeft = if (!isPortrait && hostBounds != null) {
-            (hostBounds.right + w * 0.012f).coerceAtMost(w * 0.34f)
+            (hostBounds.right + w * 0.012f).coerceAtMost(w * 0.36f)
         } else {
             padX
         }
         val portraitBottomLeft = if (isPortrait && hostBounds != null) {
-            (hostBounds.right + w * 0.014f).coerceAtMost(w * 0.45f)
+            (hostBounds.right + w * 0.012f).coerceAtMost(w * 0.50f)
         } else {
             padX
         }
@@ -428,25 +430,30 @@ class SlideCanvasRenderer(context: Context) {
         }
         canvas.restore()
 
-        // Tech-Creator Desk Host (user's real photo cutout) seated steady in the bottom-left corner,
-        // waving/pointing hands right toward the text scripts & slides and lip-syncing with audio & script!
+        // Larger Tech-Creator Desk Host (user's real photo cutout, original mouth untouched!)
+        // anchored flush at the very bottom-left corner with natural eye blinks, head/body sway,
+        // laptop on desk, waving/pointing hands, and front nameplate.
         if (showCreatorDeskHost) {
             creatorDeskHost.drawHostAtDesk(
                 canvas = canvas,
                 width = w,
                 height = h,
-                ctaTopY = hostBottomY,
+                bottomY = hostBottomY,
                 isPortrait = isPortrait,
-                isSpeaking = true,
-                scriptText = slide.text,
+                bengaliTypeface = tf,
                 globalTimeSec = globalTimeSec,
                 beatLevel = beatLevel
             )
         }
 
         // Bottom One-at-a-Time Sequential Social Action Prompt (ফলো -> কমেন্ট -> শেয়ার -> সাবস্ক্রাইব)
-        // anchored cleanly ABOVE the Dual Bottom CTA bar (keeping top-left/top-right spots completely empty).
+        // anchored cleanly ABOVE the Dual Bottom CTA bar and shifted right of the desk host if shown.
         if (showDualSocialCta) {
+            val promptCenterX = if (hostBounds != null) {
+                ((hostBounds.right + w) * 0.5f).coerceIn(w * 0.56f, w * 0.78f)
+            } else {
+                w * 0.5f
+            }
             SocialMediaOverlays.drawFloatingSocialActionPopup(
                 canvas = canvas,
                 w = w,
@@ -456,7 +463,7 @@ class SlideCanvasRenderer(context: Context) {
                 slideProgress = clampedProgress,
                 t = globalTimeSec,
                 hasPaymentBadgeTopRight = false,
-                overrideCenterX = w * 0.5f,
+                overrideCenterX = promptCenterX,
                 overrideCenterY = seqPromptCenterY
             )
             SocialMediaOverlays.drawDualSocialCtaBar(

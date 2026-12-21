@@ -325,7 +325,7 @@ fun ExportScreen(
                         icon = Icons.Outlined.RecordVoiceOver,
                         tint = CyanPrimary,
                         title = "Creator Desk Host (My Photo)",
-                        subtitle = "On • Bottom-left desk with lip-sync & hand gestures",
+                        subtitle = "On • Bottom-left desk, laptop, nameplate & natural motion",
                         checked = uiState.showCreatorDeskHost,
                         onCheckedChange = onToggleCreatorDeskHost,
                         tag = "toggle_creator_desk_host"
