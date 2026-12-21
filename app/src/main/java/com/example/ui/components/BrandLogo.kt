@@ -11,8 +11,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,7 +51,7 @@ import kotlin.math.sin
 /**
  * Custom glowing 3D-style inline vector logo matching "MotionVideo Pro":
  * glossy gradient rounded play-icon with animated 3D audio equalizer bars inside,
- * paired with bold white/cyan typography and a glowing gold "PRO" badge.
+ * paired with bold white/cyan typography and a crisp "ফ্রি ভার্সন" badge.
  */
 @Composable
 fun MotionVideoProLogo(
@@ -159,52 +161,98 @@ fun MotionVideoProLogo(
 
         if (showText) {
             Spacer(modifier = Modifier.width(if (compact) 6.dp else 10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val wordSize = if (compact) 14.sp else 18.sp
-                Text(
-                    text = "Motion",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = wordSize,
-                        letterSpacing = (-0.3).sp
-                    ),
-                    color = TextPrimary,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Text(
-                    text = "Video",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = wordSize,
-                        letterSpacing = (-0.3).sp
-                    ),
-                    color = CyanPrimary,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
-                Box(
-                    modifier = Modifier
-                        .background(
-                            brush = Brush.linearGradient(listOf(GoldBright, GoldPrimary, GoldDeep)),
-                            shape = RoundedCornerShape(if (compact) 5.dp else 6.dp)
+            if (compact) {
+                Column(verticalArrangement = Arrangement.Center) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Motion",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                lineHeight = 15.sp,
+                                letterSpacing = (-0.3).sp
+                            ),
+                            color = TextPrimary,
+                            maxLines = 1,
+                            softWrap = false
                         )
-                        .border(0.8.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(if (compact) 5.dp else 6.dp))
-                        .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = if (compact) 1.5.dp else 2.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                        Text(
+                            text = "Video",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                lineHeight = 15.sp,
+                                letterSpacing = (-0.3).sp
+                            ),
+                            color = CyanPrimary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(1.dp))
+                    FreeVersionBadge(compact = true)
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "PRO",
-                        color = InkDark,
-                        fontSize = if (compact) 8.5.sp else 10.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = if (compact) 0.4.sp else 0.8.sp,
+                        text = "Motion",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            letterSpacing = (-0.3).sp
+                        ),
+                        color = TextPrimary,
                         maxLines = 1,
                         softWrap = false
                     )
+                    Text(
+                        text = "Video",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            letterSpacing = (-0.3).sp
+                        ),
+                        color = CyanPrimary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    FreeVersionBadge(compact = false)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FreeVersionBadge(compact: Boolean) {
+    val shape = RoundedCornerShape(if (compact) 4.dp else 6.dp)
+    Box(
+        modifier = Modifier
+            .background(
+                brush = Brush.linearGradient(
+                    listOf(
+                        CyanPrimary.copy(alpha = 0.24f),
+                        ElectricBlue.copy(alpha = 0.22f)
+                    )
+                ),
+                shape = shape
+            )
+            .border(0.8.dp, CyanPrimary.copy(alpha = 0.7f), shape)
+            .padding(
+                horizontal = if (compact) 5.dp else 7.dp,
+                vertical = if (compact) 1.dp else 2.dp
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "ফ্রি ভার্সন",
+            color = CyanBright,
+            fontSize = if (compact) 8.5.sp else 10.sp,
+            lineHeight = if (compact) 10.sp else 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
