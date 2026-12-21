@@ -19,6 +19,39 @@ enum class AspectRatioMode(
     FACEBOOK_1_1("Facebook", "1:1 • Square Video", 1080, 1080, 1f)
 }
 
+enum class ExportQuality(
+    val label: String,
+    val badge: String,
+    val subtitle: String,
+    val maxShortEdge: Int
+) {
+    FAST_HD("HD Fast", "HD", "চোখের পলকে দ্রুত", 720),
+    FULL_HD("Full HD", "1080p", "শার্প ও স্মুথ", 1080),
+    ULTRA_4K("4K Ultra", "4K", "আল্ট্রা ক্লিয়ার (H.265)", 2160);
+
+    fun resolveDimensions(aspect: AspectRatioMode): Pair<Int, Int> {
+        val w = aspect.widthPx
+        val h = aspect.heightPx
+        val baseShort = minOf(w, h).coerceAtLeast(1)
+        val scale = maxShortEdge.toFloat() / baseShort.toFloat()
+        if (this == FAST_HD && scale <= 1.01f) {
+            return (w and 1.inv()) to (h and 1.inv())
+        }
+        val targetW = ((w * scale).toInt() + 1) and 1.inv()
+        val targetH = ((h * scale).toInt() + 1) and 1.inv()
+        return targetW.coerceAtLeast(256) to targetH.coerceAtLeast(256)
+    }
+}
+
+enum class ExportCodec(
+    val label: String,
+    val subtitle: String,
+    val mimeType: String
+) {
+    H264_AVC("H.264", "সব ফোনে ১০০% চলে", "video/avc"),
+    H265_HEVC("H.265", "৪কে ও ছোট ফাইল", "video/hevc")
+}
+
 enum class SlideLayoutType(val label: String) {
     CHARACTER_SPEECH("Character Scene"),
     STEP_CARDS("Step Cards"),

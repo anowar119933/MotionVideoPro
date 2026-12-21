@@ -138,9 +138,14 @@ class CreatorDeskHostRenderer(private val context: Context) {
         globalTimeSec: Float,
         beatLevel: Float,
         brandName: String = HOST_NAME_BN,
-        brandPhone: String = HOST_WHATSAPP
+        brandPhone: String = HOST_WHATSAPP,
+        isPreview: Boolean = false
     ) {
-        val hostCutout = HostPhotoProcessor.loadActiveHostBitmap(context)
+        val hostCutout = if (isPreview) {
+            HostPhotoProcessor.getReadyHostBitmap()
+        } else {
+            HostPhotoProcessor.loadActiveHostBitmap(context)
+        }
         val bmp = hostCutout?.bitmap
         val isCustomPhoto = hostCutout?.isCustom == true
 

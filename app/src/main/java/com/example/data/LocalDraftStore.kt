@@ -89,6 +89,24 @@ class LocalDraftStore(context: Context) {
 
     fun loadExportIncludeAudio(): Boolean = prefs.getBoolean(KEY_EXPORT_INCLUDE_AUDIO, false)
 
+    fun saveExportQuality(quality: ExportQuality) {
+        prefs.edit().putString(KEY_EXPORT_QUALITY, quality.name).apply()
+    }
+
+    fun loadExportQuality(): ExportQuality {
+        val raw = prefs.getString(KEY_EXPORT_QUALITY, null) ?: return ExportQuality.FAST_HD
+        return runCatching { ExportQuality.valueOf(raw) }.getOrDefault(ExportQuality.FAST_HD)
+    }
+
+    fun saveExportCodec(codec: ExportCodec) {
+        prefs.edit().putString(KEY_EXPORT_CODEC, codec.name).apply()
+    }
+
+    fun loadExportCodec(): ExportCodec {
+        val raw = prefs.getString(KEY_EXPORT_CODEC, null) ?: return ExportCodec.H264_AVC
+        return runCatching { ExportCodec.valueOf(raw) }.getOrDefault(ExportCodec.H264_AVC)
+    }
+
     fun saveBrandName(name: String) {
         prefs.edit().putString(KEY_BRAND_NAME, name).apply()
     }
@@ -124,6 +142,8 @@ class LocalDraftStore(context: Context) {
         private const val KEY_SFX_VOLUME = "sfx_volume"
         private const val KEY_EXPORT_FPS = "export_fps"
         private const val KEY_EXPORT_INCLUDE_AUDIO = "export_include_audio_v1"
+        private const val KEY_EXPORT_QUALITY = "export_quality_v1"
+        private const val KEY_EXPORT_CODEC = "export_codec_v1"
         private const val KEY_BRAND_NAME = "studio_brand_name_v1"
         private const val KEY_BRAND_PHONE = "studio_brand_phone_v1"
         const val DEFAULT_BRAND_NAME = "মো: আনোয়ার বকসী"

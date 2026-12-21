@@ -275,7 +275,8 @@ fun StudioPreviewScreen(
                             showCreatorDeskHost = uiState.showCreatorDeskHost,
                             brandName = uiState.brandName,
                             brandPhone = uiState.brandPhone,
-                            studioBgVersion = bgVer
+                            studioBgVersion = bgVer,
+                            isPreview = true
                         )
                         native.restore()
                     }

@@ -38,6 +38,19 @@ object StudioBackgroundManager {
         return f.exists() && f.length() > 128L
     }
 
+    /**
+     * Non-blocking UI-thread-safe accessor returning the already-decoded background bitmap in O(1).
+     */
+    fun getCachedCustomBackground(): Bitmap? {
+        val existing = cachedBitmap
+        return if (existing != null && !existing.isRecycled) existing else null
+    }
+
+    suspend fun preloadCustomBackground(context: Context): Int = withContext(Dispatchers.IO) {
+        loadCustomBackground(context.applicationContext)
+        versionCounter.get()
+    }
+
     @Synchronized
     fun loadCustomBackground(context: Context): Bitmap? {
         val curVer = versionCounter.get()

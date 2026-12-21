@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +39,8 @@ import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Rectangle
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
@@ -85,6 +88,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.data.AspectRatioMode
+import com.example.data.ExportCodec
+import com.example.data.ExportQuality
 import com.example.data.ExportState
 import com.example.data.SfxCatalog
 import com.example.data.SfxCategory
@@ -123,6 +128,8 @@ fun ExportScreen(
     onSfxVolumeChange: (Float) -> Unit,
     onPreviewSfx: (SfxCueType) -> Unit,
     onSelectExportFps: (Int) -> Unit,
+    onSelectExportQuality: (ExportQuality) -> Unit = {},
+    onSelectExportCodec: (ExportCodec) -> Unit = {},
     onToggleExportIncludeAudio: (Boolean) -> Unit = {},
     onAutoSyncAudio: () -> Unit = {},
     onStartExport: () -> Unit,
@@ -216,7 +223,7 @@ fun ExportScreen(
                                 color = if (!videoOnlySelected) CyanPrimary else TextPrimary
                             )
                             Text(
-                                text = "ভয়েস ও SFX সিঙ্কসহ",
+                                text = "প্যারালাল টার্বো • ভয়েস ও SFX",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
                                 fontSize = 10.sp
@@ -277,8 +284,9 @@ fun ExportScreen(
                                             fontSize = 14.sp,
                                             color = if (selected) CyanPrimary else TextPrimary
                                         )
+                                        val (resolvedW, resolvedH) = uiState.exportQuality.resolveDimensions(mode)
                                         Text(
-                                            text = "${mode.widthPx}×${mode.heightPx}",
+                                            text = "${resolvedW}×${resolvedH}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = TextSecondary
                                         )
@@ -349,6 +357,132 @@ fun ExportScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextMuted,
                                     fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Resolution Quality Selector (HD Fast / Full HD 1080p / 4K Ultra)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.HighQuality,
+                            contentDescription = null,
+                            tint = CyanPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Resolution Quality",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ExportQuality.entries.forEach { quality ->
+                            val selected = uiState.exportQuality == quality
+                            val accent = when (quality) {
+                                ExportQuality.FAST_HD -> EmeraldAccent
+                                ExportQuality.FULL_HD -> CyanPrimary
+                                ExportQuality.ULTRA_4K -> GoldPrimary
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 52.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) accent.copy(alpha = 0.16f) else StudioSurfaceElevated)
+                                    .border(
+                                        if (selected) 1.5.dp else 1.dp,
+                                        if (selected) accent else StudioBorder,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable { onSelectExportQuality(quality) }
+                                    .padding(vertical = 8.dp, horizontal = 6.dp)
+                                    .testTag("export_quality_${quality.name.lowercase()}"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = quality.badge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.sp,
+                                    color = if (selected) accent else TextPrimary
+                                )
+                                Text(
+                                    text = quality.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextMuted,
+                                    fontSize = 9.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Hardware Codec Selector (H.264 Universal / H.265 HEVC 4K)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Memory,
+                            contentDescription = null,
+                            tint = EmeraldAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Video Codec (Hardware + FastStart)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ExportCodec.entries.forEach { codec ->
+                            val selected = uiState.exportCodec == codec
+                            val accent = if (codec == ExportCodec.H264_AVC) EmeraldAccent else GoldPrimary
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 50.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) accent.copy(alpha = 0.16f) else StudioSurfaceElevated)
+                                    .border(
+                                        if (selected) 1.5.dp else 1.dp,
+                                        if (selected) accent else StudioBorder,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable { onSelectExportCodec(codec) }
+                                    .padding(vertical = 8.dp, horizontal = 10.dp)
+                                    .testTag("export_codec_${codec.name.lowercase()}"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = codec.label,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    color = if (selected) accent else TextPrimary
+                                )
+                                Text(
+                                    text = codec.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextMuted,
+                                    fontSize = 10.sp,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -438,9 +572,9 @@ fun ExportScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Manual "My Photo" customization card with live 4K cutout preview
-                    val activeHostBmp = remember(uiState.hostPhotoVersion, context) {
-                        HostPhotoProcessor.loadActiveHostBitmap(context)?.bitmap
+                    // Manual "My Photo" customization card with live 4K cutout preview (non-blocking!)
+                    val activeHostBmp = remember(uiState.hostPhotoVersion) {
+                        HostPhotoProcessor.getReadyHostBitmap()?.bitmap
                     }
                     Column(
                         modifier = Modifier
@@ -573,8 +707,8 @@ fun ExportScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     // Studio Background Image & Editable Name/Number Card (updates wall plaque + desk nameplate!)
-                    val customStudioBgBmp = remember(uiState.studioBgVersion, context) {
-                        StudioBackgroundManager.loadCustomBackground(context)
+                    val customStudioBgBmp = remember(uiState.studioBgVersion) {
+                        StudioBackgroundManager.getCachedCustomBackground()
                     }
                     val isCustomBrand = uiState.brandName != LocalDraftStore.DEFAULT_BRAND_NAME ||
                         uiState.brandPhone != LocalDraftStore.DEFAULT_BRAND_PHONE
@@ -935,10 +1069,15 @@ fun ExportScreen(
                     SummaryLine("Slides", "${uiState.slides.size} animated 3D slides")
                     SummaryLine("Export Length", formatTimeMs(exportDurMs))
                     SummaryLine("Script Length", formatTimeMs(scriptMs))
+                    val (resW, resH) = uiState.exportQuality.resolveDimensions(uiState.aspectRatio)
+                    SummaryLine("Resolution", "${resW}×${resH} (${uiState.exportQuality.badge})")
                     SummaryLine(
                         "Codec",
-                        if (uiState.exportIncludeAudio) "H.264 Baseline • ${uiState.exportFps} FPS + Stereo AAC"
-                        else "H.264 Baseline • ${uiState.exportFps} FPS (শুধু ভিডিও)"
+                        if (uiState.exportIncludeAudio) {
+                            "${uiState.exportCodec.label} • ${uiState.exportFps} FPS + Stereo AAC • FastStart"
+                        } else {
+                            "${uiState.exportCodec.label} • ${uiState.exportFps} FPS • FastStart"
+                        }
                     )
                     SummaryLine(
                         "Audio Track",
@@ -1046,9 +1185,12 @@ fun ExportScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (uiState.exportIncludeAudio) stringResource(R.string.btn_export_mp4)
-                            else "⚡ শুধু ভিডিও ডাউনলোড (আল্ট্রা ফাস্ট)",
-                            fontSize = 15.sp,
+                            text = if (uiState.exportIncludeAudio) {
+                                "⚡+🔊 ভিডিও+অডিও ডাউনলোড (${uiState.exportQuality.badge})"
+                            } else {
+                                "⚡ শুধু ভিডিও ডাউনলোড (${uiState.exportQuality.badge})"
+                            },
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }

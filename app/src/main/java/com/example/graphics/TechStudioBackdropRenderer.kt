@@ -61,7 +61,8 @@ object TechStudioBackdropRenderer {
         context: Context?,
         customBgVersion: Int,
         brandName: String,
-        brandPhone: String
+        brandPhone: String,
+        isPreview: Boolean
     ): Bitmap {
         val tfHash = System.identityHashCode(bengaliTypeface)
         val existing = cachedBackdrop
@@ -75,7 +76,11 @@ object TechStudioBackdropRenderer {
         ) {
             return existing
         }
-        val customBgBmp = if (context != null) StudioBackgroundManager.loadCustomBackground(context) else null
+        val customBgBmp = if (isPreview) {
+            StudioBackgroundManager.getCachedCustomBackground()
+        } else if (context != null) {
+            StudioBackgroundManager.loadCustomBackground(context)
+        } else null
         val bmp = Bitmap.createBitmap(w.coerceAtLeast(16), h.coerceAtLeast(16), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         drawStaticStudioLayers(
@@ -107,13 +112,16 @@ object TechStudioBackdropRenderer {
         context: Context? = null,
         customBgVersion: Int = StudioBackgroundManager.currentVersion(),
         brandName: String = DEFAULT_STUDIO_LOGO_NAME,
-        brandPhone: String = DEFAULT_STUDIO_LOGO_PHONE
+        brandPhone: String = DEFAULT_STUDIO_LOGO_PHONE,
+        isPreview: Boolean = false
     ) {
         val safeBeat = beat.coerceIn(0f, 1f)
         val isPortrait = h > w * 1.05f
         val horizonY = if (isPortrait) h * 0.72f else h * 0.68f
-        val iw = w.toInt().coerceAtLeast(16)
-        val ih = h.toInt().coerceAtLeast(16)
+        val maxSide = if (isPreview) 640f else max(w, h)
+        val scale = (maxSide / max(w, h).coerceAtLeast(1f)).coerceAtMost(1f)
+        val iw = (w * scale).toInt().coerceAtLeast(16)
+        val ih = (h * scale).toInt().coerceAtLeast(16)
         val cleanName = brandName.trim().ifBlank { DEFAULT_STUDIO_LOGO_NAME }
         val cleanPhone = brandPhone.trim().ifBlank { DEFAULT_STUDIO_LOGO_PHONE }
 
@@ -128,10 +136,15 @@ object TechStudioBackdropRenderer {
             context = context,
             customBgVersion = customBgVersion,
             brandName = cleanName,
-            brandPhone = cleanPhone
+            brandPhone = cleanPhone,
+            isPreview = isPreview
         )
         val blitPaint = Paint(Paint.FILTER_BITMAP_FLAG)
-        canvas.drawBitmap(staticBmp, 0f, 0f, blitPaint)
+        if (iw != w.toInt() || ih != h.toInt()) {
+            canvas.drawBitmap(staticBmp, null, RectF(0f, 0f, w, h), blitPaint)
+        } else {
+            canvas.drawBitmap(staticBmp, 0f, 0f, blitPaint)
+        }
 
         // Lightweight animated overlays using local Paint/RectF (100% thread-safe!)
         val localPaint = Paint(Paint.ANTI_ALIAS_FLAG)

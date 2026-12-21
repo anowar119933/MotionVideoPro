@@ -100,7 +100,8 @@ class SlideCanvasRenderer(context: Context) {
         showCreatorDeskHost: Boolean = true,
         brandName: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_NAME,
         brandPhone: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_PHONE,
-        studioBgVersion: Int = StudioBackgroundManager.currentVersion()
+        studioBgVersion: Int = StudioBackgroundManager.currentVersion(),
+        isPreview: Boolean = false
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -119,7 +120,8 @@ class SlideCanvasRenderer(context: Context) {
             context = appContext,
             customBgVersion = studioBgVersion,
             brandName = brandName,
-            brandPhone = brandPhone
+            brandPhone = brandPhone,
+            isPreview = isPreview
         )
 
         // Apply Energetic Twist Scene Transition on entry
@@ -457,7 +459,8 @@ class SlideCanvasRenderer(context: Context) {
                 globalTimeSec = globalTimeSec,
                 beatLevel = beatLevel,
                 brandName = brandName,
-                brandPhone = brandPhone
+                brandPhone = brandPhone,
+                isPreview = isPreview
             )
         }
 

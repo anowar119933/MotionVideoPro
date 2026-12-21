@@ -6,6 +6,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AspectRatioMode
 import com.example.data.AudioTrackInfo
+import com.example.data.ExportCodec
+import com.example.data.ExportQuality
 import com.example.data.ExportState
 import com.example.data.FactCheckEngine
 import com.example.data.KeywordMatcher
@@ -53,6 +55,8 @@ data class StudioUiState(
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.75f,
     val exportFps: Int = 30,
+    val exportQuality: ExportQuality = ExportQuality.FAST_HD,
+    val exportCodec: ExportCodec = ExportCodec.H264_AVC,
     val exportIncludeAudio: Boolean = false,
     val audioTrack: AudioTrackInfo? = null,
     val isLoadingAudio: Boolean = false,
@@ -120,6 +124,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             sfxEnabled = store.loadSfxEnabled(),
             sfxVolume = store.loadSfxVolume(),
             exportFps = store.loadExportFps(),
+            exportQuality = store.loadExportQuality(),
+            exportCodec = store.loadExportCodec(),
             exportIncludeAudio = store.loadExportIncludeAudio()
         )
     )
@@ -135,6 +141,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     init {
         sfxEngine.isEnabled = _uiState.value.sfxEnabled
         sfxEngine.volume = _uiState.value.sfxVolume
+        // Preload heavy 4K host cutout & custom studio wallpaper off the UI thread so startup never stalls!
+        viewModelScope.launch {
+            val hostVer = HostPhotoProcessor.preloadActiveHostBitmap(application)
+            val bgVer = StudioBackgroundManager.preloadCustomBackground(application)
+            _uiState.update {
+                it.copy(
+                    hostPhotoVersion = hostVer,
+                    studioBgVersion = bgVer
+                )
+            }
+        }
     }
 
     fun selectTab(tab: StudioTab) {
@@ -248,6 +265,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 statusBanner = "ডিফল্ট ছবি ফিরিয়ে আনা হয়েছে ✓"
             )
         }
+        viewModelScope.launch {
+            val loadedVer = HostPhotoProcessor.preloadActiveHostBitmap(getApplication())
+            _uiState.update { it.copy(hostPhotoVersion = loadedVer) }
+        }
         previewSfx(SfxCueType.POP)
     }
 
@@ -337,6 +358,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val clean = if (fps >= 60) 60 else 30
         _uiState.update { it.copy(exportFps = clean) }
         store.saveExportFps(clean)
+    }
+
+    fun setExportQuality(quality: ExportQuality) {
+        _uiState.update { it.copy(exportQuality = quality) }
+        store.saveExportQuality(quality)
+    }
+
+    fun setExportCodec(codec: ExportCodec) {
+        _uiState.update { it.copy(exportCodec = codec) }
+        store.saveExportCodec(codec)
     }
 
     fun setExportIncludeAudio(include: Boolean) {
@@ -687,7 +718,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         exportJob?.cancel()
         exportJob = viewModelScope.launch {
             val modeLabel = if (state.exportIncludeAudio) "ভিডিও + অডিও" else "শুধু ভিডিও (আল্ট্রা ফাস্ট)"
-            _uiState.update { it.copy(exportState = ExportState.Rendering(0.01f, "$modeLabel তৈরি হচ্ছে (${state.exportFps} FPS)...")) }
+            _uiState.update {
+                it.copy(
+                    exportState = ExportState.Rendering(
+                        0.01f,
+                        "$modeLabel • ${state.exportQuality.badge} ${state.exportCodec.label} (${state.exportFps} FPS)..."
+                    )
+                )
+            }
             val exportDurationMs = if (state.exportIncludeAudio) {
                 state.totalDurationMs
             } else {
@@ -708,6 +746,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 brandPhone = state.brandPhone.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_PHONE },
                 studioBgVersion = state.studioBgVersion,
                 exportFps = state.exportFps,
+                exportQuality = state.exportQuality,
+                exportCodec = state.exportCodec,
                 includeAudio = state.exportIncludeAudio,
                 sfxEnabled = state.exportIncludeAudio && state.sfxEnabled,
                 sfxVolume = state.sfxVolume,
@@ -716,10 +756,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
             )
             result.onSuccess { res ->
+                val fsTag = if (res.fastStartApplied) " • FastStart" else ""
                 val note = if (res.includesAudio) {
-                    "সিঙ্কড ভিডিও + অডিও MP4 সেভ হয়েছে Movies/MotionVideoPro!"
+                    "সিঙ্কড ভিডিও + অডিও (${res.codecLabel} ${res.width}×${res.height}$fsTag) সেভ হয়েছে!"
                 } else {
-                    "স্মুথ শুধু ভিডিও (অডিও ছাড়া) দ্রুত ডাউনলোড হয়েছে Movies/MotionVideoPro!"
+                    "স্মুথ শুধু ভিডিও (${res.codecLabel} ${res.width}×${res.height}$fsTag) সেভ হয়েছে!"
                 }
                 _uiState.update {
                     it.copy(

@@ -41,6 +41,7 @@ object HostPhotoProcessor {
     )
 
     private const val CUSTOM_FILE_NAME = "custom_host_cutout.png"
+    private const val DEFAULT_CACHE_FILE_NAME = "default_host_cutout_v2.png"
     private const val TARGET_OUT_WIDTH = 720
     private const val WORK_WIDTH = 360
 
@@ -56,6 +57,23 @@ object HostPhotoProcessor {
         return f.exists() && f.length() > 128L
     }
 
+    /**
+     * Non-blocking UI-thread-safe accessor: returns the already-prepared 4K cutout in O(1)
+     * without ever running disk I/O, BFS cutout, or pixel sharpening on the main thread.
+     */
+    fun getReadyHostBitmap(): HostCutout? {
+        val existing = cachedCutout
+        return if (existing != null && !existing.bitmap.isRecycled) existing else null
+    }
+
+    /**
+     * Preloads (or computes & caches once to internal PNG) the active host cutout off the UI thread.
+     */
+    suspend fun preloadActiveHostBitmap(context: Context): Int = withContext(Dispatchers.Default) {
+        loadActiveHostBitmap(context.applicationContext)
+        versionCounter.get()
+    }
+
     @Synchronized
     fun loadActiveHostBitmap(context: Context): HostCutout? {
         val curVer = versionCounter.get()
@@ -64,27 +82,64 @@ object HostPhotoProcessor {
             return existing
         }
 
+        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+
+        // 1. Custom user-uploaded cutout PNG
         val customFile = File(context.filesDir, CUSTOM_FILE_NAME)
-        val loaded: HostCutout? = if (customFile.exists() && customFile.length() > 128L) {
+        val loadedCustom: HostCutout? = if (customFile.exists() && customFile.length() > 128L) {
             runCatching {
-                val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
                 val bmp = BitmapFactory.decodeFile(customFile.absolutePath, opts) ?: return@runCatching null
                 HostCutout(bmp, isCustom = true, version = curVer)
             }.getOrNull()
         } else {
             null
         }
+        if (loadedCustom != null) {
+            cachedCutout = loadedCustom
+            val newVer = versionCounter.incrementAndGet()
+            val updated = loadedCustom.copy(version = newVer)
+            cachedCutout = updated
+            return updated
+        }
 
-        val finalCutout = loaded ?: runCatching {
+        // 2. Cached default passport cutout PNG (eliminates re-running heavy BFS + sharpen on every launch!)
+        val defaultCacheFile = File(context.filesDir, DEFAULT_CACHE_FILE_NAME)
+        val loadedDefaultCache: HostCutout? = if (defaultCacheFile.exists() && defaultCacheFile.length() > 128L) {
+            runCatching {
+                val bmp = BitmapFactory.decodeFile(defaultCacheFile.absolutePath, opts) ?: return@runCatching null
+                HostCutout(bmp, isCustom = false, version = curVer)
+            }.getOrNull()
+        } else {
+            null
+        }
+        if (loadedDefaultCache != null) {
+            val newVer = versionCounter.incrementAndGet()
+            val updated = loadedDefaultCache.copy(version = newVer)
+            cachedCutout = updated
+            return updated
+        }
+
+        // 3. First-time compute for default host photo, then save to internal PNG cache
+        val computed = runCatching {
             val raw = BitmapFactory.decodeResource(context.resources, R.drawable.host_creator_photo)
                 ?: return@runCatching null
             val processed = processPhotoTo4kCutout(raw, isDefaultPassport = true)
             if (raw !== processed) raw.recycle()
-            HostCutout(processed, isCustom = false, version = curVer)
+            runCatching {
+                val tmp = File(context.filesDir, "$DEFAULT_CACHE_FILE_NAME.tmp")
+                FileOutputStream(tmp).use { fos ->
+                    processed.compress(Bitmap.CompressFormat.PNG, 100, fos)
+                    fos.flush()
+                }
+                if (defaultCacheFile.exists()) defaultCacheFile.delete()
+                tmp.renameTo(defaultCacheFile)
+            }
+            val newVer = versionCounter.incrementAndGet()
+            HostCutout(processed, isCustom = false, version = newVer)
         }.getOrNull()
 
-        cachedCutout = finalCutout
-        return finalCutout
+        cachedCutout = computed
+        return computed
     }
 
     suspend fun processAndSaveCustomPhoto(context: Context, uri: Uri): Result<Int> = withContext(Dispatchers.Default) {
