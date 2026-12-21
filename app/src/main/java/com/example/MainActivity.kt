@@ -70,8 +70,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import com.example.ads.AdaptiveBannerAd
 import com.example.ads.AdMobManager
 import com.example.data.ExportState
@@ -163,6 +167,26 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
         AdMobManager.isExportingVideo = state is ExportState.Rendering
         if (state is ExportState.Success && activity != null) {
             AdMobManager.maybeShowInterstitial(activity)
+        }
+    }
+
+    // Automatically show the Premium Order popup every 5 minutes while app is active
+    // (never interrupts active video exporting or another open dialog/sheet)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(5L * 60L * 1000L)
+                val current = viewModel.uiState.value
+                val busyExporting = current.exportState is ExportState.Rendering
+                val dialogOpen = current.showPremiumDialog ||
+                    current.showAppInfo ||
+                    current.showRestoreDialog ||
+                    current.editingSlide != null
+                if (!busyExporting && !dialogOpen) {
+                    viewModel.setPremiumDialogVisible(true)
+                }
+            }
         }
     }
 
@@ -458,24 +482,36 @@ private fun StudioTopHeader(
                         .testTag("header_premium_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.WorkspacePremium,
-                            contentDescription = "প্রিমিয়াম ভার্সন",
+                            contentDescription = "প্রিমিয়াম ভার্সন অর্ডার করুন",
                             tint = InkDark,
                             modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text(
-                            text = "প্রিমিয়াম",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = InkDark,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "প্রিমিয়াম",
+                                fontSize = 9.5.sp,
+                                lineHeight = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = InkDark,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Text(
+                                text = "অর্ডার করুন",
+                                fontSize = 8.sp,
+                                lineHeight = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = InkDark,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
                 androidx.compose.material3.Surface(

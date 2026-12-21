@@ -69,22 +69,34 @@ object PremiumContact {
     const val WHATSAPP_DISPLAY = "01601188166"
     const val WHATSAPP_E164 = "8801601188166"
 
+    const val AUTO_ORDER_MESSAGE =
+        "আসসালামু আলাইকুম! আমি অসাধারণ MotionVideoPro অ্যাপটির প্রিমিয়াম ভার্সন অর্ডার করতে চাই। " +
+            "এই অ্যাপটি দিয়ে শুধু অডিও ও স্ক্রিপ্ট দিলেই অটোমেটিক প্রফেশনাল 3D স্টুডিও ভিডিও তৈরি হয়, " +
+            "যেকোনো ছবির ব্যাকগ্রাউন্ড অটো রিমুভ হয়ে 4K হয়ে যায়, কাস্টম স্টুডিও ব্যাকগ্রাউন্ড, লোগো, ব্র্যান্ড নাম ও নাম্বার সেট করা যায় " +
+            "এবং সুপার ফাস্ট 4K/Full HD ভিডিও এক্সপোর্ট করা যায়। " +
+            "আমি বিজ্ঞাপন-মুক্ত লাইফটাইম আনলিমিটেড ও ভবিষ্যতের সকল নতুন আপডেটসহ প্রিমিয়াম ভার্সনটি নিতে চাই। " +
+            "অনুগ্রহ করে অর্ডার প্রসেসটি জানাবেন। ধন্যবাদ!"
+
     fun openWhatsApp(context: Context, onFallbackMessage: (String) -> Unit) {
-        val message = "আসসালামু আলাইকুম, আমি MotionVideoPro এর প্রিমিয়াম ভার্সন (লাইফটাইম ও অ্যাড-ফ্রি) নিতে চাই।"
-        val encodedMsg = Uri.encode(message)
+        val encodedMsg = Uri.encode(AUTO_ORDER_MESSAGE)
         val waIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$WHATSAPP_E164?text=$encodedMsg"))
         val openedWa = runCatching { context.startActivity(waIntent) }.isSuccess
         if (!openedWa) {
-            copyNumber(context)
+            copyNumberAndMessage(context)
             val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$WHATSAPP_DISPLAY"))
             runCatching { context.startActivity(dialIntent) }
-            onFallbackMessage("WhatsApp নাম্বার ($WHATSAPP_DISPLAY) কপি করা হয়েছে।")
+            onFallbackMessage("WhatsApp নাম্বার ($WHATSAPP_DISPLAY) ও অর্ডার মেসেজ কপি করা হয়েছে।")
         }
     }
 
     fun copyNumber(context: Context) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         cm?.setPrimaryClip(ClipData.newPlainText("Premium WhatsApp", WHATSAPP_DISPLAY))
+    }
+
+    private fun copyNumberAndMessage(context: Context) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("Premium Order", "$WHATSAPP_DISPLAY\n$AUTO_ORDER_MESSAGE"))
     }
 }
 
@@ -231,17 +243,24 @@ fun PremiumVersionDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "প্রিমিয়াম ভার্সন নিতে হোয়াটসঅ্যাপে যোগাযোগ করুন",
+                        text = "প্রিমিয়াম ভার্সন অর্ডার করতে হোয়াটসঅ্যাপে যোগাযোগ করুন",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = EmeraldAccent,
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "WhatsApp: ${PremiumContact.WHATSAPP_DISPLAY}",
-                        fontSize = 20.sp,
+                        text = "যোগাযোগ WhatsApp: ${PremiumContact.WHATSAPP_DISPLAY}",
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = TextPrimary
+                        color = TextPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "নিচের বাটনে ক্লিক করলে সরাসরি WhatsApp-এ অ্যাপের বিবরণসহ অটো অর্ডার মেসেজ রেডি হয়ে যাবে।",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                        textAlign = TextAlign.Center
                     )
 
                     Button(
@@ -260,12 +279,12 @@ fun PremiumVersionDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Chat,
-                            contentDescription = "WhatsApp-এ যোগাযোগ করুন",
+                            contentDescription = "WhatsApp-এ অর্ডার করুন",
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "WhatsApp-এ মেসেজ দিন",
+                            text = "অর্ডার করুন (WhatsApp)",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
