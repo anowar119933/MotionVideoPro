@@ -18,6 +18,7 @@ import com.example.data.StudioTab
 import com.example.data.TextRevealStyle
 import com.example.graphics.HostPhotoProcessor
 import com.example.graphics.SocialActionStep
+import com.example.graphics.StudioBackgroundManager
 import com.example.media.AudioEngine
 import com.example.media.SfxEngine
 import com.example.media.VideoExporter
@@ -44,6 +45,11 @@ data class StudioUiState(
     val hostPhotoVersion: Int = HostPhotoProcessor.currentVersion(),
     val hasCustomHostPhoto: Boolean = false,
     val isProcessingHostPhoto: Boolean = false,
+    val studioBgVersion: Int = StudioBackgroundManager.currentVersion(),
+    val hasCustomStudioBg: Boolean = false,
+    val isProcessingStudioBg: Boolean = false,
+    val brandName: String = LocalDraftStore.DEFAULT_BRAND_NAME,
+    val brandPhone: String = LocalDraftStore.DEFAULT_BRAND_PHONE,
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.75f,
     val exportFps: Int = 30,
@@ -107,6 +113,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             showCreatorDeskHost = store.loadCreatorDeskHostEnabled(),
             hostPhotoVersion = HostPhotoProcessor.currentVersion(),
             hasCustomHostPhoto = HostPhotoProcessor.hasCustomPhoto(application),
+            studioBgVersion = StudioBackgroundManager.currentVersion(),
+            hasCustomStudioBg = StudioBackgroundManager.hasCustomBackground(application),
+            brandName = store.loadBrandName(),
+            brandPhone = store.loadBrandPhone(),
             sfxEnabled = store.loadSfxEnabled(),
             sfxVolume = store.loadSfxVolume(),
             exportFps = store.loadExportFps(),
@@ -238,6 +248,74 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 statusBanner = "ডিফল্ট ছবি ফিরিয়ে আনা হয়েছে ✓"
             )
         }
+        previewSfx(SfxCueType.POP)
+    }
+
+    fun updateCustomStudioBg(uri: Uri) {
+        if (_uiState.value.isProcessingStudioBg) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isProcessingStudioBg = true,
+                    statusBanner = "স্টুডিও ব্যাকগ্রাউন্ড ইমেজ সেট হচ্ছে..."
+                )
+            }
+            val result = StudioBackgroundManager.saveCustomBackground(getApplication(), uri)
+            result.onSuccess { newVer ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingStudioBg = false,
+                        hasCustomStudioBg = true,
+                        studioBgVersion = newVer,
+                        statusBanner = "নতুন স্টুডিও ব্যাকগ্রাউন্ড সেট হয়েছে (লাইট আগের মতোই চালু আছে) ✓"
+                    )
+                }
+                previewSfx(SfxCueType.COIN_CHIME)
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isProcessingStudioBg = false,
+                        statusBanner = err.message ?: "ব্যাকগ্রাউন্ড ইমেজ সেট করা যায়নি।"
+                    )
+                }
+            }
+        }
+    }
+
+    fun resetDefaultStudioBg() {
+        val newVer = StudioBackgroundManager.clearCustomBackground(getApplication())
+        _uiState.update {
+            it.copy(
+                hasCustomStudioBg = false,
+                studioBgVersion = newVer,
+                statusBanner = "ডিফল্ট ৪কে স্টুডিও ব্যাকগ্রাউন্ড ফিরিয়ে আনা হয়েছে ✓"
+            )
+        }
+        previewSfx(SfxCueType.POP)
+    }
+
+    fun updateBrandName(newName: String) {
+        _uiState.update { it.copy(brandName = newName) }
+        store.saveBrandName(newName)
+    }
+
+    fun updateBrandPhone(newPhone: String) {
+        _uiState.update { it.copy(brandPhone = newPhone) }
+        store.saveBrandPhone(newPhone)
+    }
+
+    fun resetBrandIdentity() {
+        val defaultName = LocalDraftStore.DEFAULT_BRAND_NAME
+        val defaultPhone = LocalDraftStore.DEFAULT_BRAND_PHONE
+        _uiState.update {
+            it.copy(
+                brandName = defaultName,
+                brandPhone = defaultPhone,
+                statusBanner = "ডিফল্ট নাম ও নাম্বার ফিরিয়ে আনা হয়েছে ✓"
+            )
+        }
+        store.saveBrandName(defaultName)
+        store.saveBrandPhone(defaultPhone)
         previewSfx(SfxCueType.POP)
     }
 
@@ -583,6 +661,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.value = StudioUiState(
             hostPhotoVersion = HostPhotoProcessor.currentVersion(),
             hasCustomHostPhoto = HostPhotoProcessor.hasCustomPhoto(getApplication()),
+            studioBgVersion = StudioBackgroundManager.currentVersion(),
+            hasCustomStudioBg = StudioBackgroundManager.hasCustomBackground(getApplication()),
+            brandName = store.loadBrandName(),
+            brandPhone = store.loadBrandPhone(),
             statusBanner = "Project restored! Ready for a brand-new video."
         )
     }
@@ -622,6 +704,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 showDualSocialCta = state.showDualSocialCta,
                 showDesignGraphics = state.showDesignGraphics,
                 showCreatorDeskHost = state.showCreatorDeskHost,
+                brandName = state.brandName.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_NAME },
+                brandPhone = state.brandPhone.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_PHONE },
+                studioBgVersion = state.studioBgVersion,
                 exportFps = state.exportFps,
                 includeAudio = state.exportIncludeAudio,
                 sfxEnabled = state.exportIncludeAudio && state.sfxEnabled,

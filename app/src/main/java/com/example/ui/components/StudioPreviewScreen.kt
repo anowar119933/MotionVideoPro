@@ -248,8 +248,9 @@ fun StudioPreviewScreen(
                 .testTag("video_preview_canvas")
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                // Observe hostPhotoVersion so live preview refreshes immediately after photo swap
+                // Observe hostPhotoVersion & studioBgVersion so live preview refreshes immediately
                 val photoVer = uiState.hostPhotoVersion
+                val bgVer = uiState.studioBgVersion
                 drawIntoCanvas { composeCanvas ->
                     val native = composeCanvas.nativeCanvas
                     val targetW = uiState.aspectRatio.widthPx
@@ -271,7 +272,10 @@ fun StudioPreviewScreen(
                             showCharacters = uiState.showCharacters,
                             showDualSocialCta = uiState.showDualSocialCta,
                             showDesignGraphics = uiState.showDesignGraphics,
-                            showCreatorDeskHost = uiState.showCreatorDeskHost
+                            showCreatorDeskHost = uiState.showCreatorDeskHost,
+                            brandName = uiState.brandName,
+                            brandPhone = uiState.brandPhone,
+                            studioBgVersion = bgVer
                         )
                         native.restore()
                     }

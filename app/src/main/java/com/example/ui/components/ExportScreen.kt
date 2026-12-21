@@ -58,7 +58,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,7 +72,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import com.example.data.LocalDraftStore
 import com.example.graphics.HostPhotoProcessor
+import com.example.graphics.StudioBackgroundManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -107,6 +114,11 @@ fun ExportScreen(
     onToggleCreatorDeskHost: (Boolean) -> Unit,
     onPickHostPhoto: () -> Unit = {},
     onResetHostPhoto: () -> Unit = {},
+    onPickStudioBg: () -> Unit = {},
+    onResetStudioBg: () -> Unit = {},
+    onBrandNameChange: (String) -> Unit = {},
+    onBrandPhoneChange: (String) -> Unit = {},
+    onResetBrandIdentity: () -> Unit = {},
     onToggleSfx: (Boolean) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
     onPreviewSfx: (SfxCueType) -> Unit,
@@ -556,6 +568,218 @@ fun ExportScreen(
                                 }
                             }
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Studio Background Image & Editable Name/Number Card (updates wall plaque + desk nameplate!)
+                    val customStudioBgBmp = remember(uiState.studioBgVersion, context) {
+                        StudioBackgroundManager.loadCustomBackground(context)
+                    }
+                    val isCustomBrand = uiState.brandName != LocalDraftStore.DEFAULT_BRAND_NAME ||
+                        uiState.brandPhone != LocalDraftStore.DEFAULT_BRAND_PHONE
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(StudioSurfaceElevated, RoundedCornerShape(14.dp))
+                            .border(1.dp, GoldPrimary.copy(alpha = 0.38f), RoundedCornerShape(14.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 74.dp, height = 50.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF0A1426))
+                                    .border(1.5.dp, GoldPrimary.copy(alpha = 0.75f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (customStudioBgBmp != null) {
+                                    Image(
+                                        bitmap = customStudioBgBmp.asImageBitmap(),
+                                        contentDescription = "স্টুডিও ব্যাকগ্রাউন্ড প্রিভিউ",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Wallpaper,
+                                        contentDescription = null,
+                                        tint = GoldPrimary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                if (uiState.isProcessingStudioBg) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Color(0xAA060C1A)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator(
+                                            color = GoldPrimary,
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (uiState.hasCustomStudioBg) "কাস্টম স্টুডিও ব্যাকগ্রাউন্ড" else "স্টুডিও ব্যাকগ্রাউন্ড ইমেজ",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (uiState.hasCustomStudioBg) EmeraldAccent else TextPrimary
+                                )
+                                Text(
+                                    text = "ছবি পরিবর্তন করলেও উপরের ৩টি লাইট আগের মতো জ্বলবে",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onPickStudioBg,
+                                enabled = !uiState.isProcessingStudioBg,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = GoldPrimary,
+                                    contentColor = InkDark,
+                                    disabledContainerColor = GoldPrimary.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("change_studio_bg_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Wallpaper,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("ব্যাকগ্রাউন্ড পরিবর্তন", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            }
+
+                            if (uiState.hasCustomStudioBg) {
+                                OutlinedButton(
+                                    onClick = onResetStudioBg,
+                                    enabled = !uiState.isProcessingStudioBg,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.7f)),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("reset_studio_bg_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.RestartAlt,
+                                        contentDescription = "ডিফল্ট ব্যাকগ্রাউন্ড",
+                                        tint = CyanPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("ডিফল্ট", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "স্টুডিও ও টেবিলের নাম ও নাম্বার",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                            if (isCustomBrand) {
+                                androidx.compose.material3.TextButton(
+                                    onClick = onResetBrandIdentity,
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("reset_brand_identity_button")
+                                ) {
+                                    Text("ডিফল্ট নাম", color = GoldPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = uiState.brandName,
+                            onValueChange = onBrandNameChange,
+                            singleLine = true,
+                            label = { Text("নাম (স্টুডিও ও টেবিল)", fontSize = 12.sp) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Badge,
+                                    contentDescription = null,
+                                    tint = CyanPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = CyanPrimary,
+                                unfocusedBorderColor = StudioBorder,
+                                focusedLabelColor = CyanPrimary,
+                                unfocusedLabelColor = TextSecondary,
+                                focusedTextColor = TextPrimary,
+                                unfocusedTextColor = TextPrimary,
+                                cursorColor = CyanPrimary
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("brand_name_input")
+                        )
+
+                        OutlinedTextField(
+                            value = uiState.brandPhone,
+                            onValueChange = onBrandPhoneChange,
+                            singleLine = true,
+                            label = { Text("নাম্বার / WhatsApp", fontSize = 12.sp) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Phone,
+                                    contentDescription = null,
+                                    tint = EmeraldAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = EmeraldAccent,
+                                unfocusedBorderColor = StudioBorder,
+                                focusedLabelColor = EmeraldAccent,
+                                unfocusedLabelColor = TextSecondary,
+                                focusedTextColor = TextPrimary,
+                                unfocusedTextColor = TextPrimary,
+                                cursorColor = EmeraldAccent
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("brand_phone_input")
+                        )
+
+                        Text(
+                            text = "এখানে পরিবর্তন করলে স্টুডিওর পেছনের লোগো ও টেবিলের সামনে সাথে সাথে আপডেট হবে।",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted
+                        )
                     }
                 }
             }

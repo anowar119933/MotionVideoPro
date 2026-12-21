@@ -96,10 +96,12 @@ class CreatorDeskHostRenderer(private val context: Context) {
         bw: Float,
         deskTopY: Float,
         deskBottomY: Float,
-        bengaliTypeface: Typeface
+        bengaliTypeface: Typeface,
+        brandName: String,
+        brandPhone: String
     ): Bitmap {
         val tfHash = System.identityHashCode(bengaliTypeface)
-        val key = "${widthPx}x${heightPx}_${deskTopY.toInt()}_${deskBottomY.toInt()}_${tfHash}"
+        val key = "${widthPx}x${heightPx}_${deskTopY.toInt()}_${deskBottomY.toInt()}_${tfHash}_${brandName}_${brandPhone}"
         val existing = cachedDeskBmp
         if (existing != null && !existing.isRecycled && cachedDeskKey == key) return existing
         val deskW = ((bx + bw * 1.14f) - bx).toInt().coerceAtLeast(32)
@@ -116,6 +118,8 @@ class CreatorDeskHostRenderer(private val context: Context) {
             deskTopY = deskTopY,
             deskBottomY = deskBottomY,
             bengaliTypeface = bengaliTypeface,
+            brandName = brandName,
+            brandPhone = brandPhone,
             beat = 0.55f,
             t = 0f
         )
@@ -132,7 +136,9 @@ class CreatorDeskHostRenderer(private val context: Context) {
         isPortrait: Boolean,
         bengaliTypeface: Typeface,
         globalTimeSec: Float,
-        beatLevel: Float
+        beatLevel: Float,
+        brandName: String = HOST_NAME_BN,
+        brandPhone: String = HOST_WHATSAPP
     ) {
         val hostCutout = HostPhotoProcessor.loadActiveHostBitmap(context)
         val bmp = hostCutout?.bitmap
@@ -237,7 +243,17 @@ class CreatorDeskHostRenderer(private val context: Context) {
         canvas.restore()
 
         // 4. Cached Ultra-Premium Desk + Silver HP EliteBook Laptop + Front Nameplate
-        val deskBmp = ensureDeskBitmap(width.toInt(), height.toInt(), bx, bw, deskTopY, deskBottomY, bengaliTypeface)
+        val deskBmp = ensureDeskBitmap(
+            width.toInt(),
+            height.toInt(),
+            bx,
+            bw,
+            deskTopY,
+            deskBottomY,
+            bengaliTypeface,
+            brandName = brandName.trim().ifBlank { HOST_NAME_BN },
+            brandPhone = brandPhone.trim().ifBlank { "01601188166" }
+        )
         val lapHeadroom = ((deskBottomY - deskTopY) * 1.25f).coerceAtLeast(60f)
         val offsetTopY = (deskTopY - lapHeadroom).coerceAtLeast(0f)
         canvas.drawBitmap(deskBmp, bx, offsetTopY, null)
@@ -415,6 +431,8 @@ class CreatorDeskHostRenderer(private val context: Context) {
         deskTopY: Float,
         deskBottomY: Float,
         bengaliTypeface: Typeface,
+        brandName: String,
+        brandPhone: String,
         beat: Float,
         t: Float
     ) {
@@ -525,22 +543,25 @@ class CreatorDeskHostRenderer(private val context: Context) {
 
         val plateCx = (plateLeft + plateRight) * 0.5f
 
-        // Name: মো: আনোয়ার বকসী
+        // Dynamic Name on Desk Front Nameplate
         textPaint.typeface = Typeface.create(bengaliTypeface, Typeface.BOLD)
         textPaint.textAlign = Paint.Align.CENTER
         textPaint.color = 0xFFFFFBEB.toInt()
         textPaint.setShadowLayer(4f, 0f, 1.5f, Color.argb(220, 0, 0, 0))
         val targetNameSize = (plateH * 0.37f).coerceIn(13f, 44f)
-        textPaint.textSize = fitTextSize(textPaint, HOST_NAME_BN, plateW * 0.88f, targetNameSize)
+        val displayName = brandName.trim().ifBlank { HOST_NAME_BN }
+        textPaint.textSize = fitTextSize(textPaint, displayName, plateW * 0.88f, targetNameSize)
         val nameFm = textPaint.fontMetrics
-        canvas.drawText(HOST_NAME_BN, plateCx, plateTop + plateH * 0.36f - (nameFm.ascent + nameFm.descent) * 0.5f, textPaint)
+        canvas.drawText(displayName, plateCx, plateTop + plateH * 0.36f - (nameFm.ascent + nameFm.descent) * 0.5f, textPaint)
 
-        // WhatsApp: 01601188166
+        // Dynamic WhatsApp / Phone on Desk Front Nameplate
+        val cleanPhone = brandPhone.trim().ifBlank { "01601188166" }
+        val displayWa = if (cleanPhone.lowercase().contains("whatsapp")) cleanPhone else "WhatsApp: $cleanPhone"
         textPaint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         textPaint.color = 0xFF4ADE80.toInt()
         val targetWaSize = (plateH * 0.27f).coerceIn(10f, 32f)
-        textPaint.textSize = fitTextSize(textPaint, HOST_WHATSAPP, plateW * 0.78f, targetWaSize)
-        val waTextW = textPaint.measureText(HOST_WHATSAPP)
+        textPaint.textSize = fitTextSize(textPaint, displayWa, plateW * 0.78f, targetWaSize)
+        val waTextW = textPaint.measureText(displayWa)
         val waFm = textPaint.fontMetrics
         val waMidY = plateTop + plateH * 0.73f
         val waTextY = waMidY - (waFm.ascent + waFm.descent) * 0.5f
@@ -556,7 +577,7 @@ class CreatorDeskHostRenderer(private val context: Context) {
 
         textPaint.textAlign = Paint.Align.LEFT
         textPaint.setShadowLayer(3f, 0f, 1f, Color.argb(200, 0, 0, 0))
-        canvas.drawText(HOST_WHATSAPP, waStartX + dotR * 2f + gap, waTextY, textPaint)
+        canvas.drawText(displayWa, waStartX + dotR * 2f + gap, waTextY, textPaint)
         textPaint.clearShadowLayer()
     }
 

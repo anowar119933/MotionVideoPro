@@ -63,6 +63,7 @@ class SlideCanvasRenderer(context: Context) {
     private val emojiPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val rect = RectF()
     private val path = Path()
+    private val appContext = context.applicationContext
     private val creatorDeskHost = CreatorDeskHostRenderer(context)
 
     private data class CachedTextLayout(
@@ -96,7 +97,10 @@ class SlideCanvasRenderer(context: Context) {
         showCharacters: Boolean = true,
         showDualSocialCta: Boolean = true,
         showDesignGraphics: Boolean = true,
-        showCreatorDeskHost: Boolean = true
+        showCreatorDeskHost: Boolean = true,
+        brandName: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_NAME,
+        brandPhone: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_PHONE,
+        studioBgVersion: Int = StudioBackgroundManager.currentVersion()
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -104,14 +108,18 @@ class SlideCanvasRenderer(context: Context) {
         val clampedProgress = slideProgress.coerceIn(0f, 1f)
         val tf = typefaceFor(slide.fontStyle)
 
-        // LAYER 1: Crisp 4K Tech Creator Studio Backdrop (3 top spotlights + backlit logo plaque + zero clutter)
+        // LAYER 1: Crisp 4K Tech Creator Studio Backdrop (or custom image + all 3 top spotlights + dynamic logo plaque)
         TechStudioBackdropRenderer.drawStudioBackdrop(
             canvas = canvas,
             w = w,
             h = h,
             t = globalTimeSec,
             beat = beatLevel,
-            bengaliTypeface = tf
+            bengaliTypeface = tf,
+            context = appContext,
+            customBgVersion = studioBgVersion,
+            brandName = brandName,
+            brandPhone = brandPhone
         )
 
         // Apply Energetic Twist Scene Transition on entry
@@ -447,7 +455,9 @@ class SlideCanvasRenderer(context: Context) {
                 isPortrait = isPortrait,
                 bengaliTypeface = tf,
                 globalTimeSec = globalTimeSec,
-                beatLevel = beatLevel
+                beatLevel = beatLevel,
+                brandName = brandName,
+                brandPhone = brandPhone
             )
         }
 

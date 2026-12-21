@@ -1,5 +1,6 @@
 package com.example.graphics
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -7,6 +8,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -40,32 +42,58 @@ object TechStudioBackdropRenderer {
     private val path = Path()
     private val rect = RectF()
 
-    private const val STUDIO_LOGO_NAME = "মো: আনোয়ার বকসী"
-    private const val STUDIO_LOGO_PHONE = "01601188166"
+    const val DEFAULT_STUDIO_LOGO_NAME = "মো: আনোয়ার বকসী"
+    const val DEFAULT_STUDIO_LOGO_PHONE = "01601188166"
 
     private var cachedBackdrop: Bitmap? = null
     private var cachedW = 0
     private var cachedH = 0
     private var cachedTypefaceHash = 0
+    private var cachedBgVersion = -1
+    private var cachedBrandName = ""
+    private var cachedBrandPhone = ""
 
     @Synchronized
     private fun ensureStaticBackdrop(
         w: Int,
         h: Int,
-        bengaliTypeface: Typeface
+        bengaliTypeface: Typeface,
+        context: Context?,
+        customBgVersion: Int,
+        brandName: String,
+        brandPhone: String
     ): Bitmap {
         val tfHash = System.identityHashCode(bengaliTypeface)
         val existing = cachedBackdrop
-        if (existing != null && !existing.isRecycled && cachedW == w && cachedH == h && cachedTypefaceHash == tfHash) {
+        if (
+            existing != null && !existing.isRecycled &&
+            cachedW == w && cachedH == h &&
+            cachedTypefaceHash == tfHash &&
+            cachedBgVersion == customBgVersion &&
+            cachedBrandName == brandName &&
+            cachedBrandPhone == brandPhone
+        ) {
             return existing
         }
+        val customBgBmp = if (context != null) StudioBackgroundManager.loadCustomBackground(context) else null
         val bmp = Bitmap.createBitmap(w.coerceAtLeast(16), h.coerceAtLeast(16), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        drawStaticStudioLayers(c, w.toFloat(), h.toFloat(), bengaliTypeface)
+        drawStaticStudioLayers(
+            canvas = c,
+            w = w.toFloat(),
+            h = h.toFloat(),
+            bengaliTypeface = bengaliTypeface,
+            customBgBmp = customBgBmp,
+            brandName = brandName,
+            brandPhone = brandPhone
+        )
         cachedBackdrop = bmp
         cachedW = w
         cachedH = h
         cachedTypefaceHash = tfHash
+        cachedBgVersion = customBgVersion
+        cachedBrandName = brandName
+        cachedBrandPhone = brandPhone
         return bmp
     }
 
@@ -75,20 +103,33 @@ object TechStudioBackdropRenderer {
         h: Float,
         t: Float,
         beat: Float,
-        bengaliTypeface: Typeface = Typeface.SANS_SERIF
+        bengaliTypeface: Typeface = Typeface.SANS_SERIF,
+        context: Context? = null,
+        customBgVersion: Int = StudioBackgroundManager.currentVersion(),
+        brandName: String = DEFAULT_STUDIO_LOGO_NAME,
+        brandPhone: String = DEFAULT_STUDIO_LOGO_PHONE
     ) {
         val safeBeat = beat.coerceIn(0f, 1f)
         val isPortrait = h > w * 1.05f
         val horizonY = if (isPortrait) h * 0.72f else h * 0.68f
         val iw = w.toInt().coerceAtLeast(16)
         val ih = h.toInt().coerceAtLeast(16)
+        val cleanName = brandName.trim().ifBlank { DEFAULT_STUDIO_LOGO_NAME }
+        val cleanPhone = brandPhone.trim().ifBlank { DEFAULT_STUDIO_LOGO_PHONE }
 
         // Always clear opaque base first so NO frame can ever carry alpha-black holes into MP4!
         canvas.drawColor(0xFF060C1A.toInt())
 
-        // Blit the cached 4K studio wall, wood slats, hex panels, rail, lamp housings, logo plaque,
-        // shelf, floor, perspective grid, light pools & vignette in ONE ultra-fast GPU/blit call!
-        val staticBmp = ensureStaticBackdrop(iw, ih, bengaliTypeface)
+        // Blit the cached 4K studio (or custom background image + all 3 top studio lights!)
+        val staticBmp = ensureStaticBackdrop(
+            w = iw,
+            h = ih,
+            bengaliTypeface = bengaliTypeface,
+            context = context,
+            customBgVersion = customBgVersion,
+            brandName = cleanName,
+            brandPhone = cleanPhone
+        )
         val blitPaint = Paint(Paint.FILTER_BITMAP_FLAG)
         canvas.drawBitmap(staticBmp, 0f, 0f, blitPaint)
 
@@ -130,49 +171,90 @@ object TechStudioBackdropRenderer {
         canvas.drawCircle(w * 0.91f, h * 0.025f, bulbR, localPaint)
     }
 
+    private fun drawCenterCropBitmap(canvas: Canvas, bmp: Bitmap, dstW: Float, dstH: Float) {
+        val srcW = bmp.width.toFloat().coerceAtLeast(1f)
+        val srcH = bmp.height.toFloat().coerceAtLeast(1f)
+        val srcAspect = srcW / srcH
+        val dstAspect = dstW / dstH.coerceAtLeast(1f)
+        val srcRect = if (srcAspect > dstAspect) {
+            val cropW = srcH * dstAspect
+            val left = ((srcW - cropW) * 0.5f).toInt()
+            Rect(left, 0, (left + cropW).toInt().coerceAtMost(bmp.width), bmp.height)
+        } else {
+            val cropH = srcW / dstAspect
+            val top = ((srcH - cropH) * 0.5f).toInt()
+            Rect(0, top, bmp.width, (top + cropH).toInt().coerceAtMost(bmp.height))
+        }
+        val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(bmp, srcRect, RectF(0f, 0f, dstW, dstH), bmpPaint)
+    }
+
     private fun drawStaticStudioLayers(
         canvas: Canvas,
         w: Float,
         h: Float,
-        bengaliTypeface: Typeface
+        bengaliTypeface: Typeface,
+        customBgBmp: Bitmap?,
+        brandName: String,
+        brandPhone: String
     ) {
         val isPortrait = h > w * 1.05f
         val horizonY = if (isPortrait) h * 0.72f else h * 0.68f
+        val hasCustomBg = customBgBmp != null && !customBgBmp.isRecycled
 
-        // 1. Deep 4K Cinema-Dark Studio Base Wall
-        paint.shader = LinearGradient(
-            0f, 0f, w, h,
-            intArrayOf(0xFF040710.toInt(), 0xFF0B1426.toInt(), 0xFF050914.toInt()),
-            floatArrayOf(0f, 0.50f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, 0f, w, h, paint)
-        paint.shader = null
+        if (hasCustomBg) {
+            // Custom user-picked studio background image filled cleanly CENTER_CROP
+            canvas.drawColor(0xFF040710.toInt())
+            drawCenterCropBitmap(canvas, customBgBmp!!, w, h)
+            // Subtle dark cinema scrim so scripts, slides & lights pop crisply
+            paint.shader = LinearGradient(
+                0f, 0f, 0f, h,
+                intArrayOf(
+                    Color.argb(128, 4, 8, 18),
+                    Color.argb(72, 6, 12, 26),
+                    Color.argb(140, 4, 7, 16)
+                ),
+                floatArrayOf(0f, 0.45f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, 0f, w, h, paint)
+            paint.shader = null
+        } else {
+            // 1. Deep 4K Cinema-Dark Studio Base Wall
+            paint.shader = LinearGradient(
+                0f, 0f, w, h,
+                intArrayOf(0xFF040710.toInt(), 0xFF0B1426.toInt(), 0xFF050914.toInt()),
+                floatArrayOf(0f, 0.50f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, 0f, w, h, paint)
+            paint.shader = null
 
-        // 2. Recessed Walnut Acoustic Wood-Slat Wall Panels (Left & Right Wings)
-        drawAcousticWoodSlats(canvas, w, horizonY, isPortrait)
+            // 2. Recessed Walnut Acoustic Wood-Slat Wall Panels (Left & Right Wings)
+            drawAcousticWoodSlats(canvas, w, horizonY, isPortrait)
 
-        // 3. Center Soundproof Hexagonal Acoustic Tile Grid
-        drawHexAcousticCenterWall(canvas, w, horizonY, isPortrait, 0f)
+            // 3. Center Soundproof Hexagonal Acoustic Tile Grid
+            drawHexAcousticCenterWall(canvas, w, horizonY, isPortrait, 0f)
 
-        // 4. Brushed Champagne-Gold Horizontal Wall Rail Trim (architectural polish)
-        val railY = horizonY * 0.14f
-        paint.shader = LinearGradient(
-            0f, railY, w, railY,
-            intArrayOf(
-                Color.argb(25, 251, 191, 36),
-                Color.argb(120, 251, 191, 36),
-                Color.argb(150, 255, 255, 255),
-                Color.argb(120, 251, 191, 36),
-                Color.argb(25, 251, 191, 36)
-            ),
-            null,
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, railY, w, railY + 2f, paint)
-        paint.shader = null
+            // 4. Brushed Champagne-Gold Horizontal Wall Rail Trim (architectural polish)
+            val railY = horizonY * 0.14f
+            paint.shader = LinearGradient(
+                0f, railY, w, railY,
+                intArrayOf(
+                    Color.argb(25, 251, 191, 36),
+                    Color.argb(120, 251, 191, 36),
+                    Color.argb(150, 255, 255, 255),
+                    Color.argb(120, 251, 191, 36),
+                    Color.argb(25, 251, 191, 36)
+                ),
+                null,
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, railY, w, railY + 2f, paint)
+            paint.shader = null
+        }
 
-        // 5. Dual Flanking Vertical RGB LED Tubes (Cyan left, Violet right)
+        // 5. Dual Flanking Vertical RGB LED Tubes (Cyan left, Violet right — ALWAYS kept on!)
         drawVerticalLedTube(
             canvas = canvas,
             x = if (isPortrait) w * 0.048f else w * 0.038f,
@@ -196,10 +278,10 @@ object TechStudioBackdropRenderer {
             w = w
         )
 
-        // 6. Backlit Premium Studio Wall Logo Plaque ("মো: আনোয়ার বকসী • 01601188166")
-        drawStudioWallLogo(canvas, w, horizonY, isPortrait, bengaliTypeface, 0f)
+        // 6. Backlit Premium Studio Wall Logo Plaque (dynamic custom Name & Phone!)
+        drawStudioWallLogo(canvas, w, horizonY, isPortrait, bengaliTypeface, 0f, brandName, brandPhone)
 
-        // 7. Three Glowing Top Studio Spotlights + Volumetric Cones
+        // 7. Three Glowing Top Studio Spotlights + Volumetric Cones (ALWAYS kept on custom bg too!)
         drawTopSpotlightCone(
             canvas = canvas,
             srcX = w * 0.09f,
@@ -238,56 +320,58 @@ object TechStudioBackdropRenderer {
             fixtureRadius = (min(w, h) * 0.026f).coerceIn(14f, 28f)
         )
 
-        // 8. Studio Glass Shelf & Warm Accent Lamp
-        drawBackgroundTechShelf(canvas, w, horizonY, isPortrait, 0f)
+        if (!hasCustomBg) {
+            // 8. Studio Glass Shelf & Warm Accent Lamp
+            drawBackgroundTechShelf(canvas, w, horizonY, isPortrait, 0f)
 
-        // 9. Reflective Dark Slate Studio Floor matching the 3 Top Light Colors
-        paint.shader = LinearGradient(
-            0f, horizonY, 0f, h,
-            intArrayOf(0xFF0C1424.toInt(), 0xFF04060C.toInt()),
-            null,
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, horizonY, w, h, paint)
-        paint.shader = null
+            // 9. Reflective Dark Slate Studio Floor matching the 3 Top Light Colors
+            paint.shader = LinearGradient(
+                0f, horizonY, 0f, h,
+                intArrayOf(0xFF0C1424.toInt(), 0xFF04060C.toInt()),
+                null,
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, horizonY, w, h, paint)
+            paint.shader = null
 
-        // Baseboard RGB Reflection Strip (Cyan -> Gold -> Magenta)
-        paint.shader = LinearGradient(
-            0f, horizonY - 2f, w, horizonY - 2f,
-            intArrayOf(
-                Color.argb(150, 34, 211, 238),
-                Color.argb(165, 250, 204, 21),
-                Color.argb(150, 232, 121, 249)
-            ),
-            floatArrayOf(0f, 0.5f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, horizonY - 2f, w, horizonY + 2.5f, paint)
-        paint.shader = null
+            // Baseboard RGB Reflection Strip (Cyan -> Gold -> Magenta)
+            paint.shader = LinearGradient(
+                0f, horizonY - 2f, w, horizonY - 2f,
+                intArrayOf(
+                    Color.argb(150, 34, 211, 238),
+                    Color.argb(165, 250, 204, 21),
+                    Color.argb(150, 232, 121, 249)
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, horizonY - 2f, w, horizonY + 2.5f, paint)
+            paint.shader = null
 
-        // Crisp subtle floor perspective grid lines
-        val vpX = w * 0.5f
-        strokePaint.strokeWidth = 1.25f
-        for (i in -5..5) {
-            strokePaint.color = Color.argb(30, 148, 163, 184)
-            canvas.drawLine(vpX + i * (w * 0.042f), horizonY + 2f, vpX + i * (w * 0.148f), h, strokePaint)
+            // Crisp subtle floor perspective grid lines
+            val vpX = w * 0.5f
+            strokePaint.strokeWidth = 1.25f
+            for (i in -5..5) {
+                strokePaint.color = Color.argb(30, 148, 163, 184)
+                canvas.drawLine(vpX + i * (w * 0.042f), horizonY + 2f, vpX + i * (w * 0.148f), h, strokePaint)
+            }
+            val floorH = h - horizonY
+            for (frac in floatArrayOf(0.14f, 0.34f, 0.58f, 0.84f)) {
+                val gy = horizonY + floorH * frac
+                strokePaint.color = Color.argb((28 * (1f - frac * 0.45f)).toInt(), 148, 163, 184)
+                canvas.drawLine(0f, gy, w, gy, strokePaint)
+            }
+
+            // Soft floor light pools under the 3 overhead lights
+            drawFloorLightPool(canvas, w * 0.25f, horizonY + floorH * 0.12f, w * 0.22f, Color.argb(36, 34, 211, 238))
+            drawFloorLightPool(canvas, w * 0.50f, horizonY + floorH * 0.16f, w * 0.28f, Color.argb(32, 253, 224, 71))
+            drawFloorLightPool(canvas, w * 0.75f, horizonY + floorH * 0.12f, w * 0.22f, Color.argb(36, 232, 121, 249))
         }
-        val floorH = h - horizonY
-        for (frac in floatArrayOf(0.14f, 0.34f, 0.58f, 0.84f)) {
-            val gy = horizonY + floorH * frac
-            strokePaint.color = Color.argb((28 * (1f - frac * 0.45f)).toInt(), 148, 163, 184)
-            canvas.drawLine(0f, gy, w, gy, strokePaint)
-        }
-
-        // Soft floor light pools under the 3 overhead lights
-        drawFloorLightPool(canvas, w * 0.25f, horizonY + floorH * 0.12f, w * 0.22f, Color.argb(36, 34, 211, 238))
-        drawFloorLightPool(canvas, w * 0.50f, horizonY + floorH * 0.16f, w * 0.28f, Color.argb(32, 253, 224, 71))
-        drawFloorLightPool(canvas, w * 0.75f, horizonY + floorH * 0.12f, w * 0.22f, Color.argb(36, 232, 121, 249))
 
         // 10. Clean Cinema Edge Vignette
         paint.shader = RadialGradient(
             w * 0.50f, h * 0.44f, max(w, h) * 0.82f,
-            intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(115, 2, 4, 10)),
+            intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(if (hasCustomBg) 95 else 115, 2, 4, 10)),
             floatArrayOf(0.56f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -384,9 +468,22 @@ object TechStudioBackdropRenderer {
         }
     }
 
+    private fun buildCrestMonogram(name: String): String {
+        val clean = name.trim()
+        if (clean == DEFAULT_STUDIO_LOGO_NAME || clean.isBlank()) return "AB"
+        val words = clean
+            .replace(Regex("^(মো:|মোঃ|ডা:|ইঞ্জি:|Md\\.?|Mr\\.?|Ms\\.?)\\s*", RegexOption.IGNORE_CASE), "")
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+        return when {
+            words.size >= 2 -> "${words[0].first()}${words[1].first()}".uppercase()
+            words.size == 1 -> words[0].take(2).uppercase()
+            else -> "AB"
+        }
+    }
+
     /**
-     * Backlit glass/aluminum studio logo wall plaque displaying:
-     * "মো: আনোয়ার বকসী" and "01601188166"
+     * Backlit glass/aluminum studio logo wall plaque displaying custom Name & Phone.
      */
     private fun drawStudioWallLogo(
         canvas: Canvas,
@@ -394,7 +491,9 @@ object TechStudioBackdropRenderer {
         horizonY: Float,
         isPortrait: Boolean,
         bengaliTypeface: Typeface,
-        t: Float
+        t: Float,
+        brandName: String,
+        brandPhone: String
     ) {
         val plaqueW = if (isPortrait) (w * 0.56f).coerceIn(220f, 520f) else (w * 0.38f).coerceIn(260f, 520f)
         val plaqueH = if (isPortrait) (plaqueW * 0.25f).coerceIn(66f, 128f) else (plaqueW * 0.24f).coerceIn(68f, 120f)
@@ -458,32 +557,33 @@ object TechStudioBackdropRenderer {
         paint.color = 0xFF0A1120.toInt()
         canvas.drawCircle(crestCx, crestCy, crestR * 0.78f, paint)
 
-        textPaint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        val monogram = buildCrestMonogram(brandName)
+        textPaint.typeface = Typeface.create(bengaliTypeface, Typeface.BOLD)
         textPaint.textAlign = Paint.Align.CENTER
         textPaint.color = 0xFFFDE047.toInt()
-        textPaint.textSize = crestR * 0.90f
+        textPaint.textSize = fitTextSize(textPaint, monogram, crestR * 1.32f, crestR * 0.88f)
         val abFm = textPaint.fontMetrics
-        canvas.drawText("AB", crestCx, crestCy - (abFm.ascent + abFm.descent) * 0.5f, textPaint)
+        canvas.drawText(monogram, crestCx, crestCy - (abFm.ascent + abFm.descent) * 0.5f, textPaint)
 
         // Text area to the right of the circular crest
         val textLeft = crestCx + crestR + plaqueH * 0.18f
         val textMaxW = (right - textLeft - plaqueH * 0.20f).coerceAtLeast(60f)
         val textCx = textLeft + textMaxW * 0.5f
 
-        // Name: মো: আনোয়ার বকসী
+        // Dynamic Brand Name
         textPaint.typeface = Typeface.create(bengaliTypeface, Typeface.BOLD)
         textPaint.color = 0xFFFFFBEB.toInt()
         textPaint.setShadowLayer(4f, 0f, 1.5f, Color.argb(180, 0, 0, 0))
-        textPaint.textSize = fitTextSize(textPaint, STUDIO_LOGO_NAME, textMaxW, plaqueH * 0.34f)
+        textPaint.textSize = fitTextSize(textPaint, brandName, textMaxW, plaqueH * 0.34f)
         val nFm = textPaint.fontMetrics
-        canvas.drawText(STUDIO_LOGO_NAME, textCx, top + plaqueH * 0.38f - (nFm.ascent + nFm.descent) * 0.5f, textPaint)
+        canvas.drawText(brandName, textCx, top + plaqueH * 0.38f - (nFm.ascent + nFm.descent) * 0.5f, textPaint)
 
-        // Phone: 01601188166
+        // Dynamic Brand Phone
         textPaint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         textPaint.color = 0xFF38BDF8.toInt()
-        textPaint.textSize = fitTextSize(textPaint, STUDIO_LOGO_PHONE, textMaxW, plaqueH * 0.25f)
+        textPaint.textSize = fitTextSize(textPaint, brandPhone, textMaxW, plaqueH * 0.25f)
         val pFm = textPaint.fontMetrics
-        canvas.drawText(STUDIO_LOGO_PHONE, textCx, top + plaqueH * 0.72f - (pFm.ascent + pFm.descent) * 0.5f, textPaint)
+        canvas.drawText(brandPhone, textCx, top + plaqueH * 0.72f - (pFm.ascent + pFm.descent) * 0.5f, textPaint)
         textPaint.clearShadowLayer()
     }
 

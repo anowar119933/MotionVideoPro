@@ -122,6 +122,15 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
         }
     }
 
+    // Zero-permission Android Photo Picker for custom Studio Background image (keeps all 3 lights!)
+    val studioBgPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.updateCustomStudioBg(uri)
+        }
+    }
+
     // Show transient status snackbars
     LaunchedEffect(uiState.statusBanner) {
         val msg = uiState.statusBanner
@@ -249,6 +258,15 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                                 )
                             },
                             onResetHostPhoto = viewModel::resetDefaultHostPhoto,
+                            onPickStudioBg = {
+                                studioBgPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            onResetStudioBg = viewModel::resetDefaultStudioBg,
+                            onBrandNameChange = viewModel::updateBrandName,
+                            onBrandPhoneChange = viewModel::updateBrandPhone,
+                            onResetBrandIdentity = viewModel::resetBrandIdentity,
                             onToggleSfx = viewModel::setSfxEnabled,
                             onSfxVolumeChange = viewModel::setSfxVolume,
                             onPreviewSfx = viewModel::previewSfx,

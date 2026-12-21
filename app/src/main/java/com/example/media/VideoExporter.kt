@@ -106,6 +106,9 @@ class VideoExporter(private val context: Context) {
         showDualSocialCta: Boolean = true,
         showDesignGraphics: Boolean = true,
         showCreatorDeskHost: Boolean = true,
+        brandName: String = "মো: আনোয়ার বকসী",
+        brandPhone: String = "01601188166",
+        studioBgVersion: Int = 0,
         exportFps: Int = 30,
         includeAudio: Boolean = false,
         sfxEnabled: Boolean = true,
@@ -162,7 +165,7 @@ class VideoExporter(private val context: Context) {
 
                 onProgress(0.06f, if (includeAudio) "হার্ডওয়্যার এনকোডার চালু হচ্ছে..." else "আল্ট্রা-ফাস্ট শুধু ভিডিও তৈরি হচ্ছে...")
 
-                val eglOk = tryExportWithHardwareEgl(
+                val eglResult = tryExportWithHardwareEgl(
                     outputFile = tempMp4,
                     width = width,
                     height = height,
@@ -178,15 +181,18 @@ class VideoExporter(private val context: Context) {
                     showDualSocialCta = showDualSocialCta,
                     showDesignGraphics = showDesignGraphics,
                     showCreatorDeskHost = showCreatorDeskHost,
+                    brandName = brandName,
+                    brandPhone = brandPhone,
+                    studioBgVersion = studioBgVersion,
                     onProgress = onProgress
                 )
 
-                val finalAudioTrack: EncodedAudioTrack?
-                if (!eglOk) {
+                val finalAudioIncluded: Boolean
+                if (!eglResult.first) {
                     if (tempMp4.exists()) tempMp4.delete()
                     Log.w("VideoExporter", "EGL hardware path unavailable; falling back to fast Surface encoder.")
-                    finalAudioTrack = audioDeferred?.await()
-                    exportWithNormalizedSurface(
+                    val fallbackAudio = audioDeferred?.await()
+                    val fallbackIncluded = exportWithNormalizedSurface(
                         outputFile = tempMp4,
                         width = width,
                         height = height,
@@ -197,17 +203,25 @@ class VideoExporter(private val context: Context) {
                         hasAudioContent = hasAudioContent,
                         frameEnvelope = frameEnvelope,
                         waveform = waveform,
-                        encodedAudio = finalAudioTrack,
+                        encodedAudio = fallbackAudio,
                         showCharacters = showCharacters,
                         showDualSocialCta = showDualSocialCta,
                         showDesignGraphics = showDesignGraphics,
                         showCreatorDeskHost = showCreatorDeskHost,
+                        brandName = brandName,
+                        brandPhone = brandPhone,
+                        studioBgVersion = studioBgVersion,
                         onProgress = onProgress
                     )
+                    finalAudioIncluded = fallbackIncluded
                 } else {
-                    finalAudioTrack = audioDeferred?.await()
+                    finalAudioIncluded = eglResult.second
                 }
-                finalAudioTrack != null && finalAudioTrack.packets.isNotEmpty()
+                finalAudioIncluded
+            }
+
+            check(tempMp4.exists() && tempMp4.length() >= 4096L) {
+                "ভিডিও ফাইল সঠিকভাবে তৈরি হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
             }
 
             onProgress(0.96f, "Saving video to device Movies...")
@@ -246,8 +260,11 @@ class VideoExporter(private val context: Context) {
         showDualSocialCta: Boolean,
         showDesignGraphics: Boolean,
         showCreatorDeskHost: Boolean,
+        brandName: String,
+        brandPhone: String,
+        studioBgVersion: Int,
         onProgress: (Float, String) -> Unit
-    ): Boolean {
+    ): Pair<Boolean, Boolean> {
         var encoder: MediaCodec? = null
         var inputSurface: Surface? = null
         var eglHelper: EglSurfaceRenderer? = null
@@ -274,7 +291,7 @@ class VideoExporter(private val context: Context) {
             val bitrate = if (width >= 1080) 4_000_000 else 3_000_000
             val configured = configureSurfaceEncoder(encoder, width, height, fps, bitrate)
             if (!configured) {
-                return false
+                return Pair(false, false)
             }
 
             inputSurface = encoder.createInputSurface()
@@ -293,6 +310,8 @@ class VideoExporter(private val context: Context) {
             val bufferInfo = MediaCodec.BufferInfo()
             var writtenVideoFrames = 0L
             var lastMuxedPtsUs = -1L
+            var lastAudioMuxedPtsUs = -1L
+            var wroteAnyAudio = false
 
             suspend fun ensureMuxerStarted(videoFmt: MediaFormat) {
                 if (muxerStarted) return
@@ -315,12 +334,16 @@ class VideoExporter(private val context: Context) {
                 val aInfo = MediaCodec.BufferInfo()
                 while (audioCursor < audioPackets.size) {
                     val pkt = audioPackets[audioCursor]
-                    if (pkt.ptsUs > limitPtsUs || pkt.ptsUs > maxUs + 100_000L) break
+                    if (pkt.ptsUs > limitPtsUs) break
+                    val safeAudioPts = if (pkt.ptsUs > lastAudioMuxedPtsUs) pkt.ptsUs else lastAudioMuxedPtsUs + 1L
                     aInfo.offset = 0
                     aInfo.size = pkt.data.size
-                    aInfo.presentationTimeUs = pkt.ptsUs
-                    aInfo.flags = pkt.flags
+                    aInfo.presentationTimeUs = safeAudioPts
+                    // NEVER pass BUFFER_FLAG_END_OF_STREAM or CODEC_CONFIG to MediaMuxer!
+                    aInfo.flags = 0
                     m.writeSampleData(audioTrackIndex, ByteBuffer.wrap(pkt.data), aInfo)
+                    lastAudioMuxedPtsUs = safeAudioPts
+                    wroteAnyAudio = true
                     audioCursor++
                 }
             }
@@ -344,21 +367,28 @@ class VideoExporter(private val context: Context) {
                         }
                         status >= 0 -> {
                             idleRetries = 0
+                            val rawFlags = bufferInfo.flags
                             val outBuf = enc.getOutputBuffer(status)
-                            if (outBuf != null && (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && bufferInfo.size > 0 && muxerStarted) {
+                            if (outBuf != null && (rawFlags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && bufferInfo.size > 0 && muxerStarted) {
                                 outBuf.position(bufferInfo.offset)
                                 outBuf.limit(bufferInfo.offset + bufferInfo.size)
                                 // Strictly monotonic Baseline PTS (zero B-frame reorder stutter!)
                                 val gridPtsUs = (writtenVideoFrames * 1_000_000L) / fps
                                 val safePtsUs = if (gridPtsUs > lastMuxedPtsUs) gridPtsUs else lastMuxedPtsUs + 1L
-                                bufferInfo.presentationTimeUs = safePtsUs
-                                m.writeSampleData(videoTrackIndex, outBuf, bufferInfo)
+                                val muxInfo = MediaCodec.BufferInfo().apply {
+                                    offset = bufferInfo.offset
+                                    size = bufferInfo.size
+                                    presentationTimeUs = safePtsUs
+                                    // Strip EOS flag so MediaMuxer writes a 100% valid sample table on every Android player!
+                                    flags = rawFlags and MediaCodec.BUFFER_FLAG_KEY_FRAME
+                                }
+                                m.writeSampleData(videoTrackIndex, outBuf, muxInfo)
                                 lastMuxedPtsUs = safePtsUs
                                 writtenVideoFrames++
                                 flushAudioUpTo(safePtsUs)
                             }
                             enc.releaseOutputBuffer(status, false)
-                            if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
+                            if ((rawFlags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
                         }
                     }
                 }
@@ -393,7 +423,10 @@ class VideoExporter(private val context: Context) {
                             showCharacters = showCharacters,
                             showDualSocialCta = showDualSocialCta,
                             showDesignGraphics = showDesignGraphics,
-                            showCreatorDeskHost = showCreatorDeskHost
+                            showCreatorDeskHost = showCreatorDeskHost,
+                            brandName = brandName,
+                            brandPhone = brandPhone,
+                            studioBgVersion = studioBgVersion
                         )
 
                         val item = RenderedSlot(slot, frameIdx, isEos = false)
@@ -445,16 +478,24 @@ class VideoExporter(private val context: Context) {
 
             drainEncoder(endOfStream = true)
 
-            if (muxerStarted && audioTrackIndex >= 0) {
+            if (muxerStarted && audioTrackIndex >= 0 && lastMuxedPtsUs >= 0L) {
                 onProgress(0.93f, "Finalizing audio & video sync...")
-                flushAudioUpTo(Long.MAX_VALUE)
+                // Keep audio track cleanly aligned with last video frame so strict MP4 players stay 100% smooth
+                flushAudioUpTo(min(lastMuxedPtsUs + 40_000L, maxUs + 40_000L))
             }
 
-            muxerStarted && writtenVideoFrames > 0L
+            if (muxerStarted && writtenVideoFrames > 0L) {
+                // Explicitly verify muxer.stop() writes a valid moov atom (never swallow corrupt MP4s!)
+                muxer?.stop()
+                muxerStarted = false
+                Pair(true, wroteAnyAudio)
+            } else {
+                Pair(false, false)
+            }
         } catch (e: Throwable) {
             aborted.set(true)
-            Log.w("VideoExporter", "Hardware EGL export failed: ${e.message}")
-            false
+            Log.w("VideoExporter", "Hardware EGL export failed: ${e.message}", e)
+            Pair(false, false)
         } finally {
             aborted.set(true)
             runCatching { producerThread?.join(1500) }
@@ -488,8 +529,11 @@ class VideoExporter(private val context: Context) {
         showDualSocialCta: Boolean,
         showDesignGraphics: Boolean,
         showCreatorDeskHost: Boolean,
+        brandName: String,
+        brandPhone: String,
+        studioBgVersion: Int,
         onProgress: (Float, String) -> Unit
-    ) {
+    ): Boolean {
         val renderer = SlideCanvasRenderer(context)
         val frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val frameCanvas = Canvas(frameBitmap)
@@ -516,6 +560,9 @@ class VideoExporter(private val context: Context) {
         val audioPackets = encodedAudio?.packets.orEmpty()
         val maxUs = durationMs * 1000L
         var writtenVideoFrames = 0L
+        var lastAudioMuxedPtsUs = -1L
+        var lastVideoMuxedPtsUs = -1L
+        var wroteAnyAudio = false
         val bufferInfo = MediaCodec.BufferInfo()
 
         fun flushAudioUpTo(limitPtsUs: Long) {
@@ -523,12 +570,15 @@ class VideoExporter(private val context: Context) {
             val aInfo = MediaCodec.BufferInfo()
             while (audioCursor < audioPackets.size) {
                 val pkt = audioPackets[audioCursor]
-                if (pkt.ptsUs > limitPtsUs || pkt.ptsUs > maxUs + 100_000L) break
+                if (pkt.ptsUs > limitPtsUs) break
+                val safeAudioPts = if (pkt.ptsUs > lastAudioMuxedPtsUs) pkt.ptsUs else lastAudioMuxedPtsUs + 1L
                 aInfo.offset = 0
                 aInfo.size = pkt.data.size
-                aInfo.presentationTimeUs = pkt.ptsUs
-                aInfo.flags = pkt.flags
+                aInfo.presentationTimeUs = safeAudioPts
+                aInfo.flags = 0
                 muxer.writeSampleData(audioTrackIndex, ByteBuffer.wrap(pkt.data), aInfo)
+                lastAudioMuxedPtsUs = safeAudioPts
+                wroteAnyAudio = true
                 audioCursor++
             }
         }
@@ -557,18 +607,26 @@ class VideoExporter(private val context: Context) {
                     }
                     status >= 0 -> {
                         idleRetries = 0
+                        val rawFlags = bufferInfo.flags
                         val outBuf = encoder.getOutputBuffer(status)
-                        if (outBuf != null && (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && bufferInfo.size > 0 && muxerStarted) {
+                        if (outBuf != null && (rawFlags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && bufferInfo.size > 0 && muxerStarted) {
                             outBuf.position(bufferInfo.offset)
                             outBuf.limit(bufferInfo.offset + bufferInfo.size)
                             val exactPtsUs = (writtenVideoFrames * 1_000_000L) / fps
-                            bufferInfo.presentationTimeUs = exactPtsUs
-                            muxer.writeSampleData(videoTrackIndex, outBuf, bufferInfo)
+                            val safePtsUs = if (exactPtsUs > lastVideoMuxedPtsUs) exactPtsUs else lastVideoMuxedPtsUs + 1L
+                            val muxInfo = MediaCodec.BufferInfo().apply {
+                                offset = bufferInfo.offset
+                                size = bufferInfo.size
+                                presentationTimeUs = safePtsUs
+                                flags = rawFlags and MediaCodec.BUFFER_FLAG_KEY_FRAME
+                            }
+                            muxer.writeSampleData(videoTrackIndex, outBuf, muxInfo)
+                            lastVideoMuxedPtsUs = safePtsUs
                             writtenVideoFrames++
-                            flushAudioUpTo(exactPtsUs)
+                            flushAudioUpTo(safePtsUs)
                         }
                         encoder.releaseOutputBuffer(status, false)
-                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
+                        if ((rawFlags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
                     }
                 }
             }
@@ -595,7 +653,10 @@ class VideoExporter(private val context: Context) {
                     showCharacters = showCharacters,
                     showDualSocialCta = showDualSocialCta,
                     showDesignGraphics = showDesignGraphics,
-                    showCreatorDeskHost = showCreatorDeskHost
+                    showCreatorDeskHost = showCreatorDeskHost,
+                    brandName = brandName,
+                    brandPhone = brandPhone,
+                    studioBgVersion = studioBgVersion
                 )
 
                 val sCanvas = try {
@@ -620,10 +681,15 @@ class VideoExporter(private val context: Context) {
             }
 
             drainEncoder(true)
-            if (muxerStarted && audioTrackIndex >= 0) {
+            if (muxerStarted && audioTrackIndex >= 0 && lastVideoMuxedPtsUs >= 0L) {
                 onProgress(0.93f, "Finalizing audio & video sync...")
-                flushAudioUpTo(Long.MAX_VALUE)
+                flushAudioUpTo(min(lastVideoMuxedPtsUs + 40_000L, maxUs + 40_000L))
             }
+            if (muxerStarted && writtenVideoFrames > 0L) {
+                muxer.stop()
+                muxerStarted = false
+            }
+            return wroteAnyAudio
         } finally {
             runCatching { frameBitmap.recycle() }
             runCatching { encoder.stop() }
@@ -737,7 +803,10 @@ class VideoExporter(private val context: Context) {
         showCharacters: Boolean,
         showDualSocialCta: Boolean,
         showDesignGraphics: Boolean,
-        showCreatorDeskHost: Boolean
+        showCreatorDeskHost: Boolean,
+        brandName: String,
+        brandPhone: String,
+        studioBgVersion: Int
     ) {
         val posMs = posMsDouble.toLong()
         val activeSlide = slides.firstOrNull { posMs in it.startMs until it.endMs }
@@ -769,7 +838,10 @@ class VideoExporter(private val context: Context) {
             showCharacters = showCharacters,
             showDualSocialCta = showDualSocialCta,
             showDesignGraphics = showDesignGraphics,
-            showCreatorDeskHost = showCreatorDeskHost
+            showCreatorDeskHost = showCreatorDeskHost,
+            brandName = brandName,
+            brandPhone = brandPhone,
+            studioBgVersion = studioBgVersion
         )
     }
 
@@ -1073,6 +1145,7 @@ class VideoExporter(private val context: Context) {
             var srcRate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) format.getInteger(MediaFormat.KEY_SAMPLE_RATE) else targetRate
             var srcChannels = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1) else 1
 
+            var srcPcmEncoding = android.media.AudioFormat.ENCODING_PCM_16BIT
             decoder = MediaCodec.createDecoderByType(mime)
             decoder.configure(format, null, null, 0)
             decoder.start()
@@ -1102,30 +1175,44 @@ class VideoExporter(private val context: Context) {
                     }
                 }
 
-                val outIdx = decoder.dequeueOutputBuffer(info, if (inputDone) 4_000 else 0)
+                val outIdx = decoder.dequeueOutputBuffer(info, if (inputDone) 4_000 else 1_000)
                 when {
                     outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         val outF = decoder.outputFormat
                         if (outF.containsKey(MediaFormat.KEY_SAMPLE_RATE)) srcRate = outF.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                         if (outF.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) srcChannels = outF.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+                        if (outF.containsKey(MediaFormat.KEY_PCM_ENCODING)) srcPcmEncoding = outF.getInteger(MediaFormat.KEY_PCM_ENCODING)
                     }
                     outIdx >= 0 -> {
                         idleRetries = 0
                         val outBuf = decoder.getOutputBuffer(outIdx)
                         if (outBuf != null && info.size > 0) {
+                            val safeLimit = (info.offset + info.size).coerceAtMost(outBuf.capacity())
                             outBuf.position(info.offset)
-                            outBuf.limit(info.offset + info.size)
+                            outBuf.limit(safeLimit)
                             outBuf.order(ByteOrder.LITTLE_ENDIAN)
-                            val shortCount = info.size / 2
-                            val frameCount = shortCount / srcChannels
+                            val isFloatPcm = srcPcmEncoding == android.media.AudioFormat.ENCODING_PCM_FLOAT
+                            val bytesPerSample = if (isFloatPcm) 4 else 2
+                            val frameCount = (outBuf.remaining() / bytesPerSample) / srcChannels
                             if (frameCount > 0) {
                                 val monoChunk = ShortArray(frameCount)
-                                for (f in 0 until frameCount) {
-                                    var sum = 0
-                                    for (c in 0 until srcChannels) {
-                                        sum += if (outBuf.remaining() >= 2) outBuf.short.toInt() else 0
+                                if (isFloatPcm) {
+                                    for (f in 0 until frameCount) {
+                                        var sum = 0f
+                                        for (c in 0 until srcChannels) {
+                                            sum += if (outBuf.remaining() >= 4) outBuf.float else 0f
+                                        }
+                                        val v = (sum / srcChannels).coerceIn(-1f, 1f)
+                                        monoChunk[f] = (v * 32767f).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                                     }
-                                    monoChunk[f] = (sum / srcChannels).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                                } else {
+                                    for (f in 0 until frameCount) {
+                                        var sum = 0
+                                        for (c in 0 until srcChannels) {
+                                            sum += if (outBuf.remaining() >= 2) outBuf.short.toInt() else 0
+                                        }
+                                        monoChunk[f] = (sum / srcChannels).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                                    }
                                 }
                                 val resampled = if (srcRate == targetRate) monoChunk else resampleLinear(monoChunk, srcRate, targetRate)
                                 val toCopy = min(resampled.size, collected.size - collectedCount)
@@ -1222,8 +1309,42 @@ class VideoExporter(private val context: Context) {
     }
 
     /**
-     * Fast non-blocking Stereo AAC-LC @ 128 kbps encoder running in parallel with video rendering.
+     * Strictly MP4-compliant Stereo AAC-LC @ 128 kbps encoder running in parallel with video rendering.
+     *
+     * Fixes playback failures on strict Android players (Vivo/Samsung/Xiaomi/Gallery/WhatsApp):
+     * - Prefers deterministic standard `c2.android.aac.encoder` / `OMX.google.aac.encoder`
+     * - Pads final partial block to exact 1024-sample AAC frame boundary
+     * - Guarantees valid `csd-0` AudioSpecificConfig in output MediaFormat
+     * - Computes strictly monotonic PTS `(idx * 1024 * 1_000_000) / sampleRate`
+     * - Strips `BUFFER_FLAG_END_OF_STREAM` / `CODEC_CONFIG` from every sample packet
      */
+    private fun selectCleanAacEncoder(): String? {
+        val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+        var fallback: String? = null
+        for (info in list.codecInfos) {
+            if (!info.isEncoder) continue
+            if (!info.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_AUDIO_AAC, ignoreCase = true) }) continue
+            val lower = info.name.lowercase()
+            if (lower.contains("c2.android.aac") || lower.contains("omx.google.aac")) {
+                return info.name
+            }
+            if (fallback == null) fallback = info.name
+        }
+        return fallback
+    }
+
+    private fun buildAacLcCsd0(sampleRate: Int, channels: Int): ByteArray {
+        val freqIdx = when (sampleRate) {
+            96000 -> 0; 88200 -> 1; 64000 -> 2; 48000 -> 3; 44100 -> 4
+            32000 -> 5; 24000 -> 6; 22050 -> 7; 16000 -> 8; 12000 -> 9
+            11025 -> 10; 8000 -> 11; 7350 -> 12; else -> 4
+        }
+        val audioObjectType = 2 // AAC-LC
+        val b0 = ((audioObjectType shl 3) or (freqIdx shr 1)) and 0xFF
+        val b1 = (((freqIdx and 1) shl 7) or ((channels and 0x0F) shl 3)) and 0xFF
+        return byteArrayOf(b0.toByte(), b1.toByte())
+    }
+
     private fun encodePcmToStereoAac(monoPcm: ShortArray, sampleRate: Int): EncodedAudioTrack? {
         var codec: MediaCodec? = null
         return try {
@@ -1233,18 +1354,25 @@ class VideoExporter(private val context: Context) {
                 setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
                 setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16_384)
             }
-            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+            val aacName = selectCleanAacEncoder()
+            codec = if (aacName != null) {
+                MediaCodec.createByCodecName(aacName)
+            } else {
+                MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+            }
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
 
             val info = MediaCodec.BufferInfo()
             val packets = ArrayList<EncodedPacket>()
             var outFormat: MediaFormat? = null
+            var capturedCsd0: ByteArray? = null
             var inputFrameOffset = 0
             var inputDone = false
             var outputDone = false
             var idleRetries = 0
             val chunkFrames = 1024
+            var lastPktPtsUs = -1L
 
             while (!outputDone) {
                 if (!inputDone) {
@@ -1259,38 +1387,50 @@ class VideoExporter(private val context: Context) {
                                 inputDone = true
                             } else {
                                 val maxFrames = inBuf.remaining() / (2 * channels)
-                                val count = min(chunkFrames, min(monoPcm.size - inputFrameOffset, maxFrames))
+                                val avail = monoPcm.size - inputFrameOffset
+                                val realCount = min(chunkFrames, min(avail, maxFrames))
+                                // Pad final partial AAC chunk with silence to a full 1024-sample frame!
+                                val padCount = if (avail < chunkFrames && maxFrames >= chunkFrames) chunkFrames else realCount
                                 inBuf.order(ByteOrder.LITTLE_ENDIAN)
-                                for (i in 0 until count) {
-                                    val s = monoPcm[inputFrameOffset + i]
+                                for (i in 0 until padCount) {
+                                    val s = if (i < realCount) monoPcm[inputFrameOffset + i] else 0.toShort()
                                     inBuf.putShort(s)
                                     inBuf.putShort(s)
                                 }
                                 val ptsUs = (inputFrameOffset.toLong() * 1_000_000L) / sampleRate
-                                codec.queueInputBuffer(inIdx, 0, count * 2 * channels, ptsUs, 0)
-                                inputFrameOffset += count
+                                codec.queueInputBuffer(inIdx, 0, padCount * 2 * channels, ptsUs, 0)
+                                inputFrameOffset += realCount
                             }
                         }
                     }
                 }
 
-                val outIdx = codec.dequeueOutputBuffer(info, if (inputDone) 4_000 else 0)
+                val outIdx = codec.dequeueOutputBuffer(info, if (inputDone) 4_000 else 1_000)
                 when {
                     outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         outFormat = codec.outputFormat
                     }
                     outIdx >= 0 -> {
                         idleRetries = 0
+                        val rawFlags = info.flags
                         val outBuf = codec.getOutputBuffer(outIdx)
-                        if (outBuf != null && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && info.size > 0) {
+                        if (outBuf != null && info.size > 0) {
                             val bytes = ByteArray(info.size)
                             outBuf.position(info.offset)
                             outBuf.limit(info.offset + info.size)
                             outBuf.get(bytes)
-                            packets.add(EncodedPacket(bytes, info.presentationTimeUs.coerceAtLeast(0L), info.flags))
+                            if ((rawFlags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                                if (bytes.isNotEmpty()) capturedCsd0 = bytes
+                            } else {
+                                // Exact 1024-sample frame grid PTS (100% monotonic, zero drift, zero jitter!)
+                                val gridPtsUs = (packets.size.toLong() * 1024L * 1_000_000L) / sampleRate.toLong()
+                                val safePtsUs = if (gridPtsUs > lastPktPtsUs) gridPtsUs else lastPktPtsUs + 1L
+                                lastPktPtsUs = safePtsUs
+                                packets.add(EncodedPacket(bytes, safePtsUs, 0))
+                            }
                         }
                         codec.releaseOutputBuffer(outIdx, false)
-                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true
+                        if ((rawFlags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true
                     }
                     outIdx == MediaCodec.INFO_TRY_AGAIN_LATER && inputDone -> {
                         idleRetries++
@@ -1299,8 +1439,22 @@ class VideoExporter(private val context: Context) {
                     }
                 }
             }
-            val finalFmt = outFormat ?: codec.outputFormat
-            if (packets.isEmpty()) null else EncodedAudioTrack(finalFmt, packets)
+
+            if (packets.isEmpty()) return null
+
+            val finalFmt = (outFormat ?: codec.outputFormat).apply {
+                setString(MediaFormat.KEY_MIME, MediaFormat.MIMETYPE_AUDIO_AAC)
+                setInteger(MediaFormat.KEY_SAMPLE_RATE, sampleRate)
+                setInteger(MediaFormat.KEY_CHANNEL_COUNT, channels)
+                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                val totalAudioDurUs = (packets.size.toLong() * 1024L * 1_000_000L) / sampleRate.toLong()
+                setLong(MediaFormat.KEY_DURATION, totalAudioDurUs)
+                if (!containsKey("csd-0")) {
+                    val csd = capturedCsd0 ?: buildAacLcCsd0(sampleRate, channels)
+                    setByteBuffer("csd-0", ByteBuffer.wrap(csd))
+                }
+            }
+            EncodedAudioTrack(finalFmt, packets)
         } catch (e: Exception) {
             Log.e("VideoExporter", "AAC encode failed: ${e.message}", e)
             null

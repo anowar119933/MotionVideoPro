@@ -89,8 +89,27 @@ class LocalDraftStore(context: Context) {
 
     fun loadExportIncludeAudio(): Boolean = prefs.getBoolean(KEY_EXPORT_INCLUDE_AUDIO, false)
 
+    fun saveBrandName(name: String) {
+        prefs.edit().putString(KEY_BRAND_NAME, name).apply()
+    }
+
+    fun loadBrandName(): String =
+        prefs.getString(KEY_BRAND_NAME, DEFAULT_BRAND_NAME) ?: DEFAULT_BRAND_NAME
+
+    fun saveBrandPhone(phone: String) {
+        prefs.edit().putString(KEY_BRAND_PHONE, phone).apply()
+    }
+
+    fun loadBrandPhone(): String =
+        prefs.getString(KEY_BRAND_PHONE, DEFAULT_BRAND_PHONE) ?: DEFAULT_BRAND_PHONE
+
     fun clearAll() {
-        prefs.edit().clear().commit()
+        val keepName = loadBrandName()
+        val keepPhone = loadBrandPhone()
+        prefs.edit().clear()
+            .putString(KEY_BRAND_NAME, keepName)
+            .putString(KEY_BRAND_PHONE, keepPhone)
+            .commit()
     }
 
     companion object {
@@ -105,5 +124,9 @@ class LocalDraftStore(context: Context) {
         private const val KEY_SFX_VOLUME = "sfx_volume"
         private const val KEY_EXPORT_FPS = "export_fps"
         private const val KEY_EXPORT_INCLUDE_AUDIO = "export_include_audio_v1"
+        private const val KEY_BRAND_NAME = "studio_brand_name_v1"
+        private const val KEY_BRAND_PHONE = "studio_brand_phone_v1"
+        const val DEFAULT_BRAND_NAME = "মো: আনোয়ার বকসী"
+        const val DEFAULT_BRAND_PHONE = "01601188166"
     }
 }
