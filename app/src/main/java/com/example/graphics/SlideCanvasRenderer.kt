@@ -15,7 +15,6 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import androidx.core.content.res.ResourcesCompat
@@ -265,7 +264,9 @@ class SlideCanvasRenderer(context: Context) {
             }
 
             // Priority overlay inside Visual Zone (never overlaps text boxes!):
-            // High-precision vector illustration, Official Fee Breakdown Card, Live Portal UI, Document Pop-up, or Phone Call UI
+            // Official 42-Document Original Designs, Fee Breakdown Card, Vector Illustration, Live Portal UI, or Phone Call UI
+            val detectedDocLib = BangladeshDocumentLibrary.matchDocument(fullContext)
+            val hasExplicitFee = BangladeshDocumentLibrary.hasExplicitFeeIntent(fullContext)
             val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
             val preferVectorOverPortal = detectedVector != null && (
                 detectedPortal == null ||
@@ -281,10 +282,22 @@ class SlideCanvasRenderer(context: Context) {
                     detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.EPISODE_SERIES_BADGE ||
                     detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.ROAD_VEHICLE_ANIM
                 )
-            val hasGovtOverlay = detectedFee != null || detectedPortal != null || detectedDoc != null || detectedVector != null
+            val hasGovtOverlay = detectedDocLib != null || detectedFee != null || detectedPortal != null || detectedDoc != null || detectedVector != null
             canvas.save()
             canvas.clipRect(charRect)
             when {
+                detectedFee != null && hasExplicitFee -> {
+                    val fw = (charRect.width() * 0.56f).coerceIn(155f, 300f)
+                    val fh = (charRect.height() * 0.52f).coerceIn(100f, 185f)
+                    val feeRect = RectF(charRect.right - fw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + fh)
+                    GovtFeeChartRenderer.drawFeeCard(canvas, feeRect, detectedFee, tf, clampedProgress, globalTimeSec)
+                }
+                detectedDocLib != null && !isPhoneCall -> {
+                    val dw = (charRect.width() * 0.57f).coerceIn(158f, 312f)
+                    val dh = (charRect.height() * 0.52f).coerceIn(108f, 192f)
+                    val docRect = RectF(charRect.right - dw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + dh)
+                    BangladeshDocumentLibrary.drawDocumentSlide(canvas, docRect, detectedDocLib, tf, clampedProgress, globalTimeSec)
+                }
                 detectedFee != null -> {
                     val fw = (charRect.width() * 0.56f).coerceIn(155f, 300f)
                     val fh = (charRect.height() * 0.52f).coerceIn(100f, 185f)
@@ -516,11 +529,23 @@ class SlideCanvasRenderer(context: Context) {
         val paymentBrand = BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
         val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
         val fullContext = "${slide.text} ${slide.settingDetails}"
+        val detectedDocLib = BangladeshDocumentLibrary.matchDocument(fullContext)
+        val hasExplicitFee = BangladeshDocumentLibrary.hasExplicitFeeIntent(fullContext)
         val detectedFee = GovtFeeChartRenderer.detectFeeChartType(fullContext)
         val detectedPortal = GovtPortalUiRenderer.detectPortalMode(fullContext)
         val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
 
         when {
+            detectedFee != null && hasExplicitFee -> {
+                val fw = (zone.width() * 0.78f).coerceIn(200f, 420f)
+                val fh = (zone.height() * 0.88f).coerceIn(110f, 210f)
+                GovtFeeChartRenderer.drawFeeCard(canvas, RectF(zone.centerX() - fw * 0.5f, zone.centerY() - fh * 0.5f, zone.centerX() + fw * 0.5f, zone.centerY() + fh * 0.5f), detectedFee, tf, progress, t)
+            }
+            detectedDocLib != null -> {
+                val dw = (zone.width() * 0.78f).coerceIn(200f, 430f)
+                val dh = (zone.height() * 0.90f).coerceIn(118f, 220f)
+                BangladeshDocumentLibrary.drawDocumentSlide(canvas, RectF(zone.centerX() - dw * 0.5f, zone.centerY() - dh * 0.5f, zone.centerX() + dw * 0.5f, zone.centerY() + dh * 0.5f), detectedDocLib, tf, progress, t)
+            }
             detectedFee != null -> {
                 val fw = (zone.width() * 0.78f).coerceIn(200f, 420f)
                 val fh = (zone.height() * 0.88f).coerceIn(110f, 210f)
@@ -1075,24 +1100,28 @@ class SlideCanvasRenderer(context: Context) {
         val totalGap = gap * (count - 1)
         val boxH = ((cardRect.height() - totalGap) / count).coerceAtLeast(46f)
 
-        // Alternating bright, high-contrast colors per box
+        // Crisp, bright, animated multi-color text palettes (NO colored background blocks!)
         val brightTextPalette = intArrayOf(
             0xFFFFE600.toInt(), // Bright Yellow
             0xFFFFFFFF.toInt(), // Pure White
-            0xFF0F172A.toInt(), // Crisp Dark Ink on White/Cream newspaper cutout
+            0xFF0F172A.toInt(), // Crisp Dark Ink base on White/Cream newspaper card
             0xFF7CFF00.toInt()  // Neon Lime
         )
-        val brightHighlightBg = intArrayOf(
-            0xFF00F5FF.toInt(), // Electric Cyan
+        val vividDarkBgWords = intArrayOf(
             0xFFFFE600.toInt(), // Bright Yellow
-            0xFFFF6B35.toInt(), // Bright Coral/Orange
-            0xFF7CFF00.toInt()  // Neon Lime
+            0xFF00F5FF.toInt(), // Electric Cyan
+            0xFF7CFF00.toInt(), // Neon Lime
+            0xFFFF8A65.toInt(), // Bright Coral
+            0xFFFF6EC7.toInt(), // Luminous Pink
+            0xFFFFFFFF.toInt()  // Pure White
         )
-        val brightHighlightFg = intArrayOf(
-            0xFF082F49.toInt(),
-            0xFF0F172A.toInt(),
-            0xFFFFFFFF.toInt(),
-            0xFF052E16.toInt()
+        val vividLightBgWords = intArrayOf(
+            0xFF1D4ED8.toInt(), // Royal Blue
+            0xFFDC2626.toInt(), // Vivid Crimson
+            0xFF047857.toInt(), // Deep Emerald
+            0xFF7E22CE.toInt(), // Rich Purple
+            0xFFC2410C.toInt(), // Burnt Orange
+            0xFF0F766E.toInt()  // Deep Teal
         )
         val calloutIcons = listOf("✔", "★", "➜", "⚡")
 
@@ -1282,25 +1311,18 @@ class SlideCanvasRenderer(context: Context) {
                 canvas.drawText(tagText, tRect.centerX(), tRect.centerY() + paint.textSize * 0.34f, paint)
             }
 
-            // Build intact HarfBuzz Spannable with alternating bright keyword highlight pills
+            // Build intact HarfBuzz Spannable with BRIGHT animated multi-color clear text (ZERO background blocks!)
             val spannable = SpannableString(phrase)
-            val lowerPhrase = phrase.lowercase()
-            slide.highlightedKeywords.forEachIndexed { kwIdx, kw ->
-                if (kw.isBlank()) return@forEachIndexed
-                val lowerKw = kw.lowercase()
-                var start = 0
-                val pIdx = (kwIdx + idx) % brightHighlightBg.size
-                val bg = withAlpha(brightHighlightBg[pIdx], alpha)
-                val fg = withAlpha(brightHighlightFg[pIdx], alpha)
-                while (start < lowerPhrase.length) {
-                    val found = lowerPhrase.indexOf(lowerKw, start)
-                    if (found < 0) break
-                    val end = (found + lowerKw.length).coerceAtMost(phrase.length)
-                    spannable.setSpan(BackgroundColorSpan(bg), found, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    spannable.setSpan(ForegroundColorSpan(fg), found, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    spannable.setSpan(StyleSpan(Typeface.BOLD), found, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    start = end
-                }
+            val isLightCard = designIdx == 2
+            val wordPalette = if (isLightCard) vividLightBgWords else vividDarkBgWords
+            val shift = (t * 1.45f).toInt()
+            Regex("\\S+").findAll(phrase).forEachIndexed { wordIdx, match ->
+                val wStart = match.range.first
+                val wEnd = (match.range.last + 1).coerceAtMost(phrase.length)
+                val colorIdx = (wordIdx + idx * 2 + shift) % wordPalette.size
+                val fg = withAlpha(wordPalette[colorIdx], alpha)
+                spannable.setSpan(ForegroundColorSpan(fg), wStart, wEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                spannable.setSpan(StyleSpan(Typeface.BOLD), wStart, wEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
 
             val badgeReserve = if (hasVerdictBorder) min(bRect.height() * 0.42f, 44f) else 0f
@@ -1309,6 +1331,11 @@ class SlideCanvasRenderer(context: Context) {
             headlinePaint.typeface = tf
             headlinePaint.color = withAlpha(brightTextPalette[designIdx], alpha)
             headlinePaint.isFakeBoldText = true
+            if (isLightCard) {
+                headlinePaint.setShadowLayer(1.8f, 0f, 1f, Color.argb(65, 255, 255, 255))
+            } else {
+                headlinePaint.setShadowLayer(4.0f, 0f, 2f, Color.argb(200, 0, 0, 0))
+            }
 
             var fontSize = min(availH * 0.44f, if (isPortrait) bRect.width() * 0.088f else bRect.width() * 0.070f)
             val minFontSize = (fontSize * 0.48f).coerceAtLeast(18f)
@@ -1337,6 +1364,7 @@ class SlideCanvasRenderer(context: Context) {
                 layout.draw(canvas)
                 canvas.restore()
             }
+            headlinePaint.clearShadowLayer()
 
             // Crisp animated Right (✅) / Wrong (❌) badge on right edge of phrase box
             if (hasVerdictBorder) {
