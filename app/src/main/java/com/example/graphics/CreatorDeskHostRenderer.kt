@@ -74,6 +74,58 @@ class CreatorDeskHostRenderer(private val context: Context) {
         return RectF(0f, (bottom - hostH).coerceAtLeast(height * 0.26f), hostW, bottom)
     }
 
+    private var cachedDeskBmp: Bitmap? = null
+    private var cachedDeskKey: String = ""
+    private var cachedChairBmp: Bitmap? = null
+    private var cachedChairKey: String = ""
+
+    private fun ensureChairBitmap(cw: Int, ch: Int): Bitmap {
+        val key = "${cw}x$ch"
+        val existing = cachedChairBmp
+        if (existing != null && !existing.isRecycled && cachedChairKey == key) return existing
+        val bmp = Bitmap.createBitmap(cw.coerceAtLeast(16), ch.coerceAtLeast(16), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        drawChairBackrest(c, cw * 0.5f, ch * 0.08f, cw * 1.45f, ch * 1.15f)
+        cachedChairBmp = bmp
+        cachedChairKey = key
+        return bmp
+    }
+
+    private fun ensureDeskBitmap(
+        widthPx: Int,
+        heightPx: Int,
+        bx: Float,
+        bw: Float,
+        deskTopY: Float,
+        deskBottomY: Float,
+        bengaliTypeface: Typeface
+    ): Bitmap {
+        val tfHash = System.identityHashCode(bengaliTypeface)
+        val key = "${widthPx}x${heightPx}_${deskTopY.toInt()}_${deskBottomY.toInt()}_${tfHash}"
+        val existing = cachedDeskBmp
+        if (existing != null && !existing.isRecycled && cachedDeskKey == key) return existing
+        val deskW = ((bx + bw * 1.14f) - bx).toInt().coerceAtLeast(32)
+        val lapHeadroom = ((deskBottomY - deskTopY) * 1.25f).coerceAtLeast(60f)
+        val offsetTopY = (deskTopY - lapHeadroom).coerceAtLeast(0f)
+        val deskBmpH = (deskBottomY - offsetTopY + 4f).toInt().coerceAtLeast(64)
+        val bmp = Bitmap.createBitmap(deskW, deskBmpH, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.translate(-bx, -offsetTopY)
+        drawPremiumTechDesk(
+            canvas = c,
+            bx = bx,
+            bw = bw,
+            deskTopY = deskTopY,
+            deskBottomY = deskBottomY,
+            bengaliTypeface = bengaliTypeface,
+            beat = 0.55f,
+            t = 0f
+        )
+        cachedDeskBmp = bmp
+        cachedDeskKey = key
+        return bmp
+    }
+
     fun drawHostAtDesk(
         canvas: Canvas,
         width: Float,
@@ -111,11 +163,18 @@ class CreatorDeskHostRenderer(private val context: Context) {
         canvas.save()
         canvas.clipRect(0f, (by - bh * 0.14f).coerceAtLeast(0f), (bx + bw * 1.14f).coerceAtMost(width), deskBottomY + 2f)
 
-        // 1. Soft studio RGB backlight halo pulsing gently behind host
-        drawStudioHalo(canvas, cx, by + bh * 0.44f, bw * 0.64f, safeBeat, globalTimeSec)
+        // 1. Soft studio RGB backlight halo pulsing gently behind host (lightweight translucent circles)
+        val haloR = bw * 0.56f * (0.95f + 0.08f * safeBeat)
+        paint.color = Color.argb((42 + (safeBeat * 24).toInt()).coerceAtMost(72), 14, 165, 233)
+        canvas.drawCircle(cx - bw * 0.06f, by + bh * 0.42f, haloR, paint)
+        paint.color = Color.argb(30, 139, 92, 246)
+        canvas.drawCircle(cx + bw * 0.10f, by + bh * 0.44f, haloR * 0.72f, paint)
 
-        // 2. Sleek ergonomic studio chair backrest behind shoulders
-        drawChairBackrest(canvas, cx, by + bh * 0.40f, bw * 0.58f, deskTopY - by)
+        // 2. Cached ergonomic studio chair backrest behind shoulders
+        val chairW = (bw * 0.58f * 0.68f).toInt().coerceAtLeast(24)
+        val chairH = ((deskTopY - by) * 0.78f).toInt().coerceAtLeast(24)
+        val chairBmp = ensureChairBitmap(chairW, chairH)
+        canvas.drawBitmap(chairBmp, cx - chairW * 0.5f, by + bh * 0.34f, null)
 
         // 3. Clean real user photo cutout (NO extra cartoon arms/hands, mouth 100% original!)
         val bmp = cutoutBitmap
@@ -138,16 +197,7 @@ class CreatorDeskHostRenderer(private val context: Context) {
         if (bmp != null) {
             srcRect.set(0, 0, bmp.width, bmp.height)
             dstRect.set(imgLeft, imgTop, imgLeft + drawW, imgBottom)
-            // Soft cyan rim separation behind portrait
-            paint.color = Color.argb(95, 6, 182, 212)
-            canvas.save()
-            canvas.translate(-2.5f, 1f)
-            paint.alpha = 52
-            canvas.drawBitmap(bmp, srcRect, dstRect, paint)
-            paint.alpha = 255
-            canvas.restore()
             canvas.drawBitmap(bmp, srcRect, dstRect, bmpPaint)
-
             // Natural eye blink only — mouth stays 100% untouched
             drawEyeBlinkOverlay(canvas, imgLeft, imgTop, drawW, drawH, blink)
         } else {
@@ -155,17 +205,18 @@ class CreatorDeskHostRenderer(private val context: Context) {
         }
         canvas.restore()
 
-        // 4. Ultra-Premium Desk + Silver HP EliteBook Laptop + Front Nameplate
-        drawPremiumTechDesk(
-            canvas = canvas,
-            bx = bx,
-            bw = bw,
-            deskTopY = deskTopY,
-            deskBottomY = deskBottomY,
-            bengaliTypeface = bengaliTypeface,
-            beat = safeBeat,
-            t = globalTimeSec
-        )
+        // 4. Cached Ultra-Premium Desk + Silver HP EliteBook Laptop + Front Nameplate
+        val deskBmp = ensureDeskBitmap(width.toInt(), height.toInt(), bx, bw, deskTopY, deskBottomY, bengaliTypeface)
+        val lapHeadroom = ((deskBottomY - deskTopY) * 1.25f).coerceAtLeast(60f)
+        val offsetTopY = (deskTopY - lapHeadroom).coerceAtLeast(0f)
+        canvas.drawBitmap(deskBmp, bx, offsetTopY, null)
+
+        // Subtle live pulsing RGB under-rail accent
+        val deskRight = bx + bw * 1.08f
+        val deskH = (deskBottomY - deskTopY).coerceAtLeast(52f)
+        val topLipH = (deskH * 0.17f).coerceIn(8f, 18f)
+        paint.color = Color.argb((40 + (safeBeat * 70).toInt()).coerceIn(30, 115), 34, 211, 238)
+        canvas.drawRect(bx, deskTopY + topLipH + 1.5f, deskRight, deskTopY + topLipH + 5.5f, paint)
 
         // 5. Crystal-Clear Broadcast Condenser Microphone Positioned RIGHT IN FRONT OF MOUTH LEVEL
         drawForegroundBroadcastMic(

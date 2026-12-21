@@ -65,6 +65,17 @@ class SlideCanvasRenderer(context: Context) {
     private val path = Path()
     private val creatorDeskHost = CreatorDeskHostRenderer(context)
 
+    private data class CachedTextLayout(
+        val layout: StaticLayout,
+        val paint: TextPaint
+    )
+
+    private val layoutCache = object : LinkedHashMap<String, CachedTextLayout>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedTextLayout>?): Boolean {
+            return size > 48
+        }
+    }
+
     private fun typefaceFor(style: SlideFontStyle): Typeface = when (style) {
         SlideFontStyle.HIND_SILIGURI -> hindSiliguri ?: notoSansBn ?: Typeface.SANS_SERIF
         SlideFontStyle.NOTO_SANS_BENGALI -> notoSansBn ?: hindSiliguri ?: Typeface.SANS_SERIF
@@ -1336,48 +1347,60 @@ class SlideCanvasRenderer(context: Context) {
                 canvas.drawCircle(bRect.left + 18f + dotR, bRect.top + 16f, dotR, paint)
             }
 
-            // Clean, pure, crisp SINGLE-COLOR WHITE text (zero rainbow multi-color words & zero highlight blocks!)
-            val spannable = SpannableString(phrase)
-            if (phrase.isNotEmpty()) {
-                spannable.setSpan(StyleSpan(Typeface.BOLD), 0, phrase.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-
+            // Clean, pure, crisp SINGLE-COLOR WHITE text (cached HarfBuzz StaticLayout + fast crisp shadow!)
             val badgeReserve = if (hasVerdictBorder) min(bRect.height() * 0.44f, 48f) else 0f
             val availW = (bRect.width() - contentLeftPad - contentRightPad - badgeReserve).toInt().coerceAtLeast(80)
             val availH = (bRect.height() - 22f).coerceAtLeast(28f)
-            headlinePaint.typeface = tf
-            headlinePaint.color = Color.argb(alpha, 255, 255, 255)
-            headlinePaint.isFakeBoldText = true
-            headlinePaint.setShadowLayer(3.5f, 0f, 1.5f, Color.argb(185, 0, 0, 0))
+            val maxFontSize = min(availH * 0.44f, if (isPortrait) bRect.width() * 0.088f else bRect.width() * 0.070f)
+            val cacheKey = "${slide.fontStyle.ordinal}|${availW}|${availH.toInt()}|${maxFontSize.toInt()}|$phrase"
 
-            var fontSize = min(availH * 0.44f, if (isPortrait) bRect.width() * 0.088f else bRect.width() * 0.070f)
-            val minFontSize = (fontSize * 0.48f).coerceAtLeast(18f)
-            var layout: StaticLayout
-            while (true) {
-                headlinePaint.textSize = fontSize
-                layout = StaticLayout.Builder.obtain(spannable, 0, spannable.length, headlinePaint, availW)
-                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                    .setLineSpacing(fontSize * 0.14f, 1.0f)
-                    .setIncludePad(false)
-                    .build()
-                if (layout.height <= availH || fontSize <= minFontSize) break
-                fontSize -= 2f
+            val cached = layoutCache[cacheKey] ?: run {
+                val spannable = SpannableString(phrase)
+                if (phrase.isNotEmpty()) {
+                    spannable.setSpan(StyleSpan(Typeface.BOLD), 0, phrase.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = tf
+                    isFakeBoldText = true
+                    color = Color.WHITE
+                }
+                var fontSize = maxFontSize
+                val minFontSize = (fontSize * 0.48f).coerceAtLeast(18f)
+                var built: StaticLayout
+                while (true) {
+                    tp.textSize = fontSize
+                    built = StaticLayout.Builder.obtain(spannable, 0, spannable.length, tp, availW)
+                        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                        .setLineSpacing(fontSize * 0.14f, 1.0f)
+                        .setIncludePad(false)
+                        .build()
+                    if (built.height <= availH || fontSize <= minFontSize) break
+                    fontSize -= 2f
+                }
+                CachedTextLayout(built, tp).also { layoutCache[cacheKey] = it }
             }
 
+            val layout = cached.layout
+            val tp = cached.paint
             val ox = bRect.left + contentLeftPad
             val oy = bRect.top + ((bRect.height() - layout.height) * 0.5f).coerceAtLeast(8f)
 
             // Apply optional pen-write clip reveal sequentially across phrase boxes
             val boxLocalProgress = ((progress - idx * (0.72f / count)) / (0.80f / count)).coerceIn(0.25f, 1f)
             if (slide.textReveal == TextRevealStyle.PEN_WRITE && count <= 2 && idx == 0) {
+                tp.color = Color.argb(alpha, 255, 255, 255)
                 drawPenWriteReveal(canvas, layout, ox, oy, availW.toFloat(), boxLocalProgress)
             } else {
+                // Fast crisp offset drop shadow (zero slow Gaussian blur!)
+                tp.color = Color.argb((alpha * 0.58f).toInt(), 0, 0, 0)
                 canvas.save()
-                canvas.translate(ox, oy)
+                canvas.translate(ox, oy + 2f)
+                layout.draw(canvas)
+                canvas.translate(0f, -2f)
+                tp.color = Color.argb(alpha, 255, 255, 255)
                 layout.draw(canvas)
                 canvas.restore()
             }
-            headlinePaint.clearShadowLayer()
 
             // Crisp animated Right (✅) / Wrong (❌) badge on right edge of phrase box
             if (hasVerdictBorder) {

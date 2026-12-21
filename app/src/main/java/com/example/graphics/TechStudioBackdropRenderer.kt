@@ -1,5 +1,6 @@
 package com.example.graphics
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -42,6 +43,32 @@ object TechStudioBackdropRenderer {
     private const val STUDIO_LOGO_NAME = "মো: আনোয়ার বকসী"
     private const val STUDIO_LOGO_PHONE = "01601188166"
 
+    private var cachedBackdrop: Bitmap? = null
+    private var cachedW = 0
+    private var cachedH = 0
+    private var cachedTypefaceHash = 0
+
+    @Synchronized
+    private fun ensureStaticBackdrop(
+        w: Int,
+        h: Int,
+        bengaliTypeface: Typeface
+    ): Bitmap {
+        val tfHash = System.identityHashCode(bengaliTypeface)
+        val existing = cachedBackdrop
+        if (existing != null && !existing.isRecycled && cachedW == w && cachedH == h && cachedTypefaceHash == tfHash) {
+            return existing
+        }
+        val bmp = Bitmap.createBitmap(w.coerceAtLeast(16), h.coerceAtLeast(16), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        drawStaticStudioLayers(c, w.toFloat(), h.toFloat(), bengaliTypeface)
+        cachedBackdrop = bmp
+        cachedW = w
+        cachedH = h
+        cachedTypefaceHash = tfHash
+        return bmp
+    }
+
     fun drawStudioBackdrop(
         canvas: Canvas,
         w: Float,
@@ -51,6 +78,58 @@ object TechStudioBackdropRenderer {
         bengaliTypeface: Typeface = Typeface.SANS_SERIF
     ) {
         val safeBeat = beat.coerceIn(0f, 1f)
+        val isPortrait = h > w * 1.05f
+        val horizonY = if (isPortrait) h * 0.72f else h * 0.68f
+        val iw = w.toInt().coerceAtLeast(16)
+        val ih = h.toInt().coerceAtLeast(16)
+
+        // Blit the cached 4K studio wall, wood slats, hex panels, rail, lamp housings, logo plaque,
+        // shelf, floor, perspective grid, light pools & vignette in ONE ultra-fast GPU/blit call!
+        val staticBmp = ensureStaticBackdrop(iw, ih, bengaliTypeface)
+        canvas.drawBitmap(staticBmp, 0f, 0f, null)
+
+        // Lightweight animated overlays only (subtle RGB pulse, gentle EQ bars, soft lamp breathing)
+        val tubePulse = (0.14f + 0.16f * safeBeat + 0.05f * sin(t * 1.4f)).coerceIn(0f, 0.35f)
+        val tubeW = (w * 0.0085f).coerceIn(4f, 10f)
+        val lx = if (isPortrait) w * 0.048f else w * 0.038f
+        val rx = if (isPortrait) w * 0.952f else w * 0.962f
+        val tubeTop = h * 0.10f
+        val tubeBot = horizonY - h * 0.03f
+        paint.color = Color.argb((tubePulse * 255).toInt(), 34, 211, 238)
+        rect.set(lx - tubeW * 0.75f, tubeTop, lx + tubeW * 0.75f, tubeBot)
+        canvas.drawRoundRect(rect, tubeW, tubeW, paint)
+        paint.color = Color.argb((tubePulse * 240).toInt(), 232, 121, 249)
+        rect.set(rx - tubeW * 0.75f, tubeTop, rx + tubeW * 0.75f, tubeBot)
+        canvas.drawRoundRect(rect, tubeW, tubeW, paint)
+
+        // Animated mini shelf EQ bars
+        val shelfY = if (isPortrait) horizonY * 0.36f else horizonY * 0.44f
+        val shelfLeft = if (isPortrait) w * 0.26f else w * 0.31f
+        val shelfRight = if (isPortrait) w * 0.74f else w * 0.69f
+        val shelfW = shelfRight - shelfLeft
+        val eqBaseX = shelfRight - shelfW * 0.18f
+        paint.color = Color.argb(95, 34, 211, 238)
+        for (i in 0..3) {
+            val bh = (10f + 10f * abs(sin(t * 1.4f + i * 0.9f)))
+            rect.set(eqBaseX + i * 8f, shelfY - bh, eqBaseX + i * 8f + 5f, shelfY)
+            canvas.drawRoundRect(rect, 2f, 2f, paint)
+        }
+
+        // Subtle breathing shimmer alpha across the 3 top studio light bulbs
+        val bulbR = (min(w, h) * 0.024f).coerceIn(12f, 24f)
+        val bPulse = (0.12f + 0.14f * sin(t * 1.8f)).coerceIn(0f, 0.30f)
+        paint.color = Color.argb((bPulse * 255).toInt(), 255, 255, 255)
+        canvas.drawCircle(w * 0.09f, h * 0.025f, bulbR, paint)
+        canvas.drawCircle(w * 0.50f, h * 0.026f, bulbR * 1.25f, paint)
+        canvas.drawCircle(w * 0.91f, h * 0.025f, bulbR, paint)
+    }
+
+    private fun drawStaticStudioLayers(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        bengaliTypeface: Typeface
+    ) {
         val isPortrait = h > w * 1.05f
         val horizonY = if (isPortrait) h * 0.72f else h * 0.68f
 
@@ -68,7 +147,7 @@ object TechStudioBackdropRenderer {
         drawAcousticWoodSlats(canvas, w, horizonY, isPortrait)
 
         // 3. Center Soundproof Hexagonal Acoustic Tile Grid
-        drawHexAcousticCenterWall(canvas, w, horizonY, isPortrait, t)
+        drawHexAcousticCenterWall(canvas, w, horizonY, isPortrait, 0f)
 
         // 4. Brushed Champagne-Gold Horizontal Wall Rail Trim (architectural polish)
         val railY = horizonY * 0.14f
@@ -88,7 +167,6 @@ object TechStudioBackdropRenderer {
         paint.shader = null
 
         // 5. Dual Flanking Vertical RGB LED Tubes (Cyan left, Violet right)
-        val tubePulse = 0.78f + 0.22f * safeBeat + 0.08f * sin(t * 1.4f)
         drawVerticalLedTube(
             canvas = canvas,
             x = if (isPortrait) w * 0.048f else w * 0.038f,
@@ -97,7 +175,7 @@ object TechStudioBackdropRenderer {
             tubeW = (w * 0.0085f).coerceIn(4f, 10f),
             coreColor = 0xFF22D3EE.toInt(),
             glowColor = 0xFF0284C7.toInt(),
-            intensity = tubePulse,
+            intensity = 0.88f,
             w = w
         )
         drawVerticalLedTube(
@@ -108,21 +186,14 @@ object TechStudioBackdropRenderer {
             tubeW = (w * 0.0085f).coerceIn(4f, 10f),
             coreColor = 0xFFE879F9.toInt(),
             glowColor = 0xFFA21CAF.toInt(),
-            intensity = 0.76f + 0.20f * safeBeat + 0.08f * cos(t * 1.2f),
+            intensity = 0.86f,
             w = w
         )
 
         // 6. Backlit Premium Studio Wall Logo Plaque ("মো: আনোয়ার বকসী • 01601188166")
-        drawStudioWallLogo(canvas, w, horizonY, isPortrait, bengaliTypeface, t)
+        drawStudioWallLogo(canvas, w, horizonY, isPortrait, bengaliTypeface, 0f)
 
-        // 7. Three Glowing Top Studio Spotlights + Volumetric Cones:
-        //    - Left corner: Electric Cyan-Blue
-        //    - Center top: Warm Gold-White Key-Light
-        //    - Right corner: Vibrant Magenta-Violet
-        val leftPulse = 0.85f + 0.15f * sin(t * 1.8f)
-        val midPulse = 0.88f + 0.12f * sin(t * 1.3f + 0.9f)
-        val rightPulse = 0.85f + 0.15f * cos(t * 1.6f)
-
+        // 7. Three Glowing Top Studio Spotlights + Volumetric Cones
         drawTopSpotlightCone(
             canvas = canvas,
             srcX = w * 0.09f,
@@ -132,7 +203,7 @@ object TechStudioBackdropRenderer {
             spreadW = w * 0.34f,
             coreColor = 0xFF22D3EE.toInt(),
             beamColor = 0xFF06B6D4.toInt(),
-            intensity = leftPulse,
+            intensity = 0.94f,
             fixtureRadius = (min(w, h) * 0.026f).coerceIn(14f, 28f)
         )
         drawTopSpotlightCone(
@@ -144,7 +215,7 @@ object TechStudioBackdropRenderer {
             spreadW = w * 0.44f,
             coreColor = 0xFFFFFBEB.toInt(),
             beamColor = 0xFFFDE047.toInt(),
-            intensity = midPulse,
+            intensity = 0.96f,
             fixtureRadius = (min(w, h) * 0.028f).coerceIn(15f, 30f),
             isCenterKeyLight = true
         )
@@ -157,12 +228,12 @@ object TechStudioBackdropRenderer {
             spreadW = w * 0.34f,
             coreColor = 0xFFF0ABFC.toInt(),
             beamColor = 0xFFD946EF.toInt(),
-            intensity = rightPulse,
+            intensity = 0.94f,
             fixtureRadius = (min(w, h) * 0.026f).coerceIn(14f, 28f)
         )
 
-        // 8. Studio Glass Shelf & Subtle Depth-of-Field Accents
-        drawBackgroundTechShelf(canvas, w, horizonY, isPortrait, t)
+        // 8. Studio Glass Shelf & Warm Accent Lamp
+        drawBackgroundTechShelf(canvas, w, horizonY, isPortrait, 0f)
 
         // 9. Reflective Dark Slate Studio Floor matching the 3 Top Light Colors
         paint.shader = LinearGradient(
