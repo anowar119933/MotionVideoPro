@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,8 +26,10 @@ import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Button
@@ -42,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -75,12 +79,40 @@ fun ScriptEditorScreen(
     onTogglePlay: () -> Unit,
     onAutoSyncAudio: () -> Unit = {},
     onPromptCopied: () -> Unit,
+    onShowMessage: (String) -> Unit = {},
     onLoadDemoScript: () -> Unit,
     onGenerateSlides: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val geminiPrompt = stringResource(R.string.gemini_prompt_text)
+    val clipboardEmptyMsg = stringResource(R.string.msg_clipboard_empty)
+    val clipboardErrorMsg = stringResource(R.string.msg_clipboard_error)
+    val scriptPastedTpl = stringResource(R.string.msg_script_pasted)
+    val scriptAppendedTpl = stringResource(R.string.msg_script_appended)
+
+    val (lineCount, charCount) = remember(uiState.scriptText) {
+        if (uiState.scriptText.isEmpty()) {
+            0 to 0
+        } else {
+            var nonEmptyLines = 0
+            var lineHasContent = false
+            val s = uiState.scriptText
+            for (i in 0 until s.length) {
+                val c = s[i]
+                if (c == '\n' || c == '\r') {
+                    if (lineHasContent) {
+                        nonEmptyLines++
+                        lineHasContent = false
+                    }
+                } else if (!c.isWhitespace()) {
+                    lineHasContent = true
+                }
+            }
+            if (lineHasContent) nonEmptyLines++
+            nonEmptyLines to s.length
+        }
+    }
 
     Column(
         modifier = modifier
@@ -419,6 +451,113 @@ fun ScriptEditorScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    // One-Tap Unlimited Paste & Append Bar (also supports native manual long-press paste inside the box)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = {
+                                val readResult = readFullClipboardText(context)
+                                when {
+                                    readResult.failed -> onShowMessage(clipboardErrorMsg)
+                                    readResult.text.isBlank() -> onShowMessage(clipboardEmptyMsg)
+                                    else -> {
+                                        val pasted = readResult.text
+                                        onScriptChange(pasted)
+                                        val pastedLines = countNonEmptyLinesFast(pasted)
+                                        onShowMessage(
+                                            String.format(scriptPastedTpl, pastedLines, pasted.length)
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("paste_script_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = EmeraldAccent.copy(alpha = 0.16f),
+                                contentColor = EmeraldAccent
+                            ),
+                            border = BorderStroke(1.dp, EmeraldAccent.copy(alpha = 0.7f))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentPaste,
+                                contentDescription = stringResource(R.string.cd_paste_script),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.btn_paste_script),
+                                fontFamily = HindSiliguriFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        if (uiState.scriptText.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = {
+                                    val readResult = readFullClipboardText(context)
+                                    when {
+                                        readResult.failed -> onShowMessage(clipboardErrorMsg)
+                                        readResult.text.isBlank() -> onShowMessage(clipboardEmptyMsg)
+                                        else -> {
+                                            val existing = uiState.scriptText.trimEnd('\r', '\n')
+                                            val combined = if (existing.isEmpty()) {
+                                                readResult.text
+                                            } else {
+                                                "$existing\n${readResult.text}"
+                                            }
+                                            onScriptChange(combined)
+                                            val totalLines = countNonEmptyLinesFast(combined)
+                                            onShowMessage(
+                                                String.format(scriptAppendedTpl, totalLines, combined.length)
+                                            )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("append_script_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.6f))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PostAdd,
+                                    contentDescription = stringResource(R.string.cd_append_script),
+                                    tint = CyanPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.btn_append_script),
+                                    fontFamily = HindSiliguriFamily,
+                                    color = CyanPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = stringResource(R.string.script_paste_hint),
+                        fontFamily = HindSiliguriFamily,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldAccent.copy(alpha = 0.9f)
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
                     OutlinedTextField(
                         value = uiState.scriptText,
                         onValueChange = onScriptChange,
@@ -454,19 +593,25 @@ fun ScriptEditorScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    val lineCount = uiState.scriptText.lines().count { it.trim().isNotEmpty() }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "$lineCount line${if (lineCount == 1) "" else "s"} ready • Auto BN/EN 3D Matcher",
+                            text = "$lineCount লাইন • $charCount অক্ষর • আনলিমিটেড সাপোর্ট",
+                            fontFamily = HindSiliguriFamily,
                             style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondary
+                            color = TextSecondary,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (uiState.scriptText.isNotEmpty()) {
-                            TextButton(onClick = { onScriptChange("") }) {
+                            TextButton(
+                                onClick = { onScriptChange("") },
+                                modifier = Modifier.testTag("clear_script_button")
+                            ) {
                                 Text("Clear", color = TextMuted, fontSize = 12.sp)
                             }
                         }
@@ -476,6 +621,7 @@ fun ScriptEditorScreen(
 
                     Button(
                         onClick = onGenerateSlides,
+                        enabled = !uiState.isGeneratingSlides,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
@@ -486,17 +632,32 @@ fun ScriptEditorScreen(
                             contentColor = InkDark
                         )
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = stringResource(R.string.cd_generate_slides),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.btn_generate_slides),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                        if (uiState.isGeneratingSlides) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = InkDark,
+                                strokeWidth = 2.5.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "স্লাইড তৈরি হচ্ছে...",
+                                fontFamily = HindSiliguriFamily,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = stringResource(R.string.cd_generate_slides),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.btn_generate_slides),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     }
                 }
             }
@@ -504,4 +665,52 @@ fun ScriptEditorScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
+}
+
+private data class ClipboardReadResult(
+    val text: String = "",
+    val failed: Boolean = false
+)
+
+/**
+ * Reads the complete clipboard text without any length cap or truncation.
+ * Uses coerceToText(context) so plain text, HTML-styled text from Gemini, and large text URIs work seamlessly.
+ */
+private fun readFullClipboardText(context: Context): ClipboardReadResult {
+    return runCatching {
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+            ?: return ClipboardReadResult(text = "")
+        val clip = clipboard.primaryClip ?: return ClipboardReadResult(text = "")
+        if (clip.itemCount <= 0) return ClipboardReadResult(text = "")
+
+        val sb = StringBuilder()
+        for (i in 0 until clip.itemCount) {
+            val itemText = clip.getItemAt(i)?.coerceToText(context)?.toString()
+            if (!itemText.isNullOrEmpty()) {
+                if (sb.isNotEmpty()) sb.append('\n')
+                sb.append(itemText)
+            }
+        }
+        ClipboardReadResult(text = sb.toString())
+    }.getOrElse {
+        ClipboardReadResult(failed = true)
+    }
+}
+
+private fun countNonEmptyLinesFast(text: String): Int {
+    var count = 0
+    var lineHasContent = false
+    for (i in 0 until text.length) {
+        val c = text[i]
+        if (c == '\n' || c == '\r') {
+            if (lineHasContent) {
+                count++
+                lineHasContent = false
+            }
+        } else if (!c.isWhitespace()) {
+            lineHasContent = true
+        }
+    }
+    if (lineHasContent) count++
+    return count
 }

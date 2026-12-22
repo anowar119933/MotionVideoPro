@@ -69,6 +69,7 @@ import com.example.graphics.career2027.success_stories.SuccessStoriesRenderer
 import com.example.graphics.career2027.failure_laziness.FailureLazinessRenderer
 import com.example.graphics.career2027.problems_solutions.ProblemsSolutionsRenderer
 import com.example.graphics.scenes.AutoSceneBackdropRenderer
+import com.example.graphics.vehicles.AnimatedVehicleTrafficLayer
 
 /**
  * 100% WATERMARK-FREE Canvas Engine powering BOTH live Compose preview & offline MP4 export.
@@ -193,6 +194,18 @@ class SlideCanvasRenderer(context: Context) {
                 AutoSceneBackdropRenderer.drawFallbackMoodTint(canvas, w, h, slide.text)
             }
         }
+
+        // LAYER 1.5: Animated Vehicles & Transport Traffic (36 Bangladeshi & Universal vehicles)
+        AnimatedVehicleTrafficLayer.drawMovingVehicleIfPresent(
+            canvas = canvas,
+            w = w,
+            h = h,
+            slideText = slide.text,
+            slideIndex = slide.index,
+            slideProgress = clampedProgress,
+            globalTimeSec = globalTimeSec,
+            bengaliTypeface = tf
+        )
 
         // Apply Energetic Twist Scene Transition on entry
         canvas.save()

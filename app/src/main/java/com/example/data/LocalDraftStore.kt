@@ -2,16 +2,45 @@ package com.example.data
 
 import android.content.Context
 import org.json.JSONArray
+import java.io.File
 
 class LocalDraftStore(context: Context) {
-    private val prefs = context.applicationContext
+    private val appContext = context.applicationContext
+    private val prefs = appContext
         .getSharedPreferences("motionvideo_pro_local_store", Context.MODE_PRIVATE)
+    private val scriptFile: File
+        get() = File(appContext.filesDir, SCRIPT_FILE_NAME)
 
     fun saveScript(script: String) {
-        prefs.edit().putString(KEY_SCRIPT, script).apply()
+        runCatching {
+            val target = scriptFile
+            val tmp = File(appContext.filesDir, "$SCRIPT_FILE_NAME.tmp")
+            tmp.writeText(script, Charsets.UTF_8)
+            if (tmp.exists()) {
+                if (target.exists()) target.delete()
+                if (!tmp.renameTo(target)) {
+                    target.writeText(script, Charsets.UTF_8)
+                    tmp.delete()
+                }
+            }
+            // Clear legacy copy once safely persisted to file so SharedPreferences stays tiny
+            if (prefs.contains(KEY_SCRIPT)) {
+                prefs.edit().remove(KEY_SCRIPT).apply()
+            }
+        }.onFailure {
+            // Safe fallback if file write unexpectedly fails
+            prefs.edit().putString(KEY_SCRIPT, script).apply()
+        }
     }
 
-    fun loadScript(): String = prefs.getString(KEY_SCRIPT, "") ?: ""
+    fun loadScript(): String {
+        val file = scriptFile
+        if (file.exists()) {
+            val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull()
+            if (text != null) return text
+        }
+        return prefs.getString(KEY_SCRIPT, "") ?: ""
+    }
 
     fun saveSlides(slides: List<MotionSlide>) {
         val arr = JSONArray()
@@ -132,6 +161,10 @@ class LocalDraftStore(context: Context) {
         val keepName = loadBrandName()
         val keepPhone = loadBrandPhone()
         val keepWallLogo = loadStudioWallLogoEnabled()
+        runCatching {
+            if (scriptFile.exists()) scriptFile.delete()
+            File(appContext.filesDir, "$SCRIPT_FILE_NAME.tmp").delete()
+        }
         prefs.edit().clear()
             .putString(KEY_BRAND_NAME, keepName)
             .putString(KEY_BRAND_PHONE, keepPhone)
@@ -140,6 +173,7 @@ class LocalDraftStore(context: Context) {
     }
 
     companion object {
+        private const val SCRIPT_FILE_NAME = "draft_script.txt"
         private const val KEY_SCRIPT = "draft_script"
         private const val KEY_SLIDES = "draft_slides"
         private const val KEY_ASPECT = "aspect_ratio"

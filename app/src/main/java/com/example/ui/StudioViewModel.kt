@@ -65,6 +65,7 @@ data class StudioUiState(
     val exportIncludeAudio: Boolean = false,
     val audioTrack: AudioTrackInfo? = null,
     val isLoadingAudio: Boolean = false,
+    val isGeneratingSlides: Boolean = false,
     val isPlaying: Boolean = false,
     val playbackPositionMs: Long = 0L,
     val beatLevel: Float = 0.45f,
@@ -139,6 +140,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private var tickerJob: Job? = null
     private var exportJob: Job? = null
+    private var scriptSaveJob: Job? = null
     private var lastSfxSlideIdx: Int = -1
     private var lastPlayedSfxCue: SfxCueType? = null
     private var lastPenTickMs: Long = 0L
@@ -170,7 +172,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateScriptText(newText: String) {
         _uiState.update { it.copy(scriptText = newText) }
-        store.saveScript(newText)
+        scriptSaveJob?.cancel()
+        scriptSaveJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(250L)
+            store.saveScript(newText)
+        }
     }
 
     fun loadDemoScript() {
@@ -184,13 +190,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 statusBanner = "Loaded ${generated.size} demo slides!"
             )
         }
-        store.saveScript(demo)
-        store.saveSlides(generated)
+        scriptSaveJob?.cancel()
+        viewModelScope.launch(Dispatchers.IO) {
+            store.saveScript(demo)
+            store.saveSlides(generated)
+        }
         previewSfx(SfxCueType.COIN_CHIME)
     }
 
     fun generateSlidesFromScript(): Int {
-        val parsed = KeywordMatcher.parseScript(_uiState.value.scriptText)
+        val rawScript = _uiState.value.scriptText
+        val parsed = KeywordMatcher.parseScript(rawScript)
         if (parsed.isEmpty()) {
             _uiState.update { it.copy(statusBanner = "Add at least one script line first.") }
             return 0
@@ -203,10 +213,56 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 statusBanner = "Generated ${parsed.size} live-motion 3D slides!"
             )
         }
-        store.saveSlides(parsed)
+        viewModelScope.launch(Dispatchers.IO) {
+            store.saveScript(rawScript)
+            store.saveSlides(parsed)
+        }
         previewSfx(SfxCueType.WHOOSH)
         AppAnalyticsTracker.logSlidesGenerated(parsed.size)
         return parsed.size
+    }
+
+    fun generateSlidesFromScriptAsync(onResult: (Int) -> Unit) {
+        val rawScript = _uiState.value.scriptText
+        if (rawScript.isBlank()) {
+            _uiState.update { it.copy(statusBanner = "Add at least one script line first.") }
+            onResult(0)
+            return
+        }
+        if (_uiState.value.isGeneratingSlides) return
+        _uiState.update { it.copy(isGeneratingSlides = true) }
+        viewModelScope.launch {
+            val parsed = withContext(Dispatchers.Default) {
+                KeywordMatcher.parseScript(rawScript)
+            }
+            if (parsed.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        isGeneratingSlides = false,
+                        statusBanner = "Add at least one script line first."
+                    )
+                }
+                onResult(0)
+                return@launch
+            }
+            _uiState.update {
+                it.copy(
+                    isGeneratingSlides = false,
+                    slides = parsed,
+                    playbackPositionMs = 0L,
+                    activeTab = StudioTab.STUDIO,
+                    statusBanner = "Generated ${parsed.size} live-motion 3D slides!"
+                )
+            }
+            scriptSaveJob?.cancel()
+            withContext(Dispatchers.IO) {
+                store.saveScript(rawScript)
+                store.saveSlides(parsed)
+            }
+            previewSfx(SfxCueType.WHOOSH)
+            AppAnalyticsTracker.logSlidesGenerated(parsed.size)
+            onResult(parsed.size)
+        }
     }
 
     fun setAspectRatio(mode: AspectRatioMode) {

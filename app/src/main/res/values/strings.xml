@@ -16,6 +16,8 @@
     <string name="cd_pick_audio">Select local audio file</string>
     <string name="cd_clear_audio">Remove loaded audio</string>
     <string name="cd_copy_prompt">Copy Gemini prompt</string>
+    <string name="cd_paste_script">ক্লিপবোর্ড থেকে সম্পূর্ণ স্ক্রিপ্ট পেস্ট করুন</string>
+    <string name="cd_append_script">স্ক্রিপ্টের শেষে ক্লিপবোর্ড টেক্সট যোগ করুন</string>
     <string name="cd_generate_slides">Generate animated slides</string>
     <string name="cd_export_video">Export MP4 video</string>
     <string name="cd_edit_slide">Customize slide</string>
@@ -24,6 +26,13 @@
 
     <string name="btn_copy_prompt">Copy Gemini Prompt</string>
     <string name="btn_copied_prompt">Prompt copied! Paste in Gemini with your audio.</string>
+    <string name="btn_paste_script">পেস্ট করুন</string>
+    <string name="btn_append_script">শেষে যোগ</string>
+    <string name="script_paste_hint">আনলিমিটেড স্ক্রিপ্ট সাপোর্ট • বাটন দিয়ে বা চাপ দিয়ে ধরে পেস্ট করুন</string>
+    <string name="msg_clipboard_empty">ক্লিপবোর্ডে কোনো টেক্সট পাওয়া যায়নি। আগে Gemini থেকে কপি করুন।</string>
+    <string name="msg_clipboard_error">ক্লিপবোর্ড থেকে টেক্সট পড়া যায়নি। ইনপুট ঘরে চেপে ধরে পেস্ট করুন।</string>
+    <string name="msg_script_pasted">✓ সম্পূর্ণ স্ক্রিপ্ট পেস্ট হয়েছে (%1$s লাইন, %2$s অক্ষর)</string>
+    <string name="msg_script_appended">✓ শেষে নতুন অংশ যোগ হয়েছে (মোট %1$s লাইন, %2$s অক্ষর)</string>
     <string name="btn_generate_slides">Slide Generate</string>
     <string name="btn_upload_audio">Load Local Audio</string>
     <string name="btn_replace_audio">Change Audio</string>
@@ -32,7 +41,7 @@
     <string name="btn_save_slide">Apply Changes</string>
     <string name="btn_try_sample">Load Demo Script</string>
 
-    <string name="script_hint">Paste dialogue lines here:\n[00:00 - 00:04] [Narrator]: আজকের সেরা ৩টি আইডিয়া!\n[00:04 - 00:08] [পুলিশ]: গুজবে কান দেবেন না, বরং সঠিক তথ্য যাচাই করুন!</string>
+    <string name="script_hint">এখানে Gemini থেকে কপি করা যত বড় স্ক্রিপ্টই হোক আনলিমিটেড পেস্ট করুন:\n[00:00 - 00:04] [Narrator]: আজকের সেরা ৩টি আইডিয়া!\n[00:04 - 00:08] [পুলিশ]: গুজবে কান দেবেন না, বরং সঠিক তথ্য যাচাই করুন!</string>
     <string name="audio_formats_hint">MP3, WAV, M4A • Loaded strictly in device RAM</string>
     <string name="empty_slides_title">No slides yet</string>
     <string name="empty_slides_desc">Paste a timestamped script in the Script tab and tap Slide Generate to auto-create 3D animated newspaper slides.</string>

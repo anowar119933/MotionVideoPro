@@ -301,11 +301,13 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onPromptCopied = {
                                 viewModel.showMessage(copiedPromptMsg)
                             },
+                            onShowMessage = viewModel::showMessage,
                             onLoadDemoScript = viewModel::loadDemoScript,
                             onGenerateSlides = {
-                                val count = viewModel.generateSlidesFromScript()
-                                if (count > 0) {
-                                    AdMobManager.showInterstitial(activity)
+                                viewModel.generateSlidesFromScriptAsync { count ->
+                                    if (count > 0) {
+                                        AdMobManager.showInterstitial(activity)
+                                    }
                                 }
                             }
                         )
