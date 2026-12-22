@@ -62,6 +62,12 @@ import com.example.graphics.cyber_mfs.bd_mfs_logos.BdMfsLogosRenderer
 import com.example.graphics.cyber_mfs.banking_hacking_shutdown.BankingHackingShutdownRenderer
 import com.example.graphics.cyber_mfs.phone_call_acting.PhoneCallActingRenderer
 import com.example.graphics.cyber_mfs.mobile_expressions.MobileExpressionsRenderer
+import com.example.graphics.career2027.Career2027UnifiedAssetCatalog
+import com.example.graphics.career2027.skills_career.SkillsCareer2027Renderer
+import com.example.graphics.career2027.tools_marketplaces.ToolsMarketplacesRenderer
+import com.example.graphics.career2027.success_stories.SuccessStoriesRenderer
+import com.example.graphics.career2027.failure_laziness.FailureLazinessRenderer
+import com.example.graphics.career2027.problems_solutions.ProblemsSolutionsRenderer
 
 /**
  * 100% WATERMARK-FREE Canvas Engine powering BOTH live Compose preview & offline MP4 export.
@@ -670,8 +676,23 @@ class SlideCanvasRenderer(context: Context) {
         val detectedBrtaHero = BrtaUnifiedAssetCatalog.matchHero(fullContext)
         val detectedPoliticsHero = PoliticsUnifiedAssetCatalog.matchHero(fullContext)
         val detectedCyberMfsHero = CyberMfsUnifiedAssetCatalog.matchHero(fullContext)
+        val detectedCareerHero = Career2027UnifiedAssetCatalog.matchHero(fullContext)
 
         when {
+            detectedCareerHero != null -> {
+                val kw = (zone.width() * 0.86f).coerceIn(214f, 452f)
+                val kh = (zone.height() * 0.90f).coerceIn(126f, 230f)
+                val kr = RectF(zone.centerX() - kw * 0.5f, zone.centerY() - kh * 0.5f, zone.centerX() + kw * 0.5f, zone.centerY() + kh * 0.5f)
+                val kid = detectedCareerHero.id
+                val drawn = SkillsCareer2027Renderer.drawHeroScene(canvas, kr, kid, tf, t) ||
+                    ToolsMarketplacesRenderer.drawHeroScene(canvas, kr, kid, tf, t) ||
+                    SuccessStoriesRenderer.drawHeroScene(canvas, kr, kid, tf, t) ||
+                    FailureLazinessRenderer.drawHeroScene(canvas, kr, kid, tf, t) ||
+                    ProblemsSolutionsRenderer.drawHeroScene(canvas, kr, kid, tf, t)
+                if (!drawn) {
+                    drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), iconR, t, beat)
+                }
+            }
             detectedCyberMfsHero != null -> {
                 val cw = (zone.width() * 0.86f).coerceIn(214f, 452f)
                 val ch = (zone.height() * 0.90f).coerceIn(126f, 230f)

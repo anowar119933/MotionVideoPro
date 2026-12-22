@@ -32,6 +32,11 @@ import com.example.graphics.cyber_mfs.bd_mfs_logos.BdMfsLogosRenderer
 import com.example.graphics.cyber_mfs.banking_hacking_shutdown.BankingHackingShutdownRenderer
 import com.example.graphics.cyber_mfs.phone_call_acting.PhoneCallActingRenderer
 import com.example.graphics.cyber_mfs.mobile_expressions.MobileExpressionsRenderer
+import com.example.graphics.career2027.skills_career.SkillsCareer2027Renderer
+import com.example.graphics.career2027.tools_marketplaces.ToolsMarketplacesRenderer
+import com.example.graphics.career2027.success_stories.SuccessStoriesRenderer
+import com.example.graphics.career2027.failure_laziness.FailureLazinessRenderer
+import com.example.graphics.career2027.problems_solutions.ProblemsSolutionsRenderer
 
 /**
  * Renders any of the 123 Premium Tech Icons inside a luxurious 3D glassmorphic
@@ -275,6 +280,17 @@ object PremiumTechIconBoxRenderer {
                     MobileExpressionsRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex)
                 if (!ok) {
                     BdMfsLogosRenderer.drawBoxedGlyph(canvas, com.example.graphics.cyber_mfs.CyberMfsAssetId.MFS_BKASH_LOGO, glyphR, tt, icon.glowHex)
+                }
+            }
+            is MatchedIcon.Career2027 -> {
+                val id = icon.spec.id
+                val ok = SkillsCareer2027Renderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    ToolsMarketplacesRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    SuccessStoriesRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    FailureLazinessRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    ProblemsSolutionsRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex)
+                if (!ok) {
+                    SkillsCareer2027Renderer.drawBoxedGlyph(canvas, com.example.graphics.career2027.Career2027AssetId.ROADMAP_GOAL_2027, glyphR, tt, icon.glowHex)
                 }
             }
         }

@@ -8,6 +8,8 @@ import com.example.graphics.politics.PoliticsUnifiedAssetCatalog
 import com.example.graphics.cyber_mfs.CyberMfsAssetId
 import com.example.graphics.cyber_mfs.CyberMfsAssetSpec
 import com.example.graphics.cyber_mfs.CyberMfsUnifiedAssetCatalog
+import com.example.graphics.career2027.Career2027AssetSpec
+import com.example.graphics.career2027.Career2027UnifiedAssetCatalog
 
 /**
  * Unified icon model spanning both:
@@ -74,6 +76,16 @@ sealed class MatchedIcon {
         override val glowHex: Int get() = spec.glowHex
         override val rimHex: Int get() = spec.folder.rimHex
     }
+
+    data class Career2027(val spec: Career2027AssetSpec) : MatchedIcon() {
+        override val key: String get() = "c27_${spec.id.name}"
+        override val badgeText: String get() = spec.badgeText
+        override val motion: TechIconMotion get() = spec.motion
+        override val topHex: Int get() = spec.topHex
+        override val bottomHex: Int get() = spec.bottomHex
+        override val glowHex: Int get() = spec.glowHex
+        override val rimHex: Int get() = spec.rimHex
+    }
 }
 
 /**
@@ -94,13 +106,18 @@ object SmartIconMatcher {
 
     private val allCandidates: List<Candidate> by lazy {
         val list = ArrayList<Candidate>(
-            CyberMfsUnifiedAssetCatalog.allSpecs.size +
+            Career2027UnifiedAssetCatalog.allSpecs.size +
+                CyberMfsUnifiedAssetCatalog.allSpecs.size +
                 PoliticsUnifiedAssetCatalog.allSpecs.size +
                 BrtaUnifiedAssetCatalog.allSpecs.size +
                 UniversalIconCatalog.allSpecs.size +
                 PremiumTechIconCatalog.allSpecs.size
         )
-        // Cyber/MFS 4-folder assets (19) registered first so bKash/Nagad/Rocket/Hacking/OTP/Calls win immediately
+        // Online Career & 2027 Guide (62) registered first for instant keyword auto-detection
+        for (c27 in Career2027UnifiedAssetCatalog.allSpecs) {
+            list.add(Candidate(MatchedIcon.Career2027(c27), c27.keywords.map { normalize(it) }, isUniversal = true))
+        }
+        // Cyber/MFS 4-folder assets (19) registered next so bKash/Nagad/Rocket/Hacking/OTP/Calls win immediately
         for (cm in CyberMfsUnifiedAssetCatalog.allSpecs) {
             list.add(Candidate(MatchedIcon.CyberMfs(cm), cm.keywords.map { normalize(it) }, isUniversal = true))
         }
