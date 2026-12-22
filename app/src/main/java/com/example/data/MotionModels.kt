@@ -83,10 +83,15 @@ enum class TransitionStyle(val label: String) {
 }
 
 enum class CharacterExpression(val label: String) {
-    EXPLAINING("Explain"),
-    HAPPY("Happy"),
+    EXPLAINING("Talking / Explain"),
+    HAPPY("Happy / Victory"),
     SHOCKED("Shocked"),
-    SERIOUS("Serious")
+    SERIOUS("Serious"),
+    SPEECH_RALLY("Speech / Rally"),
+    SAD_CRYING("Sad / Crying"),
+    ANGRY_WARNING("Angry / Warning"),
+    THINKING_CONFUSED("Thinking / ?"),
+    WORKING_ACTION("Working / Action")
 }
 
 enum class MovingPropType(val label: String) {

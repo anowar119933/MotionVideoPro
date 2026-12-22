@@ -586,6 +586,70 @@ class SlideCanvasRenderer(context: Context) {
                 t = globalTimeSec
             )
         }
+
+        // PERMANENT FREE VERSION WATERMARK (non-removable in preview & exported MP4)
+        drawFreeVersionWatermark(canvas, w, h, tf)
+    }
+
+    private fun drawFreeVersionWatermark(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        tf: Typeface
+    ) {
+        val label = "আনোয়ার বকসী:01601188166"
+        val isPortrait = h > w * 1.05f
+        val textSize = (min(w, h) * (if (isPortrait) 0.025f else 0.023f)).coerceIn(13f, 24f)
+        val badgeD = textSize * 1.42f
+        val padH = textSize * 0.56f
+        val padV = textSize * 0.30f
+        val gap = textSize * 0.40f
+
+        val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = tf
+            this.textSize = textSize
+            color = Color.WHITE
+            isFakeBoldText = true
+        }
+        val tw = tp.measureText(label)
+        val pillH = maxOf(badgeD + padV * 0.9f, textSize + padV * 2f)
+        val pillW = padH + badgeD + gap + tw + padH * 1.15f
+        val left = w * 0.032f
+        val top = h * 0.024f
+        val pillRect = RectF(left, top, left + pillW, top + pillH)
+
+        // Subtle dark translucent pill with gold border so watermark stays crisp over every backdrop
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(188, 7, 13, 26)
+        }
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (pillH * 0.045f).coerceIn(1.2f, 2.2f)
+            color = Color.argb(195, 250, 204, 21)
+        }
+        canvas.drawRoundRect(pillRect, pillH * 0.5f, pillH * 0.5f, bgPaint)
+        canvas.drawRoundRect(pillRect, pillH * 0.5f, pillH * 0.5f, borderPaint)
+
+        // Compact gold "MV" circular logo emblem inside watermark
+        val badgeCx = left + padH * 0.85f + badgeD * 0.5f
+        val badgeCy = pillRect.centerY()
+        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(245, 250, 204, 21)
+        }
+        canvas.drawCircle(badgeCx, badgeCy, badgeD * 0.5f, badgePaint)
+        val monoPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            this.textSize = badgeD * 0.46f
+            color = Color.rgb(15, 23, 42)
+            textAlign = Paint.Align.CENTER
+        }
+        val monoBaseline = badgeCy - (monoPaint.descent() + monoPaint.ascent()) * 0.5f
+        canvas.drawText("MV", badgeCx, monoBaseline, monoPaint)
+
+        // Watermark text
+        val textX = left + padH * 0.85f + badgeD + gap
+        val textBaseline = pillRect.centerY() - (tp.descent() + tp.ascent()) * 0.5f
+        canvas.drawText(label, textX, textBaseline, tp)
     }
 
     private fun isPhoneCallSlide(slide: MotionSlide): Boolean {

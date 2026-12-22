@@ -69,7 +69,7 @@ import com.example.ui.theme.TextSecondary
 const val PREMIUM_WHATSAPP_DISPLAY = "01601188166"
 private const val PREMIUM_WHATSAPP_E164 = "8801601188166"
 private const val PREMIUM_WHATSAPP_MESSAGE =
-    "আসসালামু আলাইকুম, আমি Motion Video প্রিমিয়াম ভার্সন (অ্যাড-ফ্রি) নিতে চাই। বিস্তারিত জানাবেন প্লিজ।"
+    "আসসালামু আলাইকুম, আমি Motion Video প্রিমিয়াম ভার্সন (অ্যাড-ফ্রি ও ওয়াটারমার্ক-ফ্রি) নিতে চাই। বিস্তারিত জানাবেন প্লিজ।"
 
 /**
  * Persuasive Bengali upgrade modal shown every 5 minutes in Motion Video ফ্রি ভার্সন
@@ -180,9 +180,9 @@ fun PremiumUpgradeDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "বিজ্ঞাপনে বিরক্ত? এবার কাজ করুন ঝামেলা ছাড়াই!",
+                    text = "বিজ্ঞাপন ও ওয়াটারমার্কে বিরক্ত? এবার কাজ করুন ঝামেলা ছাড়াই!",
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 19.sp,
+                        fontSize = 18.5.sp,
                         lineHeight = 25.sp
                     ),
                     fontWeight = FontWeight.ExtraBold,
@@ -193,7 +193,7 @@ fun PremiumUpgradeDialog(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "একবার Motion Video প্রিমিয়াম ভার্সন নিন—কোনো বিজ্ঞাপন নেই, কোনো পপআপ নেই, শুধু সুপার-ফাস্ট প্রফেশনাল ভিডিও মেকিং!",
+                    text = "একবার Motion Video প্রিমিয়াম ভার্সন নিন—ভিডিওতে কোনো ওয়াটারমার্ক (আনোয়ার বকসী:01601188166) থাকবে না, কোনো বিজ্ঞাপনও দেখাবে না!",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                     textAlign = TextAlign.Center
@@ -222,8 +222,8 @@ fun PremiumUpgradeDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "১০০% অ্যাড-ফ্রি — একটি বিজ্ঞাপনও দেখাবে না!",
-                            fontSize = 12.5.sp,
+                            text = "১০০% অ্যাড-ফ্রি ও ওয়াটারমার্ক-ফ্রি — কোনো লোগো বা অ্যাড নেই!",
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = EmeraldAccent,
                             textAlign = TextAlign.Center
@@ -242,6 +242,11 @@ fun PremiumUpgradeDialog(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
+                    PremiumBenefitRow(
+                        icon = Icons.Default.CheckCircle,
+                        tint = EmeraldAccent,
+                        text = "ভিডিওতে কোনো ওয়াটারমার্ক (আনোয়ার বকসী:01601188166) থাকবে না"
+                    )
                     PremiumBenefitRow(
                         icon = Icons.Default.CheckCircle,
                         tint = EmeraldAccent,

@@ -1353,9 +1353,21 @@ object BangladeshiCharacters {
                 canvas.drawLine(cx - eyeOff - s * 0.035f, eyeY - s * 0.055f, cx - eyeOff + s * 0.035f, eyeY - s * 0.065f, stroke)
                 canvas.drawLine(cx + eyeOff - s * 0.035f, eyeY - s * 0.065f, cx + eyeOff + s * 0.035f, eyeY - s * 0.055f, stroke)
             }
-            CharacterExpression.EXPLAINING -> {
+            CharacterExpression.EXPLAINING, CharacterExpression.WORKING_ACTION -> {
                 canvas.drawLine(cx - eyeOff - s * 0.035f, eyeY - s * 0.048f, cx - eyeOff + s * 0.035f, eyeY - s * 0.055f, stroke)
                 canvas.drawLine(cx + eyeOff - s * 0.035f, eyeY - s * 0.055f, cx + eyeOff + s * 0.035f, eyeY - s * 0.048f, stroke)
+            }
+            CharacterExpression.SPEECH_RALLY, CharacterExpression.ANGRY_WARNING -> {
+                canvas.drawLine(cx - eyeOff - s * 0.038f, eyeY - s * 0.062f, cx - eyeOff + s * 0.036f, eyeY - s * 0.034f, stroke)
+                canvas.drawLine(cx + eyeOff - s * 0.036f, eyeY - s * 0.034f, cx + eyeOff + s * 0.038f, eyeY - s * 0.062f, stroke)
+            }
+            CharacterExpression.SAD_CRYING -> {
+                canvas.drawLine(cx - eyeOff - s * 0.036f, eyeY - s * 0.038f, cx - eyeOff + s * 0.034f, eyeY - s * 0.064f, stroke)
+                canvas.drawLine(cx + eyeOff - s * 0.034f, eyeY - s * 0.064f, cx + eyeOff + s * 0.036f, eyeY - s * 0.038f, stroke)
+            }
+            CharacterExpression.THINKING_CONFUSED -> {
+                canvas.drawLine(cx - eyeOff - s * 0.035f, eyeY - s * 0.046f, cx - eyeOff + s * 0.035f, eyeY - s * 0.048f, stroke)
+                canvas.drawLine(cx + eyeOff - s * 0.035f, eyeY - s * 0.068f, cx + eyeOff + s * 0.035f, eyeY - s * 0.058f, stroke)
             }
         }
 

@@ -283,7 +283,7 @@ object KeywordMatcher {
         """^\s*\[?\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*\]?\s*[:|\-–—]?\s*(.+)$"""
     )
     private val visualDirectiveTagRegex = Regex(
-        """\[\s*(?:দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|scene|bg|background|location|place|vehicle)\s*[:：\-–—]\s*([^\[\]]+?)\s*\]""",
+        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|scene|bg|background|location|place|vehicle|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count)\s*[:：\-–—]\s*([^\[\]]+?)\s*\]""",
         RegexOption.IGNORE_CASE
     )
 
@@ -363,13 +363,28 @@ object KeywordMatcher {
     ): MotionSlide {
         // Dialogue-Aware Parser: extracts "[Speaker Role]: Dialogue text" & strips bracket from display
         val parsedDialogue = FactCheckEngine.parseDialogueLine(text)
-        // Extract Gemini scene & vehicle directive tags (e.g. [দৃশ্য: মুদি দোকান] [যানবাহন: সিএনজি])
-        // so they drive the 94 auto scenes & 36 animated vehicles WITHOUT cluttering spoken captions.
-        val directiveHints = visualDirectiveTagRegex.findAll(parsedDialogue.dialogueText)
-            .map { it.groupValues[1].trim() }
-            .filter { it.isNotEmpty() }
-            .toList()
-        val visualDirectiveText = directiveHints.joinToString(" • ")
+        // Extract Gemini scene, vehicle, mood/acting, and cast/count directive tags
+        // so they drive scenes, vehicles, character classes, emotions & multi-person staging WITHOUT cluttering captions.
+        val sceneVehicleHints = mutableListOf<String>()
+        val moodHints = mutableListOf<String>()
+        val castHints = mutableListOf<String>()
+        visualDirectiveTagRegex.findAll(parsedDialogue.dialogueText).forEach { match ->
+            val key = match.groupValues[1].trim().lowercase()
+            val value = match.groupValues[2].trim()
+            if (value.isNotEmpty()) {
+                when {
+                    key in setOf("ভাব", "মুড", "অভিনয়", "অভিনয়", "একশন", "অ্যাকশন", "mood", "emotion", "action", "acting") ->
+                        moodHints.add(value)
+                    key in setOf("কাস্ট", "চরিত্র", "সংখ্যা", "cast", "with", "count") || key.startsWith("কার") ->
+                        castHints.add(value)
+                    else ->
+                        sceneVehicleHints.add(value)
+                }
+            }
+        }
+        val visualDirectiveText = sceneVehicleHints.joinToString(" • ")
+        val moodDirectiveLower = moodHints.joinToString(" ").lowercase()
+        val castDirectiveLower = castHints.joinToString(" ").lowercase()
         val cleanText = visualDirectiveTagRegex.replace(parsedDialogue.dialogueText, "")
             .replace(Regex("""\s{2,}"""), " ")
             .trim()
@@ -504,9 +519,21 @@ object KeywordMatcher {
 
         val entrance = CardEntranceStyle.entries[index % CardEntranceStyle.entries.size]
 
+        val moodScan = if (moodDirectiveLower.isNotEmpty()) "$moodDirectiveLower $lower" else lower
         val expression = when {
+            listOf("ভাষণ", "স্লোগান", "বক্তৃতা", "জনসভা", "speech", "rally", "slogan").any { moodScan.contains(it) } ->
+                CharacterExpression.SPEECH_RALLY
+            listOf("দুঃখিত", "কান্না", "কান্দ", "হতাশ", "কষ্ট", "বেদনা", "মন খারাপ", "sad", "crying", "cry", "frustrated").any { moodScan.contains(it) } ->
+                CharacterExpression.SAD_CRYING
+            listOf("রাগান্বিত", "রাগ", "প্রতিবাদ", "হুঁশিয়ার", "হুঁশিয়ার", "সতর্কবার্তা", "বিক্ষোভ", "angry", "protest", "warning").any { moodScan.contains(it) } ->
+                CharacterExpression.ANGRY_WARNING
+            listOf("চিন্তিত", "দ্বিধা", "ভাব", "কনফিউজড", "প্রশ্ন", "কীভাবে", "কেন", "thinking", "confused").any { moodScan.contains(it) } ->
+                CharacterExpression.THINKING_CONFUSED
+            listOf("কাজ", "চলাফেরা", "টাইপ", "স্যালুট", "চালা", "হাঁট", "দৌড়", "দৌড়", "working", "action", "typing", "salute").any { moodScan.contains(it) } ->
+                CharacterExpression.WORKING_ACTION
             hasScamCall || isTwist -> CharacterExpression.SHOCKED
-            bestRule?.confetti == true || containsKeyword(lower, "সফল") || containsKeyword(lower, "অভিনন্দন") -> CharacterExpression.HAPPY
+            listOf("আনন্দিত", "বিজয়ী", "বিজয়ী", "খুশি", "হাসি", "happy", "celebrating", "victory").any { moodScan.contains(it) } ||
+                bestRule?.confetti == true || containsKeyword(lower, "সফল") || containsKeyword(lower, "অভিনন্দন") -> CharacterExpression.HAPPY
             bestRule?.badgeLabel?.contains("এনআইডি") == true || containsKeyword(lower, "বাধ্যতামূলক") -> CharacterExpression.SERIOUS
             else -> CharacterExpression.EXPLAINING
         }
@@ -648,21 +675,31 @@ object KeywordMatcher {
         val ctaLabel = ctaOptions[index % ctaOptions.size]
 
         // Dynamic Cast Scaling: SOLO (1), DIALOGUE_2 (2), GROUP_3 (3), or CROWD_RALLY (10-14+)
-        val matchedRoles = FullBodyCharacterRig.matchAllRolesFromText(lower)
+        // Combines explicit Gemini [কাস্ট: ...] / [সংখ্যা: ...] tags with spoken dialogue analysis!
+        val castScanText = if (castDirectiveLower.isNotEmpty()) "$castDirectiveLower $lower" else lower
+        val directiveMatchedRoles = if (castDirectiveLower.isNotEmpty()) {
+            FullBodyCharacterRig.matchAllRolesFromText(castDirectiveLower)
+        } else emptyList()
+        val matchedRoles = (directiveMatchedRoles + FullBodyCharacterRig.matchAllRolesFromText(lower)).distinctBy { it.id }
         val crowdType = when {
-            listOf("জনসভা", "সমাবেশ", "মিছিল", "র‍্যালি", "জনতা", "স্লোগান", "rally", "procession", "crowd").any { lower.contains(it) } -> "rally"
-            listOf("ভোটকেন্দ্র", "ভোটারদের লাইন", "পোলিং", "ব্যালট", "polling", "voter queue").any { lower.contains(it) } -> "polling"
-            listOf("কাঁচাবাজার", "মাছের বাজার", "বাজার", "হাট", "bazaar", "market").any { lower.contains(it) } -> "bazaar"
-            listOf("স্কুল", "মাদ্রাসা", "ক্লাস", "সমাবেশ স্কুল", "classroom", "school assembly").any { lower.contains(it) } -> "school"
-            listOf("জুম্মা", "ঈদগাহ", "মসজিদ", "জামাত", "mosque", "eidgah").any { lower.contains(it) } -> "mosque"
+            listOf("জনসভা", "সমাবেশ", "মিছিল", "র‍্যালি", "জনতা", "স্লোগান", "ভিড়", "ভিড়", "rally", "procession", "crowd").any { castScanText.contains(it) } -> "rally"
+            listOf("ভোটকেন্দ্র", "ভোটারদের লাইন", "পোলিং", "ব্যালট", "polling", "voter queue").any { castScanText.contains(it) } -> "polling"
+            listOf("কাঁচাবাজার", "মাছের বাজার", "বাজার", "হাট", "bazaar", "market").any { castScanText.contains(it) } -> "bazaar"
+            listOf("স্কুল", "মাদ্রাসা", "ক্লাস", "সমাবেশ স্কুল", "classroom", "school assembly").any { castScanText.contains(it) } -> "school"
+            listOf("জুম্মা", "ঈদগাহ", "মসজিদ", "জামাত", "mosque", "eidgah").any { castScanText.contains(it) } -> "mosque"
             else -> ""
         }
-        val hasGroup3Cue = listOf("পরিবার", "তিনজন", "সবার", "সবাই মিলে", "আদালত", "বিচার", "ডাক্তার ও নার্স", "family", "group", "team", "courtroom").any { lower.contains(it) }
-        val hasDialogueCue = listOf("বলে", "বললেন", "জিজ্ঞেস", "উত্তর", "সংলাপ", "কথোপকথন", "কথা বল", "সাক্ষাৎকার", "\"", "“", "ask", "said", "reply", "dialogue", "conversation").any { lower.contains(it) }
+        val explicitSolo = listOf("একক", "১ জন", "1 জন", "solo", "1 person").any { castDirectiveLower.contains(it) }
+        val explicit2 = listOf("২ জন", "2 জন", "দুইজন", "2 people", "duo").any { castDirectiveLower.contains(it) }
+        val explicit3 = listOf("৩ জন", "3 জন", "তিনজন", "3 people", "group").any { castDirectiveLower.contains(it) }
+        val hasGroup3Cue = explicit3 || listOf("পরিবার", "তিনজন", "সবার", "সবাই মিলে", "আদালত", "বিচার", "ডাক্তার ও নার্স", "family", "group", "team", "courtroom").any { lower.contains(it) }
+        val hasDialogueCue = explicit2 || listOf("বলে", "বললেন", "জিজ্ঞেস", "উত্তর", "সংলাপ", "কথোপকথন", "কথা বল", "সাক্ষাৎকার", "\"", "“", "ask", "said", "reply", "dialogue", "conversation").any { lower.contains(it) }
 
         val castMode = when {
+            explicitSolo && crowdType.isEmpty() -> CastMode.SOLO
             crowdType.isNotEmpty() -> CastMode.CROWD_RALLY
-            matchedRoles.size >= 3 || hasGroup3Cue -> CastMode.GROUP_3
+            explicit3 || directiveMatchedRoles.size >= 3 || matchedRoles.size >= 3 || hasGroup3Cue -> CastMode.GROUP_3
+            explicit2 || directiveMatchedRoles.size == 2 -> CastMode.DIALOGUE_2
             parsedDialogue.isDialogueLabeled && speakerLabel.isNotBlank() &&
                 !listOf("narrator", "উপস্থাপক", "বর্ণনাকারী").any { speakerLower.contains(it) } -> CastMode.DIALOGUE_2
             matchedRoles.size == 2 || hasDialogueCue -> CastMode.DIALOGUE_2

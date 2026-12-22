@@ -161,8 +161,8 @@ object AnimatedVehicleTrafficLayer {
         val padV = textSize * 0.36f
         val pillW = tw + padH * 2f
         val pillH = textSize + padV * 2f
-        val left = w * 0.042f
-        val top = h * 0.036f
+        val left = w * 0.032f
+        val top = h * (if (h > w * 1.05f) 0.072f else 0.095f)
         val rect = RectF(left, top, left + pillW, top + pillH)
 
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(150, 7, 13, 26) }

@@ -252,6 +252,12 @@ object FullBodyCharacterRig {
         val armW = h * 0.060f
         val leftArmAngle = when {
             raisedGreetingHand -> 135f + sin(t * 4.5f) * 12f
+            expression == CharacterExpression.SPEECH_RALLY -> 150f + sin(t * 6.4f) * 18f
+            expression == CharacterExpression.HAPPY -> 132f + sin(t * 5.0f) * 10f
+            expression == CharacterExpression.SAD_CRYING -> 8f + sin(t * 2.0f) * 2f
+            expression == CharacterExpression.ANGRY_WARNING -> 56f + sin(t * 7.2f) * 14f
+            expression == CharacterExpression.THINKING_CONFUSED -> 118f + sin(t * 2.2f) * 4f
+            expression == CharacterExpression.WORKING_ACTION -> 42f + sin(t * 6.2f) * 22f
             walking -> -stride * 22f
             onPhoneCall && isSpeaking -> 34f + sin(t * 4.8f) * 18f
             sitting && isSpeaking -> 28f + sin(t * 3.8f) * 12f
@@ -270,6 +276,14 @@ object FullBodyCharacterRig {
         }
         paint.color = spec.skinHex
         canvas.drawCircle(0f, armLen * 0.90f, armW * 0.56f, paint)
+        // Happy Victory V-Sign fingers
+        if (expression == CharacterExpression.HAPPY && isSpeaking) {
+            stroke.color = spec.skinHex
+            stroke.strokeWidth = armW * 0.24f
+            stroke.strokeCap = Paint.Cap.ROUND
+            canvas.drawLine(-armW * 0.14f, armLen * 0.92f, -armW * 0.36f, armLen * 1.24f, stroke)
+            canvas.drawLine(armW * 0.14f, armLen * 0.92f, armW * 0.36f, armLen * 1.24f, stroke)
+        }
         canvas.restore()
 
         // 3. TORSO / FULL COSTUME
@@ -394,6 +408,11 @@ object FullBodyCharacterRig {
             expression == CharacterExpression.HAPPY -> sin(t * 4f) * 4f
             expression == CharacterExpression.SHOCKED -> sin(t * 10f) * 3f
             expression == CharacterExpression.SERIOUS -> 0f
+            expression == CharacterExpression.SPEECH_RALLY -> sin(t * 5.8f) * 5.5f
+            expression == CharacterExpression.SAD_CRYING -> 11f + sin(t * 2.2f) * 2.5f
+            expression == CharacterExpression.ANGRY_WARNING -> sin(t * 8.5f) * 4.5f
+            expression == CharacterExpression.THINKING_CONFUSED -> -9f + sin(t * 1.8f) * 2f
+            expression == CharacterExpression.WORKING_ACTION -> 4f + sin(t * 5.0f) * 3f
             else -> sin(t * 2.6f) * 3f
         }
         canvas.save()
@@ -475,6 +494,31 @@ object FullBodyCharacterRig {
                 canvas.drawLine(-eyeOff - headR * 0.18f, browBaseY - headR * 0.04f, -eyeOff + headR * 0.16f, browBaseY + headR * 0.06f, stroke)
                 canvas.drawLine(eyeOff - headR * 0.16f, browBaseY + headR * 0.06f, eyeOff + headR * 0.18f, browBaseY - headR * 0.04f, stroke)
             }
+            CharacterExpression.SPEECH_RALLY, CharacterExpression.ANGRY_WARNING -> {
+                val dip = headR * 0.10f + browBounce * 0.6f
+                canvas.drawLine(-eyeOff - headR * 0.20f, browBaseY - headR * 0.09f, -eyeOff + headR * 0.16f, browBaseY + dip, stroke)
+                canvas.drawLine(eyeOff - headR * 0.16f, browBaseY + dip, eyeOff + headR * 0.20f, browBaseY - headR * 0.09f, stroke)
+            }
+            CharacterExpression.SAD_CRYING -> {
+                canvas.drawLine(-eyeOff - headR * 0.18f, browBaseY + headR * 0.07f, -eyeOff + headR * 0.16f, browBaseY - headR * 0.09f, stroke)
+                canvas.drawLine(eyeOff - headR * 0.16f, browBaseY - headR * 0.09f, eyeOff + headR * 0.18f, browBaseY + headR * 0.07f, stroke)
+                // Animated falling teardrop on cheek
+                val dropFrac = (t * 1.4f) % 1f
+                paint.color = Color.argb(((1f - dropFrac * 0.65f) * 235).toInt(), 56, 189, 248)
+                canvas.drawCircle(-eyeOff, eyeY + headR * (0.20f + dropFrac * 0.36f), headR * 0.09f, paint)
+                canvas.drawCircle(eyeOff, eyeY + headR * (0.18f + ((dropFrac + 0.5f) % 1f) * 0.34f), headR * 0.08f, paint)
+            }
+            CharacterExpression.THINKING_CONFUSED -> {
+                canvas.drawLine(-eyeOff - headR * 0.18f, browBaseY, -eyeOff + headR * 0.16f, browBaseY - headR * 0.02f, stroke)
+                canvas.drawLine(eyeOff - headR * 0.16f, browBaseY - headR * 0.14f, eyeOff + headR * 0.18f, browBaseY - headR * 0.07f, stroke)
+                // Floating golden "?" badge above head
+                paint.color = 0xFFFACC15.toInt()
+                paint.textAlign = Paint.Align.CENTER
+                paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                paint.textSize = headR * 0.95f
+                val bobQ = sin(t * 4.2f) * headR * 0.12f
+                canvas.drawText("?", headR * 1.15f, -headR * 1.05f + bobQ, paint)
+            }
             CharacterExpression.HAPPY -> {
                 val lift = headR * 0.07f + browBounce
                 canvas.drawLine(-eyeOff - headR * 0.18f, browBaseY - lift * 0.5f, -eyeOff + headR * 0.16f, browBaseY - lift, stroke)
@@ -551,6 +595,11 @@ object FullBodyCharacterRig {
         // 5. RIGHT ARTICULATED ARM + HAND + PROP (or Phone-to-Ear Acting Override!)
         val rightArmAngle = when {
             onPhoneCall -> -144f + sin(t * 2.8f) * 3f
+            expression == CharacterExpression.SPEECH_RALLY -> -138f + sin(t * 6.0f) * 16f
+            expression == CharacterExpression.ANGRY_WARNING -> -112f + sin(t * 7.8f) * 14f
+            expression == CharacterExpression.HAPPY -> -118f + sin(t * 4.6f) * 10f
+            expression == CharacterExpression.SAD_CRYING -> -10f + sin(t * 1.8f) * 2f
+            expression == CharacterExpression.WORKING_ACTION -> -62f + sin(t * 6.5f) * 22f
             walking -> stride * 20f
             sitting && isSpeaking -> -52f + sin(t * 4.4f) * 15f
             sitting -> -22f + sin(t * 1.8f) * 3f
