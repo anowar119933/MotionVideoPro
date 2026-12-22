@@ -94,6 +94,12 @@ class LocalDraftStore(context: Context) {
 
     fun loadCreatorDeskHostEnabled(): Boolean = prefs.getBoolean(KEY_CREATOR_DESK_HOST, true)
 
+    fun saveLiveBdMapEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_LIVE_BD_MAP, enabled).apply()
+    }
+
+    fun loadLiveBdMapEnabled(): Boolean = prefs.getBoolean(KEY_LIVE_BD_MAP, true)
+
     fun saveSfxEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_SFX_ENABLED, enabled).apply()
     }
@@ -181,6 +187,7 @@ class LocalDraftStore(context: Context) {
         private const val KEY_DUAL_SOCIAL_CTA = "dual_social_cta_enabled"
         private const val KEY_DESIGN_GRAPHICS = "design_graphics_enabled"
         private const val KEY_CREATOR_DESK_HOST = "creator_desk_host_enabled"
+        private const val KEY_LIVE_BD_MAP = "live_bd_map_enabled_v1"
         private const val KEY_SFX_ENABLED = "sfx_enabled"
         private const val KEY_SFX_VOLUME = "sfx_volume"
         private const val KEY_EXPORT_FPS = "export_fps"

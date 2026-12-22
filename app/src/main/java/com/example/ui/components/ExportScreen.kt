@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
@@ -117,6 +118,8 @@ fun ExportScreen(
     onToggleDualSocialCta: (Boolean) -> Unit,
     onToggleDesignGraphics: (Boolean) -> Unit,
     onToggleCreatorDeskHost: (Boolean) -> Unit,
+    onToggleLiveBdMap: (Boolean) -> Unit = {},
+    onOpenBdMapExplorer: () -> Unit = {},
     onPickHostPhoto: () -> Unit = {},
     onResetHostPhoto: () -> Unit = {},
     onPickStudioBg: () -> Unit = {},
@@ -570,6 +573,44 @@ fun ExportScreen(
                         onCheckedChange = onToggleCreatorDeskHost,
                         tag = "toggle_creator_desk_host"
                     )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    ToggleOptionRow(
+                        icon = Icons.Outlined.Map,
+                        tint = EmeraldAccent,
+                        title = "Live BD Map (৮ বিভাগ • ৬৪ জেলা • থানা)",
+                        subtitle = "On • স্ক্রিপ্টে নাম থাকলে লাইভ ম্যাপ ও আঁক টেনে পিন দেখাবে",
+                        checked = uiState.showLiveBdMap,
+                        onCheckedChange = onToggleLiveBdMap,
+                        tag = "toggle_live_bd_map"
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = onOpenBdMapExplorer,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, EmeraldAccent.copy(alpha = 0.65f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("export_open_bd_map_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Map,
+                            contentDescription = "বাংলাদেশ লাইভ ম্যাপ দেখুন",
+                            tint = EmeraldAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "সকল বিভাগ, জেলা, থানা ও লোগো ম্যাপ দেখুন",
+                            color = EmeraldAccent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(10.dp))
 

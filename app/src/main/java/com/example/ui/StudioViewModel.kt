@@ -48,6 +48,8 @@ data class StudioUiState(
     val showDualSocialCta: Boolean = true,
     val showDesignGraphics: Boolean = true,
     val showCreatorDeskHost: Boolean = true,
+    val showLiveBdMap: Boolean = true,
+    val showBdMapExplorer: Boolean = false,
     val hostPhotoVersion: Int = HostPhotoProcessor.currentVersion(),
     val hasCustomHostPhoto: Boolean = false,
     val isProcessingHostPhoto: Boolean = false,
@@ -121,6 +123,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             showDualSocialCta = store.loadDualSocialCtaEnabled(),
             showDesignGraphics = store.loadDesignGraphicsEnabled(),
             showCreatorDeskHost = store.loadCreatorDeskHostEnabled(),
+            showLiveBdMap = store.loadLiveBdMapEnabled(),
             hostPhotoVersion = HostPhotoProcessor.currentVersion(),
             hasCustomHostPhoto = HostPhotoProcessor.hasCustomPhoto(application),
             studioBgVersion = StudioBackgroundManager.currentVersion(),
@@ -288,6 +291,42 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setCreatorDeskHostEnabled(enabled: Boolean) {
         _uiState.update { it.copy(showCreatorDeskHost = enabled) }
         store.saveCreatorDeskHostEnabled(enabled)
+    }
+
+    fun setLiveBdMapEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(showLiveBdMap = enabled) }
+        store.saveLiveBdMapEnabled(enabled)
+    }
+
+    fun setBdMapExplorerVisible(visible: Boolean) {
+        _uiState.update { it.copy(showBdMapExplorer = visible) }
+    }
+
+    fun insertLocationIntoScript(locationTag: String) {
+        val current = _uiState.value.scriptText.trimEnd()
+        val nextStartSec = ((_uiState.value.slides.maxOfOrNull { it.endMs } ?: 0L) / 1000L).toInt()
+        val nextEndSec = nextStartSec + 4
+        val startStr = "%02d:%02d".format(nextStartSec / 60, nextStartSec % 60)
+        val endStr = "%02d:%02d".format(nextEndSec / 60, nextEndSec % 60)
+        val newLine = "[$startStr - $endStr] [Narrator]: এই মুহূর্তে $locationTag এলাকার লাইভ ম্যাপ আপডেট দেখুন।"
+        val updated = if (current.isBlank()) newLine else "$current\n$newLine"
+        val parsed = KeywordMatcher.parseScript(updated)
+        _uiState.update {
+            it.copy(
+                scriptText = updated,
+                slides = parsed,
+                showLiveBdMap = true,
+                playbackPositionMs = parsed.lastOrNull()?.startMs ?: 0L,
+                activeTab = StudioTab.STUDIO,
+                statusBanner = "✓ লাইভ ম্যাপে যুক্ত হয়েছে: $locationTag"
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            store.saveScript(updated)
+            store.saveSlides(parsed)
+            store.saveLiveBdMapEnabled(true)
+        }
+        previewSfx(SfxCueType.WHOOSH)
     }
 
     fun updateCustomHostPhoto(uri: Uri) {
@@ -830,6 +869,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 showDualSocialCta = state.showDualSocialCta,
                 showDesignGraphics = state.showDesignGraphics,
                 showCreatorDeskHost = state.showCreatorDeskHost,
+                showLiveBdMap = state.showLiveBdMap,
                 brandName = state.brandName.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_NAME },
                 brandPhone = state.brandPhone.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_PHONE },
                 showStudioWallLogo = state.showStudioWallLogo,

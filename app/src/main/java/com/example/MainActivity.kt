@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MovieCreation
 import androidx.compose.material.icons.filled.Refresh
@@ -75,6 +76,7 @@ import com.example.analytics.AppAnalyticsTracker
 import com.example.data.StudioTab
 import com.example.ui.StudioViewModel
 import com.example.ui.components.AppInfoDialog
+import com.example.ui.components.BangladeshMapExplorerDialog
 import com.example.ui.components.ExportScreen
 import com.example.ui.components.GuidePageScreen
 import com.example.ui.components.MotionVideoProLogo
@@ -165,6 +167,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 StudioTopHeader(
+                    onMapClick = { viewModel.setBdMapExplorerVisible(true) },
                     onInfoClick = { viewModel.setAppInfoVisible(true) },
                     onRestoreClick = { viewModel.setRestoreDialogVisible(true) }
                 )
@@ -263,6 +266,8 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onToggleDualSocialCta = viewModel::setDualSocialCtaEnabled,
                             onToggleDesignGraphics = viewModel::setDesignGraphicsEnabled,
                             onToggleCreatorDeskHost = viewModel::setCreatorDeskHostEnabled,
+                            onToggleLiveBdMap = viewModel::setLiveBdMapEnabled,
+                            onOpenBdMapExplorer = { viewModel.setBdMapExplorerVisible(true) },
                             onPickHostPhoto = {
                                 hostPhotoPicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -319,6 +324,14 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
         AppInfoDialog(onDismiss = { viewModel.setAppInfoVisible(false) })
     }
 
+    // Complete Bangladesh Live Map & Division/District/Thana Directory Dialog
+    if (uiState.showBdMapExplorer) {
+        BangladeshMapExplorerDialog(
+            onDismiss = { viewModel.setBdMapExplorerVisible(false) },
+            onInsertLocationIntoScript = viewModel::insertLocationIntoScript
+        )
+    }
+
     // Restore / New Project Confirmation Dialog
     if (uiState.showRestoreDialog) {
         androidx.compose.material3.AlertDialog(
@@ -364,6 +377,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
 
 @Composable
 private fun StudioTopHeader(
+    onMapClick: () -> Unit,
     onInfoClick: () -> Unit,
     onRestoreClick: () -> Unit
 ) {
@@ -389,6 +403,36 @@ private fun StudioTopHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                androidx.compose.material3.Surface(
+                    onClick = onMapClick,
+                    shape = RoundedCornerShape(10.dp),
+                    color = CyanPrimary.copy(alpha = 0.14f),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .border(1.dp, CyanPrimary.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                        .testTag("open_bd_map_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Map,
+                            contentDescription = "বাংলাদেশ লাইভ ম্যাপ",
+                            tint = CyanPrimary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text(
+                            text = "Map",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = CyanPrimary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
                 androidx.compose.material3.Surface(
                     onClick = onRestoreClick,
                     shape = RoundedCornerShape(10.dp),

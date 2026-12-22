@@ -609,76 +609,16 @@ object DynamicMotionWidgets {
     fun drawMapLocationPanel(
         canvas: Canvas, area: RectF, slide: MotionSlide, typeface: Typeface, progress: Float, t: Float
     ) {
-        val zoom = 1f + 0.08f * easeOutCubic((progress / 0.6f).coerceIn(0f, 1f))
-        canvas.save()
-        canvas.clipPath(Path().apply { addRoundRect(area, 28f, 28f, Path.Direction.CW) })
-        paint.color = 0xFFE2E8F0.toInt()
-        canvas.drawRect(area, paint)
-
-        canvas.scale(zoom, zoom, area.centerX(), area.centerY())
-        // Map grid streets & green parks
-        paint.color = 0xFFBBF7D0.toInt()
-        canvas.drawRoundRect(RectF(area.left + 18f, area.top + 18f, area.left + area.width() * 0.38f, area.top + area.height() * 0.45f), 20f, 20f, paint)
-        paint.color = 0xFFBAE6FD.toInt()
-        canvas.drawRoundRect(RectF(area.right - area.width() * 0.34f, area.bottom - area.height() * 0.42f, area.right - 14f, area.bottom - 14f), 20f, 20f, paint)
-
-        stroke.color = 0xFFFFFFFF.toInt()
-        stroke.strokeWidth = 10f
-        for (i in 1..4) {
-            val y = area.top + area.height() * (i / 5f)
-            canvas.drawLine(area.left, y, area.right, y, stroke)
-            val x = area.left + area.width() * (i / 5f)
-            canvas.drawLine(x, area.top, x, area.bottom, stroke)
-        }
-
-        // Animated glowing route curve
-        stroke.color = 0xFF2563EB.toInt()
-        stroke.strokeWidth = 7f
-        stroke.strokeCap = Paint.Cap.ROUND
-        path.reset()
-        path.moveTo(area.left + area.width() * 0.16f, area.bottom - area.height() * 0.20f)
-        path.quadTo(area.centerX(), area.bottom - area.height() * 0.56f, area.centerX(), area.centerY() - 8f)
-        canvas.drawPath(path, stroke)
-
-        // Pulsing ring at pin drop target
-        val drop = easeOutBack(((progress - 0.10f) / 0.35f).coerceIn(0f, 1f))
-        val targetX = area.centerX()
-        val targetY = area.centerY() - 8f
-        val pulseR = 16f + (t * 28f) % 40f
-        stroke.color = Color.argb((180 - (pulseR * 2.5f)).toInt().coerceIn(20, 180), 239, 68, 68)
-        stroke.strokeWidth = 4f
-        canvas.drawCircle(targetX, targetY, pulseR, stroke)
-
-        // Dropping location pin
-        val pinY = targetY - (1f - drop) * 90f
-        paint.color = 0xFFDC2626.toInt()
-        canvas.drawCircle(targetX, pinY - 28f, 24f, paint)
-        path.reset()
-        path.moveTo(targetX - 18f, pinY - 14f)
-        path.lineTo(targetX + 18f, pinY - 14f)
-        path.lineTo(targetX, pinY + 8f)
-        path.close()
-        canvas.drawPath(path, paint)
-        paint.color = 0xFFFFFFFF.toInt()
-        canvas.drawCircle(targetX, pinY - 28f, 10f, paint)
-        canvas.restore()
-
-        // Border & location label pill
-        stroke.color = slide.theme.accentPrimaryHex
-        stroke.strokeWidth = 4.5f
-        canvas.drawRoundRect(area, 28f, 28f, stroke)
-
-        val loc = slide.phoneSubtitle.ifBlank { "বাংলাদেশ" }
-        paint.typeface = typeface
-        paint.isFakeBoldText = true
-        paint.textSize = 24f
-        val lw = (paint.measureText("📍 $loc") + 38f).coerceAtMost(area.width() - 32f)
-        rect.set(area.left + 16f, area.bottom - 58f, area.left + 16f + lw, area.bottom - 14f)
-        paint.color = 0xEE0F172A.toInt()
-        canvas.drawRoundRect(rect, 22f, 22f, paint)
-        paint.color = 0xFFFFFFFF.toInt()
-        paint.textAlign = Paint.Align.CENTER
-        canvas.drawText("📍 $loc", rect.centerX(), rect.centerY() + 8f, paint)
+        BangladeshLiveMapRenderer.drawLiveMapPanel(
+            canvas = canvas,
+            area = area,
+            slide = slide,
+            typeface = typeface,
+            progress = progress,
+            t = t,
+            showAllDivisionLabels = area.width() >= 190f,
+            compactHeader = area.height() < 150f
+        )
     }
 
     /**

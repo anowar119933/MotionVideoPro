@@ -20,6 +20,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.example.R
 import com.example.data.Animation3DStyle
 import com.example.data.CardBoxStyle
+import com.example.data.BangladeshGeoData
 import com.example.data.CameraFraming
 import com.example.data.CardEntranceStyle
 import com.example.data.CastMode
@@ -139,6 +140,7 @@ class SlideCanvasRenderer(context: Context) {
         showDualSocialCta: Boolean = true,
         showDesignGraphics: Boolean = true,
         showCreatorDeskHost: Boolean = true,
+        showLiveBdMap: Boolean = true,
         brandName: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_NAME,
         brandPhone: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_PHONE,
         showStudioWallLogo: Boolean = true,
@@ -269,7 +271,7 @@ class SlideCanvasRenderer(context: Context) {
                 val visualRect = RectF(stageLeft, stageTop, stageRight, stageTop + visualH)
                 val dialogueLeft = if (isPortrait && hostBounds != null) portraitBottomLeft else stageLeft
                 val dialogueRect = RectF(dialogueLeft, visualRect.bottom + 14f, stageRight, stageBottom)
-                drawHeroGraphicsStrip(canvas, visualRect, slide, tf, clampedProgress, globalTimeSec, beatLevel, showHumanIconBadge = showCharacters)
+                drawHeroGraphicsStrip(canvas, visualRect, slide, tf, clampedProgress, globalTimeSec, beatLevel, showHumanIconBadge = showCharacters, showLiveBdMap = showLiveBdMap)
                 canvas.save()
                 canvas.clipRect(dialogueRect)
                 renderTextZone(
@@ -503,6 +505,21 @@ class SlideCanvasRenderer(context: Context) {
                     canvas, charRect.centerX(), charRect.bottom - 30f, charRect.width() * 0.62f, tf, globalTimeSec
                 )
             }
+            // Live Animated Bangladesh Map ("আঁক টেনে টেনে") overlay whenever the audio-synced script mentions
+            // ANY of the 8 Divisions, 64 Districts, or Upazilas/Thanas/Metro Thanas!
+            if (showLiveBdMap && slide.layoutType != SlideLayoutType.MAP_LOCATION_PIN) {
+                val liveBdMatches = BangladeshGeoData.matchLocationsInText(fullContext, maxResults = 5)
+                if (liveBdMatches.isNotEmpty()) {
+                    BangladeshLiveMapRenderer.drawFloatingLiveMapCard(
+                        canvas = canvas,
+                        stageRect = charRect,
+                        locations = liveBdMatches,
+                        typeface = tf,
+                        progress = clampedProgress,
+                        t = globalTimeSec
+                    )
+                }
+            }
             canvas.restore()
 
             // Restore rich visual design graphics inside the character zone corners (zero text overlap!)
@@ -713,7 +730,8 @@ class SlideCanvasRenderer(context: Context) {
         progress: Float,
         t: Float,
         beat: Float,
-        showHumanIconBadge: Boolean = false
+        showHumanIconBadge: Boolean = false,
+        showLiveBdMap: Boolean = true
     ) {
         canvas.save()
         canvas.clipRect(zone)
@@ -724,6 +742,9 @@ class SlideCanvasRenderer(context: Context) {
             ?: BangladeshiPaymentBadges.matchBrand(slide.text.lowercase())
         val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
         val fullContext = "${slide.text} ${slide.settingDetails}"
+        val matchedBdLocations = if (showLiveBdMap) {
+            BangladeshGeoData.matchLocationsInText(fullContext, maxResults = 5)
+        } else emptyList()
         val detectedTakaNote = BangladeshTakaNotesRenderer.matchNote(fullContext)
         val detectedVehicle = BangladeshVehiclesRenderer.matchVehicle(fullContext)
         val detectedTemplate = BangladeshOriginalTemplateRenderer.matchTemplate(fullContext)
@@ -740,6 +761,21 @@ class SlideCanvasRenderer(context: Context) {
         val detectedCareerHero = Career2027UnifiedAssetCatalog.matchHero(fullContext)
 
         when {
+            matchedBdLocations.isNotEmpty() && slide.layoutType != SlideLayoutType.MAP_LOCATION_PIN -> {
+                val mw = (zone.width() * 0.90f).coerceIn(200f, 480f)
+                val mh = (zone.height() * 0.94f).coerceIn(130f, 260f)
+                val mr = RectF(zone.centerX() - mw * 0.5f, zone.centerY() - mh * 0.5f, zone.centerX() + mw * 0.5f, zone.centerY() + mh * 0.5f)
+                BangladeshLiveMapRenderer.drawLiveMapPanel(
+                    canvas = canvas,
+                    area = mr,
+                    slide = slide,
+                    typeface = tf,
+                    progress = progress,
+                    t = t,
+                    forcedLocations = matchedBdLocations,
+                    showAllDivisionLabels = mw >= 190f
+                )
+            }
             detectedCareerHero != null -> {
                 val kw = (zone.width() * 0.86f).coerceIn(214f, 452f)
                 val kh = (zone.height() * 0.90f).coerceIn(126f, 230f)

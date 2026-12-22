@@ -276,6 +276,7 @@ fun StudioPreviewScreen(
                             showDualSocialCta = uiState.showDualSocialCta,
                             showDesignGraphics = uiState.showDesignGraphics,
                             showCreatorDeskHost = uiState.showCreatorDeskHost,
+                            showLiveBdMap = uiState.showLiveBdMap,
                             brandName = uiState.brandName,
                             brandPhone = uiState.brandPhone,
                             showStudioWallLogo = uiState.showStudioWallLogo,

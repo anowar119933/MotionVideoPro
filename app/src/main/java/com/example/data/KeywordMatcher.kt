@@ -441,9 +441,9 @@ object KeywordMatcher {
         // Contextual detection for interactive mobile frames, maps, moving props, locations & twist transitions
         val hasScamCall = listOf("কল", "অজানা", "ওটিপি", "পিন", "স্ক্যাম", "প্রতারণা", "call", "unknown", "scam", "otp", "ring").any { containsKeyword(lower, it) }
         val hasForm = listOf("ফর্ম", "আবেদন", "অনলাইন", "রেজিস্ট্রেশন", "মেসেজ", "চ্যাট", "form", "apply", "online", "sms", "chat", "app").any { containsKeyword(lower, it) }
-        val locationHit = listOf(
-            "ঢাকা", "চট্টগ্রাম", "সিলেট", "রাজশাহী", "খুলনা", "বরিশাল", "রংপুর", "ময়মনসিংহ", "কুমিল্লা", "গাজীপুর", "নারায়ণগঞ্জ",
-            "dhaka", "chittagong", "sylhet", "rajshahi", "khulna", "barisal", "rangpur", "map", "route", "রাস্তা", "লোকেশন", "ঠিকানা", "ম্যাপ"
+        val bdLocations = BangladeshGeoData.matchLocationsInText(matchTextLower, maxResults = 5)
+        val locationHit = bdLocations.firstOrNull()?.displayTitleBn ?: listOf(
+            "map", "route", "রাস্তা", "লোকেশন", "ঠিকানা", "ম্যাপ", "মানচিত্র"
         ).firstOrNull { containsKeyword(lower, it) }
 
         val movingProp = when {
@@ -600,8 +600,10 @@ object KeywordMatcher {
         val phoneSub = when (chosenLayout) {
             SlideLayoutType.PHONE_CALL_OVERLAY -> "⚠️ Unknown / Scam Call"
             SlideLayoutType.PHONE_FORM_TYPING -> "অনলাইন আবেদন ও যাচাই"
-            SlideLayoutType.MAP_LOCATION_PIN -> locationHit?.replaceFirstChar { it.uppercase() } ?: "বাংলাদেশ"
-            else -> ""
+            SlideLayoutType.MAP_LOCATION_PIN ->
+                bdLocations.joinToString(" → ") { it.breadcrumbBn }
+                    .ifBlank { locationHit?.replaceFirstChar { it.uppercase() } ?: "বাংলাদেশ" }
+            else -> bdLocations.firstOrNull()?.breadcrumbBn ?: ""
         }
 
         // Keyword-to-Character Auto-Binder covering ALL 14 roles (NEVER NONE!)
