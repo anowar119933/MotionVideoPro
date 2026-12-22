@@ -20,8 +20,11 @@ import com.example.data.SfxCueType
 import com.example.data.StudioTab
 import com.example.data.TextRevealStyle
 import com.example.graphics.HostPhotoProcessor
+import com.example.graphics.SmartIconMatcher
 import com.example.graphics.SocialActionStep
 import com.example.graphics.StudioBackgroundManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.media.AudioEngine
 import com.example.media.SfxEngine
 import com.example.media.VideoExporter
@@ -144,8 +147,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     init {
         sfxEngine.isEnabled = _uiState.value.sfxEnabled
         sfxEngine.volume = _uiState.value.sfxVolume
-        // Preload heavy 4K host cutout & custom studio wallpaper off the UI thread so startup never stalls!
+        // Preload heavy 4K host cutout, custom studio wallpaper, and 473-icon matcher off the UI thread!
         viewModelScope.launch {
+            withContext(Dispatchers.Default) {
+                SmartIconMatcher.warmUp()
+            }
             val hostVer = HostPhotoProcessor.preloadActiveHostBitmap(application)
             val bgVer = StudioBackgroundManager.preloadCustomBackground(application)
             _uiState.update {

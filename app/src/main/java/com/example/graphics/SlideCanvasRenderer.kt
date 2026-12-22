@@ -79,11 +79,22 @@ import com.example.graphics.career2027.problems_solutions.ProblemsSolutionsRende
  */
 class SlideCanvasRenderer(context: Context) {
 
-    private val hindSiliguri: Typeface? = runCatching { ResourcesCompat.getFont(context, R.font.hind_siliguri) }.getOrNull()
-    private val notoSansBn: Typeface? = runCatching { ResourcesCompat.getFont(context, R.font.noto_sans_bengali) }.getOrNull()
-    private val tiroBangla: Typeface? = runCatching { ResourcesCompat.getFont(context, R.font.tiro_bangla) }.getOrNull()
-    private val notoSerifBn: Typeface? = runCatching { ResourcesCompat.getFont(context, R.font.noto_serif_bengali) }.getOrNull()
-    private val merriweather: Typeface? = runCatching { ResourcesCompat.getFont(context, R.font.merriweather) }.getOrNull()
+    private val hindSiliguri: Typeface? = cachedFont(context, R.font.hind_siliguri)
+    private val notoSansBn: Typeface? = cachedFont(context, R.font.noto_sans_bengali)
+    private val tiroBangla: Typeface? = cachedFont(context, R.font.tiro_bangla)
+    private val notoSerifBn: Typeface? = cachedFont(context, R.font.noto_serif_bengali)
+    private val merriweather: Typeface? = cachedFont(context, R.font.merriweather)
+
+    private companion object {
+        private val fontCache = java.util.concurrent.ConcurrentHashMap<Int, Typeface>()
+
+        fun cachedFont(context: Context, resId: Int): Typeface? {
+            fontCache[resId]?.let { return it }
+            return runCatching { ResourcesCompat.getFont(context.applicationContext, resId) }
+                .getOrNull()
+                ?.also { fontCache[resId] = it }
+        }
+    }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }

@@ -93,14 +93,16 @@ import com.example.ui.theme.TextSecondary
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppAnalyticsTracker.init(this)
-        AppAnalyticsTracker.logAppOpen()
-        AppAnalyticsTracker.logScreenView("STUDIO")
         enableEdgeToEdge()
         setContent {
             MotionVideoProTheme {
                 MotionVideoProApp()
             }
+        }
+        window.decorView.post {
+            AppAnalyticsTracker.init(this)
+            AppAnalyticsTracker.logAppOpen()
+            AppAnalyticsTracker.logScreenView("STUDIO")
         }
     }
 }

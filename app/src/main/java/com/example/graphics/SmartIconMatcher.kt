@@ -104,6 +104,13 @@ object SmartIconMatcher {
         val isUniversal: Boolean
     )
 
+    private val MULTI_SPACE_REGEX = Regex("\\s+")
+
+    fun warmUp() {
+        // Forces lazy normalization of all 473 icon keyword lists on a background thread
+        allCandidates.size
+    }
+
     private val allCandidates: List<Candidate> by lazy {
         val list = ArrayList<Candidate>(
             Career2027UnifiedAssetCatalog.allSpecs.size +
@@ -194,7 +201,7 @@ object SmartIconMatcher {
             sb.append(ch.lowercaseChar())
             i++
         }
-        return sb.toString().replace(Regex("\\s+"), " ").trim()
+        return sb.toString().replace(MULTI_SPACE_REGEX, " ").trim()
     }
 
     /**
