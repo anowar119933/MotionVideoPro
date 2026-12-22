@@ -1,6 +1,8 @@
 package com.example.graphics
 
 import com.example.data.VerdictType
+import com.example.graphics.brta.BrtaAssetSpec
+import com.example.graphics.brta.BrtaUnifiedAssetCatalog
 
 /**
  * Unified icon model spanning both:
@@ -37,6 +39,16 @@ sealed class MatchedIcon {
         override val glowHex: Int get() = spec.glowHex
         override val rimHex: Int get() = spec.rimHex
     }
+
+    data class Brta(val spec: BrtaAssetSpec) : MatchedIcon() {
+        override val key: String get() = "brta_${spec.id.name}"
+        override val badgeText: String get() = spec.badgeText
+        override val motion: TechIconMotion get() = spec.motion
+        override val topHex: Int get() = spec.folder.topHex
+        override val bottomHex: Int get() = spec.folder.bottomHex
+        override val glowHex: Int get() = spec.folder.glowHex
+        override val rimHex: Int get() = spec.folder.rimHex
+    }
 }
 
 /**
@@ -57,9 +69,15 @@ object SmartIconMatcher {
 
     private val allCandidates: List<Candidate> by lazy {
         val list = ArrayList<Candidate>(
-            UniversalIconCatalog.allSpecs.size + PremiumTechIconCatalog.allSpecs.size
+            BrtaUnifiedAssetCatalog.allSpecs.size +
+                UniversalIconCatalog.allSpecs.size +
+                PremiumTechIconCatalog.allSpecs.size
         )
-        // Universal icons registered first so domain-specific matches (bKash, YouTube, Bus, Cow, Vote, etc.) win ties
+        // BRTA 5-folder assets registered first so portal screens, exams, traffic signs & road laws win immediately
+        for (b in BrtaUnifiedAssetCatalog.allSpecs) {
+            list.add(Candidate(MatchedIcon.Brta(b), b.keywords.map { normalize(it) }, isUniversal = true))
+        }
+        // Universal icons registered next so domain-specific matches (bKash, YouTube, Bus, Cow, Vote, etc.) win ties
         for (u in UniversalIconCatalog.allSpecs) {
             list.add(Candidate(MatchedIcon.Universal(u), u.keywords.map { normalize(it) }, isUniversal = true))
         }

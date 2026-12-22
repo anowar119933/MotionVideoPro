@@ -12,6 +12,11 @@ import android.graphics.Typeface
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import com.example.graphics.brta.portal.BrtaPortalScreens
+import com.example.graphics.brta.exams.BrtaExamScenes
+import com.example.graphics.brta.signs_mandatory.MandatorySignsRenderer
+import com.example.graphics.brta.signs_warning.WarningSignsRenderer
+import com.example.graphics.brta.signs_info_laws.InfoAndLawsRenderer
 
 /**
  * Renders any of the 123 Premium Tech Icons inside a luxurious 3D glassmorphic
@@ -217,6 +222,17 @@ object PremiumTechIconBoxRenderer {
                     if (!drawnB) {
                         UniversalIconGlyphsC.draw(canvas, icon.spec.id, glyphR, tt, beat, icon.glowHex)
                     }
+                }
+            }
+            is MatchedIcon.Brta -> {
+                val id = icon.spec.id
+                val ok = BrtaPortalScreens.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    BrtaExamScenes.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    MandatorySignsRenderer.drawSign(canvas, id, glyphR) ||
+                    WarningSignsRenderer.drawSign(canvas, id, glyphR) ||
+                    InfoAndLawsRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex)
+                if (!ok) {
+                    BrtaPortalScreens.drawBrtaLogo(canvas, 0f, 0f, glyphR * 0.85f)
                 }
             }
         }

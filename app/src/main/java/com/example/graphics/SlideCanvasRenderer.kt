@@ -40,6 +40,12 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import com.example.graphics.brta.BrtaUnifiedAssetCatalog
+import com.example.graphics.brta.portal.BrtaPortalScreens
+import com.example.graphics.brta.exams.BrtaExamScenes
+import com.example.graphics.brta.signs_mandatory.MandatorySignsRenderer
+import com.example.graphics.brta.signs_warning.WarningSignsRenderer
+import com.example.graphics.brta.signs_info_laws.InfoAndLawsRenderer
 
 /**
  * 100% WATERMARK-FREE Canvas Engine powering BOTH live Compose preview & offline MP4 export.
@@ -645,8 +651,23 @@ class SlideCanvasRenderer(context: Context) {
         val detectedFee = GovtFeeChartRenderer.detectFeeChartType(fullContext)
         val detectedPortal = GovtPortalUiRenderer.detectPortalMode(fullContext)
         val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
+        val detectedBrtaHero = BrtaUnifiedAssetCatalog.matchHero(fullContext)
 
         when {
+            detectedBrtaHero != null -> {
+                val bw = (zone.width() * 0.84f).coerceIn(210f, 448f)
+                val bh = (zone.height() * 0.90f).coerceIn(124f, 228f)
+                val br = RectF(zone.centerX() - bw * 0.5f, zone.centerY() - bh * 0.5f, zone.centerX() + bw * 0.5f, zone.centerY() + bh * 0.5f)
+                val bid = detectedBrtaHero.id
+                val drawn = BrtaPortalScreens.drawHeroScreen(canvas, br, bid, tf, progress, t) ||
+                    BrtaExamScenes.drawHeroScene(canvas, br, bid, tf, t) ||
+                    MandatorySignsRenderer.drawHeroSign(canvas, br, bid, tf, t) ||
+                    WarningSignsRenderer.drawHeroSign(canvas, br, bid, tf, t) ||
+                    InfoAndLawsRenderer.drawHero(canvas, br, bid, tf, t)
+                if (!drawn) {
+                    drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), iconR, t, beat)
+                }
+            }
             detectedFee != null && hasExplicitFee -> {
                 val fw = (zone.width() * 0.78f).coerceIn(200f, 420f)
                 val fh = (zone.height() * 0.88f).coerceIn(110f, 210f)
