@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,16 +60,6 @@ fun AdMobBannerBar(
 
     if (!isSdkReady || isAdFree) return
 
-    val context = LocalContext.current
-    var adViewRef by remember(adUnitId) { mutableStateOf<AdView?>(null) }
-
-    DisposableEffect(adUnitId) {
-        onDispose {
-            runCatching { adViewRef?.destroy() }
-            adViewRef = null
-        }
-    }
-
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -77,32 +68,31 @@ fun AdMobBannerBar(
             .padding(vertical = 2.dp),
         contentAlignment = Alignment.Center
     ) {
-        AndroidView(
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentHeight(),
-            factory = { ctx ->
-                AdView(ctx).apply {
-                    this.adUnitId = adUnitId
-                    setAdSize(AdSize.BANNER)
-                    adListener = object : AdListener() {
-                        override fun onAdFailedToLoad(error: LoadAdError) {
-                            // Keep layout resilient if network is offline
+        // Recreate AdView whenever adUnitId changes because AdMob forbids calling setAdUnitId() twice
+        key(adUnitId) {
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight(),
+                factory = { ctx ->
+                    AdView(ctx).apply {
+                        this.adUnitId = adUnitId
+                        setAdSize(AdSize.BANNER)
+                        adListener = object : AdListener() {
+                            override fun onAdFailedToLoad(error: LoadAdError) {
+                                // Keep layout resilient if network is offline
+                            }
+                        }
+                        runCatching {
+                            loadAd(AdRequest.Builder().build())
                         }
                     }
-                    runCatching {
-                        loadAd(AdRequest.Builder().build())
-                    }
-                    adViewRef = this
+                },
+                onRelease = { view ->
+                    runCatching { view.destroy() }
                 }
-            },
-            update = { view ->
-                if (view.adUnitId != adUnitId) {
-                    view.adUnitId = adUnitId
-                    runCatching { view.loadAd(AdRequest.Builder().build()) }
-                }
-            }
-        )
+            )
+        }
     }
 }
 
@@ -125,10 +115,15 @@ fun AdMobNativeAdCard(
     var loadedAd by remember(adUnitId) { mutableStateOf<NativeAd?>(null) }
 
     DisposableEffect(adUnitId) {
+        var isDisposed = false
         val loader = runCatching {
             AdLoader.Builder(context, adUnitId)
                 .forNativeAd { nativeAd ->
-                    loadedAd?.destroy()
+                    if (isDisposed) {
+                        runCatching { nativeAd.destroy() }
+                        return@forNativeAd
+                    }
+                    runCatching { loadedAd?.destroy() }
                     loadedAd = nativeAd
                 }
                 .withAdListener(object : AdListener() {
@@ -149,6 +144,7 @@ fun AdMobNativeAdCard(
         }
 
         onDispose {
+            isDisposed = true
             runCatching { loadedAd?.destroy() }
             loadedAd = null
         }
