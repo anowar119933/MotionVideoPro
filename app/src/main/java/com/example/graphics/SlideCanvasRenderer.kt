@@ -159,13 +159,21 @@ class SlideCanvasRenderer(context: Context) {
         } else {
             StudioBackgroundManager.hasCustomBackground(appContext)
         }
+        val currentSceneMatchText = if (slide.settingDetails.isNotBlank()) {
+            "${slide.settingDetails} ${slide.text}"
+        } else {
+            slide.text
+        }
+        val previousSceneMatchText = previousSlide?.let { prev ->
+            if (prev.settingDetails.isNotBlank()) "${prev.settingDetails} ${prev.text}" else prev.text
+        }
         val drewMatchedScene = if (!hasCustomBg) {
             AutoSceneBackdropRenderer.drawMatchedSceneIfPresent(
                 canvas = canvas,
                 w = w,
                 h = h,
-                currentSlideText = slide.text,
-                previousSlideText = previousSlide?.text,
+                currentSlideText = currentSceneMatchText,
+                previousSlideText = previousSceneMatchText,
                 slideIndex = slide.index,
                 slideProgress = clampedProgress,
                 globalTimeSec = globalTimeSec,
@@ -191,7 +199,7 @@ class SlideCanvasRenderer(context: Context) {
                 isPreview = isPreview
             )
             if (!hasCustomBg) {
-                AutoSceneBackdropRenderer.drawFallbackMoodTint(canvas, w, h, slide.text)
+                AutoSceneBackdropRenderer.drawFallbackMoodTint(canvas, w, h, currentSceneMatchText)
             }
         }
 
@@ -200,7 +208,7 @@ class SlideCanvasRenderer(context: Context) {
             canvas = canvas,
             w = w,
             h = h,
-            slideText = slide.text,
+            slideText = currentSceneMatchText,
             slideIndex = slide.index,
             slideProgress = clampedProgress,
             globalTimeSec = globalTimeSec,

@@ -282,6 +282,10 @@ object KeywordMatcher {
     private val singleTsRegex = Regex(
         """^\s*\[?\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*\]?\s*[:|\-–—]?\s*(.+)$"""
     )
+    private val visualDirectiveTagRegex = Regex(
+        """\[\s*(?:দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|scene|bg|background|location|place|vehicle)\s*[:：\-–—]\s*([^\[\]]+?)\s*\]""",
+        RegexOption.IGNORE_CASE
+    )
 
     fun parseScript(rawScript: String): List<MotionSlide> {
         SceneEntry.tryParseJsonScript(rawScript)?.let { entries ->
@@ -359,9 +363,21 @@ object KeywordMatcher {
     ): MotionSlide {
         // Dialogue-Aware Parser: extracts "[Speaker Role]: Dialogue text" & strips bracket from display
         val parsedDialogue = FactCheckEngine.parseDialogueLine(text)
-        val cleanText = parsedDialogue.dialogueText
+        // Extract Gemini scene & vehicle directive tags (e.g. [দৃশ্য: মুদি দোকান] [যানবাহন: সিএনজি])
+        // so they drive the 94 auto scenes & 36 animated vehicles WITHOUT cluttering spoken captions.
+        val directiveHints = visualDirectiveTagRegex.findAll(parsedDialogue.dialogueText)
+            .map { it.groupValues[1].trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+        val visualDirectiveText = directiveHints.joinToString(" • ")
+        val cleanText = visualDirectiveTagRegex.replace(parsedDialogue.dialogueText, "")
+            .replace(Regex("""\s{2,}"""), " ")
+            .trim()
+            .ifEmpty { parsedDialogue.dialogueText.trim() }
         val speakerLabel = parsedDialogue.speakerRole
         val lower = cleanText.lowercase()
+        val directiveLower = visualDirectiveText.lowercase()
+        val propMatchLower = if (directiveLower.isNotEmpty()) "$directiveLower $lower" else lower
         val speakerLower = speakerLabel.lowercase()
         val matchTextLower = if (speakerLower.isNotEmpty()) "$speakerLower $lower" else lower
         val hasBengali = cleanText.any { it in '\u0980'..'\u09FF' }
@@ -416,23 +432,23 @@ object KeywordMatcher {
         ).firstOrNull { containsKeyword(lower, it) }
 
         val movingProp = when {
-            listOf("রকেট", "মহাকাশ", "নভোযান", "space", "rocket").any { containsKeyword(lower, it) } -> MovingPropType.ROCKET
-            listOf("হেলিকপ্টার", "হেলিকপ্টারে", "helicopter", "chopper").any { containsKeyword(lower, it) } -> MovingPropType.HELICOPTER
-            listOf("ড্রোন", "drone", "quadcopter").any { containsKeyword(lower, it) } -> MovingPropType.DRONE
-            listOf("বিমান", "উড়োজাহাজ", "উড়োজাহাজ", "ফ্লাইট", "এয়ারপ্লেন", "এয়ারপ্লেন", "airport", "flight", "airplane", "plane", "jet").any { containsKeyword(lower, it) } -> MovingPropType.AIRPLANE
-            listOf("ফায়ার সার্ভিস", "ফায়ার সার্ভিস", "দমকল", "fire truck", "fire engine").any { containsKeyword(lower, it) } -> MovingPropType.FIRE_TRUCK
-            listOf("পুলিশ গাড়ি", "পুলিশের গাড়ি", "পুলিশ ভ্যান", "প্রিজন ভ্যান", "র‍্যাব", "police car", "police van", "patrol").any { containsKeyword(lower, it) } -> MovingPropType.POLICE_CAR
-            listOf("অ্যাম্বুলেন্স", "জরুরি", "হাসপাতাল", "ambulance", "emergency").any { containsKeyword(lower, it) } -> MovingPropType.AMBULANCE
-            listOf("ট্র্যাক্টর", "ট্রাক্টর", "পাওয়ার টিলার", "পাওয়ার টিলার", "নসিমন", "করিমন", "ভটভটি", "হাল", "tractor", "tiller", "nosimon", "korimon").any { containsKeyword(lower, it) } -> MovingPropType.TRACTOR
-            listOf("জাহাজ", "লঞ্চ", "ফেরি", "বাল্কহেড", "কার্গো জাহাজ", "ট্রলার", "স্টিমার", "ship", "launch", "ferry", "cargo ship", "bulkhead", "trawler").any { containsKeyword(lower, it) } -> MovingPropType.SHIP_LAUNCH
-            listOf("নৌকা", "ডিঙি", "বাইচ", "স্পিডবোট", "স্পিড বোট", "নদী", "boat", "speedboat", "rowboat", "river").any { containsKeyword(lower, it) } -> MovingPropType.BOAT
-            listOf("মেট্রো", "মেট্রোরেল", "ট্রেন", "রেল", "রেলগাড়ি", "রেলগাড়ি", "আন্তঃনগর", "train", "railway", "metro rail", "metro").any { containsKeyword(lower, it) } -> MovingPropType.TRAIN
-            listOf("বাস", "ডাবল ডেকার", "দোতলা বাস", "স্লিপার বাস", "কোচ", "এসি বাস", "মিনিবাস", "bus", "coach", "double decker", "মেট্রোবাস").any { containsKeyword(lower, it) } -> MovingPropType.BUS_METRO
-            listOf("সিএনজি", "cng", "অটো", "অটোরিকশা", "টমটম", "ইজিবাইক", "ইজি বাইক", "মিশুক", "লেগুনা", "হিউম্যান হলার", "auto rickshaw", "easy bike", "tomtom", "leguna").any { containsKeyword(lower, it) } -> MovingPropType.CNG
-            listOf("রিকশা", "রিক্সা", "প্যাডেল ভ্যান", "ভ্যান", "rickshaw", "paddle van").any { containsKeyword(lower, it) } -> MovingPropType.RICKSHAW
-            listOf("সাইকেল", "বাইসাইকেল", "সাইক্লিস্ট", "bicycle", "cycle", "cyclist").any { containsKeyword(lower, it) } -> MovingPropType.BICYCLE
-            listOf("বাইক", "মোটরসাইকেল", "স্কুটার", "পাঠাও", "উবার", "বাইকার", "bike", "motorcycle", "scooter", "pathao").any { containsKeyword(lower, it) } -> MovingPropType.MOTORCYCLE
-            listOf("গাড়ি", "গাড়ি", "প্রাইভেট কার", "কার", "মাইক্রোবাস", "মাইক্রো", "হাইয়েস", "হাইয়েস", "প্রাডো", "পাজেরো", "জীপ", "চাঁদের গাড়ি", "চাঁদের গাড়ি", "ট্যাক্সি", "পিকআপ", "ট্রাক", "লরি", "কাভার্ড ভ্যান", "অয়েল ট্যাঙ্কার", "অয়েল ট্যাঙ্কার", "ময়লার গাড়ি", "আবর্জনা", "ডাম্প ট্রাক", "রাস্তা", "car", "drive", "traffic", "microbus", "hiace", "suv", "taxi", "pickup", "truck", "covered van", "tanker", "garbage").any { containsKeyword(lower, it) } -> MovingPropType.CAR
+            listOf("রকেট", "মহাকাশ", "নভোযান", "space", "rocket").any { containsKeyword(propMatchLower, it) } -> MovingPropType.ROCKET
+            listOf("হেলিকপ্টার", "হেলিকপ্টারে", "helicopter", "chopper").any { containsKeyword(propMatchLower, it) } -> MovingPropType.HELICOPTER
+            listOf("ড্রোন", "drone", "quadcopter").any { containsKeyword(propMatchLower, it) } -> MovingPropType.DRONE
+            listOf("বিমান", "উড়োজাহাজ", "উড়োজাহাজ", "ফ্লাইট", "এয়ারপ্লেন", "এয়ারপ্লেন", "airport", "flight", "airplane", "plane", "jet").any { containsKeyword(propMatchLower, it) } -> MovingPropType.AIRPLANE
+            listOf("ফায়ার সার্ভিস", "ফায়ার সার্ভিস", "দমকল", "fire truck", "fire engine").any { containsKeyword(propMatchLower, it) } -> MovingPropType.FIRE_TRUCK
+            listOf("পুলিশ গাড়ি", "পুলিশের গাড়ি", "পুলিশ ভ্যান", "প্রিজন ভ্যান", "র‍্যাব", "police car", "police van", "patrol").any { containsKeyword(propMatchLower, it) } -> MovingPropType.POLICE_CAR
+            listOf("অ্যাম্বুলেন্স", "জরুরি", "হাসপাতাল", "ambulance", "emergency").any { containsKeyword(propMatchLower, it) } -> MovingPropType.AMBULANCE
+            listOf("ট্র্যাক্টর", "ট্রাক্টর", "পাওয়ার টিলার", "পাওয়ার টিলার", "নসিমন", "করিমন", "ভটভটি", "হাল", "tractor", "tiller", "nosimon", "korimon").any { containsKeyword(propMatchLower, it) } -> MovingPropType.TRACTOR
+            listOf("জাহাজ", "লঞ্চ", "ফেরি", "বাল্কহেড", "কার্গো জাহাজ", "ট্রলার", "স্টিমার", "ship", "launch", "ferry", "cargo ship", "bulkhead", "trawler").any { containsKeyword(propMatchLower, it) } -> MovingPropType.SHIP_LAUNCH
+            listOf("নৌকা", "ডিঙি", "বাইচ", "স্পিডবোট", "স্পিড বোট", "নদী", "boat", "speedboat", "rowboat", "river").any { containsKeyword(propMatchLower, it) } -> MovingPropType.BOAT
+            listOf("মেট্রো", "মেট্রোরেল", "ট্রেন", "রেল", "রেলগাড়ি", "রেলগাড়ি", "আন্তঃনগর", "train", "railway", "metro rail", "metro").any { containsKeyword(propMatchLower, it) } -> MovingPropType.TRAIN
+            listOf("বাস", "ডাবল ডেকার", "দোতলা বাস", "স্লিপার বাস", "কোচ", "এসি বাস", "মিনিবাস", "bus", "coach", "double decker", "মেট্রোবাস").any { containsKeyword(propMatchLower, it) } -> MovingPropType.BUS_METRO
+            listOf("সিএনজি", "cng", "অটো", "অটোরিকশা", "টমটম", "ইজিবাইক", "ইজি বাইক", "মিশুক", "লেগুনা", "হিউম্যান হলার", "auto rickshaw", "easy bike", "tomtom", "leguna").any { containsKeyword(propMatchLower, it) } -> MovingPropType.CNG
+            listOf("রিকশা", "রিক্সা", "প্যাডেল ভ্যান", "ভ্যান", "rickshaw", "paddle van").any { containsKeyword(propMatchLower, it) } -> MovingPropType.RICKSHAW
+            listOf("সাইকেল", "বাইসাইকেল", "সাইক্লিস্ট", "bicycle", "cycle", "cyclist").any { containsKeyword(propMatchLower, it) } -> MovingPropType.BICYCLE
+            listOf("বাইক", "মোটরসাইকেল", "স্কুটার", "পাঠাও", "উবার", "বাইকার", "bike", "motorcycle", "scooter", "pathao").any { containsKeyword(propMatchLower, it) } -> MovingPropType.MOTORCYCLE
+            listOf("গাড়ি", "গাড়ি", "প্রাইভেট কার", "কার", "মাইক্রোবাস", "মাইক্রো", "হাইয়েস", "হাইয়েস", "প্রাডো", "পাজেরো", "জীপ", "চাঁদের গাড়ি", "চাঁদের গাড়ি", "ট্যাক্সি", "পিকআপ", "ট্রাক", "লরি", "কাভার্ড ভ্যান", "অয়েল ট্যাঙ্কার", "অয়েল ট্যাঙ্কার", "ময়লার গাড়ি", "আবর্জনা", "ডাম্প ট্রাক", "রাস্তা", "car", "drive", "traffic", "microbus", "hiace", "suv", "taxi", "pickup", "truck", "covered van", "tanker", "garbage").any { containsKeyword(propMatchLower, it) } -> MovingPropType.CAR
             else -> MovingPropType.NONE
         }
 
@@ -773,7 +789,7 @@ object KeywordMatcher {
             cameraFraming = detectedFraming,
             brandLogoKey = resolvedLogoKey,
             placeType = resolvedPlaceType,
-            settingDetails = "",
+            settingDetails = visualDirectiveText,
             positioning = resolvedPositioning,
             interactionMode = resolvedInteraction,
             charactersList = resolvedCharacters,
