@@ -68,6 +68,7 @@ import com.example.graphics.career2027.tools_marketplaces.ToolsMarketplacesRende
 import com.example.graphics.career2027.success_stories.SuccessStoriesRenderer
 import com.example.graphics.career2027.failure_laziness.FailureLazinessRenderer
 import com.example.graphics.career2027.problems_solutions.ProblemsSolutionsRenderer
+import com.example.graphics.scenes.AutoSceneBackdropRenderer
 
 /**
  * 100% WATERMARK-FREE Canvas Engine powering BOTH live Compose preview & offline MP4 export.
@@ -141,7 +142,8 @@ class SlideCanvasRenderer(context: Context) {
         brandPhone: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_PHONE,
         showStudioWallLogo: Boolean = true,
         studioBgVersion: Int = StudioBackgroundManager.currentVersion(),
-        isPreview: Boolean = false
+        isPreview: Boolean = false,
+        previousSlide: MotionSlide? = null
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -149,21 +151,48 @@ class SlideCanvasRenderer(context: Context) {
         val clampedProgress = slideProgress.coerceIn(0f, 1f)
         val tf = typefaceFor(slide.fontStyle)
 
-        // LAYER 1: Crisp 4K Tech Creator Studio Backdrop (or custom image + all 3 top spotlights + dynamic logo plaque)
-        TechStudioBackdropRenderer.drawStudioBackdrop(
-            canvas = canvas,
-            w = w,
-            h = h,
-            t = globalTimeSec,
-            beat = beatLevel,
-            bengaliTypeface = tf,
-            context = appContext,
-            customBgVersion = studioBgVersion,
-            brandName = brandName,
-            brandPhone = brandPhone,
-            showWallLogo = showStudioWallLogo,
-            isPreview = isPreview
-        )
+        // LAYER 1: Smart Auto Scene Backdrop (94 Bengali/English places with Ken Burns + cross-fade)
+        // Falls back cleanly to Tech Creator Studio (or user's custom uploaded wallpaper)
+        val hasCustomBg = if (isPreview) {
+            StudioBackgroundManager.getCachedCustomBackground() != null
+        } else {
+            StudioBackgroundManager.hasCustomBackground(appContext)
+        }
+        val drewMatchedScene = if (!hasCustomBg) {
+            AutoSceneBackdropRenderer.drawMatchedSceneIfPresent(
+                canvas = canvas,
+                w = w,
+                h = h,
+                currentSlideText = slide.text,
+                previousSlideText = previousSlide?.text,
+                slideIndex = slide.index,
+                slideProgress = clampedProgress,
+                globalTimeSec = globalTimeSec,
+                bengaliTypeface = tf,
+                isPreview = isPreview
+            )
+        } else {
+            false
+        }
+        if (!drewMatchedScene) {
+            TechStudioBackdropRenderer.drawStudioBackdrop(
+                canvas = canvas,
+                w = w,
+                h = h,
+                t = globalTimeSec,
+                beat = beatLevel,
+                bengaliTypeface = tf,
+                context = appContext,
+                customBgVersion = studioBgVersion,
+                brandName = brandName,
+                brandPhone = brandPhone,
+                showWallLogo = showStudioWallLogo,
+                isPreview = isPreview
+            )
+            if (!hasCustomBg) {
+                AutoSceneBackdropRenderer.drawFallbackMoodTint(canvas, w, h, slide.text)
+            }
+        }
 
         // Apply Energetic Twist Scene Transition on entry
         canvas.save()

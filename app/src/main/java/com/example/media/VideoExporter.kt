@@ -1157,8 +1157,11 @@ class VideoExporter(private val context: Context) {
         studioBgVersion: Int
     ) {
         val posMs = posMsDouble.toLong()
-        val activeSlide = slides.firstOrNull { posMs in it.startMs until it.endMs }
-            ?: if (posMs >= slides.last().endMs) slides.last() else slides.first()
+        val activeIdx = slides.indexOfFirst { posMs in it.startMs until it.endMs }
+            .takeIf { it >= 0 }
+            ?: if (posMs >= slides.last().endMs) slides.lastIndex else 0
+        val activeSlide = slides[activeIdx]
+        val prevSlide = if (activeIdx > 0) slides[activeIdx - 1] else null
         val slideProgress = ((posMsDouble - activeSlide.startMs.toDouble()) / activeSlide.durationMs.toDouble().coerceAtLeast(1.0))
             .toFloat()
             .coerceIn(0f, 1f)
@@ -1190,7 +1193,8 @@ class VideoExporter(private val context: Context) {
             brandName = brandName,
             brandPhone = brandPhone,
             showStudioWallLogo = showStudioWallLogo,
-            studioBgVersion = studioBgVersion
+            studioBgVersion = studioBgVersion,
+            previousSlide = prevSlide
         )
     }
 

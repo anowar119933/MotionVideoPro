@@ -260,6 +260,9 @@ fun StudioPreviewScreen(
                     if (photoVer >= 0) {
                         native.save()
                         native.scale(scaleX, scaleY)
+                        val prevSlide = if (uiState.activeSlideIndex > 0) {
+                            uiState.slides.getOrNull(uiState.activeSlideIndex - 1)
+                        } else null
                         renderer.renderFrame(
                             canvas = native,
                             width = targetW,
@@ -277,7 +280,8 @@ fun StudioPreviewScreen(
                             brandPhone = uiState.brandPhone,
                             showStudioWallLogo = uiState.showStudioWallLogo,
                             studioBgVersion = bgVer,
-                            isPreview = true
+                            isPreview = true,
+                            previousSlide = prevSlide
                         )
                         native.restore()
                     }
