@@ -51,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.ads.AdMobNativeAdCard
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.GoldPrimary
@@ -345,11 +344,9 @@ fun GuidePageScreen(
                     icon = Icons.Default.AutoAwesome,
                     tint = GoldPrimary,
                     title = "উপরের হেডার বাটনগুলো",
-                    desc = "• New: আগের প্রজেক্ট রিসেট করে একদম নতুন ভিডিও শুরু করা\n• Pro: অ্যাড-ফ্রি প্রিমিয়াম ভার্সন নিতে সরাসরি WhatsApp\n• Info: অ্যাপের ফ্রি ভার্সন ও অ্যানালিটিক্স তথ্য দেখা"
+                    desc = "• New: আগের প্রজেক্ট রিসেট করে একদম নতুন ভিডিও শুরু করা\n• Info: অ্যাপের প্রিমিয়াম ভার্সন ও অ্যানালিটিক্স তথ্য দেখা"
                 )
             }
-
-            AdMobNativeAdCard(modifier = Modifier.fillMaxWidth())
 
             Spacer(modifier = Modifier.height(12.dp))
         }

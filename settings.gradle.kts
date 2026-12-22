@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Motion Video ফ্রি ভার্সন"
+rootProject.name = "Motion Video প্রিমিয়াম ভার্সন"
 
 include(":app")

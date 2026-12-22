@@ -83,7 +83,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.ads.AdMobNativeAdCard
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -1394,8 +1393,6 @@ fun ExportScreen(
                     }
                 }
             }
-
-            AdMobNativeAdCard(modifier = Modifier.fillMaxWidth())
 
             Spacer(modifier = Modifier.height(14.dp))
         }
