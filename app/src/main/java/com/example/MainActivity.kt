@@ -1,5 +1,6 @@
 package com.example
 
+import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MovieCreation
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MenuBook
@@ -59,10 +61,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -70,17 +76,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ads.AdMobBannerBar
+import com.example.ads.AdMobManager
 import com.example.analytics.AppAnalyticsTracker
+import com.example.data.ExportState
 import com.example.data.StudioTab
 import com.example.ui.StudioViewModel
 import com.example.ui.components.AppInfoDialog
 import com.example.ui.components.ExportScreen
 import com.example.ui.components.GuidePageScreen
 import com.example.ui.components.MotionVideoProLogo
+import com.example.ui.components.PremiumUpgradeDialog
 import com.example.ui.components.ScriptEditorScreen
 import com.example.ui.components.SlideCustomizerSheet
 import com.example.ui.components.SlidesGalleryScreen
 import com.example.ui.components.StudioPreviewScreen
+import kotlinx.coroutines.delay
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.GoldPrimary
 import com.example.ui.theme.InkDark
@@ -91,6 +102,8 @@ import com.example.ui.theme.StudioSurface
 import com.example.ui.theme.TextSecondary
 
 class MainActivity : ComponentActivity() {
+    private var hasStartedOnce = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -103,15 +116,61 @@ class MainActivity : ComponentActivity() {
             AppAnalyticsTracker.init(this)
             AppAnalyticsTracker.logAppOpen()
             AppAnalyticsTracker.logScreenView("STUDIO")
+            AdMobManager.init(this)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Show App Open ad only on foreground returns (never block cold start frame)
+        if (hasStartedOnce) {
+            window.decorView.post {
+                AdMobManager.showAppOpenIfAvailable(this)
+            }
+        } else {
+            hasStartedOnce = true
         }
     }
 }
 
+private const val PREMIUM_POPUP_INTERVAL_MS = 5 * 60 * 1000L
+
 @Composable
 private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val activity = context as? Activity
     val snackbarHostState = remember { SnackbarHostState() }
     val copiedPromptMsg = stringResource(R.string.btn_copied_prompt)
+    var showPremiumDialog by rememberSaveable { mutableStateOf(false) }
+    val isRewardedReady by AdMobManager.isRewardedReady.collectAsStateWithLifecycle()
+    val adFreeUntilMs by AdMobManager.adFreeUntilMs.collectAsStateWithLifecycle()
+    val adFreeMinutesLeft = remember(adFreeUntilMs, showPremiumDialog) {
+        AdMobManager.remainingAdFreeMinutes()
+    }
+    var lastHandledExportSuccessUri by remember { mutableStateOf<String?>(null) }
+
+    // Periodic 5-minute Premium Upgrade popup encouraging ad-free upgrade via WhatsApp
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(PREMIUM_POPUP_INTERVAL_MS)
+            if (!AdMobManager.isTemporarilyAdFree()) {
+                showPremiumDialog = true
+            }
+        }
+    }
+
+    // Show Interstitial gently after a video export finishes successfully
+    LaunchedEffect(uiState.exportState) {
+        val state = uiState.exportState
+        if (state is ExportState.Success) {
+            val uriKey = state.uri.toString()
+            if (lastHandledExportSuccessUri != uriKey) {
+                lastHandledExportSuccessUri = uriKey
+                AdMobManager.showInterstitial(activity)
+            }
+        }
+    }
 
     // Zero-permission SAF audio file picker (supports MP3, WAV, M4A)
     val audioPicker = rememberLauncherForActivityResult(
@@ -164,17 +223,29 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 StudioTopHeader(
+                    onProClick = { showPremiumDialog = true },
                     onInfoClick = { viewModel.setAppInfoVisible(true) },
                     onRestoreClick = { viewModel.setRestoreDialogVisible(true) }
                 )
             },
             bottomBar = {
-                if (!useRail) {
-                    StudioBottomBar(
-                        activeTab = uiState.activeTab,
-                        slideCount = uiState.slides.size,
-                        onSelectTab = viewModel::selectTab
-                    )
+                val activeBannerId = when (uiState.activeTab) {
+                    StudioTab.SLIDES, StudioTab.EXPORT -> AdMobManager.BANNER_4_ID
+                    else -> AdMobManager.BANNER_1_ID
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .let { if (useRail) it.windowInsetsPadding(WindowInsets.navigationBars) else it }
+                ) {
+                    AdMobBannerBar(adUnitId = activeBannerId)
+                    if (!useRail) {
+                        StudioBottomBar(
+                            activeTab = uiState.activeTab,
+                            slideCount = uiState.slides.size,
+                            onSelectTab = viewModel::selectTab
+                        )
+                    }
                 }
             }
         ) { innerPadding ->
@@ -232,7 +303,10 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             },
                             onLoadDemoScript = viewModel::loadDemoScript,
                             onGenerateSlides = {
-                                viewModel.generateSlidesFromScript()
+                                val count = viewModel.generateSlidesFromScript()
+                                if (count > 0) {
+                                    AdMobManager.showInterstitial(activity)
+                                }
                             }
                         )
 
@@ -285,7 +359,11 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onSelectExportCodec = viewModel::setExportCodec,
                             onToggleExportIncludeAudio = viewModel::setExportIncludeAudio,
                             onAutoSyncAudio = viewModel::autoSyncSlidesToAudioPauses,
-                            onStartExport = viewModel::startExport,
+                            onStartExport = {
+                                AdMobManager.showRewardedInterstitialThenProceed(activity) {
+                                    viewModel.startExport()
+                                }
+                            },
                             onCancelExport = viewModel::cancelExport,
                             onResetExport = viewModel::resetExportState
                         )
@@ -315,6 +393,27 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
     // App Info Modal Dialog (displays package ID com.digitalit24.motionvideopro)
     if (uiState.showAppInfo) {
         AppInfoDialog(onDismiss = { viewModel.setAppInfoVisible(false) })
+    }
+
+    // 5-Minute Periodic Premium Upgrade Popup Dialog (Direct WhatsApp 01601188166)
+    if (showPremiumDialog) {
+        PremiumUpgradeDialog(
+            isRewardedReady = isRewardedReady,
+            adFreeMinutesRemaining = adFreeMinutesLeft,
+            onDismiss = { showPremiumDialog = false },
+            onWatchRewardedBoost = {
+                AdMobManager.showRewardedForAdFreeBoost(
+                    activity = activity,
+                    onRewardGranted = { mins ->
+                        showPremiumDialog = false
+                        viewModel.showMessage("দারুণ! আপনি $mins মিনিটের জন্য অ্যাড-ফ্রি বুস্ট পেয়েছেন ✓")
+                    },
+                    onUnavailable = {
+                        viewModel.showMessage("এই মুহূর্তে ভিডিও অ্যাড লোড হয়নি। একটু পর আবার চেষ্টা করুন।")
+                    }
+                )
+            }
+        )
     }
 
     // Restore / New Project Confirmation Dialog
@@ -362,6 +461,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
 
 @Composable
 private fun StudioTopHeader(
+    onProClick: () -> Unit,
     onInfoClick: () -> Unit,
     onRestoreClick: () -> Unit
 ) {
@@ -387,6 +487,40 @@ private fun StudioTopHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                androidx.compose.material3.Surface(
+                    onClick = onProClick,
+                    shape = RoundedCornerShape(10.dp),
+                    color = com.example.ui.theme.EmeraldAccent.copy(alpha = 0.16f),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .border(
+                            1.dp,
+                            com.example.ui.theme.EmeraldAccent.copy(alpha = 0.65f),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .testTag("open_premium_dialog_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WorkspacePremium,
+                            contentDescription = "প্রিমিয়াম ভার্সন নিন",
+                            tint = com.example.ui.theme.EmeraldAccent,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text(
+                            text = "Pro",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = com.example.ui.theme.EmeraldAccent,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
                 androidx.compose.material3.Surface(
                     onClick = onRestoreClick,
                     shape = RoundedCornerShape(10.dp),

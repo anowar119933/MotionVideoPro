@@ -246,7 +246,7 @@ private fun PremiumVersionBadge(compact: Boolean) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "প্রিমিয়াম ভার্সন",
+            text = "ফ্রি ভার্সন",
             color = GoldBright,
             fontSize = if (compact) 8.5.sp else 10.sp,
             lineHeight = if (compact) 10.sp else 12.sp,

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MotionVideo Pro</string>
+    <string name="app_name">Motion Video ফ্রি ভার্সন</string>
     <string name="app_package_id">com.digitalit24.motionvideopro</string>
     <string name="app_tagline">Offline 3D Motion Video Studio</string>
     <string name="gemini_prompt_text">Listen carefully to the uploaded audio voiceover and transcribe it in its original spoken language (Bengali or English) broken into 3-to-5-second timestamped segments formatted strictly as [00:00 - 00:04] [Speaker Role / Character]: Dialogue or narration text (8–18 words per segment). Detect whenever different characters or voices speak in a story/conversation (e.g., [Narrator], [কৃষক], [ব্যবসায়ী], [চেয়ারম্যান], [পুলিশ], [বাবা], [মা], [হুজুর], [প্রতারক], [সাধারণ জনগণ]) and label each line clearly like a dramatic dialogue script so our motion-video app can automatically assign the right speaking characters, locations, emotions, right/wrong badges, and SFX. Preserve all exact numbers and dates, and output clean text without markdown or extra commentary.</string>

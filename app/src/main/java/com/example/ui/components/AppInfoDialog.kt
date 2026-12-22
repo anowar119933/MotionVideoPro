@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -49,6 +50,7 @@ import com.example.ui.theme.TextSecondary
 
 @Composable
 fun AppInfoDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier
@@ -99,7 +101,7 @@ fun AppInfoDialog(onDismiss: () -> Unit) {
                             color = CyanPrimary
                         )
                         Text(
-                            text = "Version 1.0 • প্রিমিয়াম ভার্সন • Offline Studio",
+                            text = "Version 1.0 • ফ্রি ভার্সন • Offline Render Engine",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
@@ -111,8 +113,8 @@ fun AppInfoDialog(onDismiss: () -> Unit) {
                 InfoFeatureRow(
                     icon = Icons.Outlined.Shield,
                     tint = EmeraldAccent,
-                    title = "100% Client-Side & Offline",
-                    subtitle = "No Firebase, no external database, no backend API calls or uploads."
+                    title = "Firebase Analytics Active",
+                    subtitle = "Anonymous live visitor & export stats only. No login or user database required."
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 InfoFeatureRow(
@@ -129,7 +131,28 @@ fun AppInfoDialog(onDismiss: () -> Unit) {
                     subtitle = "Draft scripts, slides & settings stay privately in on-device storage."
                 )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Button(
+                    onClick = { openPremiumWhatsApp(context) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("app_info_whatsapp_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EmeraldAccent,
+                        contentColor = InkDark
+                    )
+                ) {
+                    Text(
+                        text = "প্রিমিয়াম (অ্যাড-ফ্রি) • WhatsApp: $PREMIUM_WHATSAPP_DISPLAY",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Button(
                     onClick = onDismiss,

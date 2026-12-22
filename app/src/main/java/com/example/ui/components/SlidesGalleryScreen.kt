@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ads.AdMobNativeAdCard
 import com.example.data.CharacterScene
 import com.example.data.EmojiIconDatabase
 import com.example.data.FactCheckEngine
@@ -221,6 +222,14 @@ fun SlidesGalleryScreen(
                     }
                 },
                 onDelete = { onDeleteSlide(slide.id) }
+            )
+        }
+
+        item {
+            AdMobNativeAdCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
             )
         }
 
