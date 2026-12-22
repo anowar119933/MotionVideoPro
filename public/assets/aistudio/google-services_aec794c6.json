@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1049482740816",
+    "project_id": "motion-video-pro",
+    "storage_bucket": "motion-video-pro.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1049482740816:android:527fc1a76eb30328b13d55",
+        "android_client_info": {
+          "package_name": "com.digitalit24.motionvideopro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAxBesj8wu6ouMZ0BJ55n3l2BEUq_Mo1es"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

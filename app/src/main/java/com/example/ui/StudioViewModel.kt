@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.analytics.AppAnalyticsTracker
 import com.example.data.AspectRatioMode
 import com.example.data.AudioTrackInfo
 import com.example.data.ExportCodec
@@ -158,6 +159,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectTab(tab: StudioTab) {
         _uiState.update { it.copy(activeTab = tab) }
+        AppAnalyticsTracker.logScreenView(tab.name)
     }
 
     fun updateScriptText(newText: String) {
@@ -197,6 +199,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         store.saveSlides(parsed)
         previewSfx(SfxCueType.WHOOSH)
+        AppAnalyticsTracker.logSlidesGenerated(parsed.size)
         return parsed.size
     }
 
@@ -733,6 +736,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         pausePlayback()
         exportJob?.cancel()
+        AppAnalyticsTracker.logExportStarted(
+            aspectRatio = state.aspectRatio.name,
+            quality = state.exportQuality.name,
+            fps = state.exportFps,
+            includesAudio = state.exportIncludeAudio
+        )
         exportJob = viewModelScope.launch {
             val modeLabel = if (state.exportIncludeAudio) "ভিডিও + অডিও" else "শুধু ভিডিও (আল্ট্রা ফাস্ট)"
             _uiState.update {
@@ -786,6 +795,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         statusBanner = note
                     )
                 }
+                AppAnalyticsTracker.logExportCompleted(
+                    aspectRatio = state.aspectRatio.name,
+                    codec = res.codecLabel,
+                    includesAudio = res.includesAudio
+                )
                 previewSfx(SfxCueType.COIN_CHIME)
             }.onFailure { err ->
                 if (err is kotlinx.coroutines.CancellationException) {

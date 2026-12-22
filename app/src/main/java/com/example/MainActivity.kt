@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.analytics.AppAnalyticsTracker
 import com.example.data.StudioTab
 import com.example.ui.StudioViewModel
 import com.example.ui.components.AppInfoDialog
@@ -92,6 +93,9 @@ import com.example.ui.theme.TextSecondary
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppAnalyticsTracker.init(this)
+        AppAnalyticsTracker.logAppOpen()
+        AppAnalyticsTracker.logScreenView("STUDIO")
         enableEdgeToEdge()
         setContent {
             MotionVideoProTheme {
