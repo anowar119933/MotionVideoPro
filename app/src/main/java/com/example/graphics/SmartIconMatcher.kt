@@ -3,6 +3,8 @@ package com.example.graphics
 import com.example.data.VerdictType
 import com.example.graphics.brta.BrtaAssetSpec
 import com.example.graphics.brta.BrtaUnifiedAssetCatalog
+import com.example.graphics.politics.PoliticsAssetSpec
+import com.example.graphics.politics.PoliticsUnifiedAssetCatalog
 
 /**
  * Unified icon model spanning both:
@@ -49,6 +51,16 @@ sealed class MatchedIcon {
         override val glowHex: Int get() = spec.folder.glowHex
         override val rimHex: Int get() = spec.folder.rimHex
     }
+
+    data class Politics(val spec: PoliticsAssetSpec) : MatchedIcon() {
+        override val key: String get() = "pol_${spec.id.name}"
+        override val badgeText: String get() = spec.badgeText
+        override val motion: TechIconMotion get() = spec.motion
+        override val topHex: Int get() = spec.folder.topHex
+        override val bottomHex: Int get() = spec.folder.bottomHex
+        override val glowHex: Int get() = spec.folder.glowHex
+        override val rimHex: Int get() = spec.folder.rimHex
+    }
 }
 
 /**
@@ -69,11 +81,16 @@ object SmartIconMatcher {
 
     private val allCandidates: List<Candidate> by lazy {
         val list = ArrayList<Candidate>(
-            BrtaUnifiedAssetCatalog.allSpecs.size +
+            PoliticsUnifiedAssetCatalog.allSpecs.size +
+                BrtaUnifiedAssetCatalog.allSpecs.size +
                 UniversalIconCatalog.allSpecs.size +
                 PremiumTechIconCatalog.allSpecs.size
         )
-        // BRTA 5-folder assets registered first so portal screens, exams, traffic signs & road laws win immediately
+        // Politics 11-folder assets (57) registered first for accurate political/civic/history matching
+        for (pol in PoliticsUnifiedAssetCatalog.allSpecs) {
+            list.add(Candidate(MatchedIcon.Politics(pol), pol.keywords.map { normalize(it) }, isUniversal = true))
+        }
+        // BRTA 5-folder assets registered next so portal screens, exams, traffic signs & road laws win immediately
         for (b in BrtaUnifiedAssetCatalog.allSpecs) {
             list.add(Candidate(MatchedIcon.Brta(b), b.keywords.map { normalize(it) }, isUniversal = true))
         }
@@ -216,9 +233,15 @@ object SmartIconMatcher {
         val isStudioMic = studioMicWords.any { containsSmart(fullCtx, it) }
 
         if (containsSmart(target, normalize("নৌকা"))) {
-            return MatchedIcon.Universal(
-                UniversalIconCatalog.get(if (isElection) UniversalIconId.ELC_BOAT_SYMBOL else UniversalIconId.VEH_BOAT)
-            )
+            return if (isElection) {
+                MatchedIcon.Politics(
+                    com.example.graphics.politics.PoliticsUnifiedAssetCatalog.get(
+                        com.example.graphics.politics.PoliticsAssetId.SYM_AL_BOAT
+                    )
+                )
+            } else {
+                MatchedIcon.Universal(UniversalIconCatalog.get(UniversalIconId.VEH_BOAT))
+            }
         }
         if (containsSmart(target, normalize("রকেট")) || containsSmart(target, "rocket")) {
             return if (isSpace) {

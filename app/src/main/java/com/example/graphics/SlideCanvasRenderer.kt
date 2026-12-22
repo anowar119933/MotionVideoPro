@@ -46,6 +46,17 @@ import com.example.graphics.brta.exams.BrtaExamScenes
 import com.example.graphics.brta.signs_mandatory.MandatorySignsRenderer
 import com.example.graphics.brta.signs_warning.WarningSignsRenderer
 import com.example.graphics.brta.signs_info_laws.InfoAndLawsRenderer
+import com.example.graphics.politics.PoliticsUnifiedAssetCatalog
+import com.example.graphics.politics.politics_characters.PoliticsCharactersRenderer
+import com.example.graphics.politics.politics_corrupt_chars.CorruptCharactersRenderer
+import com.example.graphics.politics.leader_ethics.LeaderEthicsRenderer
+import com.example.graphics.politics.public_rally.PublicRallyRenderer
+import com.example.graphics.politics.public_interaction.PublicInteractionRenderer
+import com.example.graphics.politics.social_development.SocialDevelopmentRenderer
+import com.example.graphics.politics.july_revolution.JulyRevolutionRenderer
+import com.example.graphics.politics.political_clashes.PoliticalClashesRenderer
+import com.example.graphics.politics.legal_cases.LegalCasesRenderer
+import com.example.graphics.politics.political_reality_split.PoliticalRealitySplitRenderer
 
 /**
  * 100% WATERMARK-FREE Canvas Engine powering BOTH live Compose preview & offline MP4 export.
@@ -652,8 +663,28 @@ class SlideCanvasRenderer(context: Context) {
         val detectedPortal = GovtPortalUiRenderer.detectPortalMode(fullContext)
         val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
         val detectedBrtaHero = BrtaUnifiedAssetCatalog.matchHero(fullContext)
+        val detectedPoliticsHero = PoliticsUnifiedAssetCatalog.matchHero(fullContext)
 
         when {
+            detectedPoliticsHero != null -> {
+                val pw = (zone.width() * 0.86f).coerceIn(214f, 452f)
+                val ph = (zone.height() * 0.90f).coerceIn(126f, 230f)
+                val pr = RectF(zone.centerX() - pw * 0.5f, zone.centerY() - ph * 0.5f, zone.centerX() + pw * 0.5f, zone.centerY() + ph * 0.5f)
+                val pid = detectedPoliticsHero.id
+                val drawn = PoliticsCharactersRenderer.drawHeroScene(canvas, pr, pid, tf, t) ||
+                    CorruptCharactersRenderer.drawHeroScene(canvas, pr, pid, tf, t) ||
+                    LeaderEthicsRenderer.drawHeroScene(canvas, pr, pid, tf, t) ||
+                    PublicRallyRenderer.drawHeroScene(canvas, pr, pid, tf, t) ||
+                    PublicInteractionRenderer.drawHeroScene(canvas, pr, pid, tf, t) ||
+                    SocialDevelopmentRenderer.drawHeroScene(canvas, pr, pid, tf, t) ||
+                    JulyRevolutionRenderer.drawHeroScene(canvas, pr, pid, tf, t) ||
+                    PoliticalClashesRenderer.drawHeroScene(canvas, pr, pid, tf, t) ||
+                    LegalCasesRenderer.drawHeroScene(canvas, pr, pid, tf, t) ||
+                    PoliticalRealitySplitRenderer.drawHeroScene(canvas, pr, pid, tf, t)
+                if (!drawn) {
+                    drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), iconR, t, beat)
+                }
+            }
             detectedBrtaHero != null -> {
                 val bw = (zone.width() * 0.84f).coerceIn(210f, 448f)
                 val bh = (zone.height() * 0.90f).coerceIn(124f, 228f)

@@ -17,6 +17,17 @@ import com.example.graphics.brta.exams.BrtaExamScenes
 import com.example.graphics.brta.signs_mandatory.MandatorySignsRenderer
 import com.example.graphics.brta.signs_warning.WarningSignsRenderer
 import com.example.graphics.brta.signs_info_laws.InfoAndLawsRenderer
+import com.example.graphics.politics.politics_characters.PoliticsCharactersRenderer
+import com.example.graphics.politics.politics_corrupt_chars.CorruptCharactersRenderer
+import com.example.graphics.politics.leader_ethics.LeaderEthicsRenderer
+import com.example.graphics.politics.bd_party_symbols.BdPartySymbolsRenderer
+import com.example.graphics.politics.public_rally.PublicRallyRenderer
+import com.example.graphics.politics.public_interaction.PublicInteractionRenderer
+import com.example.graphics.politics.social_development.SocialDevelopmentRenderer
+import com.example.graphics.politics.july_revolution.JulyRevolutionRenderer
+import com.example.graphics.politics.political_clashes.PoliticalClashesRenderer
+import com.example.graphics.politics.legal_cases.LegalCasesRenderer
+import com.example.graphics.politics.political_reality_split.PoliticalRealitySplitRenderer
 
 /**
  * Renders any of the 123 Premium Tech Icons inside a luxurious 3D glassmorphic
@@ -233,6 +244,23 @@ object PremiumTechIconBoxRenderer {
                     InfoAndLawsRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex)
                 if (!ok) {
                     BrtaPortalScreens.drawBrtaLogo(canvas, 0f, 0f, glyphR * 0.85f)
+                }
+            }
+            is MatchedIcon.Politics -> {
+                val id = icon.spec.id
+                val ok = PoliticsCharactersRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    CorruptCharactersRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    LeaderEthicsRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    BdPartySymbolsRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    PublicRallyRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    PublicInteractionRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    SocialDevelopmentRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    JulyRevolutionRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    PoliticalClashesRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    LegalCasesRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    PoliticalRealitySplitRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex)
+                if (!ok) {
+                    LeaderEthicsRenderer.drawBoxedGlyph(canvas, com.example.graphics.politics.PoliticsAssetId.ETHIC_PATRIOTISM, glyphR, tt, icon.glowHex)
                 }
             }
         }
