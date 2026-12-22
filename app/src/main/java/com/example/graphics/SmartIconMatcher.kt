@@ -5,6 +5,9 @@ import com.example.graphics.brta.BrtaAssetSpec
 import com.example.graphics.brta.BrtaUnifiedAssetCatalog
 import com.example.graphics.politics.PoliticsAssetSpec
 import com.example.graphics.politics.PoliticsUnifiedAssetCatalog
+import com.example.graphics.cyber_mfs.CyberMfsAssetId
+import com.example.graphics.cyber_mfs.CyberMfsAssetSpec
+import com.example.graphics.cyber_mfs.CyberMfsUnifiedAssetCatalog
 
 /**
  * Unified icon model spanning both:
@@ -61,6 +64,16 @@ sealed class MatchedIcon {
         override val glowHex: Int get() = spec.folder.glowHex
         override val rimHex: Int get() = spec.folder.rimHex
     }
+
+    data class CyberMfs(val spec: CyberMfsAssetSpec) : MatchedIcon() {
+        override val key: String get() = "cmfs_${spec.id.name}"
+        override val badgeText: String get() = spec.badgeText
+        override val motion: TechIconMotion get() = spec.motion
+        override val topHex: Int get() = spec.topHex
+        override val bottomHex: Int get() = spec.bottomHex
+        override val glowHex: Int get() = spec.glowHex
+        override val rimHex: Int get() = spec.folder.rimHex
+    }
 }
 
 /**
@@ -81,12 +94,17 @@ object SmartIconMatcher {
 
     private val allCandidates: List<Candidate> by lazy {
         val list = ArrayList<Candidate>(
-            PoliticsUnifiedAssetCatalog.allSpecs.size +
+            CyberMfsUnifiedAssetCatalog.allSpecs.size +
+                PoliticsUnifiedAssetCatalog.allSpecs.size +
                 BrtaUnifiedAssetCatalog.allSpecs.size +
                 UniversalIconCatalog.allSpecs.size +
                 PremiumTechIconCatalog.allSpecs.size
         )
-        // Politics 11-folder assets (57) registered first for accurate political/civic/history matching
+        // Cyber/MFS 4-folder assets (19) registered first so bKash/Nagad/Rocket/Hacking/OTP/Calls win immediately
+        for (cm in CyberMfsUnifiedAssetCatalog.allSpecs) {
+            list.add(Candidate(MatchedIcon.CyberMfs(cm), cm.keywords.map { normalize(it) }, isUniversal = true))
+        }
+        // Politics 11-folder assets (57) registered next for accurate political/civic/history matching
         for (pol in PoliticsUnifiedAssetCatalog.allSpecs) {
             list.add(Candidate(MatchedIcon.Politics(pol), pol.keywords.map { normalize(it) }, isUniversal = true))
         }
@@ -247,7 +265,7 @@ object SmartIconMatcher {
             return if (isSpace) {
                 MatchedIcon.Tech(PremiumTechIconCatalog.get(TechIconId.SATELLITE))
             } else {
-                MatchedIcon.Universal(UniversalIconCatalog.get(UniversalIconId.MFS_ROCKET))
+                MatchedIcon.CyberMfs(CyberMfsUnifiedAssetCatalog.get(CyberMfsAssetId.MFS_ROCKET_LOGO))
             }
         }
         if (containsSmart(target, normalize("ঘড়ি")) || containsSmart(target, normalize("ঘড়ি"))) {
@@ -268,7 +286,7 @@ object SmartIconMatcher {
             return MatchedIcon.Universal(UniversalIconCatalog.get(UniversalIconId.VEH_CNG_AUTO))
         }
         if (containsSmart(target, normalize("নগদ"))) {
-            return MatchedIcon.Universal(UniversalIconCatalog.get(UniversalIconId.MFS_NAGAD))
+            return MatchedIcon.CyberMfs(CyberMfsUnifiedAssetCatalog.get(CyberMfsAssetId.MFS_NAGAD_LOGO))
         }
         return null
     }

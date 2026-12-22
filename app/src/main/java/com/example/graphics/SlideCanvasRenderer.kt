@@ -57,6 +57,11 @@ import com.example.graphics.politics.july_revolution.JulyRevolutionRenderer
 import com.example.graphics.politics.political_clashes.PoliticalClashesRenderer
 import com.example.graphics.politics.legal_cases.LegalCasesRenderer
 import com.example.graphics.politics.political_reality_split.PoliticalRealitySplitRenderer
+import com.example.graphics.cyber_mfs.CyberMfsUnifiedAssetCatalog
+import com.example.graphics.cyber_mfs.bd_mfs_logos.BdMfsLogosRenderer
+import com.example.graphics.cyber_mfs.banking_hacking_shutdown.BankingHackingShutdownRenderer
+import com.example.graphics.cyber_mfs.phone_call_acting.PhoneCallActingRenderer
+import com.example.graphics.cyber_mfs.mobile_expressions.MobileExpressionsRenderer
 
 /**
  * 100% WATERMARK-FREE Canvas Engine powering BOTH live Compose preview & offline MP4 export.
@@ -664,8 +669,22 @@ class SlideCanvasRenderer(context: Context) {
         val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
         val detectedBrtaHero = BrtaUnifiedAssetCatalog.matchHero(fullContext)
         val detectedPoliticsHero = PoliticsUnifiedAssetCatalog.matchHero(fullContext)
+        val detectedCyberMfsHero = CyberMfsUnifiedAssetCatalog.matchHero(fullContext)
 
         when {
+            detectedCyberMfsHero != null -> {
+                val cw = (zone.width() * 0.86f).coerceIn(214f, 452f)
+                val ch = (zone.height() * 0.90f).coerceIn(126f, 230f)
+                val cr = RectF(zone.centerX() - cw * 0.5f, zone.centerY() - ch * 0.5f, zone.centerX() + cw * 0.5f, zone.centerY() + ch * 0.5f)
+                val cid = detectedCyberMfsHero.id
+                val drawn = BdMfsLogosRenderer.drawHeroScene(canvas, cr, cid, tf, t) ||
+                    BankingHackingShutdownRenderer.drawHeroScene(canvas, cr, cid, tf, t) ||
+                    PhoneCallActingRenderer.drawHeroScene(canvas, cr, cid, tf, t) ||
+                    MobileExpressionsRenderer.drawHeroScene(canvas, cr, cid, tf, t)
+                if (!drawn) {
+                    drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), iconR, t, beat)
+                }
+            }
             detectedPoliticsHero != null -> {
                 val pw = (zone.width() * 0.86f).coerceIn(214f, 452f)
                 val ph = (zone.height() * 0.90f).coerceIn(126f, 230f)

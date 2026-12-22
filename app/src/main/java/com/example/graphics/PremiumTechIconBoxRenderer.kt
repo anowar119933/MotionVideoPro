@@ -28,6 +28,10 @@ import com.example.graphics.politics.july_revolution.JulyRevolutionRenderer
 import com.example.graphics.politics.political_clashes.PoliticalClashesRenderer
 import com.example.graphics.politics.legal_cases.LegalCasesRenderer
 import com.example.graphics.politics.political_reality_split.PoliticalRealitySplitRenderer
+import com.example.graphics.cyber_mfs.bd_mfs_logos.BdMfsLogosRenderer
+import com.example.graphics.cyber_mfs.banking_hacking_shutdown.BankingHackingShutdownRenderer
+import com.example.graphics.cyber_mfs.phone_call_acting.PhoneCallActingRenderer
+import com.example.graphics.cyber_mfs.mobile_expressions.MobileExpressionsRenderer
 
 /**
  * Renders any of the 123 Premium Tech Icons inside a luxurious 3D glassmorphic
@@ -261,6 +265,16 @@ object PremiumTechIconBoxRenderer {
                     PoliticalRealitySplitRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex)
                 if (!ok) {
                     LeaderEthicsRenderer.drawBoxedGlyph(canvas, com.example.graphics.politics.PoliticsAssetId.ETHIC_PATRIOTISM, glyphR, tt, icon.glowHex)
+                }
+            }
+            is MatchedIcon.CyberMfs -> {
+                val id = icon.spec.id
+                val ok = BdMfsLogosRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    BankingHackingShutdownRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    PhoneCallActingRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex) ||
+                    MobileExpressionsRenderer.drawBoxedGlyph(canvas, id, glyphR, tt, icon.glowHex)
+                if (!ok) {
+                    BdMfsLogosRenderer.drawBoxedGlyph(canvas, com.example.graphics.cyber_mfs.CyberMfsAssetId.MFS_BKASH_LOGO, glyphR, tt, icon.glowHex)
                 }
             }
         }
