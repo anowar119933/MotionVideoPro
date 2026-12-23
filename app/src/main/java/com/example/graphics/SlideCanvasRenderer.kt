@@ -390,6 +390,44 @@ class SlideCanvasRenderer(context: Context) {
             val isDalalAlert = BrtaOfficeAndTestFieldPainter.detectDalalWarning(fullContext)
             val isPhoneCall = isPhoneCallSlide(slide)
 
+            // Animated rounded Card Box framing the matched Scene & Characters opposite the Text Slide!
+            val cardCorner = min(charRect.width(), charRect.height()).let { (it * 0.055f).coerceIn(18f, 30f) }
+            val boxEnter = DynamicMotionWidgets.easeOutBack((clampedProgress / 0.28f).coerceIn(0f, 1f))
+            val boxSlideOffsetX = when {
+                isPortrait -> 0f
+                charFirst -> -(1f - boxEnter) * (charRect.width() * 0.18f)
+                else -> (1f - boxEnter) * (charRect.width() * 0.18f)
+            }
+            val boxSlideOffsetY = if (isPortrait) (if (charFirst) -1f else 1f) * (1f - boxEnter) * 28f else 0f
+            val boxScale = 0.93f + 0.07f * boxEnter
+            val cardPath = Path().apply {
+                addRoundRect(charRect, cardCorner, cardCorner, Path.Direction.CW)
+            }
+
+            canvas.save() // #A: Card box entrance transform
+            canvas.translate(boxSlideOffsetX, boxSlideOffsetY)
+            canvas.scale(boxScale, boxScale, charRect.centerX(), charRect.centerY())
+
+            // Soft outer elevation shadow + subtle dark glass card fill so characters/icons always pop
+            paint.shader = null
+            paint.color = Color.argb(128, 2, 6, 23)
+            rect.set(charRect.left + 4f, charRect.top + 8f, charRect.right + 4f, charRect.bottom + 10f)
+            canvas.drawRoundRect(rect, cardCorner, cardCorner, paint)
+
+            paint.shader = LinearGradient(
+                charRect.left, charRect.top, charRect.right, charRect.bottom,
+                intArrayOf(
+                    Color.argb(if (matchedWorldScene != null) 145 else 210, 10, 18, 36),
+                    Color.argb(if (matchedWorldScene != null) 165 else 225, 17, 29, 54)
+                ),
+                null, Shader.TileMode.CLAMP
+            )
+            canvas.drawRoundRect(charRect, cardCorner, cardCorner, paint)
+            paint.shader = null
+
+            canvas.save() // #B: Clip all scene/character contents cleanly inside the rounded card box
+            canvas.clipPath(cardPath)
+
             when {
                 detectedGovtScene != null -> {
                     BrtaOfficeAndTestFieldPainter.drawGovtSceneLayer(canvas, charRect, detectedGovtScene, fullContext, tf, globalTimeSec, beatLevel)
@@ -643,6 +681,49 @@ class SlideCanvasRenderer(context: Context) {
                 )
             }
 
+            // Crisp active Speaker / Scene pill anchored cleanly along the bottom-left inside the Card Box
+            if (charRect.height() >= 150f && !isDalalAlert) {
+                val activeRoleLabel = FullBodyCharacterRig.findById(slide.characterRoleId)
+                    .displayLabel.substringAfter('(').substringBefore(')').trim()
+                    .ifBlank { slide.speakerLabel }
+                val sceneShortLabel = matchedWorldScene?.titleBn.orEmpty()
+                val pillText = listOfNotNull(
+                    sceneShortLabel.takeIf { it.isNotBlank() }?.let { "📍 $it" },
+                    activeRoleLabel.takeIf { it.isNotBlank() }?.let { "👤 $it" }
+                ).joinToString(" • ")
+                if (pillText.isNotBlank()) {
+                    paint.typeface = hindSiliguri ?: tf
+                    paint.isFakeBoldText = true
+                    paint.textSize = (min(charRect.width(), charRect.height()) * 0.042f).coerceIn(11f, 16f)
+                    val maxPillW = charRect.width() - 28f
+                    val ellipsized = android.text.TextUtils.ellipsize(
+                        pillText, TextPaint(paint), (maxPillW - 22f).coerceAtLeast(40f),
+                        android.text.TextUtils.TruncateAt.END
+                    ).toString()
+                    val pw = (paint.measureText(ellipsized) + 24f).coerceAtMost(maxPillW)
+                    val ph = paint.textSize * 1.65f
+                    val pillRect = RectF(charRect.left + 10f, charRect.bottom - ph - 8f, charRect.left + 10f + pw, charRect.bottom - 8f)
+                    paint.color = Color.argb(198, 6, 12, 26)
+                    canvas.drawRoundRect(pillRect, ph * 0.5f, ph * 0.5f, paint)
+                    strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, 190)
+                    strokePaint.strokeWidth = 1.6f
+                    canvas.drawRoundRect(pillRect, ph * 0.5f, ph * 0.5f, strokePaint)
+                    paint.color = Color.WHITE
+                    paint.textAlign = Paint.Align.CENTER
+                    canvas.drawText(ellipsized, pillRect.centerX(), pillRect.centerY() + paint.textSize * 0.34f, paint)
+                }
+            }
+
+            canvas.restore() // #B: End rounded Card Box clipPath
+
+            // Crisp luminous rounded Card Box border pulsing subtly with audio beat
+            val rimAlpha = (180 + (beatLevel * 65f).toInt()).coerceIn(170, 248)
+            strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, rimAlpha)
+            strokePaint.strokeWidth = 3.5f
+            canvas.drawRoundRect(charRect, cardCorner, cardCorner, strokePaint)
+
+            canvas.restore() // #A: End Card Box entrance transform
+
             val showInlineBrand = !showDesignGraphics && activeBrandLogoKey.isNotBlank() &&
                 slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP
             renderTextWithOptionalBrandLogo(
@@ -799,6 +880,19 @@ class SlideCanvasRenderer(context: Context) {
                 t = t,
                 beat = beat
             )
+            // Companion emoji badge so the exact icon/emoji from the audio script is visibly rendered!
+            if (slide.emoji.isNotBlank()) {
+                val emR = (iconR * 0.56f).coerceIn(14f, 24f)
+                val emCx = zone.left + iconR * 2f + 10f
+                val emCy = zone.top + iconR * 2f - emR * 0.1f + sin(t * 3.8f) * 3f
+                paint.color = Color.argb(225, 15, 23, 42)
+                canvas.drawCircle(emCx, emCy, emR, paint)
+                strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, 215)
+                strokePaint.strokeWidth = 2f
+                canvas.drawCircle(emCx, emCy, emR, strokePaint)
+                emojiPaint.textSize = emR * 1.15f
+                canvas.drawText(slide.emoji, emCx, emCy + emojiPaint.textSize * 0.34f, emojiPaint)
+            }
         }
 
         // 2. Animated Human Motion Icon Badge (top-right corner of visual zone)
@@ -814,10 +908,11 @@ class SlideCanvasRenderer(context: Context) {
             beat = beat
         )
 
-        // 3. Payment / MFS / Bank Brand Badge (explicit key OR auto-detected from script!)
+        // 3. Payment / MFS / Bank Brand Badge (checks BOTH settingDetails AND text!)
+        val cornerScanLower = "${slide.settingDetails} ${slide.text}".lowercase()
         val paymentBrand = (if (slide.paymentBrandKey.isNotBlank()) {
             BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
-        } else null) ?: BangladeshiPaymentBadges.matchBrand(slide.text.lowercase())
+        } else null) ?: BangladeshiPaymentBadges.matchBrand(cornerScanLower)
         if (paymentBrand != null) {
             val bw = (zone.width() * 0.44f).coerceIn(135f, 240f)
             val bh = (minDim * 0.14f).coerceIn(36f, 56f)
@@ -832,27 +927,38 @@ class SlideCanvasRenderer(context: Context) {
             )
         }
 
-        // 4. Interactive Social Platform Mini Card (explicit key OR script keyword detection!)
+        // 4. Interactive Social Platform Mini Card OR Compact Logo Pill (never disappears!)
         val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
-            ?: SocialPlatform.detectFromText(slide.text.lowercase())
-        if (!suppressTopCard && socialPlatform != null && slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP && paymentBrand == null) {
-            val cardW = (zone.width() * 0.44f).coerceIn(140f, 250f)
-            val cardH = (zone.height() * 0.30f).coerceIn(78f, 128f)
-            val cardRect = RectF(
-                zone.centerX() - cardW * 0.5f,
-                zone.top + 8f,
-                zone.centerX() + cardW * 0.5f,
-                zone.top + 8f + cardH
-            )
-            SocialMediaOverlays.drawSocialPlatformCard(
-                canvas = canvas,
-                area = cardRect,
-                platform = socialPlatform,
-                slide = slide,
-                typeface = tf,
-                progress = progress,
-                t = t
-            )
+            ?: SocialPlatform.detectFromText(cornerScanLower)
+        if (socialPlatform != null && paymentBrand == null) {
+            if (!suppressTopCard && slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP) {
+                val cardW = (zone.width() * 0.44f).coerceIn(140f, 250f)
+                val cardH = (zone.height() * 0.30f).coerceIn(78f, 128f)
+                val cardRect = RectF(
+                    zone.centerX() - cardW * 0.5f,
+                    zone.top + 8f,
+                    zone.centerX() + cardW * 0.5f,
+                    zone.top + 8f + cardH
+                )
+                SocialMediaOverlays.drawSocialPlatformCard(
+                    canvas = canvas,
+                    area = cardRect,
+                    platform = socialPlatform,
+                    slide = slide,
+                    typeface = tf,
+                    progress = progress,
+                    t = t
+                )
+            } else {
+                val logoR = (minDim * 0.085f).coerceIn(16f, 28f)
+                SocialBrandIcons.drawBrandLogoByKey(
+                    canvas = canvas,
+                    key = socialPlatform.key,
+                    cx = zone.right - logoR - 12f,
+                    cy = zone.top + hmR * 2f + logoR + 18f,
+                    radius = logoR
+                )
+            }
         }
 
         canvas.restore()

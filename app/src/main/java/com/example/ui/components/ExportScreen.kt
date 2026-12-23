@@ -532,7 +532,7 @@ fun ExportScreen(
                         icon = Icons.Outlined.Groups,
                         tint = CyanPrimary,
                         title = "Cartoon Human Characters",
-                        subtitle = "Off by default • Toggle on only if you want cartoon cast",
+                        subtitle = "On • Side-by-side text slide + animated character & scene card",
                         checked = uiState.showCharacters,
                         onCheckedChange = onToggleCharacters,
                         tag = "toggle_characters"

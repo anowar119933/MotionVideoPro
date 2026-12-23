@@ -221,7 +221,10 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             },
                             onAutoSyncAudio = viewModel::autoSyncSlidesToAudioPauses,
                             onLoadDemo = viewModel::loadDemoScript,
-                            onOpenScript = { viewModel.selectTab(StudioTab.SCRIPT) }
+                            onOpenScript = { viewModel.selectTab(StudioTab.SCRIPT) },
+                            onToggleCharacters = viewModel::setCharactersEnabled,
+                            onToggleDesignGraphics = viewModel::setDesignGraphicsEnabled,
+                            onToggleCreatorDeskHost = viewModel::setCreatorDeskHostEnabled
                         )
 
                         StudioTab.SCRIPT -> ScriptEditorScreen(

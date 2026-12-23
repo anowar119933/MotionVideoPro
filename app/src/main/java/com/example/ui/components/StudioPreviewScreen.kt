@@ -101,6 +101,9 @@ fun StudioPreviewScreen(
     onAutoSyncAudio: () -> Unit = {},
     onLoadDemo: () -> Unit,
     onOpenScript: () -> Unit,
+    onToggleCharacters: (Boolean) -> Unit = {},
+    onToggleDesignGraphics: (Boolean) -> Unit = {},
+    onToggleCreatorDeskHost: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -222,7 +225,54 @@ fun StudioPreviewScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Quick live toggle pills right on the Studio screen (Characters, Logos/Icons, Host)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(
+                Triple("চরিত্র", uiState.showCharacters, onToggleCharacters) to "quick_toggle_characters",
+                Triple("লোগো/আইকন", uiState.showDesignGraphics, onToggleDesignGraphics) to "quick_toggle_graphics",
+                Triple("হোস্ট", uiState.showCreatorDeskHost, onToggleCreatorDeskHost) to "quick_toggle_host"
+            ).forEach { (item, tag) ->
+                val (label, enabled, callback) = item
+                Surface(
+                    onClick = { callback(!enabled) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (enabled) CyanPrimary.copy(alpha = 0.18f) else StudioSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .border(
+                            1.dp,
+                            if (enabled) CyanPrimary else StudioBorder,
+                            RoundedCornerShape(12.dp)
+                        )
+                        .testTag(tag)
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (enabled) "✓ $label" else label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (enabled) CyanPrimary else TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         // Live 3D Canvas Preview Frame (100% watermark-free across all 4 social sizes!)
         val maxPreviewWidth = when (uiState.aspectRatio) {

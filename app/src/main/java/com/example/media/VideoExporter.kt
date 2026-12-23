@@ -119,7 +119,7 @@ class VideoExporter(private val context: Context) {
         audioFile: File?,
         waveform: FloatArray,
         totalDurationMs: Long,
-        showCharacters: Boolean = false,
+        showCharacters: Boolean = true,
         showDualSocialCta: Boolean = true,
         showDesignGraphics: Boolean = true,
         showCreatorDeskHost: Boolean = true,

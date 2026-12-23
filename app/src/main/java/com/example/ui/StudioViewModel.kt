@@ -44,7 +44,7 @@ data class StudioUiState(
     val scriptText: String = "",
     val slides: List<MotionSlide> = emptyList(),
     val aspectRatio: AspectRatioMode = AspectRatioMode.PORTRAIT_9_16,
-    val showCharacters: Boolean = false,
+    val showCharacters: Boolean = true,
     val showDualSocialCta: Boolean = true,
     val showDesignGraphics: Boolean = true,
     val showCreatorDeskHost: Boolean = true,
@@ -199,6 +199,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             store.saveSlides(generated)
         }
         previewSfx(SfxCueType.COIN_CHIME)
+        startPlayback()
     }
 
     fun generateSlidesFromScript(): Int {
@@ -222,6 +223,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         previewSfx(SfxCueType.WHOOSH)
         AppAnalyticsTracker.logSlidesGenerated(parsed.size)
+        startPlayback()
         return parsed.size
     }
 
@@ -264,6 +266,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
             previewSfx(SfxCueType.WHOOSH)
             AppAnalyticsTracker.logSlidesGenerated(parsed.size)
+            startPlayback()
             onResult(parsed.size)
         }
     }
