@@ -560,7 +560,13 @@ enum class WorldSceneId(
         SceneCategory.HOMES_INSTITUTIONS,
         "ড্রয়িং রুম ও বসার ঘর",
         "Middle-class Living Room",
-        listOf("ড্রয়িং রুম", "ড্রইং রুম", "বসার ঘর", "লিভিং রুম", "পরিবার", "বাসা", "living room", "drawing room")
+        listOf("ড্রয়িং রুম", "ড্রইং রুম", "বসার ঘর", "লিভিং রুম", "পারিবারিক আড্ডা", "পরিবার", "বাসা", "living room", "drawing room")
+    ),
+    DINING_TABLE_FLOOR_MAT(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "খাবার টেবিল ও পাটি",
+        "Dining Table & Floor Mat",
+        listOf("খাবার টেবিল", "ডাইনিং টেবিল", "ভাতের থালা", "একসাথে খাওয়া", "একসাথে খাওয়া", "পাটি", "রাতের খাবার", "দুপুরের খাবার", "dining table", "floor mat", "eating together")
     ),
     BEDROOM_STUDY_DESK(
         SceneCategory.HOMES_INSTITUTIONS,
@@ -568,11 +574,23 @@ enum class WorldSceneId(
         "Bedroom & Study Desk",
         listOf("বেডরুম", "শোয়ার ঘর", "পড়ার টেবিল", "স্টাডি টেবিল", "রুমের ভেতর", "ঘরে বসে", "bedroom", "study desk", "study table")
     ),
+    SICKBED_BEDROOM(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "অসুস্থের বিছানা ও মশারি",
+        "Sickbed Bedroom & Mosquito Net",
+        listOf("অসুস্থের বিছানা", "রোগীর বিছানা", "শয্যাশায়ী", "শয্যাশায়ী", "মশারি", "জ্বর", "অসুস্থ বাবা", "অসুস্থ মা", "sickbed", "mosquito net")
+    ),
     MODERN_RURAL_KITCHEN(
         SceneCategory.HOMES_INSTITUTIONS,
-        "রান্নাঘর",
+        "রান্নাঘর ও মাটির চুলা",
         "Modern & Rural Kitchen",
-        listOf("রান্নাঘর", "কিচেন", "রান্না", "চুলা", "kitchen", "cooking")
+        listOf("রান্নাঘর", "কিচেন", "মাটির চুলা", "গ্যাসের চুলা", "রান্না", "চুলা", "kitchen", "cooking", "clay stove")
+    ),
+    CITY_APARTMENT_BALCONY(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "শহরের ফ্ল্যাট ও বারান্দা",
+        "City Apartment & Balcony",
+        listOf("বারান্দা", "ব্যালকনি", "ফ্ল্যাটের বারান্দা", "শহরের ফ্ল্যাট", "ছাদ", "balcony", "apartment balcony")
     ),
     BROKEN_OLD_HOUSE(
         SceneCategory.HOMES_INSTITUTIONS,
@@ -592,11 +610,29 @@ enum class WorldSceneId(
         "Mosque & Madrasa",
         listOf("মসজিদ", "মাদ্রাসা", "মাদরাসা", "নামাজ", "ইসলামিক", "mosque", "madrasa", "masjid")
     ),
+    PRAYER_ROOM_JAYNAMAZ(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "জায়নামাজ ও দোয়ার ঘর",
+        "Prayer Room & Jaynamaz",
+        listOf("জায়নামাজ", "জায়নামাজ", "মোনাজাত", "দোয়ার ঘর", "দোয়ার ঘর", "তসবিহ", "নামাজের ঘর", "jaynamaz", "prayer room", "dua")
+    ),
     HOSPITAL_CLINIC(
         SceneCategory.HOMES_INSTITUTIONS,
-        "হাসপাতাল ও জরুরি বিভাগ",
-        "Hospital & Clinic",
-        listOf("হাসপাতাল", "জরুরি বিভাগ", "ক্লিনিক", "মেডিকেল কলেজ", "ডাক্তারখানা", "hospital", "clinic", "emergency")
+        "হাসপাতাল ও আইসিইউ",
+        "Hospital & ICU",
+        listOf("হাসপাতাল", "আইসিইউ", "ডাক্তারের চেম্বার", "স্যালাইন", "জরুরি বিভাগ", "ক্লিনিক", "মেডিকেল কলেজ", "ডাক্তারখানা", "hospital", "clinic", "emergency", "icu")
+    ),
+    SALISH_COURTYARD(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "পারিবারিক ও গ্রাম্য সালিশ",
+        "Family & Village Salish",
+        listOf("পারিবারিক সালিশ", "গ্রাম্য সালিশ", "সালিশ", "বিচার", "মুরুব্বি", "পঞ্চায়েত", "পঞ্চায়েত", "salish", "arbitration")
+    ),
+    GRAVEYARD_REFLECTION(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "কবরস্থান ও স্মৃতিচারণ",
+        "Graveyard Reflection",
+        listOf("কবরস্থান", "কবর", "মৃত্যু", "জানাজা", "চলে যাওয়া", "চলে যাওয়া", "স্মৃতিচারণ", "graveyard", "cemetery", "memorial reflection")
     ),
     POLICE_COURT(
         SceneCategory.HOMES_INSTITUTIONS,

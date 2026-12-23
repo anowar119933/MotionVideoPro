@@ -198,11 +198,34 @@ object PipeScriptParser {
             expression == CharacterExpression.ANGRY_WARNING ||
                 warningScamKeywords.any { scan.contains(it) } -> ActingMood.WARNING_SCAM
             expression == CharacterExpression.SAD_CRYING ||
+                expression == CharacterExpression.WIPING_TEARS ||
+                expression == CharacterExpression.SILENT_SUFFERING ||
                 sadFailureKeywords.any { scan.contains(it) } -> ActingMood.SAD_FAILURE
             dreamPlanKeywords.any { scan.contains(it) } -> ActingMood.DREAM_PLAN
             expression == CharacterExpression.HAPPY ||
                 successKeywords.any { scan.contains(it) } -> ActingMood.SUCCESS
             else -> ActingMood.NEUTRAL
+        }
+    }
+
+    /**
+     * Detects specific emotional family-story acting expressions (wiping tears with saree end,
+     * heartfelt prayer/Dua, silent suffering/regret, comforting care, secret whispering/plotting).
+     */
+    fun detectFamilyExpression(text: String, moodHint: String = ""): CharacterExpression? {
+        val scan = "$moodHint $text".lowercase()
+        return when {
+            listOf("আঁচল", "চোখ মোছা", "চোখ মুছ", "অশ্রু মুছ", "কান্না করে", "wiping tears", "wipe tear").any { scan.contains(it) } ->
+                CharacterExpression.WIPING_TEARS
+            listOf("দোয়া", "দোয়া", "মোনাজাত", "আশীর্বাদ", "জায়নামাজ", "জায়নামাজ", "তসবিহ", "dua", "prayer").any { scan.contains(it) } ->
+                CharacterExpression.DUA_PRAYER
+            listOf("নীরব কষ্ট", "অনুতাপ", "মাথায় হাত", "মাথায় হাত", "চুপচাপ", "নিঃশব্দ", "regret", "silent suffering").any { scan.contains(it) } ->
+                CharacterExpression.SILENT_SUFFERING
+            listOf("সান্ত্বনা", "আদর", "জড়িয়ে", "জড়িয়ে", "ওষুধ খাওয়া", "ওষুধ খাওয়া", "মাথায় হাত রেখে", "মাথায় হাত রেখে", "comfort", "hugging").any { scan.contains(it) } ->
+                CharacterExpression.COMFORTING_CARE
+            listOf("কানাকানি", "ষড়যন্ত্র", "ষড়যন্ত্র", "ফিসফিস", "চুপিচুপি", "whisper", "plot", "plotting").any { scan.contains(it) } ->
+                CharacterExpression.WHISPERING_PLOT
+            else -> null
         }
     }
 
@@ -262,7 +285,19 @@ object PipeScriptParser {
         val exactId = when {
             lower.isEmpty() -> ""
             listOf("উপস্থাপক", "বর্ণনাকারী", "ধারাভাষ্যকার", "narrator", "host", "presenter", "explainer", "creator").any { lower.contains(it) } -> "narrator"
-            listOf("বাবা", "পিতা", "আব্বু", "elderly father", "father", "baba", "dad").any { lower.contains(it) } -> "father"
+            listOf("বৃদ্ধ বাবা", "অবসরপ্রাপ্ত বাবা", "রুগ্ন বাবা", "অসুস্থ বাবা", "retired father", "elderly father").any { lower.contains(it) } -> "father_retired"
+            listOf("শাশুড়ি", "শাশুড়ি", "শ্বাশুড়ি", "mother-in-law", "mother in law").any { lower.contains(it) } -> "mother_in_law"
+            listOf("ঝগড়াটে বউমা", "ঝগড়াটে বউমা", "স্বার্থপর বউমা", "খারাপ বউমা", "ঝগড়াটে বউ", "ঝগড়াটে বউ", "quarrelsome bouma", "selfish wife").any { lower.contains(it) } -> "quarrelsome_bouma"
+            listOf("লক্ষ্মী বউমা", "ভালো বউমা", "ভালো বউ", "আদর্শ বউমা", "বউমা", "পুত্রবধূ", "caring bouma", "good wife").any { lower.contains(it) } -> "caring_bouma"
+            listOf("বড় ছেলে", "বড় ছেলে", "দায়িত্বশীল ছেলে", "দায়িত্বশীল ছেলে", "elder son").any { lower.contains(it) } -> "elder_son"
+            listOf("বেকার ছেলে", "সংগ্রামী ছেলে", "ছোট ছেলে", "বেকার যুবক", "struggling son", "unemployed son").any { lower.contains(it) } -> "young_son_struggling"
+            listOf("স্বার্থপর ভাই", "অহংকারী ভাই", "বখাটে ভাই", "selfish brother", "arrogant brother").any { lower.contains(it) } -> "selfish_brother"
+            listOf("প্রবাসী ছেলে", "বিদেশে ছেলে", "প্রবাসী স্বামী", "প্রবাসী ভাই", "expat son", "probashi").any { lower.contains(it) } -> "expat_son"
+            listOf("ছোট বোন", "অবিবাহিত বোন", "young sister", "unmarried sister").any { lower.contains(it) } -> "young_sister"
+            listOf("বিবাহিত বোন", "বড় বোন", "বড় বোন", "ননদ", "married sister", "elder sister").any { lower.contains(it) } -> "married_sister"
+            listOf("প্রতিবেশী", "পাশের বাড়ি", "পাশের বাড়ি", "আত্মীয়", "আত্মীয়", "কানাকানি", "neighbor", "relative").any { lower.contains(it) } -> "neighbor_gossip"
+            listOf("সালিশ", "পারিবারিক সালিশ", "গ্রাম্য সালিশ", "মাতব্বর", "মুরুব্বি", "পঞ্চায়েত", "arbitrator", "salish").any { lower.contains(it) } -> "arbitrator_salish"
+            listOf("বাবা", "পিতা", "আব্বু", "father", "baba", "dad").any { lower.contains(it) } -> "father"
             listOf("মা", "আম্মু", "মাতা", "mother", "mom", "ma").any { lower.contains(it) } -> "mother"
             listOf("প্রতারক", "হ্যাকার", "স্ক্যামার", "ভিলেন", "চাঁদাবাজ", "scammer", "hacker", "fraud", "villain").any { lower.contains(it) } -> "villain"
             listOf("ইমাম", "হুজুর", "মাওলানা", "মুফতি", "imam", "huzur", "maulana").any { lower.contains(it) } -> "huzur_imam"
@@ -351,8 +386,9 @@ object PipeScriptParser {
         val tertiaryRole = roleParts.getOrNull(2)?.let { resolveRoleSpec(it, "") }
 
         val moodLower = moodRaw.lowercase()
-        val actingMood = detectActingMood(spokenText, moodRaw)
-        val expression = when {
+        val familyExpression = detectFamilyExpression(spokenText, moodRaw)
+        val actingMood = detectActingMood(spokenText, moodRaw, familyExpression)
+        val expression = familyExpression ?: when {
             listOf("রাগ", "সতর্ক", "হুঁশিয়ার", "হুঁশিয়ার", "angry", "warning", "alert").any { moodLower.contains(it) } ||
                 actingMood == ActingMood.WARNING_SCAM -> CharacterExpression.ANGRY_WARNING
             listOf("দুঃখ", "কষ্ট", "ব্যর্থ", "হতাশ", "অলস", "কান্না", "sad", "fail", "lazy", "cry").any { moodLower.contains(it) } ||

@@ -1361,9 +1361,20 @@ object BangladeshiCharacters {
                 canvas.drawLine(cx - eyeOff - s * 0.038f, eyeY - s * 0.062f, cx - eyeOff + s * 0.036f, eyeY - s * 0.034f, stroke)
                 canvas.drawLine(cx + eyeOff - s * 0.036f, eyeY - s * 0.034f, cx + eyeOff + s * 0.038f, eyeY - s * 0.062f, stroke)
             }
-            CharacterExpression.SAD_CRYING -> {
+            CharacterExpression.SAD_CRYING,
+            CharacterExpression.WIPING_TEARS,
+            CharacterExpression.SILENT_SUFFERING -> {
                 canvas.drawLine(cx - eyeOff - s * 0.036f, eyeY - s * 0.038f, cx - eyeOff + s * 0.034f, eyeY - s * 0.064f, stroke)
                 canvas.drawLine(cx + eyeOff - s * 0.034f, eyeY - s * 0.064f, cx + eyeOff + s * 0.036f, eyeY - s * 0.038f, stroke)
+            }
+            CharacterExpression.COMFORTING_CARE,
+            CharacterExpression.DUA_PRAYER -> {
+                canvas.drawLine(cx - eyeOff - s * 0.034f, eyeY - s * 0.052f, cx - eyeOff + s * 0.034f, eyeY - s * 0.060f, stroke)
+                canvas.drawLine(cx + eyeOff - s * 0.034f, eyeY - s * 0.060f, cx + eyeOff + s * 0.034f, eyeY - s * 0.052f, stroke)
+            }
+            CharacterExpression.WHISPERING_PLOT -> {
+                canvas.drawLine(cx - eyeOff - s * 0.036f, eyeY - s * 0.058f, cx - eyeOff + s * 0.034f, eyeY - s * 0.038f, stroke)
+                canvas.drawLine(cx + eyeOff - s * 0.034f, eyeY - s * 0.042f, cx + eyeOff + s * 0.036f, eyeY - s * 0.062f, stroke)
             }
             CharacterExpression.THINKING_CONFUSED -> {
                 canvas.drawLine(cx - eyeOff - s * 0.035f, eyeY - s * 0.046f, cx - eyeOff + s * 0.035f, eyeY - s * 0.048f, stroke)
@@ -1373,7 +1384,7 @@ object BangladeshiCharacters {
 
         // Eyes with blink & shocked enlargement
         val eyeR = if (activeExpression == CharacterExpression.SHOCKED) s * 0.030f else s * 0.022f
-        if (blink) {
+        if (blink || activeExpression == CharacterExpression.DUA_PRAYER) {
             stroke.color = 0xFF1E293B.toInt()
             stroke.strokeWidth = s * 0.016f
             canvas.drawLine(cx - eyeOff - s * 0.025f, eyeY, cx - eyeOff + s * 0.025f, eyeY, stroke)

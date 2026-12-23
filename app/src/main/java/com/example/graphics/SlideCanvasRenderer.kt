@@ -538,15 +538,32 @@ class SlideCanvasRenderer(context: Context) {
                 }
             }
             // Circular pop-up callout icons in Narrator / Host Mode + White Cloud Thought-Bubble (চিন্তার মেঘ)
-            if (!hasGovtOverlay && slide.castMode == CastMode.SOLO) {
-                SceneActingEffectsRenderer.drawNarratorCalloutBubbles(
+            // + Family Drama Prop Cards (ledger, deed, wallet, medicine, video call, suitcase, tea) & peeking neighbor cue
+            if (!hasGovtOverlay) {
+                FamilyDramaScenesAndPropsRenderer.drawFamilyPropCard(
                     canvas = canvas,
                     stageRect = charRect,
-                    slide = slide,
+                    fullContext = fullContext,
                     tf = tf,
-                    t = globalTimeSec,
-                    progress = clampedProgress
+                    progress = clampedProgress,
+                    t = globalTimeSec
                 )
+                FamilyDramaScenesAndPropsRenderer.drawPeekingNeighborHint(
+                    canvas = canvas,
+                    stageRect = charRect,
+                    fullContext = fullContext,
+                    t = globalTimeSec
+                )
+                if (slide.castMode == CastMode.SOLO) {
+                    SceneActingEffectsRenderer.drawNarratorCalloutBubbles(
+                        canvas = canvas,
+                        stageRect = charRect,
+                        slide = slide,
+                        tf = tf,
+                        t = globalTimeSec,
+                        progress = clampedProgress
+                    )
+                }
             }
             SceneActingEffectsRenderer.drawDreamThoughtBubble(
                 canvas = canvas,
@@ -588,6 +605,16 @@ class SlideCanvasRenderer(context: Context) {
             )
         }
         canvas.restore()
+
+        // Crisp non-wrapping Bengali Timeline & Flashback pill banner ("৫ বছর পর...", "অতীত স্মৃতি", "বাস্তব গল্প")
+        FamilyDramaScenesAndPropsRenderer.drawTimelineFlashbackBadge(
+            canvas = canvas,
+            w = w,
+            h = h,
+            text = slide.text,
+            tf = tf,
+            progress = clampedProgress
+        )
 
         // Mood Lighting & Alert Border synchronization (Success glow / Sad dim cool wash / Warning red border)
         SceneActingEffectsRenderer.drawMoodLightingAndFrame(

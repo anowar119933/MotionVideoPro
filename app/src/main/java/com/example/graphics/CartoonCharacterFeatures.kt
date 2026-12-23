@@ -608,11 +608,22 @@ internal object CartoonCharacterFeatures {
             stroke.strokeWidth = headR * 0.055f
             canvas.drawLine(-headR * 0.56f, eyeY - headR * 0.12f, -headR * 0.38f, eyeY + headR * 0.08f, stroke)
             canvas.drawLine(headR * 0.24f, eyeY - headR * 0.12f, headR * 0.42f, eyeY + headR * 0.08f, stroke)
-        } else if (blink) {
+        } else if (blink || expression == CharacterExpression.DUA_PRAYER) {
             val prevW = ink.strokeWidth
             ink.strokeWidth = (headR * 0.095f).coerceAtLeast(1.8f)
-            canvas.drawLine(-eyeOff - headR * 0.16f, eyeY, -eyeOff + headR * 0.16f, eyeY, ink)
-            canvas.drawLine(eyeOff - headR * 0.16f, eyeY, eyeOff + headR * 0.16f, eyeY, ink)
+            if (expression == CharacterExpression.DUA_PRAYER) {
+                canvas.drawArc(
+                    RectF(-eyeOff - headR * 0.17f, eyeY - headR * 0.06f, -eyeOff + headR * 0.17f, eyeY + headR * 0.16f),
+                    15f, 150f, false, ink
+                )
+                canvas.drawArc(
+                    RectF(eyeOff - headR * 0.17f, eyeY - headR * 0.06f, eyeOff + headR * 0.17f, eyeY + headR * 0.16f),
+                    15f, 150f, false, ink
+                )
+            } else {
+                canvas.drawLine(-eyeOff - headR * 0.16f, eyeY, -eyeOff + headR * 0.16f, eyeY, ink)
+                canvas.drawLine(eyeOff - headR * 0.16f, eyeY, eyeOff + headR * 0.16f, eyeY, ink)
+            }
             ink.strokeWidth = prevW
         } else {
             // Iconic big round white sclera + dark outlined iris + white catch-light dot!
@@ -635,14 +646,22 @@ internal object CartoonCharacterFeatures {
             ink.strokeWidth = prevW
 
             val pupilR = headR * (if (isShocked) 0.095f else 0.105f)
+            val extraGazeX = when (expression) {
+                CharacterExpression.WHISPERING_PLOT -> headR * 0.09f
+                else -> 0f
+            }
+            val extraGazeY = when (expression) {
+                CharacterExpression.SILENT_SUFFERING -> headR * 0.06f
+                else -> headR * 0.01f
+            }
             fillPaint.color = INK
-            canvas.drawCircle(-eyeOff + gazeX, eyeY + headR * 0.01f, pupilR, fillPaint)
-            canvas.drawCircle(eyeOff + gazeX, eyeY + headR * 0.01f, pupilR, fillPaint)
+            canvas.drawCircle(-eyeOff + gazeX + extraGazeX, eyeY + extraGazeY, pupilR, fillPaint)
+            canvas.drawCircle(eyeOff + gazeX + extraGazeX, eyeY + extraGazeY, pupilR, fillPaint)
 
             // Crisp bright white specular catch-light dot
             fillPaint.color = Color.WHITE
-            canvas.drawCircle(-eyeOff + gazeX + pupilR * 0.34f, eyeY - pupilR * 0.30f, pupilR * 0.34f, fillPaint)
-            canvas.drawCircle(eyeOff + gazeX + pupilR * 0.34f, eyeY - pupilR * 0.30f, pupilR * 0.34f, fillPaint)
+            canvas.drawCircle(-eyeOff + gazeX + extraGazeX + pupilR * 0.34f, eyeY + extraGazeY - pupilR * 0.30f, pupilR * 0.34f, fillPaint)
+            canvas.drawCircle(eyeOff + gazeX + extraGazeX + pupilR * 0.34f, eyeY + extraGazeY - pupilR * 0.30f, pupilR * 0.34f, fillPaint)
         }
 
         // Round black-rimmed or rectangular glasses (matches refs #1, #8, #9, #10, #12, #14!)
@@ -699,6 +718,43 @@ internal object CartoonCharacterFeatures {
                 fillPaint.color = Color.argb(((1f - dropFrac * 0.6f) * 235).toInt(), 56, 189, 248)
                 canvas.drawCircle(-eyeOff, eyeY + headR * (0.24f + dropFrac * 0.34f), headR * 0.085f, fillPaint)
                 canvas.drawCircle(eyeOff, eyeY + headR * (0.22f + ((dropFrac + 0.5f) % 1f) * 0.32f), headR * 0.075f, fillPaint)
+            }
+            CharacterExpression.WIPING_TEARS -> {
+                canvas.drawLine(-eyeOff - headR * 0.19f, browBaseY + headR * 0.09f, -eyeOff + headR * 0.16f, browBaseY - headR * 0.10f, stroke)
+                canvas.drawLine(eyeOff - headR * 0.16f, browBaseY - headR * 0.10f, eyeOff + headR * 0.19f, browBaseY + headR * 0.09f, stroke)
+                // Flowing tears + dabbing saree end (আঁচল) / handkerchief near cheek
+                val dropFrac = (t * 1.6f) % 1f
+                fillPaint.color = Color.argb(((1f - dropFrac * 0.55f) * 240).toInt(), 56, 189, 248)
+                canvas.drawCircle(-eyeOff, eyeY + headR * (0.22f + dropFrac * 0.38f), headR * 0.09f, fillPaint)
+                canvas.drawCircle(eyeOff, eyeY + headR * (0.20f + ((dropFrac + 0.45f) % 1f) * 0.34f), headR * 0.085f, fillPaint)
+                val wipeSwing = sin(t * 4.5f) * headR * 0.06f
+                val clothColor = if (spec.isFemale) lighten(spec.topHex, 1.15f) else 0xFFF8FAFC.toInt()
+                path.reset()
+                path.moveTo(-headR * 0.18f, eyeY + headR * 0.18f + wipeSwing)
+                path.lineTo(-headR * 0.72f, eyeY + headR * 0.50f + wipeSwing)
+                path.lineTo(-headR * 0.62f, eyeY + headR * 0.78f + wipeSwing)
+                path.lineTo(-headR * 0.24f, eyeY + headR * 0.46f + wipeSwing)
+                path.close()
+                drawOutlinedPath(canvas, path, clothColor, fillPaint, ink)
+            }
+            CharacterExpression.SILENT_SUFFERING -> {
+                canvas.drawLine(-eyeOff - headR * 0.20f, browBaseY + headR * 0.06f, -eyeOff + headR * 0.16f, browBaseY - headR * 0.08f, stroke)
+                canvas.drawLine(eyeOff - headR * 0.16f, browBaseY - headR * 0.08f, eyeOff + headR * 0.20f, browBaseY + headR * 0.06f, stroke)
+                // Soft sombre forehead shade line indicating quiet grief/regret
+                fillPaint.color = 0x260F172A
+                canvas.drawOval(RectF(-headR * 0.78f, -headR * 0.62f, headR * 0.78f, -headR * 0.10f), fillPaint)
+            }
+            CharacterExpression.COMFORTING_CARE -> {
+                canvas.drawArc(RectF(-eyeOff - headR * 0.19f, browBaseY - headR * 0.08f, -eyeOff + headR * 0.17f, browBaseY + headR * 0.10f), 195f, 150f, false, stroke)
+                canvas.drawArc(RectF(eyeOff - headR * 0.17f, browBaseY - headR * 0.08f, eyeOff + headR * 0.19f, browBaseY + headR * 0.10f), 195f, 150f, false, stroke)
+            }
+            CharacterExpression.WHISPERING_PLOT -> {
+                canvas.drawLine(-eyeOff - headR * 0.20f, browBaseY - headR * 0.04f, -eyeOff + headR * 0.17f, browBaseY + headR * 0.08f, stroke)
+                canvas.drawLine(eyeOff - headR * 0.17f, browBaseY + headR * 0.04f, eyeOff + headR * 0.20f, browBaseY - headR * 0.06f, stroke)
+            }
+            CharacterExpression.DUA_PRAYER -> {
+                canvas.drawArc(RectF(-eyeOff - headR * 0.18f, browBaseY - headR * 0.06f, -eyeOff + headR * 0.16f, browBaseY + headR * 0.10f), 195f, 150f, false, stroke)
+                canvas.drawArc(RectF(eyeOff - headR * 0.16f, browBaseY - headR * 0.06f, eyeOff + headR * 0.18f, browBaseY + headR * 0.10f), 195f, 150f, false, stroke)
             }
             CharacterExpression.THINKING_CONFUSED -> {
                 canvas.drawLine(-eyeOff - headR * 0.19f, browBaseY, -eyeOff + headR * 0.16f, browBaseY - headR * 0.02f, stroke)
@@ -805,11 +861,27 @@ internal object CartoonCharacterFeatures {
                 fillPaint.color = TONGUE_CORAL
                 canvas.drawArc(RectF(-rw * 0.72f, mY + rh * 0.05f, rw * 0.72f, mY + rh * 0.74f), 0f, 180f, true, fillPaint)
             }
-            expression == CharacterExpression.SAD_CRYING -> {
+            expression == CharacterExpression.SAD_CRYING ||
+                expression == CharacterExpression.WIPING_TEARS ||
+                expression == CharacterExpression.SILENT_SUFFERING -> {
                 // Expressive downturned frown (refs #2, #13!)
                 canvas.drawArc(
                     RectF(-headR * 0.30f, mY - headR * 0.02f, headR * 0.30f, mY + headR * 0.34f),
                     200f, 140f, false, ink
+                )
+            }
+            expression == CharacterExpression.WHISPERING_PLOT && !isSpeaking -> {
+                // Subtle scheming side smirk
+                canvas.drawArc(
+                    RectF(-headR * 0.14f, mY - headR * 0.14f, headR * 0.36f, mY + headR * 0.14f),
+                    0f, 130f, false, ink
+                )
+            }
+            (expression == CharacterExpression.COMFORTING_CARE || expression == CharacterExpression.DUA_PRAYER) && !isSpeaking -> {
+                // Gentle serene soft smile
+                canvas.drawArc(
+                    RectF(-headR * 0.28f, mY - headR * 0.18f, headR * 0.28f, mY + headR * 0.14f),
+                    18f, 144f, false, ink
                 )
             }
             !isSpeaking || (expression == CharacterExpression.HAPPY && talk < 0.28f) -> {
@@ -986,6 +1058,95 @@ internal object CartoonCharacterFeatures {
             PropType.MAGNIFYING_GLASS -> {
                 drawOutlinedCircle(canvas, x, y - s * 0.34f, s * 0.24f, 0xAA93C5FD.toInt(), fillPaint, ink)
                 canvas.drawLine(x, y - s * 0.10f, x, y + s * 0.24f, ink)
+            }
+            PropType.LEDGER_BOOK -> {
+                // Classic red-bound family হিসাবের খাতা (ledger book) with ruled lines & pen
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.38f, y - s * 0.34f, x + s * 0.38f, y + s * 0.30f), 6f, 6f, 0xFF991B1B.toInt(), fillPaint, ink)
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.30f, y - s * 0.26f, x + s * 0.30f, y + s * 0.22f), 4f, 4f, 0xFFFEF3C7.toInt(), fillPaint, ink)
+                val prevW = ink.strokeWidth
+                ink.strokeWidth = (s * 0.035f).coerceAtLeast(1f)
+                canvas.drawLine(x - s * 0.20f, y - s * 0.12f, x + s * 0.20f, y - s * 0.12f, ink)
+                canvas.drawLine(x - s * 0.20f, y + s * 0.00f, x + s * 0.20f, y + s * 0.00f, ink)
+                canvas.drawLine(x - s * 0.20f, y + s * 0.12f, x + s * 0.10f, y + s * 0.12f, ink)
+                ink.strokeWidth = prevW
+                stroke.color = 0xFF1D4ED8.toInt()
+                stroke.strokeWidth = (s * 0.07f).coerceAtLeast(1.8f)
+                canvas.drawLine(x + s * 0.22f, y - s * 0.28f, x + s * 0.42f, y + s * 0.08f, stroke)
+            }
+            PropType.EMPTY_WALLET -> {
+                // Open empty brown leather wallet
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.40f, y - s * 0.24f, x + s * 0.40f, y + s * 0.26f), 8f, 8f, 0xFF78350F.toInt(), fillPaint, ink)
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.32f, y - s * 0.16f, x + s * 0.32f, y + s * 0.06f), 4f, 4f, 0xFF451A03.toInt(), fillPaint, ink)
+                fillPaint.color = 0xFFFEF08A.toInt()
+                fillPaint.textAlign = Paint.Align.CENTER
+                fillPaint.textSize = s * 0.24f
+                fillPaint.isFakeBoldText = true
+                canvas.drawText("০৳", x, y + s * 0.01f, fillPaint)
+            }
+            PropType.PROPERTY_DEED -> {
+                // Stamp-paper জমির দলিল with official red seal
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.34f, y - s * 0.44f, x + s * 0.34f, y + s * 0.34f), 5f, 5f, 0xFFFEF9C3.toInt(), fillPaint, ink)
+                fillPaint.color = 0xFF065F46.toInt()
+                canvas.drawRect(x - s * 0.26f, y - s * 0.34f, x + s * 0.26f, y - s * 0.20f, fillPaint)
+                fillPaint.color = 0xFF475569.toInt()
+                canvas.drawRect(x - s * 0.24f, y - s * 0.10f, x + s * 0.24f, y - s * 0.04f, fillPaint)
+                canvas.drawRect(x - s * 0.24f, y + s * 0.02f, x + s * 0.16f, y + s * 0.08f, fillPaint)
+                drawOutlinedCircle(canvas, x + s * 0.14f, y + s * 0.20f, s * 0.10f, 0xFFDC2626.toInt(), fillPaint, ink)
+            }
+            PropType.MEDICINE_PRESCRIPTION -> {
+                // Silver medicine blister pack + white Rx card
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.38f, y - s * 0.30f, x + s * 0.18f, y + s * 0.28f), 6f, 6f, Color.WHITE, fillPaint, ink)
+                fillPaint.color = 0xFFDC2626.toInt()
+                fillPaint.textAlign = Paint.Align.CENTER
+                fillPaint.textSize = s * 0.22f
+                fillPaint.isFakeBoldText = true
+                canvas.drawText("Rx", x - s * 0.10f, y - s * 0.04f, fillPaint)
+                drawOutlinedRoundRect(canvas, RectF(x + s * 0.02f, y - s * 0.18f, x + s * 0.42f, y + s * 0.32f), 6f, 6f, 0xFFCBD5E1.toInt(), fillPaint, ink)
+                for (ry in 0..1) {
+                    drawOutlinedCircle(canvas, x + s * 0.14f, y - s * 0.02f + ry * s * 0.18f, s * 0.065f, 0xFF0EA5E9.toInt(), fillPaint, ink)
+                    drawOutlinedCircle(canvas, x + s * 0.30f, y - s * 0.02f + ry * s * 0.18f, s * 0.065f, 0xFFEF4444.toInt(), fillPaint, ink)
+                }
+            }
+            PropType.SUITCASE_LUGGAGE -> {
+                // Expat travel trolley suitcase with handle
+                stroke.color = 0xFF334155.toInt()
+                stroke.strokeWidth = (s * 0.065f).coerceAtLeast(1.8f)
+                canvas.drawLine(x - s * 0.14f, y - s * 0.30f, x - s * 0.14f, y - s * 0.56f, stroke)
+                canvas.drawLine(x + s * 0.14f, y - s * 0.30f, x + s * 0.14f, y - s * 0.56f, stroke)
+                canvas.drawLine(x - s * 0.14f, y - s * 0.56f, x + s * 0.14f, y - s * 0.56f, stroke)
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.36f, y - s * 0.30f, x + s * 0.36f, y + s * 0.34f), 9f, 9f, 0xFF1D4ED8.toInt(), fillPaint, ink)
+                fillPaint.color = 0xFF38BDF8.toInt()
+                canvas.drawRect(x - s * 0.18f, y - s * 0.30f, x - s * 0.10f, y + s * 0.34f, fillPaint)
+                canvas.drawRect(x + s * 0.10f, y - s * 0.30f, x + s * 0.18f, y + s * 0.34f, fillPaint)
+                drawOutlinedCircle(canvas, x - s * 0.22f, y + s * 0.38f, s * 0.07f, 0xFF0F172A.toInt(), fillPaint, ink)
+                drawOutlinedCircle(canvas, x + s * 0.22f, y + s * 0.38f, s * 0.07f, 0xFF0F172A.toInt(), fillPaint, ink)
+            }
+            PropType.TASBIH_BEADS -> {
+                // Loop of wooden/emerald prayer beads (তসবিহ)
+                for (i in 0 until 8) {
+                    val ang = (i / 8f) * Math.PI.toFloat() * 2f
+                    val bx = x + kotlin.math.cos(ang) * s * 0.24f
+                    val by = y + kotlin.math.sin(ang) * s * 0.28f
+                    drawOutlinedCircle(canvas, bx, by, s * 0.075f, if (i == 0) 0xFFFACC15.toInt() else 0xFF059669.toInt(), fillPaint, ink)
+                }
+            }
+            PropType.SERVING_TRAY -> {
+                // Metal tray with tea cup & water glass
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.48f, y + s * 0.04f, x + s * 0.48f, y + s * 0.22f), 8f, 8f, 0xFF94A3B8.toInt(), fillPaint, ink)
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.32f, y - s * 0.22f, x - s * 0.04f, y + s * 0.06f), 5f, 5f, Color.WHITE, fillPaint, ink)
+                fillPaint.color = 0xFFB45309.toInt()
+                canvas.drawRect(x - s * 0.27f, y - s * 0.16f, x - s * 0.09f, y - s * 0.05f, fillPaint)
+                drawOutlinedRoundRect(canvas, RectF(x + s * 0.08f, y - s * 0.26f, x + s * 0.32f, y + s * 0.06f), 4f, 4f, 0xFFBAE6FD.toInt(), fillPaint, ink)
+            }
+            PropType.VIDEO_CALL_PHONE -> {
+                // Smartphone displaying active family video call UI
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.26f, y - s * 0.48f, x + s * 0.26f, y + s * 0.24f), 8f, 8f, 0xFF0F172A.toInt(), fillPaint, ink)
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.20f, y - s * 0.38f, x + s * 0.20f, y + s * 0.12f), 4f, 4f, 0xFF065F46.toInt(), fillPaint, ink)
+                drawOutlinedCircle(canvas, x, y - s * 0.16f, s * 0.095f, 0xFFECBB90.toInt(), fillPaint, ink)
+                fillPaint.color = 0xFF10B981.toInt()
+                canvas.drawCircle(x - s * 0.09f, y + s * 0.04f, s * 0.05f, fillPaint)
+                fillPaint.color = 0xFFEF4444.toInt()
+                canvas.drawCircle(x + s * 0.09f, y + s * 0.04f, s * 0.05f, fillPaint)
             }
             else -> {}
         }

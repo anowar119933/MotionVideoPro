@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import com.example.graphics.FamilyDramaScenesAndPropsRenderer
 import kotlin.math.min
 
 /**
@@ -242,11 +243,16 @@ internal object MarketLandmarkHomeScenesPainter {
                 // Sparkling pool in front
                 p.color = 0xFF22D3EE.toInt(); canvas.drawRoundRect(RectF(w * 0.22f, h * 0.76f, w * 0.78f, h * 0.90f), 14f, 14f, p)
             }
-            WorldSceneId.MIDDLE_CLASS_LIVING_ROOM -> {
-                ScenePrimitives.sky(canvas, w, h, intArrayOf(0xFFFEF3C7.toInt(), 0xFFFDE68A.toInt(), 0xFFD6B47C.toInt()))
-                p.color = 0xFF78350F.toInt(); canvas.drawRect(0f, h * 0.68f, w, h, p)
-                p.color = 0xFF0F766E.toInt(); canvas.drawRoundRect(RectF(w * 0.18f, h * 0.54f, w * 0.82f, h * 0.74f), 20f, 20f, p)
-                p.color = 0xFF38BDF8.toInt(); canvas.drawRect(w * 0.30f, h * 0.22f, w * 0.70f, h * 0.44f, p)
+            WorldSceneId.MIDDLE_CLASS_LIVING_ROOM,
+            WorldSceneId.DINING_TABLE_FLOOR_MAT,
+            WorldSceneId.MODERN_RURAL_KITCHEN,
+            WorldSceneId.SICKBED_BEDROOM,
+            WorldSceneId.CITY_APARTMENT_BALCONY,
+            WorldSceneId.HOSPITAL_CLINIC,
+            WorldSceneId.SALISH_COURTYARD,
+            WorldSceneId.PRAYER_ROOM_JAYNAMAZ,
+            WorldSceneId.GRAVEYARD_REFLECTION -> {
+                FamilyDramaScenesAndPropsRenderer.drawFamilyScene(canvas, w, h, id, t = 0f)
             }
             WorldSceneId.BEDROOM_STUDY_DESK -> {
                 ScenePrimitives.sky(canvas, w, h, intArrayOf(0xFF0F172A.toInt(), 0xFF1E293B.toInt(), 0xFF334155.toInt()))
@@ -254,13 +260,6 @@ internal object MarketLandmarkHomeScenesPainter {
                 p.color = 0xFF78350F.toInt(); canvas.drawRect(w * 0.56f, h * 0.54f, w * 0.92f, h * 0.76f, p)
                 p.color = 0xFF22D3EE.toInt(); canvas.drawRect(w * 0.64f, h * 0.42f, w * 0.84f, h * 0.54f, p)
                 ScenePrimitives.streetLamp(canvas, w * 0.86f, h * 0.54f, h * 0.10f, 0x99FDE047.toInt())
-            }
-            WorldSceneId.MODERN_RURAL_KITCHEN -> {
-                ScenePrimitives.sky(canvas, w, h, intArrayOf(0xFFFEF3C7.toInt(), 0xFFFED7AA.toInt(), 0xFFFB923C.toInt()))
-                p.color = 0xFF78350F.toInt(); canvas.drawRect(0f, h * 0.62f, w, h, p)
-                p.color = 0xFFE2E8F0.toInt(); canvas.drawRect(w * 0.12f, h * 0.22f, w * 0.88f, h * 0.40f, p)
-                p.color = 0xFF334155.toInt(); canvas.drawRect(w * 0.30f, h * 0.58f, w * 0.70f, h * 0.64f, p)
-                p.color = 0xFFEF4444.toInt(); canvas.drawCircle(w * 0.42f, h * 0.57f, 12f, p)
             }
             WorldSceneId.BROKEN_OLD_HOUSE -> {
                 ScenePrimitives.sky(canvas, w, h, intArrayOf(0xFF475569.toInt(), 0xFF94A3B8.toInt(), 0xFFCBD5E1.toInt()))
@@ -282,14 +281,6 @@ internal object MarketLandmarkHomeScenesPainter {
                 ScenePrimitives.sky(canvas, w, h, intArrayOf(0xFF065F46.toInt(), 0xFF10B981.toInt(), 0xFFDCFCE7.toInt()))
                 p.color = 0xFFE2E8F0.toInt(); canvas.drawRect(0f, h * 0.72f, w, h, p)
                 ScenePrimitives.mosqueSilhouette(canvas, w * 0.50f, h * 0.72f, min(w, h) / 460f, 0xFFFFFFFF.toInt(), 0xFFFACC15.toInt())
-            }
-            WorldSceneId.HOSPITAL_CLINIC -> {
-                ScenePrimitives.sky(canvas, w, h, intArrayOf(0xFF0EA5E9.toInt(), 0xFFBAE6FD.toInt(), 0xFFF0FDF4.toInt()))
-                p.color = 0xFFFFFFFF.toInt(); canvas.drawRect(w * 0.14f, h * 0.28f, w * 0.86f, h * 0.76f, p)
-                p.color = 0xFFEF4444.toInt()
-                canvas.drawRect(w * 0.46f, h * 0.34f, w * 0.54f, h * 0.50f, p)
-                canvas.drawRect(w * 0.41f, h * 0.39f, w * 0.59f, h * 0.45f, p)
-                p.color = 0xFF334155.toInt(); canvas.drawRect(0f, h * 0.76f, w, h, p)
             }
             WorldSceneId.POLICE_COURT -> {
                 ScenePrimitives.sky(canvas, w, h, intArrayOf(0xFF1E3A8A.toInt(), 0xFF3B82F6.toInt(), 0xFFDBEAFE.toInt()))

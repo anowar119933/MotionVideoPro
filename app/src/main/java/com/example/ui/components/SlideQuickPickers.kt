@@ -76,6 +76,20 @@ fun QuickCharacterPickerSheet(
     onSelect: (MotionSlide) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var familyOnly by remember { mutableStateOf(false) }
+    val familyIds = remember {
+        setOf(
+            "father", "father_retired", "mother", "mother_in_law",
+            "elder_son", "young_son_struggling", "selfish_brother", "expat_son",
+            "caring_bouma", "quarrelsome_bouma", "young_sister", "married_sister",
+            "grandfather", "grandmother", "brother_sister", "baby_child", "boy", "girl",
+            "neighbor_gossip", "arbitrator_salish"
+        )
+    }
+    val visibleRoles = remember(familyOnly) {
+        if (familyOnly) FullBodyCharacterRig.ROLES.filter { it.id in familyIds }
+        else FullBodyCharacterRig.ROLES
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -95,6 +109,35 @@ fun QuickCharacterPickerSheet(
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = !familyOnly,
+                    onClick = { familyOnly = false },
+                    label = { Text("All (${FullBodyCharacterRig.ROLES.size})", fontSize = 12.sp, maxLines = 1) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("role_filter_all"),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = CyanPrimary.copy(alpha = 0.2f),
+                        selectedLabelColor = CyanPrimary
+                    )
+                )
+                FilterChip(
+                    selected = familyOnly,
+                    onClick = { familyOnly = true },
+                    label = { Text("Family Drama (পারিবারিক)", fontSize = 12.sp, maxLines = 1) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("role_filter_family"),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = CyanPrimary.copy(alpha = 0.2f),
+                        selectedLabelColor = CyanPrimary
+                    )
+                )
+            }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 modifier = Modifier
@@ -103,7 +146,7 @@ fun QuickCharacterPickerSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(FullBodyCharacterRig.ROLES, key = { it.id }) { role ->
+                items(visibleRoles, key = { it.id }) { role ->
                     val selected = slide.characterRoleId == role.id
                     Column(
                         modifier = Modifier

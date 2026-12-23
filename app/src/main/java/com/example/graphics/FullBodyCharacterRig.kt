@@ -53,7 +53,9 @@ object FullBodyCharacterRig {
         KEYS_BUNCH, TASBIH_KITAB, GARLAND_FLOWER, NID_CARD, CLIPBOARD_FILE,
         BANNER_PLACARD, TEA_CUP, BROOM, GUITAR, SCISSORS_COMB, TEST_TUBE,
         FIRST_AID, BALLOT_STAMP, STEERING_WHEEL, RED_GREEN_FLAG, RELIEF_PACK,
-        CASH_BUNDLE, CANVAS_SACK
+        CASH_BUNDLE, CANVAS_SACK,
+        LEDGER_BOOK, EMPTY_WALLET, PROPERTY_DEED, MEDICINE_PRESCRIPTION,
+        SUITCASE_LUGGAGE, TASBIH_BEADS, SERVING_TRAY, VIDEO_CALL_PHONE
     }
 
     enum class OutfitType {
@@ -356,10 +358,15 @@ object FullBodyCharacterRig {
         // 2. LEFT ARTICULATED ARM
         val leftArmAngle = when {
             raisedGreetingHand -> 136f + sin(t * 4.5f) * 12f
+            expression == CharacterExpression.DUA_PRAYER -> 122f + sin(t * 1.8f) * 3f
+            expression == CharacterExpression.WIPING_TEARS -> 146f + sin(t * 5.2f) * 8f
+            expression == CharacterExpression.SILENT_SUFFERING -> 162f + sin(t * 2.0f) * 3f
+            expression == CharacterExpression.COMFORTING_CARE -> 66f + sin(t * 2.6f) * 5f
+            expression == CharacterExpression.WHISPERING_PLOT -> 138f + sin(t * 4.0f) * 4f
             expression == CharacterExpression.SPEECH_RALLY -> 148f + sin(t * 6.4f) * 16f
             expression == CharacterExpression.HAPPY -> 132f + sin(t * 5.0f) * 10f
             expression == CharacterExpression.SAD_CRYING -> 8f + sin(t * 2.0f) * 2f
-            expression == CharacterExpression.ANGRY_WARNING -> 56f + sin(t * 7.2f) * 14f
+            expression == CharacterExpression.ANGRY_WARNING -> if (spec.id == "quarrelsome_bouma") 38f else 56f + sin(t * 7.2f) * 14f
             expression == CharacterExpression.THINKING_CONFUSED -> 118f + sin(t * 2.2f) * 4f
             expression == CharacterExpression.WORKING_ACTION -> 42f + sin(t * 6.2f) * 20f
             walking -> -stride * 22f
@@ -415,6 +422,11 @@ object FullBodyCharacterRig {
         )
 
         val nodTilt = when {
+            expression == CharacterExpression.DUA_PRAYER -> 6f + sin(t * 1.4f) * 1.5f
+            expression == CharacterExpression.SILENT_SUFFERING -> 16f + sin(t * 1.6f) * 2.0f
+            expression == CharacterExpression.WIPING_TEARS -> 10f + sin(t * 3.6f) * 3.0f
+            expression == CharacterExpression.WHISPERING_PLOT -> -9f + sin(t * 3.0f) * 2.5f
+            expression == CharacterExpression.COMFORTING_CARE -> -5f + sin(t * 2.0f) * 2.0f
             !isSpeaking -> sin(t * 1.9f) * 3.0f
             expression == CharacterExpression.HAPPY -> sin(t * 4f) * 3.8f
             expression == CharacterExpression.SHOCKED -> sin(t * 10f) * 2.5f
@@ -451,6 +463,11 @@ object FullBodyCharacterRig {
         // 5. RIGHT ARTICULATED ARM + HAND + PROP
         val rightArmAngle = when {
             onPhoneCall -> -144f + sin(t * 2.8f) * 3f
+            expression == CharacterExpression.DUA_PRAYER -> -122f + sin(t * 1.8f) * 3f
+            expression == CharacterExpression.WIPING_TEARS -> -24f + sin(t * 2.2f) * 4f
+            expression == CharacterExpression.SILENT_SUFFERING -> -162f + sin(t * 2.0f) * 3f
+            expression == CharacterExpression.COMFORTING_CARE -> -88f + sin(t * 2.4f) * 5f
+            expression == CharacterExpression.WHISPERING_PLOT -> -32f + sin(t * 2.8f) * 3f
             expression == CharacterExpression.SPEECH_RALLY -> -138f + sin(t * 6.0f) * 16f
             expression == CharacterExpression.ANGRY_WARNING -> -112f + sin(t * 7.8f) * 14f
             expression == CharacterExpression.HAPPY -> -118f + sin(t * 4.6f) * 10f

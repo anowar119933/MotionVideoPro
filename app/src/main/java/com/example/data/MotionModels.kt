@@ -91,7 +91,12 @@ enum class CharacterExpression(val label: String) {
     SAD_CRYING("Sad / Crying"),
     ANGRY_WARNING("Angry / Warning"),
     THINKING_CONFUSED("Thinking / ?"),
-    WORKING_ACTION("Working / Action")
+    WORKING_ACTION("Working / Action"),
+    WIPING_TEARS("Wiping Tears / আঁচল"),
+    COMFORTING_CARE("Caring / সান্ত্বনা"),
+    WHISPERING_PLOT("Whispering / কানাকানি"),
+    DUA_PRAYER("Dua / মোনাজাত"),
+    SILENT_SUFFERING("Regret / নীরব কষ্ট")
 }
 
 enum class MovingPropType(val label: String) {
