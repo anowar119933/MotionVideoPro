@@ -21,6 +21,7 @@ import com.example.R
 import com.example.data.Animation3DStyle
 import com.example.data.CardBoxStyle
 import com.example.data.BangladeshGeoData
+import com.example.data.BengaliKeywordMatcher
 import com.example.data.CameraFraming
 import com.example.data.CardEntranceStyle
 import com.example.data.CastMode
@@ -304,44 +305,29 @@ class SlideCanvasRenderer(context: Context) {
             slide.socialPlatformKey.ifBlank { slide.paymentBrandKey }
         }
 
-        val shouldDrawCharacters = showCharacters && slide.characterScene != CharacterScene.NONE
-        if (!shouldDrawCharacters) {
-            if (showDesignGraphics) {
-                // Hero visual strip + text cards when no character is selected
-                val visualH = if (isPortrait) stageH * 0.30f else stageH * 0.42f
-                val visualRect = RectF(stageLeft, stageTop, stageRight, stageTop + visualH)
-                val dialogueLeft = if (isPortrait && hostBounds != null) portraitBottomLeft else stageLeft
-                val dialogueRect = RectF(dialogueLeft, visualRect.bottom + 14f, stageRight, stageBottom)
-                drawHeroGraphicsStrip(canvas, visualRect, slide, tf, clampedProgress, globalTimeSec, beatLevel, showHumanIconBadge = showCharacters, showLiveBdMap = showLiveBdMap)
-                canvas.save()
-                canvas.clipRect(dialogueRect)
-                renderTextZone(
-                    canvas = canvas, zone = dialogueRect, isPortrait = isPortrait,
-                    tailPointLeft = true, slide = slide,
-                    progress = clampedProgress, t = globalTimeSec, beat = beatLevel
-                )
-                canvas.restore()
-            } else {
-                val baseLeft = if (isPortrait && hostBounds != null) portraitBottomLeft else stageLeft
-                val availW = (stageRight - baseLeft).coerceAtLeast(200f)
-                val contentW = (availW * if (isPortrait) 0.98f else 0.88f).coerceAtLeast(200f)
-                val contentLeft = baseLeft + (availW - contentW) * 0.5f
-                val contentZone = RectF(contentLeft, stageTop, contentLeft + contentW, stageBottom)
-                renderTextWithOptionalBrandLogo(
-                    canvas = canvas,
-                    zone = contentZone,
-                    brandKey = activeBrandLogoKey,
-                    isPortrait = isPortrait,
-                    tailPointLeft = true,
-                    hasCharacter = false,
-                    slide = slide,
-                    progress = clampedProgress,
-                    t = globalTimeSec,
-                    beat = beatLevel
-                )
-            }
+        // Always use the clean alternating side-by-side layout (Text Slide + Animated Card Box)
+        // whenever Characters OR Design Graphics are enabled.
+        val useSideBySideCard = showCharacters || showDesignGraphics
+        if (!useSideBySideCard) {
+            val baseLeft = if (isPortrait && hostBounds != null) portraitBottomLeft else stageLeft
+            val availW = (stageRight - baseLeft).coerceAtLeast(200f)
+            val contentW = (availW * if (isPortrait) 0.98f else 0.88f).coerceAtLeast(200f)
+            val contentLeft = baseLeft + (availW - contentW) * 0.5f
+            val contentZone = RectF(contentLeft, stageTop, contentLeft + contentW, stageBottom)
+            renderTextWithOptionalBrandLogo(
+                canvas = canvas,
+                zone = contentZone,
+                brandKey = activeBrandLogoKey,
+                isPortrait = isPortrait,
+                tailPointLeft = true,
+                hasCharacter = false,
+                slide = slide,
+                progress = clampedProgress,
+                t = globalTimeSec,
+                beat = beatLevel
+            )
         } else {
-            // Alternating zero-overlap split layout (Character stage + Dialogue cards)
+            // Alternating zero-overlap split layout: Text Slide on one side + Animated Card Box on the other!
             val charFirst = slide.index % 2 == 0
             val splitGap = if (isPortrait) 14f else 20f
             val charRect: RectF
@@ -368,8 +354,7 @@ class SlideCanvasRenderer(context: Context) {
                 }
             }
 
-            // Detect contextual Shop/Market, BRTA/Govt scenes, Portal UI, Fee Charts, Dalal warning & Phone-Call cues
-            // Prefer explicit [দৃশ্য: ...] settingDetails and NEVER let stray shop/govt keywords overwrite a real matched scene!
+            // Detect contextual Scene / Shop / Govt / Visual Motion elements for this slide
             val fullContext = "${slide.settingDetails} ${slide.text}"
             val allowShopOverlay = matchedWorldScene == null ||
                 matchedWorldScene.category == com.example.graphics.scenes.SceneCategory.SHOPS_MARKETS ||
@@ -384,13 +369,71 @@ class SlideCanvasRenderer(context: Context) {
             } else null
             val detectedFee = GovtFeeChartRenderer.detectFeeChartType(fullContext)
             val detectedPortal = GovtPortalUiRenderer.detectPortalMode(fullContext)
-            val detectedDoc = BrtaOfficeAndTestFieldPainter.detectDocumentCard(fullContext)
+            val detectedTakaNote = BangladeshTakaNotesRenderer.matchNote(fullContext)
+            val detectedVehicle = BangladeshVehiclesRenderer.matchVehicle(slide.settingDetails)
+                ?: if (allowTrafficOverlay) BangladeshVehiclesRenderer.matchVehicle(slide.text) else null
+            val detectedDocLib = BangladeshDocumentLibrary.matchDocument(fullContext)
             val detectedTemplate = BangladeshOriginalTemplateRenderer.matchTemplate(slide.settingDetails)
                 ?: if (matchedWorldScene == null) BangladeshOriginalTemplateRenderer.matchTemplate(slide.text) else null
+            val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
+            val detectedBrtaHero = BrtaUnifiedAssetCatalog.matchHero(fullContext)
+            val detectedPoliticsHero = PoliticsUnifiedAssetCatalog.matchHero(fullContext)
+            val detectedCyberMfsHero = CyberMfsUnifiedAssetCatalog.matchHero(fullContext)
+            val detectedCareerHero = Career2027UnifiedAssetCatalog.matchHero(fullContext)
+            val matchedBdLocations = if (showLiveBdMap) {
+                BangladeshGeoData.matchLocationsInText(fullContext, maxResults = 5)
+            } else emptyList()
             val isDalalAlert = BrtaOfficeAndTestFieldPainter.detectDalalWarning(fullContext)
             val isPhoneCall = isPhoneCallSlide(slide)
 
-            // Animated rounded Card Box framing the matched Scene & Characters opposite the Text Slide!
+            val hasNonHumanVisualHero = matchedBdLocations.isNotEmpty() ||
+                detectedBrtaHero != null || detectedPoliticsHero != null ||
+                detectedCyberMfsHero != null || detectedCareerHero != null ||
+                detectedTakaNote != null || detectedVehicle != null ||
+                detectedDocLib != null || detectedFee != null ||
+                detectedPortal != null || detectedTemplate != null ||
+                (detectedVector != null && detectedVector.score >= 8)
+
+            // Decide accurately: Character Acting Mode (ONLY matching human/family/story roles acting cleanly!)
+            // vs Pure Scene / Motion Mode (full-bleed scene, map, vehicle, doc, icon, or motion graphic!).
+            val speakerLower = slide.speakerLabel.lowercase()
+            val isExplicitNarratorOnly = listOf("narrator", "উপস্থাপক", "বর্ণনাকারী").any { speakerLower.contains(it) }
+            val hasExplicitMultiCast = slide.castMode == CastMode.CROWD_RALLY ||
+                slide.castMode == CastMode.GROUP_3 ||
+                slide.castMode == CastMode.DIALOGUE_2 ||
+                slide.secondaryCharacterRoleId.isNotBlank() ||
+                slide.tertiaryCharacterRoleId.isNotBlank() ||
+                slide.charactersList.size >= 2 ||
+                slide.targetListenersList.isNotEmpty()
+            val hasExplicitSpeakerRole = slide.speakerLabel.isNotBlank() && !isExplicitNarratorOnly && (
+                FactCheckEngine.resolveSpeakerRoleHint(slide.speakerLabel).isNotEmpty() ||
+                    FullBodyCharacterRig.matchRoleFromText(slide.speakerLabel) != null
+                )
+            val hasDirectRoleInText = FullBodyCharacterRig.matchRoleFromText(fullContext) != null
+            val hasFamilyOrHumanCue = listOf(
+                "বাবা", "মা", "আব্বু", "আম্মু", "ছেলে", "মেয়ে", "মেয়ে", "স্বামী", "স্ত্রী", "বউ",
+                "ভাই", "বোন", "দাদা", "দাদি", "নানা", "নানি", "শাশুড়ি", "শাশুড়ি", "ননদ", "চাচা", "মামা",
+                "বন্ধু", "মানুষ", "লোক", "শিক্ষক", "ডাক্তার", "পুলিশ", "নেতা", "উদ্যোক্তা",
+                "ব্যবসায়ী", "ব্যবসায়ী", "কৃষক", "ছাত্র", "ইমাম", "হুজুর", "গার্ড", "দারোয়ান", "দারোয়ান",
+                "ম্যানেজার", "কাস্টমার", "দোকানদার", "অতিথি", "কন্যা", "পুত্র", "সন্তান", "পরিবার",
+                "father", "mother", "son", "daughter", "wife", "husband", "brother", "sister",
+                "family", "teacher", "doctor", "police", "leader", "student", "farmer", "guard", "guest"
+            ).any { BengaliKeywordMatcher.containsSmartWord(fullContext, it) }
+            val isDramaticLine = slide.isDialogue || PipeScriptParser.isDramaticStoryLine(slide.text, slide.speakerLabel)
+            val isNarratorRoleOnly = slide.characterRoleId.isBlank() || slide.characterRoleId == "narrator"
+
+            val shouldShowCharacterActors = showCharacters &&
+                slide.characterScene != CharacterScene.NONE &&
+                (
+                    hasExplicitMultiCast ||
+                        hasExplicitSpeakerRole ||
+                        hasDirectRoleInText ||
+                        hasFamilyOrHumanCue ||
+                        isDramaticLine ||
+                        (!isNarratorRoleOnly && !hasNonHumanVisualHero && matchedWorldScene == null && detectedShop == null && detectedGovtScene == null)
+                    )
+
+            // Animated rounded Card Box framing the matched Scene or Characters opposite the Text Slide!
             val cardCorner = min(charRect.width(), charRect.height()).let { (it * 0.055f).coerceIn(18f, 30f) }
             val boxEnter = DynamicMotionWidgets.easeOutBack((clampedProgress / 0.28f).coerceIn(0f, 1f))
             val boxSlideOffsetX = when {
@@ -408,7 +451,7 @@ class SlideCanvasRenderer(context: Context) {
             canvas.translate(boxSlideOffsetX, boxSlideOffsetY)
             canvas.scale(boxScale, boxScale, charRect.centerX(), charRect.centerY())
 
-            // Soft outer elevation shadow + subtle dark glass card fill so characters/icons always pop
+            // Soft outer elevation shadow + subtle dark glass card fill so characters/scenes pop cleanly
             paint.shader = null
             paint.color = Color.argb(128, 2, 6, 23)
             rect.set(charRect.left + 4f, charRect.top + 8f, charRect.right + 4f, charRect.bottom + 10f)
@@ -417,203 +460,33 @@ class SlideCanvasRenderer(context: Context) {
             paint.shader = LinearGradient(
                 charRect.left, charRect.top, charRect.right, charRect.bottom,
                 intArrayOf(
-                    Color.argb(if (matchedWorldScene != null) 145 else 210, 10, 18, 36),
-                    Color.argb(if (matchedWorldScene != null) 165 else 225, 17, 29, 54)
+                    Color.argb(if (matchedWorldScene != null) 140 else 212, 10, 18, 36),
+                    Color.argb(if (matchedWorldScene != null) 160 else 228, 17, 29, 54)
                 ),
                 null, Shader.TileMode.CLAMP
             )
             canvas.drawRoundRect(charRect, cardCorner, cardCorner, paint)
             paint.shader = null
 
-            canvas.save() // #B: Clip all scene/character contents cleanly inside the rounded card box
+            canvas.save() // #B: Clip all Card Box contents cleanly inside the rounded frame
             canvas.clipPath(cardPath)
 
-            when {
-                detectedGovtScene != null -> {
-                    BrtaOfficeAndTestFieldPainter.drawGovtSceneLayer(canvas, charRect, detectedGovtScene, fullContext, tf, globalTimeSec, beatLevel)
-                }
-                detectedShop != null -> {
-                    ShopMarketPainter.drawShopBackdropLayer(canvas, charRect, detectedShop, tf, globalTimeSec, beatLevel)
-                }
-                detectedTemplate != null && matchedWorldScene == null -> {
-                    BangladeshOriginalTemplateRenderer.drawSceneAtmosphere(canvas, charRect, detectedTemplate, globalTimeSec)
-                }
-            }
+            // Reserve dedicated non-overlapping top header strip (for compact script icons/logos)
+            // and bottom label bar (for scene/speaker pill) so NO element EVER touches a character's face!
+            val bottomBarH = if (charRect.height() >= 150f && !isDalalAlert) {
+                (min(charRect.width(), charRect.height()) * 0.115f).coerceIn(28f, 38f)
+            } else 0f
+            val topBarH = if (showDesignGraphics && charRect.height() >= 170f && shouldShowCharacterActors) {
+                (min(charRect.width(), charRect.height()) * 0.145f).coerceIn(34f, 46f)
+            } else 0f
+            val stageContentRect = RectF(
+                charRect.left,
+                charRect.top + topBarH,
+                charRect.right,
+                charRect.bottom - bottomBarH
+            )
 
-            // Render FULL cast preset (CROWD_RALLY / GROUP_3 / SOLO / DIALOGUE_2) blended with script-driven positioning!
-            val hasMultiList = slide.charactersList.size >= 2 || slide.targetListenersList.isNotEmpty()
-            when {
-                slide.castMode == CastMode.CROWD_RALLY -> {
-                    CrowdStageRenderer.drawCrowdScene(canvas, charRect, slide, globalTimeSec, beatLevel)
-                }
-                slide.castMode == CastMode.GROUP_3 -> {
-                    when {
-                        slide.positioning == ScenePositioning.SEATED_MEETING ||
-                            slide.positioning == ScenePositioning.GROUP_CIRCLE ||
-                            slide.interactionMode == InteractionMode.ONE_TO_MANY -> {
-                            ScenePositioningRenderer.drawPositionedScene(
-                                canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress,
-                                onPhoneCall = isPhoneCall, drawAwning = detectedShop == null && detectedGovtScene == null
-                            )
-                        }
-                        else -> {
-                            CrowdStageRenderer.drawGroup3Scene(
-                                canvas, charRect, slide, clampedProgress, globalTimeSec, beatLevel
-                            )
-                        }
-                    }
-                }
-                slide.castMode == CastMode.SOLO && !hasMultiList -> {
-                    if (slide.positioning == ScenePositioning.STANDING_FRONT_OF_SHOP) {
-                        ScenePositioningRenderer.drawPositionedScene(
-                            canvas, charRect, slide, globalTimeSec, beatLevel, clampedProgress,
-                            onPhoneCall = isPhoneCall, drawAwning = detectedShop == null && detectedGovtScene == null
-                        )
-                    } else {
-                        drawSoloCharacterInZone(canvas, charRect, slide, globalTimeSec, beatLevel, onPhoneCall = isPhoneCall)
-                    }
-                }
-                else -> {
-                    ScenePositioningRenderer.drawPositionedScene(
-                        canvas = canvas,
-                        stageZone = charRect,
-                        slide = slide,
-                        t = globalTimeSec,
-                        beat = beatLevel,
-                        progress = clampedProgress,
-                        onPhoneCall = isPhoneCall,
-                        drawAwning = detectedShop == null && detectedGovtScene == null
-                    )
-                }
-            }
-
-            if (detectedShop != null && detectedGovtScene == null) {
-                ShopMarketPainter.drawShopCounterOverlay(canvas, charRect, detectedShop)
-            }
-
-            // Priority overlay inside Visual Zone (never overlaps text boxes!):
-            // Taka Notes/Coins, Original Vehicles, Official Portals/Institutions/Banks/Shops/Markets/Roads/Houses/Areas,
-            // 42-Document Original Designs, Fee Breakdown Card, Vector Illustration, Live Portal UI, or Phone Call UI
-            val detectedTakaNote = BangladeshTakaNotesRenderer.matchNote(fullContext)
-            val detectedVehicle = BangladeshVehiclesRenderer.matchVehicle(slide.settingDetails)
-                ?: if (allowTrafficOverlay) BangladeshVehiclesRenderer.matchVehicle(slide.text) else null
-            val detectedDocLib = BangladeshDocumentLibrary.matchDocument(fullContext)
-            val hasExplicitFee = BangladeshDocumentLibrary.hasExplicitFeeIntent(fullContext)
-            val hasExplicitDomain = fullContext.lowercase().let { it.contains(".gov.bd") || it.contains(".org.bd") || it.contains(".com.bd") || it.contains("mygov.bd") }
-            val preferTemplateOverDoc = hasExplicitDomain || detectedDocLib == null
-            val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
-            val preferVectorOverPortal = detectedPortal == null ||
-                (detectedVector != null && (
-                    detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.LEARNER_L_SIGN ||
-                        detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.DALAL_PROHIBITION ||
-                        detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.SELF_SERVICE_HOME ||
-                        detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.DOC_MEDICAL ||
-                        detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.DOC_UTILITY_BILL ||
-                        detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.DOC_ACADEMIC_CERT ||
-                        detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.DOC_PASSPORT_PHOTO ||
-                        detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.AGE_BADGE_18_21 ||
-                        detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.HEALTH_PULSE ||
-                        detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.EPISODE_SERIES_BADGE ||
-                        detectedVector.kind == BrtaVectorIllustrationEngine.IllustrationKind.ROAD_VEHICLE_ANIM
-                    ))
-            val hasGovtOverlay = detectedTakaNote != null || detectedVehicle != null || detectedTemplate != null || detectedDocLib != null || detectedFee != null || detectedPortal != null || detectedDoc != null || detectedVector != null
-            canvas.save()
-            canvas.clipRect(charRect)
-            when {
-                detectedFee != null && hasExplicitFee -> {
-                    val fw = (charRect.width() * 0.56f).coerceIn(155f, 300f)
-                    val fh = (charRect.height() * 0.52f).coerceIn(100f, 185f)
-                    val feeRect = RectF(charRect.right - fw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + fh)
-                    GovtFeeChartRenderer.drawFeeCard(canvas, feeRect, detectedFee, tf, clampedProgress, globalTimeSec)
-                }
-                detectedTakaNote != null && !isPhoneCall -> {
-                    val nw = (charRect.width() * 0.58f).coerceIn(160f, 320f)
-                    val nh = (charRect.height() * 0.44f).coerceIn(100f, 178f)
-                    val noteRect = RectF(charRect.right - nw - 8f, charRect.top + 12f, charRect.right - 8f, charRect.top + 12f + nh)
-                    BangladeshTakaNotesRenderer.drawTakaCard(canvas, noteRect, detectedTakaNote, tf, clampedProgress, globalTimeSec)
-                }
-                detectedVehicle != null && !isPhoneCall -> {
-                    val vw = (charRect.width() * 0.59f).coerceIn(164f, 324f)
-                    val vh = (charRect.height() * 0.54f).coerceIn(112f, 204f)
-                    val vRect = RectF(charRect.right - vw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + vh)
-                    BangladeshVehiclesRenderer.drawVehicleCard(canvas, vRect, detectedVehicle, tf, clampedProgress, globalTimeSec)
-                }
-                detectedTemplate != null && preferTemplateOverDoc && !isPhoneCall -> {
-                    val tw = (charRect.width() * 0.58f).coerceIn(160f, 320f)
-                    val th = (charRect.height() * 0.54f).coerceIn(112f, 200f)
-                    val tplRect = RectF(charRect.right - tw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + th)
-                    BangladeshOriginalTemplateRenderer.drawTemplateCard(canvas, tplRect, detectedTemplate, tf, clampedProgress, globalTimeSec)
-                }
-                detectedDocLib != null && !isPhoneCall -> {
-                    val dw = (charRect.width() * 0.57f).coerceIn(158f, 312f)
-                    val dh = (charRect.height() * 0.52f).coerceIn(108f, 192f)
-                    val docRect = RectF(charRect.right - dw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + dh)
-                    BangladeshDocumentLibrary.drawDocumentSlide(canvas, docRect, detectedDocLib, tf, clampedProgress, globalTimeSec)
-                }
-                detectedTemplate != null && !isPhoneCall -> {
-                    val tw = (charRect.width() * 0.58f).coerceIn(160f, 320f)
-                    val th = (charRect.height() * 0.54f).coerceIn(112f, 200f)
-                    val tplRect = RectF(charRect.right - tw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + th)
-                    BangladeshOriginalTemplateRenderer.drawTemplateCard(canvas, tplRect, detectedTemplate, tf, clampedProgress, globalTimeSec)
-                }
-                detectedFee != null -> {
-                    val fw = (charRect.width() * 0.56f).coerceIn(155f, 300f)
-                    val fh = (charRect.height() * 0.52f).coerceIn(100f, 185f)
-                    val feeRect = RectF(charRect.right - fw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + fh)
-                    GovtFeeChartRenderer.drawFeeCard(canvas, feeRect, detectedFee, tf, clampedProgress, globalTimeSec)
-                }
-                detectedVector != null && preferVectorOverPortal && !isPhoneCall -> {
-                    val vw = (charRect.width() * 0.52f).coerceIn(145f, 270f)
-                    val vh = (charRect.height() * 0.48f).coerceIn(96f, 170f)
-                    val vecRect = RectF(charRect.right - vw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + vh)
-                    BrtaVectorIllustrationEngine.drawIllustration(canvas, vecRect, detectedVector, tf, clampedProgress, globalTimeSec, beatLevel)
-                }
-                detectedPortal != null && !isPhoneCall -> {
-                    val pw = (charRect.width() * 0.56f).coerceIn(155f, 295f)
-                    val ph = (charRect.height() * 0.52f).coerceIn(98f, 180f)
-                    val portalRect = RectF(charRect.right - pw - 8f, charRect.top + 10f, charRect.right - 8f, charRect.top + 10f + ph)
-                    GovtPortalUiRenderer.drawPortalSimulation(canvas, portalRect, detectedPortal, fullContext, tf, clampedProgress, globalTimeSec)
-                }
-                detectedDoc != null && !isPhoneCall -> {
-                    val dw = (charRect.width() * 0.44f).coerceIn(130f, 220f)
-                    val dh = (charRect.height() * 0.24f).coerceIn(52f, 84f)
-                    BrtaOfficeAndTestFieldPainter.drawDocumentPropCard(
-                        canvas, charRect.right - dw * 0.5f - 10f, charRect.top + dh * 0.5f + 12f,
-                        dw, dh, detectedDoc, tf, globalTimeSec
-                    )
-                }
-                isPhoneCall && slide.layoutType != SlideLayoutType.PHONE_CALL_OVERLAY -> {
-                    val phoneH = (charRect.height() * 0.62f).coerceIn(110f, 220f)
-                    val phoneW = (phoneH * 0.54f).coerceIn(66f, 128f)
-                    val phoneCx = charRect.right - phoneW * 0.58f - 10f
-                    val phoneCy = charRect.centerY() + charRect.height() * 0.04f
-                    DynamicMotionWidgets.drawPhoneCallMockup(canvas, phoneCx, phoneCy, phoneW, phoneH, slide, tf, globalTimeSec, beatLevel)
-                }
-            }
-            // Bold "❌ দালাল পরিহার করুন" stamp warning when broker/dalal keywords appear!
-            if (isDalalAlert) {
-                BrtaOfficeAndTestFieldPainter.drawDalalWarningStamp(
-                    canvas, charRect.centerX(), charRect.bottom - 30f, charRect.width() * 0.62f, tf, globalTimeSec
-                )
-            }
-            // Live Animated Bangladesh Map ("আঁক টেনে টেনে") overlay whenever the audio-synced script mentions
-            // ANY of the 8 Divisions, 64 Districts, or Upazilas/Thanas/Metro Thanas!
-            if (showLiveBdMap && slide.layoutType != SlideLayoutType.MAP_LOCATION_PIN) {
-                val liveBdMatches = BangladeshGeoData.matchLocationsInText(fullContext, maxResults = 5)
-                if (liveBdMatches.isNotEmpty()) {
-                    BangladeshLiveMapRenderer.drawFloatingLiveMapCard(
-                        canvas = canvas,
-                        stageRect = charRect,
-                        locations = liveBdMatches,
-                        typeface = tf,
-                        progress = clampedProgress,
-                        t = globalTimeSec
-                    )
-                }
-            }
-            // Circular pop-up callout icons in Narrator / Host Mode + White Cloud Thought-Bubble (চিন্তার মেঘ)
-            // + Family Drama Prop Cards (ledger, deed, wallet, medicine, video call, suitcase, tea) & peeking neighbor cue
-            // + Business Story Prop Cards (loss graph, profit rocket, idea bulb, check/cross, loan file, parcel) & rain mood
+            // Background rain mood stays behind characters (never covers faces with a box!)
             BusinessStoryScenesAndPropsRenderer.drawBusinessRainIfLoss(
                 canvas = canvas,
                 w = w,
@@ -621,96 +494,145 @@ class SlideCanvasRenderer(context: Context) {
                 fullContext = fullContext,
                 t = globalTimeSec
             )
-            if (!hasGovtOverlay) {
-                val drewBusinessProp = BusinessStoryScenesAndPropsRenderer.drawBusinessPropCard(
-                    canvas = canvas,
-                    stageRect = charRect,
-                    fullContext = fullContext,
-                    tf = tf,
-                    progress = clampedProgress,
-                    t = globalTimeSec
-                )
-                if (!drewBusinessProp) {
-                    FamilyDramaScenesAndPropsRenderer.drawFamilyPropCard(
-                        canvas = canvas,
-                        stageRect = charRect,
-                        fullContext = fullContext,
-                        tf = tf,
-                        progress = clampedProgress,
-                        t = globalTimeSec
-                    )
+
+            if (shouldShowCharacterActors) {
+                // === MODE A: CLEAN CHARACTER ACTING STAGE (ZERO overlay boxes over faces!) ===
+                when {
+                    detectedGovtScene != null -> {
+                        BrtaOfficeAndTestFieldPainter.drawGovtSceneLayer(canvas, stageContentRect, detectedGovtScene, fullContext, tf, globalTimeSec, beatLevel)
+                    }
+                    detectedShop != null -> {
+                        ShopMarketPainter.drawShopBackdropLayer(canvas, stageContentRect, detectedShop, tf, globalTimeSec, beatLevel)
+                    }
+                    detectedTemplate != null && matchedWorldScene == null -> {
+                        BangladeshOriginalTemplateRenderer.drawSceneAtmosphere(canvas, stageContentRect, detectedTemplate, globalTimeSec)
+                    }
                 }
-                FamilyDramaScenesAndPropsRenderer.drawPeekingNeighborHint(
-                    canvas = canvas,
-                    stageRect = charRect,
-                    fullContext = fullContext,
-                    t = globalTimeSec
-                )
-                if (slide.castMode == CastMode.SOLO) {
-                    SceneActingEffectsRenderer.drawNarratorCalloutBubbles(
+
+                // Render ONLY the matched character(s) acting cleanly inside stageContentRect
+                val hasMultiList = slide.charactersList.size >= 2 || slide.targetListenersList.isNotEmpty()
+                when {
+                    slide.castMode == CastMode.CROWD_RALLY -> {
+                        CrowdStageRenderer.drawCrowdScene(canvas, stageContentRect, slide, globalTimeSec, beatLevel)
+                    }
+                    slide.castMode == CastMode.GROUP_3 -> {
+                        when {
+                            slide.positioning == ScenePositioning.SEATED_MEETING ||
+                                slide.positioning == ScenePositioning.GROUP_CIRCLE ||
+                                slide.interactionMode == InteractionMode.ONE_TO_MANY -> {
+                                ScenePositioningRenderer.drawPositionedScene(
+                                    canvas, stageContentRect, slide, globalTimeSec, beatLevel, clampedProgress,
+                                    onPhoneCall = isPhoneCall, drawAwning = detectedShop == null && detectedGovtScene == null
+                                )
+                            }
+                            else -> {
+                                CrowdStageRenderer.drawGroup3Scene(
+                                    canvas, stageContentRect, slide, clampedProgress, globalTimeSec, beatLevel
+                                )
+                            }
+                        }
+                    }
+                    slide.castMode == CastMode.SOLO && !hasMultiList -> {
+                        if (slide.positioning == ScenePositioning.STANDING_FRONT_OF_SHOP) {
+                            ScenePositioningRenderer.drawPositionedScene(
+                                canvas, stageContentRect, slide, globalTimeSec, beatLevel, clampedProgress,
+                                onPhoneCall = isPhoneCall, drawAwning = detectedShop == null && detectedGovtScene == null
+                            )
+                        } else {
+                            drawSoloCharacterInZone(canvas, stageContentRect, slide, globalTimeSec, beatLevel, onPhoneCall = isPhoneCall)
+                        }
+                    }
+                    else -> {
+                        ScenePositioningRenderer.drawPositionedScene(
+                            canvas = canvas,
+                            stageZone = stageContentRect,
+                            slide = slide,
+                            t = globalTimeSec,
+                            beat = beatLevel,
+                            progress = clampedProgress,
+                            onPhoneCall = isPhoneCall,
+                            drawAwning = detectedShop == null && detectedGovtScene == null
+                        )
+                    }
+                }
+
+                if (detectedShop != null && detectedGovtScene == null) {
+                    ShopMarketPainter.drawShopCounterOverlay(canvas, stageContentRect, detectedShop)
+                }
+
+                // Slim header strip strictly ABOVE characters' heads holds script emoji/icon/brand logo/motion icon
+                if (topBarH > 0f) {
+                    drawStageHeaderStrip(
                         canvas = canvas,
-                        stageRect = charRect,
+                        barRect = RectF(charRect.left, charRect.top, charRect.right, charRect.top + topBarH),
                         slide = slide,
                         tf = tf,
                         t = globalTimeSec,
-                        progress = clampedProgress
+                        beat = beatLevel
                     )
                 }
-            }
-            SceneActingEffectsRenderer.drawDreamThoughtBubble(
-                canvas = canvas,
-                stageRect = charRect,
-                slide = slide,
-                tf = tf,
-                t = globalTimeSec,
-                progress = clampedProgress
-            )
-            canvas.restore()
-
-            // Restore rich visual design graphics inside the character zone corners (zero text overlap!)
-            if (showDesignGraphics) {
-                drawStageCornerGraphics(
+            } else {
+                // === MODE B: PURE SCENE / VISUAL / MOTION CARD (no forced random human!) ===
+                val visualRect = RectF(charRect.left, charRect.top + 4f, charRect.right, charRect.bottom - bottomBarH)
+                drawHeroGraphicsStrip(
                     canvas = canvas,
-                    zone = charRect,
+                    zone = visualRect,
                     slide = slide,
                     tf = tf,
                     progress = clampedProgress,
                     t = globalTimeSec,
                     beat = beatLevel,
-                    suppressTopCard = detectedShop != null || detectedGovtScene != null || hasGovtOverlay
+                    showHumanIconBadge = false,
+                    showLiveBdMap = showLiveBdMap,
+                    matchedWorldScene = matchedWorldScene,
+                    detectedShop = detectedShop,
+                    detectedGovtScene = detectedGovtScene
                 )
             }
 
-            // Crisp active Speaker / Scene pill anchored cleanly along the bottom-left inside the Card Box
-            if (charRect.height() >= 150f && !isDalalAlert) {
-                val activeRoleLabel = FullBodyCharacterRig.findById(slide.characterRoleId)
-                    .displayLabel.substringAfter('(').substringBefore(')').trim()
-                    .ifBlank { slide.speakerLabel }
-                val sceneShortLabel = matchedWorldScene?.titleBn.orEmpty()
+            // Bold "❌ দালাল পরিহার করুন" stamp warning strictly along bottom edge when broker/dalal keywords appear
+            if (isDalalAlert) {
+                BrtaOfficeAndTestFieldPainter.drawDalalWarningStamp(
+                    canvas, charRect.centerX(), charRect.bottom - 26f, charRect.width() * 0.62f, tf, globalTimeSec
+                )
+            }
+
+            // Clean bottom Scene / Active Role pill anchored strictly BELOW stageContentRect (never covers faces or legs!)
+            if (bottomBarH > 0f) {
+                val activeRoleLabel = if (shouldShowCharacterActors) {
+                    FullBodyCharacterRig.findById(slide.characterRoleId)
+                        .displayLabel.substringAfter('(').substringBefore(')').trim()
+                        .ifBlank { slide.speakerLabel }
+                } else ""
+                val sceneShortLabel = matchedWorldScene?.titleBn
+                    ?: detectedShop?.titleBn
+                    ?: detectedGovtScene?.name?.replace('_', ' ')
+                    ?: ""
                 val pillText = listOfNotNull(
                     sceneShortLabel.takeIf { it.isNotBlank() }?.let { "📍 $it" },
                     activeRoleLabel.takeIf { it.isNotBlank() }?.let { "👤 $it" }
-                ).joinToString(" • ")
+                ).joinToString(" • ").ifBlank {
+                    if (!shouldShowCharacterActors && slide.emoji.isNotBlank()) "${slide.emoji} মোশন দৃশ্য" else ""
+                }
                 if (pillText.isNotBlank()) {
+                    val barTop = charRect.bottom - bottomBarH
+                    paint.color = Color.argb(215, 6, 12, 26)
+                    canvas.drawRect(charRect.left, barTop, charRect.right, charRect.bottom, paint)
+                    strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, 145)
+                    strokePaint.strokeWidth = 1.4f
+                    canvas.drawLine(charRect.left, barTop, charRect.right, barTop, strokePaint)
+
                     paint.typeface = hindSiliguri ?: tf
                     paint.isFakeBoldText = true
-                    paint.textSize = (min(charRect.width(), charRect.height()) * 0.042f).coerceIn(11f, 16f)
-                    val maxPillW = charRect.width() - 28f
+                    paint.textSize = (bottomBarH * 0.44f).coerceIn(11f, 16f)
+                    val maxPillW = (charRect.width() - 28f).coerceAtLeast(60f)
                     val ellipsized = android.text.TextUtils.ellipsize(
-                        pillText, TextPaint(paint), (maxPillW - 22f).coerceAtLeast(40f),
+                        pillText, TextPaint(paint), maxPillW,
                         android.text.TextUtils.TruncateAt.END
                     ).toString()
-                    val pw = (paint.measureText(ellipsized) + 24f).coerceAtMost(maxPillW)
-                    val ph = paint.textSize * 1.65f
-                    val pillRect = RectF(charRect.left + 10f, charRect.bottom - ph - 8f, charRect.left + 10f + pw, charRect.bottom - 8f)
-                    paint.color = Color.argb(198, 6, 12, 26)
-                    canvas.drawRoundRect(pillRect, ph * 0.5f, ph * 0.5f, paint)
-                    strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, 190)
-                    strokePaint.strokeWidth = 1.6f
-                    canvas.drawRoundRect(pillRect, ph * 0.5f, ph * 0.5f, strokePaint)
                     paint.color = Color.WHITE
                     paint.textAlign = Paint.Align.CENTER
-                    canvas.drawText(ellipsized, pillRect.centerX(), pillRect.centerY() + paint.textSize * 0.34f, paint)
+                    canvas.drawText(ellipsized, charRect.centerX(), barTop + bottomBarH * 0.5f + paint.textSize * 0.34f, paint)
                 }
             }
 
@@ -732,7 +654,7 @@ class SlideCanvasRenderer(context: Context) {
                 brandKey = if (showInlineBrand) activeBrandLogoKey else "",
                 isPortrait = isPortrait,
                 tailPointLeft = !isPortrait && charFirst,
-                hasCharacter = true,
+                hasCharacter = shouldShowCharacterActors,
                 slide = slide,
                 progress = clampedProgress,
                 t = globalTimeSec,
@@ -833,139 +755,94 @@ class SlideCanvasRenderer(context: Context) {
     }
 
     /**
-     * Draws restored design graphics inside the visual stage zone corners:
-     * - Animated 3D Glossy Icon Tile with live motion physics
-     * - Animated Human Motion Icon Badge (walking/running/thinking/celebrating/laptop/riding)
-     * - Bangladeshi Payment / Bank / MFS Brand Badge (bKash, Nagad, Rocket, DBBL, etc.)
-     * - Social Platform Interactive Card (FB Page, YT Channel, TikTok, WhatsApp, etc.)
-     * - Compact Emoji Accent
+     * Slim non-overlapping header strip anchored strictly ABOVE characters' heads so
+     * script icons, emojis, payment/social logos, and motion cues NEVER cover any face.
      */
-    private fun drawStageCornerGraphics(
+    private fun drawStageHeaderStrip(
         canvas: Canvas,
-        zone: RectF,
+        barRect: RectF,
         slide: MotionSlide,
         tf: Typeface,
-        progress: Float,
         t: Float,
-        beat: Float,
-        suppressTopCard: Boolean = false
+        beat: Float
     ) {
         canvas.save()
-        canvas.clipRect(zone)
-        val minDim = min(zone.width(), zone.height())
+        canvas.clipRect(barRect)
 
-        // 1. Live 3D Glossy Icon Tile / Premium Boxed Tech Icon (top-left corner of visual zone)
-        val iconR = (minDim * 0.11f).coerceIn(22f, 44f)
-        val stageTechMatch = SmartIconMatcher.matchStrict("${slide.text} ${slide.settingDetails}")
-        if (stageTechMatch != null) {
-            PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
-                canvas = canvas,
-                icon = stageTechMatch,
-                cx = zone.left + iconR + 12f,
-                cy = zone.top + iconR + 10f,
-                boxSize = iconR * 2.0f,
-                t = t,
-                beat = beat,
-                showBadgePill = iconR >= 28f,
-                phaseOffset = slide.index * 0.4f,
-                badgeTypeface = hindSiliguri ?: tf
-            )
+        // Subtle dark translucent bar backdrop
+        paint.shader = null
+        paint.color = Color.argb(172, 6, 12, 26)
+        canvas.drawRect(barRect, paint)
+        strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, 115)
+        strokePaint.strokeWidth = 1.2f
+        canvas.drawLine(barRect.left, barRect.bottom, barRect.right, barRect.bottom, strokePaint)
+
+        val h = barRect.height()
+        val cy = barRect.centerY()
+        val iconR = (h * 0.34f).coerceIn(10f, 16f)
+
+        // Left: tiny emoji or 3D icon badge
+        val leftCx = barRect.left + iconR + 10f
+        if (slide.emoji.isNotBlank()) {
+            paint.color = Color.argb(225, 15, 23, 42)
+            canvas.drawCircle(leftCx, cy, iconR, paint)
+            strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, 200)
+            strokePaint.strokeWidth = 1.4f
+            canvas.drawCircle(leftCx, cy, iconR, strokePaint)
+            emojiPaint.textSize = iconR * 1.18f
+            canvas.drawText(slide.emoji, leftCx, cy + emojiPaint.textSize * 0.34f, emojiPaint)
         } else {
-            drawLivePhysicsIcon(
-                canvas = canvas,
-                slide = slide,
-                cx = zone.left + iconR + 12f,
-                cy = zone.top + iconR + 10f,
-                radius = iconR,
-                t = t,
-                beat = beat
-            )
-            // Companion emoji badge so the exact icon/emoji from the audio script is visibly rendered!
-            if (slide.emoji.isNotBlank()) {
-                val emR = (iconR * 0.56f).coerceIn(14f, 24f)
-                val emCx = zone.left + iconR * 2f + 10f
-                val emCy = zone.top + iconR * 2f - emR * 0.1f + sin(t * 3.8f) * 3f
-                paint.color = Color.argb(225, 15, 23, 42)
-                canvas.drawCircle(emCx, emCy, emR, paint)
-                strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, 215)
-                strokePaint.strokeWidth = 2f
-                canvas.drawCircle(emCx, emCy, emR, strokePaint)
-                emojiPaint.textSize = emR * 1.15f
-                canvas.drawText(slide.emoji, emCx, emCy + emojiPaint.textSize * 0.34f, emojiPaint)
-            }
+            drawLivePhysicsIcon(canvas, slide, leftCx, cy, iconR, t, beat)
         }
 
-        // 2. Animated Human Motion Icon Badge (top-right corner of visual zone)
-        val hmR = (minDim * 0.095f).coerceIn(18f, 38f)
+        // Right: tiny motion icon indicator
+        val rightCx = barRect.right - iconR - 10f
         DynamicMotionWidgets.drawHumanMotionIconBadge(
             canvas = canvas,
-            cx = zone.right - hmR - 12f,
-            cy = zone.top + hmR + 10f,
-            r = hmR,
+            cx = rightCx,
+            cy = cy,
+            r = iconR,
             mode = slide.humanMotionIcon,
             accentHex = slide.theme.accentPrimaryHex,
             t = t,
             beat = beat
         )
 
-        // 3. Payment / MFS / Bank Brand Badge (checks BOTH settingDetails AND text!)
-        val cornerScanLower = "${slide.settingDetails} ${slide.text}".lowercase()
+        // Center: compact payment/social logo pill (fits cleanly inside slim bar!)
+        val scanLower = "${slide.settingDetails} ${slide.text}".lowercase()
         val paymentBrand = (if (slide.paymentBrandKey.isNotBlank()) {
             BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
-        } else null) ?: BangladeshiPaymentBadges.matchBrand(cornerScanLower)
-        if (paymentBrand != null) {
-            val bw = (zone.width() * 0.44f).coerceIn(135f, 240f)
-            val bh = (minDim * 0.14f).coerceIn(36f, 56f)
-            BangladeshiPaymentBadges.drawBadge(
-                canvas = canvas,
-                brand = paymentBrand,
-                cx = zone.centerX(),
-                cy = zone.top + bh * 0.5f + 10f,
-                width = bw,
-                height = bh,
-                t = t
-            )
-        }
-
-        // 4. Interactive Social Platform Mini Card OR Compact Logo Pill (never disappears!)
+        } else null) ?: BangladeshiPaymentBadges.matchBrand(scanLower)
         val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
-            ?: SocialPlatform.detectFromText(cornerScanLower)
-        if (socialPlatform != null && paymentBrand == null) {
-            if (!suppressTopCard && slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP) {
-                val cardW = (zone.width() * 0.44f).coerceIn(140f, 250f)
-                val cardH = (zone.height() * 0.30f).coerceIn(78f, 128f)
-                val cardRect = RectF(
-                    zone.centerX() - cardW * 0.5f,
-                    zone.top + 8f,
-                    zone.centerX() + cardW * 0.5f,
-                    zone.top + 8f + cardH
-                )
-                SocialMediaOverlays.drawSocialPlatformCard(
-                    canvas = canvas,
-                    area = cardRect,
-                    platform = socialPlatform,
-                    slide = slide,
-                    typeface = tf,
-                    progress = progress,
-                    t = t
-                )
-            } else {
-                val logoR = (minDim * 0.085f).coerceIn(16f, 28f)
-                SocialBrandIcons.drawBrandLogoByKey(
-                    canvas = canvas,
-                    key = socialPlatform.key,
-                    cx = zone.right - logoR - 12f,
-                    cy = zone.top + hmR * 2f + logoR + 18f,
-                    radius = logoR
-                )
+            ?: SocialPlatform.detectFromText(scanLower)
+
+        val centerAvailW = (rightCx - leftCx - iconR * 2.8f).coerceAtLeast(0f)
+        if (paymentBrand != null && centerAvailW >= 72f) {
+            val bw = centerAvailW.coerceIn(72f, 148f)
+            val bh = (h * 0.72f).coerceIn(22f, 32f)
+            BangladeshiPaymentBadges.drawBadge(canvas, paymentBrand, barRect.centerX(), cy, bw, bh, t)
+        } else if (socialPlatform != null && centerAvailW >= 42f) {
+            val logoR = (h * 0.32f).coerceIn(10f, 15f)
+            SocialBrandIcons.drawBrandLogoByKey(canvas, socialPlatform.key, barRect.centerX(), cy, logoR)
+        } else if (slide.extraEmojis.isNotEmpty() && centerAvailW >= 48f) {
+            val extra = slide.extraEmojis.take(3)
+            val step = (logoSpacing(extra.size, centerAvailW)).coerceAtMost(iconR * 2.3f)
+            val startX = barRect.centerX() - step * (extra.size - 1) * 0.5f
+            emojiPaint.textSize = iconR * 1.1f
+            extra.forEachIndexed { idx, em ->
+                canvas.drawText(em, startX + idx * step, cy + emojiPaint.textSize * 0.34f, emojiPaint)
             }
         }
 
         canvas.restore()
     }
 
+    private fun logoSpacing(count: Int, availW: Float): Float =
+        if (count <= 1) 0f else (availW / count).coerceAtLeast(20f)
+
     /**
-     * Full hero graphics strip displayed when a slide has CharacterScene.NONE.
+     * Full hero scene & motion animation card displayed inside the Card Box
+     * when a slide has no human character acting (pure scene, place, motion, doc, vehicle, map, or icon).
      */
     private fun drawHeroGraphicsStrip(
         canvas: Canvas,
@@ -976,7 +853,10 @@ class SlideCanvasRenderer(context: Context) {
         t: Float,
         beat: Float,
         showHumanIconBadge: Boolean = false,
-        showLiveBdMap: Boolean = true
+        showLiveBdMap: Boolean = true,
+        matchedWorldScene: WorldSceneId? = null,
+        detectedShop: ShopMarketPainter.ShopType? = null,
+        detectedGovtScene: BrtaOfficeAndTestFieldPainter.GovtSceneType? = null
     ) {
         canvas.save()
         canvas.clipRect(zone)
@@ -1139,6 +1019,28 @@ class SlideCanvasRenderer(context: Context) {
                 val bh = (zone.height() * 0.42f).coerceIn(48f, 88f)
                 BangladeshiPaymentBadges.drawBadge(canvas, paymentBrand, zone.centerX(), zone.centerY(), bw, bh, t)
             }
+            detectedGovtScene != null -> {
+                BrtaOfficeAndTestFieldPainter.drawGovtSceneLayer(canvas, zone, detectedGovtScene, fullContext, tf, t, beat)
+            }
+            detectedShop != null -> {
+                ShopMarketPainter.drawShopBackdropLayer(canvas, zone, detectedShop, tf, t, beat)
+            }
+            matchedWorldScene != null && detectedTakaNote == null && detectedVehicle == null && detectedDocLib == null && detectedTemplate == null -> {
+                // Showcase the matched animated World Scene cleanly inside the Card Box with motion accent
+                val ringR = (minDim * 0.28f).coerceIn(38f, 84f)
+                val pulse = 0.94f + 0.08f * sin(t * 2.8f)
+                strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, 95)
+                strokePaint.strokeWidth = 2.4f
+                canvas.drawCircle(zone.centerX(), zone.centerY(), ringR * pulse, strokePaint)
+                strokePaint.color = withAlpha(slide.theme.accentSecondaryHex, 65)
+                canvas.drawCircle(zone.centerX(), zone.centerY(), ringR * 1.24f, strokePaint)
+                if (slide.emoji.isNotBlank()) {
+                    emojiPaint.textSize = ringR * 0.95f
+                    canvas.drawText(slide.emoji, zone.centerX(), zone.centerY() + emojiPaint.textSize * 0.32f + sin(t * 3.1f) * 5f, emojiPaint)
+                } else {
+                    drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), ringR * 0.78f, t, beat)
+                }
+            }
             else -> {
                 val heroTech = SmartIconMatcher.matchStrict(fullContext)
                 if (heroTech != null) {
@@ -1298,12 +1200,12 @@ class SlideCanvasRenderer(context: Context) {
         } else {
             zone.centerX()
         }
-        val charHLimit = zone.height() * 0.86f * framingScale
-        val charWLimit = zone.width() * 1.15f * framingScale
-        val charSize = min(charWLimit, charHLimit).coerceAtLeast(100f)
-        val floorY = zone.bottom - 12f
+        val charHLimit = (zone.height() * 0.84f * framingScale).coerceAtMost(zone.height() * 0.88f)
+        val charWLimit = zone.width() * 1.05f * framingScale
+        val charSize = min(charWLimit, charHLimit).coerceAtLeast(92f)
+        val floorY = zone.bottom - 10f
         val charCy = if (slide.cameraFraming == CameraFraming.CLOSE_UP) {
-            floorY - charSize * 0.34f
+            floorY - charSize * 0.40f
         } else {
             floorY - charSize * 0.46f
         }
