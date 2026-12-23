@@ -808,7 +808,7 @@ fun SlideCustomizerSheet(
             }
 
             // 11-Category Contextual SFX Picker
-            SectionLabel("11-Category Slide SFX (${SfxCueType.entries.size} Sounds)")
+            SectionLabel("${SfxCategory.entries.size}-Category Slide SFX & BGM (${SfxCueType.entries.size} Sounds)")
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)

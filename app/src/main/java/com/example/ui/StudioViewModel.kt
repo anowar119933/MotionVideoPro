@@ -619,6 +619,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         )
                         lastPlayedSfxCue = cue
                         launch { sfxEngine.play(cue, duckForVoiceover = hasVoice) }
+                        SfxCatalog.resolveBgmFromKey(slide.bgmCueKey)?.let { bgmCue ->
+                            launch { sfxEngine.play(bgmCue, duckForVoiceover = true) }
+                        }
                     }
 
                     // Mandatory synced Wrong Buzzer / Correct Ding (only when a box actually has a verdict!)

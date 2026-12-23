@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PlayArrow
@@ -78,6 +79,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.AspectRatioMode
 import com.example.data.MotionSlide
+import com.example.data.SfxCueType
 import com.example.data.formatSlideRange
 import com.example.data.formatTimeMs
 import com.example.graphics.SlideCanvasRenderer
@@ -110,6 +112,7 @@ fun StudioPreviewScreen(
     onToggleDesignGraphics: (Boolean) -> Unit = {},
     onToggleCreatorDeskHost: (Boolean) -> Unit = {},
     onUpdateActiveSlide: (MotionSlide) -> Unit = {},
+    onPreviewSfx: (SfxCueType) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -645,6 +648,42 @@ fun StudioPreviewScreen(
                 activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
                 onApplySlideUpdate = onUpdateActiveSlide,
                 onDismiss = { showExtrasStudio = false }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        var showSfxStudio by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = { showSfxStudio = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .height(48.dp)
+                .testTag("open_sfx_bgm_studio_button"),
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
+        ) {
+            Icon(
+                imageVector = Icons.Default.GraphicEq,
+                contentDescription = "সাউন্ড ইফেক্টস ও BGM স্টুডিও",
+                tint = GoldPrimary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "সাউন্ড ইফেক্টস ও BGM স্টুডিও",
+                color = GoldPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+        }
+        if (showSfxStudio) {
+            SfxLibraryStudioDialog(
+                activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
+                onPreviewSfx = onPreviewSfx,
+                onApplySlideUpdate = onUpdateActiveSlide,
+                onDismiss = { showSfxStudio = false }
             )
         }
 

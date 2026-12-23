@@ -1040,7 +1040,7 @@ fun ExportScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Audition ${SfxCueType.entries.size} offline SFX across 11 categories:",
+                        text = "Audition ${SfxCueType.entries.size} offline SFX & BGM across ${SfxCategory.entries.size} categories:",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextMuted
                     )

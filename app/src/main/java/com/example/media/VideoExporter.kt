@@ -1456,6 +1456,24 @@ class VideoExporter(private val context: Context) {
 
                 mixCueAtMs(cue, slide.startMs)
 
+                SfxCatalog.resolveBgmFromKey(slide.bgmCueKey)?.let { bgmCue ->
+                    val bgmResampled = resampledCache.getOrPut(bgmCue) {
+                        val cuePcm = sfxEngine.pcmFor(bgmCue)
+                        if (cuePcm.isEmpty()) ShortArray(0)
+                        else resampleLinear(cuePcm, sfxEngine.sampleRate, targetSampleRate)
+                    }
+                    if (bgmResampled.isNotEmpty()) {
+                        val slideStart = ((slide.startMs / 1000.0) * targetSampleRate).toInt().coerceAtLeast(0)
+                        val slideSamples = (((slide.durationMs / 1000.0) * targetSampleRate).toInt()).coerceAtLeast(1)
+                        val maxLen = min(slideSamples, totalSamples - slideStart)
+                        val bgmGain = gain * 0.36f
+                        for (i in 0 until maxLen) {
+                            mixFloat[slideStart + i] += (bgmResampled[i % bgmResampled.size] / 32768f) * bgmGain
+                        }
+                        hasRealAudio = true
+                    }
+                }
+
                 val verdictSeq = FactCheckEngine.sfxSequenceForSlide(slide)
                 verdictSeq.forEach { (verdictCue, delayFrac) ->
                     val offsetMs = slide.startMs + (slide.durationMs * delayFrac).toLong()

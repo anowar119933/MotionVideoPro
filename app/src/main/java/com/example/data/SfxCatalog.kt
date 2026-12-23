@@ -15,13 +15,15 @@ enum class SfxCategory(val label: String, val shortLabel: String) {
     ANIMALS_BIRDS("Animals & Birds", "Animals"),
     VEHICLES_CITY("Vehicles & City", "Vehicles"),
     ACTION_SPORTS("Action & Sports", "Action/Sports"),
-    ISLAMIC_POLITICAL("Islamic & Political", "Islamic/Rally")
+    ISLAMIC_POLITICAL("Islamic & Political", "Islamic/Rally"),
+    BACKGROUND_MUSIC("Background Music & Moods", "BGM/Mood")
 }
 
 enum class SfxCueType(
     val label: String,
     val category: SfxCategory,
-    val isIslamicSafe: Boolean = false
+    val isIslamicSafe: Boolean = false,
+    val isBgm: Boolean = false
 ) {
     // 1. Transitions & Motion SFX
     WHOOSH("Whoosh", SfxCategory.TRANSITIONS, isIslamicSafe = true),
@@ -185,7 +187,76 @@ enum class SfxCueType(
     SOFT_ECHO_CHIME("Echo / Reverb Tone", SfxCategory.ISLAMIC_POLITICAL, isIslamicSafe = true),
     MEGAPHONE_FEEDBACK("Megaphone / Mic", SfxCategory.ISLAMIC_POLITICAL),
     RALLY_CHANT("Rally Crowd Chant", SfxCategory.ISLAMIC_POLITICAL),
-    DRUM_BEAT("Rally Drum Beat", SfxCategory.ISLAMIC_POLITICAL)
+    DRUM_BEAT("Rally Drum Beat", SfxCategory.ISLAMIC_POLITICAL),
+
+    // === Section 11 Expanded SFX (ক–জ) ===
+    // ক) Transitions & UI
+    CAMERA_FLASH("Camera Flash Pop", SfxCategory.UI_NOTIFICATIONS),
+
+    // খ) Human Emotions & Vocal SFX
+    LAUGH_LOUD("Loud Laugh (অট্টহাসি)", SfxCategory.VOICES_CROWD),
+    CHUCKLE_SOFT("Soft Chuckle (মুচকি হাসি)", SfxCategory.VOICES_CROWD),
+    SARCASTIC_LAUGH("Sarcastic Laugh (বিদ্রূপ হাসি)", SfxCategory.VOICES_CROWD),
+    WAIL_CRY("Loud Wailing Cry (চিৎকার কান্না)", SfxCategory.VOICES_CROWD),
+    PANTING("Panting / Out of Breath (হাঁপানো)", SfxCategory.VOICES_CROWD),
+    THROAT_CLEAR("Throat Clear (গলা খাঁকারি)", SfxCategory.VOICES_CROWD),
+    SNEEZE("Sneeze (হাঁচি)", SfxCategory.VOICES_CROWD),
+    WHISPER_VOICE("Whispering (ফিসফিসানি)", SfxCategory.VOICES_CROWD),
+    CROWD_MURMUR("Crowd Murmur (ভিড়ের গুঞ্জন)", SfxCategory.VOICES_CROWD),
+    WHISTLE_CHEER("Cheer Whistle (শিস দেওয়া)", SfxCategory.VOICES_CROWD),
+
+    // গ) Action, Fight & Movement
+    FOOTSTEPS_DIRT("Footsteps on Dirt (মাটির রাস্তা)", SfxCategory.ACTION_SPORTS),
+    RUNNING_STEPS("Running Footsteps (দৌড়ানো)", SfxCategory.ACTION_SPORTS),
+    BODY_FALL_THUD("Body Fall / Thud (পড়ে যাওয়া)", SfxCategory.ACTION_SPORTS),
+    DISH_BREAK("Dish / Plate Break (থালা ভাঙা)", SfxCategory.ACTION_SPORTS),
+    CHAIR_FALL("Chair Tipping Over (চেয়ার উল্টানো)", SfxCategory.ACTION_SPORTS),
+    DOOR_CREAK("Wooden Door Creak (দরজা ক্যাঁচক্যাঁচ)", SfxCategory.ACTION_SPORTS),
+    DOOR_SLAM("Door Slam (সজোরে দরজা)", SfxCategory.ACTION_SPORTS),
+    DOOR_KNOCK("Door Knock (কড়া নাড়া)", SfxCategory.ACTION_SPORTS),
+
+    // ঘ) Village & Nature Ambience
+    FOX_HOWL("Fox Howl (শেয়ালের হুক্কাহুয়া)", SfxCategory.NATURE_WEATHER),
+    THUNDER_RUMBLE("Distant Thunder Rumble (মেঘের গর্জন)", SfxCategory.NATURE_WEATHER, isIslamicSafe = true),
+    BOAT_PADDLE("Boat Oar Splash (বৈঠা বাওয়া)", SfxCategory.NATURE_WEATHER, isIslamicSafe = true),
+    WATER_SPLASH("Water Jump Splash (পানিতে ঝাঁপ)", SfxCategory.NATURE_WEATHER, isIslamicSafe = true),
+    TUBEWELL_PUMP("Tubewell Pumping (টিউবওয়েল)", SfxCategory.NATURE_WEATHER, isIslamicSafe = true),
+    DHEKI_POUND("Dheki Rice Pound (ঢেঁকির শব্দ)", SfxCategory.NATURE_WEATHER, isIslamicSafe = true),
+
+    // ঙ) City, Market & Vehicle SFX
+    BUS_HORN("Bus Air Horn (বাসের হর্ন)", SfxCategory.VEHICLES_CITY),
+    TRUCK_HORN("Truck Heavy Horn (ট্রাকের হর্ন)", SfxCategory.VEHICLES_CITY),
+    MOTORCYCLE_REV("Motorcycle Rev (মোটরসাইকেল)", SfxCategory.VEHICLES_CITY),
+    RICKSHAW_BELL("Rickshaw Bell (রিকশার বেল)", SfxCategory.VEHICLES_CITY),
+    TRAIN_CHUG("Train Track Chug (রেলগাড়ি ঝকঝক)", SfxCategory.VEHICLES_CITY),
+    BAZAAR_CROWD("Bazaar Ambience (হাটবাজার কোলাহল)", SfxCategory.VEHICLES_CITY),
+    TEA_SPOON_STIR("Tea Cup Spoon Stir (চায়ের কাপ)", SfxCategory.VEHICLES_CITY),
+    MONEY_COUNTING("Cash Counting (টাকা গোনা)", SfxCategory.VEHICLES_CITY),
+
+    // চ) Political, Office & Official SFX
+    MIC_TEST_ECHO("Mic Hello Test Echo (মাইক টেস্ট)", SfxCategory.ISLAMIC_POLITICAL),
+    FIRE_TRUCK_BELL("Fire Service Bell (ফায়ার সার্ভিস)", SfxCategory.ISLAMIC_POLITICAL),
+    HANDCUFF_CLICK("Handcuff Lock Click (হ্যান্ডকাপ)", SfxCategory.ISLAMIC_POLITICAL),
+    COURT_GAVEL("Court Gavel (বিচারকের হাতুড়ি)", SfxCategory.ISLAMIC_POLITICAL),
+    SCHOOL_BELL("School Closing Bell (স্কুলের ঘণ্টা)", SfxCategory.ISLAMIC_POLITICAL),
+    PHONE_RINGTONE("Mobile Ringtone (রিংটোন)", SfxCategory.UI_NOTIFICATIONS),
+    AZAN_AMBIENCE("Soft Azan Call Tone (আজানের ধ্বনি)", SfxCategory.ISLAMIC_POLITICAL, isIslamicSafe = true),
+    TEMPLE_BELL("Sacred Bell (ঘণ্টার শব্দ)", SfxCategory.ISLAMIC_POLITICAL),
+
+    // ছ) Animals, Birds & Insects
+    GOAT_BLEAT("Goat Bleat (ছাগলের ম্যা-ম্যা)", SfxCategory.ANIMALS_BIRDS),
+    SNAKE_HISS("Snake Hiss (সাপের ফোঁসফোঁস)", SfxCategory.ANIMALS_BIRDS),
+    BAT_WINGS("Bat Wing Flaps (বাদুড়ের ডানা)", SfxCategory.ANIMALS_BIRDS),
+    CUCKOO_KOOHU("Cuckoo Call (কোকিলের কুহু)", SfxCategory.ANIMALS_BIRDS, isIslamicSafe = true),
+    DUCK_QUACK("Duck Quack (হাঁসের প্যাক-প্যাক)", SfxCategory.ANIMALS_BIRDS),
+    MOSQUITO_BUZZ("Mosquito / Fly Buzz (মশার ভনভন)", SfxCategory.ANIMALS_BIRDS),
+
+    // জ) Background Music / Moods (BGM)
+    BGM_SAD_FLUTE_PIANO("Sad Flute & Piano (দুঃখ ও আবেগ)", SfxCategory.BACKGROUND_MUSIC, isBgm = true),
+    BGM_SUSPENSE_THRILLER("Suspense & Thriller (রহস্য ও থ্রিলার)", SfxCategory.BACKGROUND_MUSIC, isBgm = true),
+    BGM_HORROR_SCARY("Horror & Scary (ভৌতিক ও ভয়)", SfxCategory.BACKGROUND_MUSIC, isBgm = true),
+    BGM_FUNNY_COMEDY("Funny Comedy Bounce (হাস্যরসাত্মক)", SfxCategory.BACKGROUND_MUSIC, isBgm = true),
+    BGM_ACTION_CHASE("Action & Chase Pulse (অ্যাকশন ও ধাওয়া)", SfxCategory.BACKGROUND_MUSIC, isBgm = true)
 }
 
 object SfxCatalog {
@@ -197,6 +268,14 @@ object SfxCatalog {
         SfxCueType.SOFT_ECHO_CHIME
     )
 
+    val BGM_POOL: List<SfxCueType> = listOf(
+        SfxCueType.BGM_SAD_FLUTE_PIANO,
+        SfxCueType.BGM_SUSPENSE_THRILLER,
+        SfxCueType.BGM_HORROR_SCARY,
+        SfxCueType.BGM_FUNNY_COMEDY,
+        SfxCueType.BGM_ACTION_CHASE
+    )
+
     val byCategory: Map<SfxCategory, List<SfxCueType>> by lazy {
         SfxCueType.entries.groupBy { it.category }
     }
@@ -206,6 +285,11 @@ object SfxCatalog {
     fun resolveFromJson(raw: String): SfxCueType {
         if (raw == "PEN_STROKE") return SfxCueType.SOFT_POP
         return runCatching { SfxCueType.valueOf(raw) }.getOrDefault(SfxCueType.POP)
+    }
+
+    fun resolveBgmFromKey(raw: String): SfxCueType? {
+        if (raw.isBlank()) return null
+        return runCatching { SfxCueType.valueOf(raw) }.getOrNull()?.takeIf { it.isBgm }
     }
 
     /**
@@ -235,4 +319,150 @@ object SfxCatalog {
         }
         return fallbackPool.firstOrNull { it != previousCue } ?: pool.first()
     }
+}
+
+/**
+ * Section 11 (ক–জ): Bengali-organized SFX & BGM Library groups for the interactive Sound Studio UI.
+ */
+object SfxSection11Groups {
+    data class Group(
+        val id: String,
+        val titleBn: String,
+        val items: List<Pair<SfxCueType, String>>
+    )
+
+    val ALL_GROUPS: List<Group> = listOf(
+        Group(
+            "trans", "ক) ট্রানজিশন ও ইউআই", listOf(
+                SfxCueType.SWOOSH to "সুইশ / হুশ",
+                SfxCueType.WHOOSH to "হুশ (Whoosh)",
+                SfxCueType.POP to "পপ (Pop)",
+                SfxCueType.MOUSE_CLICK to "ক্লিক (Click)",
+                SfxCueType.CINEMATIC_BOOM to "সিনেমাটিক বুম",
+                SfxCueType.BASS_DROP to "ড্রপ (Bass Drop)",
+                SfxCueType.CLOCK_TICK to "ঘড়ির টিকটিক",
+                SfxCueType.ALARM_CLOCK to "অ্যালার্ম ঘণ্টা",
+                SfxCueType.CAMERA_SHUTTER to "ক্যামেরার শাটার",
+                SfxCueType.CAMERA_FLASH to "ক্যামেরা ফ্ল্যাশ",
+                SfxCueType.PAGE_FLIP to "পেজ টার্ন (পাতা উল্টানো)"
+            )
+        ),
+        Group(
+            "human", "খ) মানুষের আবেগ ও শব্দ", listOf(
+                SfxCueType.LAUGH_LOUD to "অট্টহাসি",
+                SfxCueType.CHUCKLE_SOFT to "মুচকি হাসি",
+                SfxCueType.BABY_LAUGH to "শিশুদের খিলখিল হাসি",
+                SfxCueType.SARCASTIC_LAUGH to "বিদ্রূপাত্মক হাসি",
+                SfxCueType.EVIL_LAUGH to "ভিলেনের হাসি",
+                SfxCueType.CRY_SAD to "ফুঁপিয়ে কান্না",
+                SfxCueType.WAIL_CRY to "চিৎকার করে কান্না",
+                SfxCueType.SIGH to "দীর্ঘশ্বাস ফেলা",
+                SfxCueType.PANTING to "হাঁপানো",
+                SfxCueType.SCREAM to "ভয়ের চিৎকার",
+                SfxCueType.THROAT_CLEAR to "গলা খাঁকারি",
+                SfxCueType.COUGH to "কাশি",
+                SfxCueType.SNEEZE to "হাঁচি",
+                SfxCueType.WHISPER_VOICE to "ফিসফিসানি",
+                SfxCueType.CROWD_MURMUR to "ভিড়ের গুঞ্জন",
+                SfxCueType.APPLAUSE to "হাততালি / করতালি",
+                SfxCueType.WHISTLE_CHEER to "শিস দেওয়া"
+            )
+        ),
+        Group(
+            "action", "গ) হাঁটাচলা ও অ্যাকশন", listOf(
+                SfxCueType.FOOTSTEPS_DIRT to "মাটির রাস্তায় হাঁটা",
+                SfxCueType.FOOTSTEPS to "পাকা মেঝেতে জুতা",
+                SfxCueType.RUNNING_STEPS to "দৌড়ানোর শব্দ",
+                SfxCueType.SLAP to "চড় (Slap)",
+                SfxCueType.PUNCH to "ঘুষি (Punch)",
+                SfxCueType.BODY_FALL_THUD to "ধাক্কা / পড়ে যাওয়া",
+                SfxCueType.GLASS_SHATTER to "কাঁচ ভাঙা",
+                SfxCueType.DISH_BREAK to "থালা-বাসন ভাঙা",
+                SfxCueType.CHAIR_FALL to "চেয়ার উল্টে পড়া",
+                SfxCueType.DOOR_CREAK to "দরজা ক্যাঁচক্যাঁচ",
+                SfxCueType.DOOR_SLAM to "সজোরে দরজা লাগানো",
+                SfxCueType.DOOR_KNOCK to "দরজায় কড়া নাড়া"
+            )
+        ),
+        Group(
+            "village", "ঘ) গ্রামীণ ও প্রকৃতি", listOf(
+                SfxCueType.ROOSTER_CROW to "মোরগের ডাক",
+                SfxCueType.BIRDS_CHIRP to "পাখির কিচিরমিচির",
+                SfxCueType.WIND_BLOW to "বাতাসের শোঁ শোঁ",
+                SfxCueType.NIGHT_CRICKETS to "ঝিঁঝিঁ পোকার ডাক",
+                SfxCueType.FOX_HOWL to "শেয়ালের হুক্কাহুয়া",
+                SfxCueType.OWL_HOOT to "পেঁচার ডাক",
+                SfxCueType.DOG_BARK to "রাতের কুকুরের ডাক",
+                SfxCueType.THUNDER_RUMBLE to "মেঘের গর্জন",
+                SfxCueType.LIGHTNING_CRACK to "বজ্রপাত",
+                SfxCueType.RAIN_FALLING to "ঝুম বৃষ্টি",
+                SfxCueType.RIVER_FLOW to "নদীর ঢেউ",
+                SfxCueType.BOAT_PADDLE to "নৌকার বৈঠা",
+                SfxCueType.WATER_SPLASH to "পানিতে ঝাঁপ",
+                SfxCueType.TUBEWELL_PUMP to "টিউবওয়েল চাপা",
+                SfxCueType.FIRE_CRACKLE to "মাটির চুলার আগুন",
+                SfxCueType.DHEKI_POUND to "ঢেঁকির শব্দ"
+            )
+        ),
+        Group(
+            "city", "ঙ) শহর ও যানবাহন", listOf(
+                SfxCueType.BUS_HORN to "বাসের হর্ন",
+                SfxCueType.TRUCK_HORN to "ট্রাকের হর্ন",
+                SfxCueType.CAR_HORN to "কারের হর্ন",
+                SfxCueType.MOTORCYCLE_REV to "মোটরসাইকেল স্টার্ট",
+                SfxCueType.ENGINE_START to "ইঞ্জিন স্টার্ট",
+                SfxCueType.RICKSHAW_BELL to "রিকশার বেল (টুনটুন)",
+                SfxCueType.BICYCLE_BELL to "সাইকেলের বেল",
+                SfxCueType.TRAIN_CHUG to "রেলগাড়ির ঝকঝক",
+                SfxCueType.TRAIN_HORN to "ট্রেনের হুইসেল",
+                SfxCueType.BOAT_HORN to "লঞ্চের ভেঁপু",
+                SfxCueType.BAZAAR_CROWD to "হাটবাজারের কোলাহল",
+                SfxCueType.TEA_SPOON_STIR to "চায়ের কাপে চামচ",
+                SfxCueType.MONEY_COUNTING to "টাকা গোনার শব্দ"
+            )
+        ),
+        Group(
+            "official", "চ) রাজনৈতিক ও অফিস", listOf(
+                SfxCueType.MIC_TEST_ECHO to "মাইক হ্যালো টেস্টিং",
+                SfxCueType.MEGAPHONE_FEEDBACK to "মাইকের ইকো",
+                SfxCueType.RALLY_CHANT to "স্লোগানের আওয়াজ",
+                SfxCueType.POLICE_SIREN to "পুলিশের সাইরেন",
+                SfxCueType.AMBULANCE_SIREN to "অ্যাম্বুলেন্স সাইরেন",
+                SfxCueType.FIRE_TRUCK_BELL to "ফায়ার সার্ভিসের ঘণ্টা",
+                SfxCueType.HANDCUFF_CLICK to "হ্যান্ডকাপ লাগানো",
+                SfxCueType.COURT_GAVEL to "বিচারকের হাতুড়ি",
+                SfxCueType.SCHOOL_BELL to "স্কুলের ছুটির ঘণ্টা",
+                SfxCueType.PHONE_RINGTONE to "মোবাইলের রিংটোন",
+                SfxCueType.CHAT_TONE to "মেসেজ নোটিফিকেশন",
+                SfxCueType.KEYBOARD_TYPING to "কিবোর্ড টাইপিং",
+                SfxCueType.AZAN_AMBIENCE to "আজানের ধ্বনি",
+                SfxCueType.TEMPLE_BELL to "ঘণ্টার শব্দ"
+            )
+        ),
+        Group(
+            "animals", "ছ) পশু-পাখি ও পোকা", listOf(
+                SfxCueType.COW_MOO to "গরুর হাম্বা ডাক",
+                SfxCueType.GOAT_BLEAT to "ছাগলের ম্যা-ম্যা",
+                SfxCueType.CAT_MEOW to "বিড়ালের ম্যাও",
+                SfxCueType.DOG_BARK to "কুকুরের ঘেউ ঘেউ",
+                SfxCueType.TIGER_GROWL to "বাঘের গর্জন",
+                SfxCueType.SNAKE_HISS to "সাপের ফোঁসফোঁস",
+                SfxCueType.BAT_WINGS to "বাদুড়ের ডানা ঝাপটা",
+                SfxCueType.CROW_CAW to "কাকের কা-কা",
+                SfxCueType.CUCKOO_KOOHU to "কোকিলের কুহু",
+                SfxCueType.DUCK_QUACK to "হাঁসের প্যাক-প্যাক",
+                SfxCueType.MOSQUITO_BUZZ to "মশা-মাছির ভনভন",
+                SfxCueType.FROG_CROAK to "ব্যাঙের ঘ্যাঙর ঘ্যাঙ"
+            )
+        ),
+        Group(
+            "bgm", "জ) ব্যাকগ্রাউন্ড মিউজিক (BGM)", listOf(
+                SfxCueType.BGM_SAD_FLUTE_PIANO to "আবেগঘন বাঁশি ও পিয়ানো",
+                SfxCueType.BGM_SUSPENSE_THRILLER to "সাসপেন্স ও থ্রিলার",
+                SfxCueType.BGM_HORROR_SCARY to "ভৌতিক ও ভয়ের মিউজিক",
+                SfxCueType.BGM_FUNNY_COMEDY to "হাস্যরসাত্মক / কমেডি",
+                SfxCueType.BGM_ACTION_CHASE to "অ্যাকশন ও ধাওয়া"
+            )
+        )
+    )
 }

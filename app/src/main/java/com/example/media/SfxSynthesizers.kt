@@ -177,6 +177,7 @@ internal object SfxSynthesizers {
         SfxCueType.MEGAPHONE_FEEDBACK -> toneSweep(sr, 0.44f, 1480.0, 1760.0, 12000f, 3.0, noiseMix = 0.24f, seed = 112)
         SfxCueType.RALLY_CHANT -> crowdAmbience(sr, 0.86f, 0.16f, 113, rising = true)
         SfxCueType.DRUM_BEAT -> burstClicks(sr, listOf(0.0f to 1.0f, 0.18f to 0.7f, 0.36f to 1.0f, 0.52f to 0.85f), 110.0, 20000f, 114)
+        else -> SfxSynthesizersExtra.synthesize(type, sr)
     }
 
     private fun filteredSweep(sr: Int, dur: Float, cStart: Float, cEnd: Float, amp: Float, seed: Int, risingEnv: Boolean = false): ShortArray {

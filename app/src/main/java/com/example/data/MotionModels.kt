@@ -614,7 +614,8 @@ data class MotionSlide(
     val lighting: SceneLighting = SceneLighting.AUTO,
     val propKey: String = "",
     val animalKey: String = "",
-    val roleplayPresetKey: String = ""
+    val roleplayPresetKey: String = "",
+    val bgmCueKey: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -684,6 +685,7 @@ data class MotionSlide(
         put("propKey", propKey)
         put("animalKey", animalKey)
         put("roleplayPresetKey", roleplayPresetKey)
+        put("bgmCueKey", bgmCueKey)
     }
 
     companion object {
@@ -788,7 +790,8 @@ data class MotionSlide(
                 lighting = SceneLighting.fromKey(obj.optString("lighting", "auto")),
                 propKey = obj.optString("propKey", ""),
                 animalKey = obj.optString("animalKey", ""),
-                roleplayPresetKey = obj.optString("roleplayPresetKey", "")
+                roleplayPresetKey = obj.optString("roleplayPresetKey", ""),
+                bgmCueKey = obj.optString("bgmCueKey", "")
             )
         }
     }

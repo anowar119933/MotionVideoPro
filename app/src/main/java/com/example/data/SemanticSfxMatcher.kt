@@ -172,6 +172,58 @@ object SemanticSfxMatcher {
         if (isTwist) {
             candidates.addAll(listOf(SfxCueType.CINEMATIC_BOOM, SfxCueType.WHIP_PAN, SfxCueType.DUN_DUN_DUN))
         }
+
+        // === Section 11 Extended Bengali/English Semantic Triggers ===
+        addIf(listOf("ফ্ল্যাশব্যাক", "ফ্ল্যাশ", "স্মৃতি", "flashback", "camera flash"), SfxCueType.CAMERA_FLASH, SfxCueType.CAMERA_SHUTTER)
+        addIf(listOf("অট্টহাসি", "হাহা", "জোরে হাস"), SfxCueType.LAUGH_LOUD)
+        addIf(listOf("মুচকি হাসি", "মৃদু হাসি", "chuckle"), SfxCueType.CHUCKLE_SOFT)
+        addIf(listOf("বিদ্রূপ", "টিটকারি", "ঠাট্টা", "sarcastic"), SfxCueType.SARCASTIC_LAUGH)
+        addIf(listOf("চিৎকার করে কান্না", "হাউমাউ", "wail"), SfxCueType.WAIL_CRY)
+        addIf(listOf("হাঁপাচ্ছে", "হাঁপানো", "শ্বাসকষ্ট", "panting"), SfxCueType.PANTING)
+        addIf(listOf("গলা খাঁকারি", "throat clear"), SfxCueType.THROAT_CLEAR)
+        addIf(listOf("হাঁচি", "sneeze"), SfxCueType.SNEEZE)
+        addIf(listOf("ফিসফিস", "কানে কানে", "whisper"), SfxCueType.WHISPER_VOICE)
+        addIf(listOf("গুঞ্জন", "murmur"), SfxCueType.CROWD_MURMUR)
+        addIf(listOf("শিস দি", "শিস বাজ", "whistle cheer"), SfxCueType.WHISTLE_CHEER)
+        addIf(listOf("মাটির রাস্তা", "মেঠোপথ"), SfxCueType.FOOTSTEPS_DIRT)
+        addIf(listOf("দৌড়", "দৌড়", "পালা", "running", "chase"), SfxCueType.RUNNING_STEPS)
+        addIf(listOf("চড়", "চড়", "থাপ্পড়", "থাপ্পড়", "slap"), SfxCueType.SLAP)
+        addIf(listOf("ঘুষি", "কিল", "punch"), SfxCueType.PUNCH)
+        addIf(listOf("পড়ে গেল", "পড়ে গেল", "ধপাস", "fall down"), SfxCueType.BODY_FALL_THUD)
+        addIf(listOf("থালা ভাঙ", "বাসন ভাঙ", "প্লেট ভাঙ", "dish break"), SfxCueType.DISH_BREAK)
+        addIf(listOf("চেয়ার উল্টে", "চেয়ার উল্টে", "chair fall"), SfxCueType.CHAIR_FALL)
+        addIf(listOf("ক্যাঁচক্যাঁচ", "দরজা খুল", "door creak"), SfxCueType.DOOR_CREAK)
+        addIf(listOf("সজোরে দরজা", "দরজা লাগা", "door slam"), SfxCueType.DOOR_SLAM)
+        addIf(listOf("কড়া নাড়", "কড়া নাড়", "নক কর", "door knock", "knock"), SfxCueType.DOOR_KNOCK)
+        addIf(listOf("শেয়াল", "শেয়াল", "হুক্কাহুয়া", "হুক্কাহুয়া", "fox"), SfxCueType.FOX_HOWL)
+        addIf(listOf("মেঘের গর্জন", "গুড়গুড়", "গুড়গুড়", "thunder rumble"), SfxCueType.THUNDER_RUMBLE)
+        addIf(listOf("বৈঠা", "নৌকা বাই", "paddle", "oar"), SfxCueType.BOAT_PADDLE)
+        addIf(listOf("পানিতে ঝাঁপ", "ঝাঁপ দিল", "splash"), SfxCueType.WATER_SPLASH)
+        addIf(listOf("টিউবওয়েল", "টিউবওয়েল", "নলকূপ", "tubewell"), SfxCueType.TUBEWELL_PUMP)
+        addIf(listOf("ঢেঁকি", "dheki"), SfxCueType.DHEKI_POUND)
+        addIf(listOf("বাসের হর্ন", "bus horn"), SfxCueType.BUS_HORN)
+        addIf(listOf("ট্রাকের হর্ন", "ট্রাক", "truck horn"), SfxCueType.TRUCK_HORN)
+        addIf(listOf("মোটরসাইকেল", "বাইক", "motorcycle", "bike"), SfxCueType.MOTORCYCLE_REV)
+        addIf(listOf("রিকশা", "রিক্সা", "rickshaw"), SfxCueType.RICKSHAW_BELL)
+        addIf(listOf("ঝকঝক", "রেলগাড়ি", "রেলগাড়ি", "train chug"), SfxCueType.TRAIN_CHUG)
+        addIf(listOf("হাটবাজার", "হাট", "বাজার", "কোলাহল", "bazaar", "market"), SfxCueType.BAZAAR_CROWD)
+        addIf(listOf("চায়ের কাপ", "চায়ের কাপ", "চা-বিস্কুট", "চা খা", "tea spoon"), SfxCueType.TEA_SPOON_STIR)
+        addIf(listOf("টাকা গুন", "টাকা গোনা", "count money"), SfxCueType.MONEY_COUNTING)
+        addIf(listOf("মাইক টেস্ট", "হ্যালো হ্যালো", "mic test"), SfxCueType.MIC_TEST_ECHO)
+        addIf(listOf("ফায়ার সার্ভিস", "ফায়ার সার্ভিস", "আগুন নেভা", "fire truck"), SfxCueType.FIRE_TRUCK_BELL)
+        addIf(listOf("হ্যান্ডকাপ", "হাতকড়া", "হাতকড়া", "handcuff"), SfxCueType.HANDCUFF_CLICK)
+        addIf(listOf("আদালত", "বিচারক", "অর্ডার অর্ডার", "হাতুড়ি", "হাতুড়ি", "court", "gavel", "judge"), SfxCueType.COURT_GAVEL)
+        addIf(listOf("স্কুলের ঘণ্টা", "ছুটির ঘণ্টা", "school bell"), SfxCueType.SCHOOL_BELL)
+        addIf(listOf("রিংটোন", "ফোন বাজ", "ringtone"), SfxCueType.PHONE_RINGTONE)
+        addIf(listOf("আজান", "আযান", "azan", "adhan"), SfxCueType.AZAN_AMBIENCE)
+        addIf(listOf("মন্দির", "পূজা", "ঘণ্টা", "temple bell"), SfxCueType.TEMPLE_BELL)
+        addIf(listOf("ছাগল", "ম্যা-ম্যা", "goat"), SfxCueType.GOAT_BLEAT)
+        addIf(listOf("সাপ", "গোখরা", "ফোঁসফোঁস", "snake", "cobra"), SfxCueType.SNAKE_HISS)
+        addIf(listOf("বাদুড়", "বাদুড়", "bat"), SfxCueType.BAT_WINGS)
+        addIf(listOf("কোকিল", "কুহু", "cuckoo"), SfxCueType.CUCKOO_KOOHU)
+        addIf(listOf("হাঁস", "প্যাক-প্যাক", "duck"), SfxCueType.DUCK_QUACK)
+        addIf(listOf("মশা", "মাছি", "ভনভন", "mosquito", "fly"), SfxCueType.MOSQUITO_BUZZ)
+
         if (ruleDefault != null) candidates.add(ruleDefault)
 
         // Energetic rotating fallback pool so generic slides also feel varied & dynamic
@@ -187,5 +239,25 @@ object SemanticSfxMatcher {
         }
 
         return SfxCatalog.pickNonRepeating(candidates.distinct(), previousCue, isIslamicContext = false)
+    }
+
+    /**
+     * Detects an appropriate mood BGM track from Section 11 (জ) when a scene matches a strong story mood.
+     */
+    fun detectBgmMood(lower: String): SfxCueType? {
+        if (isIslamicText(lower)) return null
+        return when {
+            listOf("ভৌতিক", "ভূত", "বাঁশবাগান", "অন্ধকার রাত", "horror", "ghost", "scary").any { lower.contains(it) } ->
+                SfxCueType.BGM_HORROR_SCARY
+            listOf("রহস্য", "ষড়যন্ত্র", "ষড়যন্ত্র", "চুরি", "গোয়েন্দা", "গোয়েন্দা", "suspense", "thriller", "mystery").any { lower.contains(it) } ->
+                SfxCueType.BGM_SUSPENSE_THRILLER
+            listOf("মারপিট", "ধাওয়া", "ধাওয়া", "লড়াই", "লড়াই", "chase", "action", "fight").any { lower.contains(it) } ->
+                SfxCueType.BGM_ACTION_CHASE
+            listOf("কমেডি", "মজার", "হাসির গল্প", "comedy", "funny").any { lower.contains(it) } ->
+                SfxCueType.BGM_FUNNY_COMEDY
+            listOf("কষ্ট", "দুঃখ", "কান্না", "আবেগ", "বিরহ", "অভাব", "emotional", "sad story").any { lower.contains(it) } ->
+                SfxCueType.BGM_SAD_FLUTE_PIANO
+            else -> null
+        }
     }
 }
