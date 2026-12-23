@@ -30,7 +30,7 @@ internal object CharacterRolesCatalog {
             0xFFF1F5F9.toInt(), 0xFFCBD5E1.toInt(), 0xFF059669.toInt(),
             hairHex = 0xFFCBD5E1.toInt(), outfit = OutfitType.SAREE, headgear = Headgear.SAREE_PALLU,
             glasses = true, isFemale = true, fallbackScene = CharacterScene.ELDERLY_SAREE_WOMAN),
-        RoleSpec("brother_sister", "Brother / Cousin (ভাই)", listOf("ভাই", "চাচা", "মামা", "খালু", "ফুপা", "শ্বশুর", "brother", "uncle", "cousin", "husband", "স্বামী"),
+        RoleSpec("brother_sister", "Brother / Cousin (ভাই)", listOf("ভাই", "মামা", "খালু", "ফুপা", "শ্বশুর", "brother", "cousin", "husband", "স্বামী"),
             0xFF0EA5E9.toInt(), 0xFF1E293B.toInt(), 0xFF38BDF8.toInt(),
             outfit = OutfitType.SHIRT_PANT, prop = PropType.BOOK_BAG, fallbackScene = CharacterScene.BOY_GIRL),
         RoleSpec("sister", "Sister / Aunt (বোন/ভাবী)", listOf("বোন", "মেয়ে", "মেয়ে", "স্ত্রী", "খালা", "ফুফু", "শাশুড়ি", "ভাবী", "sister", "wife", "aunt", "daughter"),
@@ -438,6 +438,20 @@ internal object CharacterRolesCatalog {
         RoleSpec("bank_officer_lender", "Bank Officer / Lender (ব্যাংক কর্মকর্তা/মহাজন)", listOf("ব্যাংক কর্মকর্তা", "ম্যানেজার", "মহাজন", "ঋণদাতা", "লোন অফিসার", "সাপ্লায়ার", "সাপ্লায়ার", "bank officer", "lender", "supplier"),
             0xFF1E3A8A.toInt(), 0xFF0F172A.toInt(), 0xFFE2E8F0.toInt(),
             outfit = OutfitType.SUIT_TIE, prop = PropType.LOAN_FILE, glasses = true, hasMoustache = true,
+            fallbackScene = CharacterScene.BUSINESSMAN),
+
+        // 19. Universal Dramatic Story & Suspense Archetypes (যে কোনো গল্পের চরিত্র)
+        RoleSpec("rich_arrogant_man", "Rich Uncle / Wealthy Man (কোটিপতি/ধনী চাচা)", listOf("কোটিপতি চাচা", "কোটিপতি", "ধনী চাচা", "ধনী ব্যক্তি", "ধনী লোক", "অহংকারী চাচা", "অহংকারী ধনী", "সাহেব", "চাচা", "rich uncle", "billionaire", "wealthy man", "arrogant rich"),
+            0xFF7F1D1D.toInt(), 0xFF18181B.toInt(), 0xFFFACC15.toInt(),
+            outfit = OutfitType.SUIT_TIE, prop = PropType.CASH_BUNDLE, hasSunglasses = true, hasMoustache = true,
+            fallbackScene = CharacterScene.BUSINESSMAN),
+        RoleSpec("security_gatekeeper", "Gatekeeper / Watchman (দারোয়ান/গেটকিপার)", listOf("দারোয়ান", "দারোয়ান", "গেটকিপার", "চৌকিদার", "প্রহরী", "সিকিউরিটি গার্ড", "কেয়ারটেকার", "কেয়ারটেকার", "gatekeeper", "watchman", "doorman", "security guard"),
+            0xFF365314.toInt(), 0xFF1A2E05.toInt(), 0xFFFACC15.toInt(),
+            outfit = OutfitType.UNIFORM, headgear = Headgear.POLICE_CAP, prop = PropType.KEYS_BUNCH, hasMoustache = true,
+            fallbackScene = CharacterScene.POLICE_OFFICER),
+        RoleSpec("mysterious_stranger", "Mysterious Stranger (অচেনা লোক/রহস্যময় ব্যক্তি)", listOf("অচেনা লোক", "অচেনা ব্যক্তি", "অচেনা মানুষ", "আগন্তুক", "রহস্যময়", "রহস্যময়", "ছায়ামূর্তি", "ছায়ামূর্তি", "অপরিচিত", "stranger", "mystery man", "mysterious stranger", "unknown man"),
+            0xFF1E293B.toInt(), 0xFF09090B.toInt(), 0xFFFACC15.toInt(),
+            outfit = OutfitType.SUIT_TIE, prop = PropType.BRIEFCASE, hasSunglasses = true,
             fallbackScene = CharacterScene.BUSINESSMAN),
 
         // Default Narrator / Presenter

@@ -4,6 +4,8 @@ import com.example.graphics.BangladeshiPaymentBadges
 import com.example.graphics.FullBodyCharacterRig
 import com.example.graphics.NaturalSceneryPainter
 import com.example.graphics.SocialPlatform
+import com.example.graphics.scenes.WorldSceneCatalog
+import com.example.graphics.scenes.WorldSceneId
 
 object KeywordMatcher {
 
@@ -308,6 +310,8 @@ object KeywordMatcher {
         val usedIconKeys = mutableSetOf<String>()
         var previousSfxCue: SfxCueType? = null
         var previousBackdrop: SceneBackdrop? = null
+        var lastStoryScene: WorldSceneId? = null
+        var lastProtagonistRoleId: String? = null
         var cursorMs = 0L
 
         lines.forEach { line ->
@@ -334,7 +338,46 @@ object KeywordMatcher {
 
             if (text.isNotEmpty()) {
                 cursorMs = endMs
-                val slide = buildAutoSlide(result.size, startMs, endMs, text, usedEmojis, usedIconKeys, previousSfxCue, previousBackdrop)
+                val rawSlide = buildAutoSlide(result.size, startMs, endMs, text, usedEmojis, usedIconKeys, previousSfxCue, previousBackdrop)
+                // Story Scene Continuity: if this slide has no explicit scene keyword/directive,
+                // seamlessly carry forward the active story scene so dialogue never snaps back to Tech Studio!
+                val combinedSceneText = if (rawSlide.settingDetails.isNotBlank()) {
+                    "${rawSlide.settingDetails} ${rawSlide.text}"
+                } else {
+                    rawSlide.text
+                }
+                val detectedScene = WorldSceneCatalog.detectScene(combinedSceneText)
+                val slideWithScene = when {
+                    detectedScene != null -> {
+                        lastStoryScene = detectedScene
+                        rawSlide
+                    }
+                    lastStoryScene != null && !PipeScriptParser.isSunburstExplainerSlide(rawSlide.text, rawSlide.settingDetails) -> {
+                        val inherited = if (rawSlide.settingDetails.isBlank()) {
+                            lastStoryScene!!.titleBn
+                        } else {
+                            "${rawSlide.settingDetails} • ${lastStoryScene!!.titleBn}"
+                        }
+                        rawSlide.copy(settingDetails = inherited)
+                    }
+                    else -> rawSlide
+                }
+                // Keep real human protagonist continuity for dramatic stories (never snap back to Narrator!)
+                val slide = if (slideWithScene.characterRoleId == "narrator" &&
+                    (PipeScriptParser.isDramaticStoryLine(slideWithScene.text, slideWithScene.speakerLabel) || lastProtagonistRoleId != null)
+                ) {
+                    val safeRoleId = lastProtagonistRoleId ?: "elder_son"
+                    val safeSpec = FullBodyCharacterRig.findById(safeRoleId)
+                    slideWithScene.copy(
+                        characterRoleId = safeSpec.id,
+                        characterScene = safeSpec.fallbackScene
+                    )
+                } else {
+                    if (slideWithScene.characterRoleId != "narrator") {
+                        lastProtagonistRoleId = slideWithScene.characterRoleId
+                    }
+                    slideWithScene
+                }
                 usedEmojis.add(slide.emoji)
                 usedIconKeys.add(slide.icon3DKey)
                 previousSfxCue = slide.sfxCue
@@ -655,14 +698,19 @@ object KeywordMatcher {
         // Match full-body articulated character role across 13 Bangladeshi & universal categories
         // Prioritize explicit [Speaker Role] from dialogue-structured scripts!
         val speakerHintId = FactCheckEngine.resolveSpeakerRoleHint(speakerLabel)
-        val isNarratorHostMode = PipeScriptParser.isNarratorExplanatoryLine(cleanText, speakerLabel)
+        val isDramaticLine = PipeScriptParser.isDramaticStoryLine(cleanText, speakerLabel)
+        val isNarratorHostMode = !isDramaticLine && PipeScriptParser.isNarratorExplanatoryLine(cleanText, speakerLabel)
         val speakerMatchedRole = when {
             speakerHintId.isNotEmpty() -> FullBodyCharacterRig.findById(speakerHintId)
             speakerLower.isNotEmpty() -> FullBodyCharacterRig.matchRoleFromText(speakerLower)
             isNarratorHostMode -> FullBodyCharacterRig.findById("narrator")
             else -> null
         }
-        val matchedRole = speakerMatchedRole ?: FullBodyCharacterRig.matchRoleFromText(matchTextLower)
+        val matchedRole = speakerMatchedRole
+            ?: FullBodyCharacterRig.matchRoleFromText(matchTextLower)
+            ?: if (isDramaticLine || (parsedDialogue.isDialogueLabeled && speakerLabel.isNotBlank() && !listOf("narrator", "উপস্থাপক", "বর্ণনাকারী").any { speakerLower.contains(it) })) {
+                FullBodyCharacterRig.findById("youth")
+            } else null
         val resolvedRoleId = matchedRole?.id ?: FullBodyCharacterRig.defaultRoleForScene(boundCharacter).id
 
         // Match Bangladeshi MFS, commercial bank, or payment gateway badge
@@ -734,6 +782,9 @@ object KeywordMatcher {
                     "politician" -> "voter"
                     "huzur_imam" -> "student"
                     "shopkeeper" -> "customer"
+                    "rich_arrogant_man" -> "youth"
+                    "security_gatekeeper" -> "youth"
+                    "mysterious_stranger" -> "youth"
                     else -> "brother_sister"
                 }
         } else ""

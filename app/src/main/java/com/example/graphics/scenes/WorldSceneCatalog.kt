@@ -584,13 +584,25 @@ enum class WorldSceneId(
         SceneCategory.HOMES_INSTITUTIONS,
         "বিলাসবহুল ডুপ্লেক্স বাড়ি",
         "Luxury Duplex House",
-        listOf("ডুপ্লেক্স বাড়ি", "ডুপ্লেক্স বাড়ি", "ডুপ্লেক্স", "বিলাসবহুল বাড়ি", "ভিলা", "luxury house", "duplex", "villa")
+        listOf("ডুপ্লেক্স বাড়ি", "ডুপ্লেক্স বাড়ি", "ডুপ্লেক্স", "বিলাসবহুল বাড়ি", "বিলাসবহুল বাড়ি", "কোটিপতির বাড়ি", "কোটিপতির বাড়ি", "গুলশানের বাড়ি", "গুলশানের বাড়ি", "গুলশান", "বনানী", "বড় বাড়ি", "বড় বাড়ি", "ম্যাংশন", "ভিলা", "luxury house", "duplex", "villa", "mansion")
+    ),
+    MANSION_GATE_SECURITY(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "বাড়ির গেট ও দারোয়ান",
+        "Mansion Gate & Security",
+        listOf("বাড়ির গেট", "বাড়ির গেট", "মেন গেট", "প্রধান গেট", "দারোয়ান", "দারোয়ান", "গেটকিপার", "দরজা বন্ধ", "মুখের ওপর দরজা", "গেট দিয়ে", "গেট দিয়ে", "সদর দরজা", "গেট", "দরজা", "mansion gate", "security gate", "guard booth")
+    ),
+    LUXURY_DRAWING_ROOM_PARTY(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "বিলাসবহুল ড্রয়িং রুম ও পার্টি",
+        "Luxury Drawing Room Party",
+        listOf("বিলাসবহুল ড্রয়িং", "বিলাসবহুল ড্রইং", "ড্রয়িং রুমে বসে", "ড্রইং রুমে বসে", "পার্টি করছেন", "বন্ধুর সাথে পার্টি", "পার্টি", "ধনীর বাড়ি", "ধনীর বাড়ি", "কোটিপতি চাচা", "পার্টি রুম", "luxury drawing room", "mansion party", "rich party")
     ),
     MIDDLE_CLASS_LIVING_ROOM(
         SceneCategory.HOMES_INSTITUTIONS,
         "ড্রয়িং রুম ও বসার ঘর",
         "Middle-class Living Room",
-        listOf("ড্রয়িং রুম", "ড্রইং রুম", "বসার ঘর", "লিভিং রুম", "পারিবারিক আড্ডা", "পরিবার", "বাসা", "living room", "drawing room")
+        listOf("ড্রয়িং রুম", "ড্রইং রুম", "ড্রয়িংরুম", "ড্রইংরুম", "বসার ঘর", "লিভিং রুম", "পারিবারিক আড্ডা", "পরিবার", "বাসা", "living room", "drawing room")
     ),
     DINING_TABLE_FLOOR_MAT(
         SceneCategory.HOMES_INSTITUTIONS,
@@ -620,7 +632,7 @@ enum class WorldSceneId(
         SceneCategory.HOMES_INSTITUTIONS,
         "শহরের ফ্ল্যাট ও বারান্দা",
         "City Apartment & Balcony",
-        listOf("বারান্দা", "ব্যালকনি", "ফ্ল্যাটের বারান্দা", "শহরের ফ্ল্যাট", "ছাদ", "balcony", "apartment balcony")
+        listOf("ফ্ল্যাটের বারান্দা", "ব্যালকনি", "শহরের ফ্ল্যাট", "বারান্দা", "ছাদ", "balcony", "apartment balcony")
     ),
     BROKEN_OLD_HOUSE(
         SceneCategory.HOMES_INSTITUTIONS,
@@ -650,7 +662,7 @@ enum class WorldSceneId(
         SceneCategory.HOMES_INSTITUTIONS,
         "হাসপাতাল ও আইসিইউ",
         "Hospital & ICU",
-        listOf("হাসপাতাল", "আইসিইউ", "ডাক্তারের চেম্বার", "স্যালাইন", "জরুরি বিভাগ", "ক্লিনিক", "মেডিকেল কলেজ", "ডাক্তারখানা", "hospital", "clinic", "emergency", "icu")
+        listOf("হাসপাতালের বারান্দা", "পিজি হাসপাতাল", "কিডনি অপারেশন", "অপারেশন", "কিডনি", "হাসপাতাল", "আইসিইউ", "ডাক্তারের চেম্বার", "স্যালাইন", "জরুরি বিভাগ", "ক্লিনিক", "মেডিকেল কলেজ", "ডাক্তারখানা", "চিকিৎসা", "hospital", "clinic", "emergency", "icu", "operation")
     ),
     SALISH_COURTYARD(
         SceneCategory.HOMES_INSTITUTIONS,
@@ -663,6 +675,12 @@ enum class WorldSceneId(
         "কবরস্থান ও স্মৃতিচারণ",
         "Graveyard Reflection",
         listOf("কবরস্থান", "কবর", "মৃত্যু", "জানাজা", "চলে যাওয়া", "চলে যাওয়া", "স্মৃতিচারণ", "graveyard", "cemetery", "memorial reflection")
+    ),
+    DARK_RAINY_ALLEY(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "অন্ধকার গলি ও রহস্যময় রাত",
+        "Dark Rainy Alley",
+        listOf("অন্ধকার গলি", "রহস্যময় রাত", "রহস্যময় রাত", "অচেনা গলি", "রাতের রাস্তা", "নির্জন রাস্তা", "গলি থেকে", "গলি", "dark alley", "rainy alley", "mystery night")
     ),
     POLICE_COURT(
         SceneCategory.HOMES_INSTITUTIONS,

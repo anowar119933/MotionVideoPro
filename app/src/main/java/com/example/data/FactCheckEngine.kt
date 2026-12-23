@@ -336,6 +336,9 @@ object FactCheckEngine {
             listOf("প্রশিক্ষক", "instructor", "trainer").any { lower.contains(it) } -> "driving_instructor"
             listOf("পাসপোর্ট অফিসার", "নির্বাচন কর্মকর্তা", "passport officer").any { lower.contains(it) } -> "passport_officer"
             listOf("উদ্যোক্তা", "ডিজিটাল সেন্টার", "entrepreneur").any { lower.contains(it) } -> "digital_entrepreneur"
+            listOf("কোটিপতি", "ধনী চাচা", "ধনী ব্যক্তি", "অহংকারী ধনী", "rich uncle", "billionaire", "wealthy").any { lower.contains(it) } -> "rich_arrogant_man"
+            listOf("দারোয়ান", "দারোয়ান", "গেটকিপার", "চৌকিদার", "প্রহরী", "gatekeeper", "watchman", "doorman").any { lower.contains(it) } -> "security_gatekeeper"
+            listOf("অচেনা লোক", "অচেনা ব্যক্তি", "আগন্তুক", "রহস্যময়", "রহস্যময়", "stranger", "mystery man").any { lower.contains(it) } -> "mysterious_stranger"
             listOf("উপস্থাপক", "narrator", "host", "বর্ণনাকারী", "ধারাভাষ্যকার").any { lower.contains(it) } -> "narrator"
             else -> ""
         }

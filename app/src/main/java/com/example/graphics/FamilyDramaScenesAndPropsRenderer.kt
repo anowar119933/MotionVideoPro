@@ -37,7 +37,8 @@ internal object FamilyDramaScenesAndPropsRenderer {
         MEDICINE_RX("ওষুধ ও প্রেসক্রিপশন"),
         VIDEO_CALL("ভিডিও কল • প্রবাস"),
         SUITCASE("প্রবাসের লাগেজ"),
-        TEA_CUP("এক কাপ চা")
+        TEA_CUP("এক কাপ চা"),
+        BLACK_BRIEFCASE("কালো ব্রিফকেস")
     }
 
     /**
@@ -334,6 +335,117 @@ internal object FamilyDramaScenesAndPropsRenderer {
                 canvas.drawRoundRect(RectF(w * 0.62f, h * 0.69f, w * 0.74f, h * 0.76f), 14f, 14f, p)
             }
 
+            WorldSceneId.MANSION_GATE_SECURITY -> {
+                // Night/dusk rich mansion exterior with grand iron gate & security guard booth
+                ScenePrimitives.sky(canvas, w, h, intArrayOf(0xFF0F172A.toInt(), 0xFF1E3A5F.toInt(), 0xFF334155.toInt()))
+                p.color = 0xFF1E293B.toInt(); canvas.drawRect(0f, h * 0.72f, w, h, p)
+                // Luxury mansion silhouette glowing warmly behind gate
+                p.color = 0xFF334155.toInt(); canvas.drawRect(w * 0.20f, h * 0.24f, w * 0.82f, h * 0.64f, p)
+                p.color = 0xFFFEF08A.toInt()
+                for (r in 0..1) {
+                    for (c in 0..2) {
+                        canvas.drawRoundRect(
+                            RectF(w * (0.26f + c * 0.18f), h * (0.31f + r * 0.14f), w * (0.36f + c * 0.18f), h * (0.40f + r * 0.14f)),
+                            4f, 4f, p
+                        )
+                    }
+                }
+                // Tall brick boundary pillars
+                p.color = 0xFF7C2D12.toInt()
+                canvas.drawRect(w * 0.08f, h * 0.30f, w * 0.19f, h * 0.74f, p)
+                canvas.drawRect(w * 0.81f, h * 0.30f, w * 0.92f, h * 0.74f, p)
+                p.color = 0xFFFACC15.toInt()
+                canvas.drawCircle(w * 0.135f, h * 0.27f, min(w, h) * 0.032f, p)
+                canvas.drawCircle(w * 0.865f, h * 0.27f, min(w, h) * 0.032f, p)
+                p.color = 0x44FEF08A
+                canvas.drawCircle(w * 0.135f, h * 0.27f, min(w, h) * 0.08f, p)
+                canvas.drawCircle(w * 0.865f, h * 0.27f, min(w, h) * 0.08f, p)
+                // Grand wrought iron gate bars
+                s.color = 0xFF0F172A.toInt(); s.strokeWidth = 6f
+                canvas.drawRect(w * 0.19f, h * 0.36f, w * 0.81f, h * 0.74f, s)
+                for (i in 1..9) {
+                    val bx = w * (0.19f + i * 0.062f)
+                    canvas.drawLine(bx, h * 0.36f, bx, h * 0.74f, s)
+                }
+                canvas.drawLine(w * 0.19f, h * 0.48f, w * 0.81f, h * 0.48f, s)
+                canvas.drawLine(w * 0.19f, h * 0.62f, w * 0.81f, h * 0.62f, s)
+                // Guard booth on left
+                p.color = 0xFF475569.toInt(); canvas.drawRect(w * 0.02f, h * 0.46f, w * 0.14f, h * 0.74f, p)
+                p.color = 0xFF0284C7.toInt(); canvas.drawRect(w * 0.035f, h * 0.50f, w * 0.125f, h * 0.60f, p)
+            }
+
+            WorldSceneId.LUXURY_DRAWING_ROOM_PARTY -> {
+                // Grand warm golden luxury mansion interior with chandelier & party bokeh
+                ScenePrimitives.sky(canvas, w, h, intArrayOf(0xFF451A03.toInt(), 0xFF78350F.toInt(), 0xFFB45309.toInt()))
+                // Polished marble floor
+                p.color = 0xFFE7E5E4.toInt(); canvas.drawRect(0f, h * 0.68f, w, h, p)
+                p.color = 0xFFD6D3D1.toInt(); canvas.drawRect(0f, h * 0.68f, w, h * 0.71f, p)
+                // Tall glass curtains & golden wall trim
+                p.color = 0xFF1E293B.toInt(); canvas.drawRect(w * 0.12f, h * 0.16f, w * 0.42f, h * 0.54f, p)
+                p.color = 0xFF991B1B.toInt()
+                canvas.drawRoundRect(RectF(w * 0.08f, h * 0.14f, w * 0.16f, h * 0.60f), 8f, 8f, p)
+                canvas.drawRoundRect(RectF(w * 0.38f, h * 0.14f, w * 0.46f, h * 0.60f), 8f, 8f, p)
+                // Grand glowing golden chandelier
+                s.color = 0xFFFACC15.toInt(); s.strokeWidth = 4f
+                canvas.drawLine(w * 0.52f, 0f, w * 0.52f, h * 0.16f, s)
+                canvas.drawArc(RectF(w * 0.36f, h * 0.12f, w * 0.68f, h * 0.24f), 0f, 180f, false, s)
+                for (i in 0..4) {
+                    val lx = w * (0.38f + i * 0.07f)
+                    p.color = 0xFFFEF08A.toInt(); canvas.drawCircle(lx, h * 0.18f, min(w, h) * 0.018f, p)
+                    p.color = 0x44FACC15; canvas.drawCircle(lx, h * 0.18f, min(w, h) * 0.045f, p)
+                }
+                // Warm party bokeh lights
+                for (i in 0..5) {
+                    p.color = if (i % 2 == 0) 0x33FACC15 else 0x33F43F5E
+                    canvas.drawCircle(w * (0.18f + i * 0.13f), h * (0.28f + (i % 2) * 0.10f), min(w, h) * 0.045f, p)
+                }
+                // Plush crimson royal sofa & golden table
+                val sofa = RectF(w * 0.18f, h * 0.54f, w * 0.84f, h * 0.72f)
+                p.color = 0xFF881337.toInt(); canvas.drawRoundRect(sofa, 18f, 18f, p)
+                canvas.drawRoundRect(sofa, 18f, 18f, ink)
+                p.color = 0xFFFACC15.toInt()
+                canvas.drawRoundRect(RectF(w * 0.26f, h * 0.57f, w * 0.36f, h * 0.66f), 8f, 8f, p)
+                canvas.drawRoundRect(RectF(w * 0.66f, h * 0.57f, w * 0.76f, h * 0.66f), 8f, 8f, p)
+            }
+
+            WorldSceneId.DARK_RAINY_ALLEY -> {
+                // Moody cinematic midnight alley with warm flickering streetlamp cone & wet pavement
+                ScenePrimitives.sky(canvas, w, h, intArrayOf(0xFF020617.toInt(), 0xFF0F172A.toInt(), 0xFF1E293B.toInt()))
+                // Left & right converging alley walls
+                p.color = 0xFF1E293B.toInt()
+                val leftWall = Path().apply {
+                    moveTo(0f, 0f); lineTo(w * 0.26f, h * 0.26f); lineTo(w * 0.26f, h * 0.66f); lineTo(0f, h * 0.84f); close()
+                }
+                val rightWall = Path().apply {
+                    moveTo(w, 0f); lineTo(w * 0.74f, h * 0.26f); lineTo(w * 0.74f, h * 0.66f); lineTo(w, h * 0.84f); close()
+                }
+                canvas.drawPath(leftWall, p)
+                canvas.drawPath(rightWall, p)
+                // Wet reflective asphalt alley floor
+                p.color = 0xFF0B1120.toInt(); canvas.drawRect(0f, h * 0.66f, w, h, p)
+                // Streetlamp pole + warm dramatic light cone
+                val lampX = w * 0.70f; val lampY = h * 0.26f
+                s.color = 0xFF475569.toInt(); s.strokeWidth = 7f
+                canvas.drawLine(lampX, h * 0.70f, lampX, lampY, s)
+                canvas.drawLine(lampX, lampY, lampX - w * 0.08f, lampY, s)
+                val cone = Path().apply {
+                    moveTo(lampX - w * 0.08f, lampY)
+                    lineTo(lampX - w * 0.34f, h * 0.88f)
+                    lineTo(lampX + w * 0.14f, h * 0.88f)
+                    close()
+                }
+                p.shader = LinearGradient(
+                    lampX - w * 0.08f, lampY, lampX - w * 0.08f, h * 0.88f,
+                    0x66FEF08A, 0x05FEF08A, Shader.TileMode.CLAMP
+                )
+                canvas.drawPath(cone, p)
+                p.shader = null
+                p.color = 0xFFFEF08A.toInt(); canvas.drawCircle(lampX - w * 0.08f, lampY, min(w, h) * 0.024f, p)
+                // Soft puddle reflections on ground
+                p.color = 0x33FDE047
+                canvas.drawOval(RectF(w * 0.36f, h * 0.76f, w * 0.70f, h * 0.84f), p)
+            }
+
             else -> return false
         }
         return true
@@ -369,10 +481,11 @@ internal object FamilyDramaScenesAndPropsRenderer {
     ) {
         val lower = fullContext.lowercase()
         val prop = when {
+            listOf("ব্রিফকেস", "কালো ব্রিফকেস", "কালো ব্যাগ", "briefcase", "black briefcase").any { lower.contains(it) } -> FamilyPropCardType.BLACK_BRIEFCASE
             listOf("দলিল", "জমির দলিল", "property deed", "deed").any { lower.contains(it) } -> FamilyPropCardType.PROPERTY_DEED
             listOf("হিসাবের খাতা", "খাতা", "হিসাব", "ledger").any { lower.contains(it) } -> FamilyPropCardType.LEDGER_BOOK
             listOf("খালি মানিব্যাগ", "মানিব্যাগ", "পকেট খালি", "empty wallet").any { lower.contains(it) } -> FamilyPropCardType.EMPTY_WALLET
-            listOf("ওষুধ", "প্রেসক্রিপশন", "ট্যাবলেট", "medicine", "prescription").any { lower.contains(it) } -> FamilyPropCardType.MEDICINE_RX
+            listOf("ওষুধ", "প্রেসক্রিপশন", "ট্যাবলেট", "কিডনি", "অপারেশন", "চিকিৎসা", "medicine", "prescription", "kidney", "operation").any { lower.contains(it) } -> FamilyPropCardType.MEDICINE_RX
             listOf("ভিডিও কল", "video call").any { lower.contains(it) } -> FamilyPropCardType.VIDEO_CALL
             listOf("লাগেজ", "সুটকেস", "suitcase", "luggage").any { lower.contains(it) } -> FamilyPropCardType.SUITCASE
             listOf("এক কাপ চা", "চায়ের কাপ", "চায়ের কাপ", "teacup").any { lower.contains(it) } -> FamilyPropCardType.TEA_CUP
@@ -394,13 +507,20 @@ internal object FamilyDramaScenesAndPropsRenderer {
         val ink = CartoonCharacterFeatures.inkPaint((min(cw, ch) * 0.03f).coerceIn(2f, 3.2f))
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
-        // Warm cream card backdrop
-        p.shader = LinearGradient(rect.left, rect.top, rect.right, rect.bottom, 0xFFFFFBEB.toInt(), 0xFFFEF3C7.toInt(), Shader.TileMode.CLAMP)
+        // Warm cream card backdrop (dark gold suspense card for black briefcase)
+        val isMystery = prop == FamilyPropCardType.BLACK_BRIEFCASE
+        p.shader = LinearGradient(
+            rect.left, rect.top, rect.right, rect.bottom,
+            if (isMystery) 0xFF0F172A.toInt() else 0xFFFFFBEB.toInt(),
+            if (isMystery) 0xFF334155.toInt() else 0xFFFEF3C7.toInt(),
+            Shader.TileMode.CLAMP
+        )
         canvas.drawRoundRect(rect, 14f, 14f, p)
         p.shader = null
         canvas.drawRoundRect(rect, 14f, 14f, ink)
 
         val propEnum = when (prop) {
+            FamilyPropCardType.BLACK_BRIEFCASE -> FullBodyCharacterRig.PropType.BRIEFCASE
             FamilyPropCardType.PROPERTY_DEED -> FullBodyCharacterRig.PropType.PROPERTY_DEED
             FamilyPropCardType.LEDGER_BOOK -> FullBodyCharacterRig.PropType.LEDGER_BOOK
             FamilyPropCardType.EMPTY_WALLET -> FullBodyCharacterRig.PropType.EMPTY_WALLET
@@ -412,8 +532,15 @@ internal object FamilyDramaScenesAndPropsRenderer {
         CartoonCharacterFeatures.drawOutlinedProp(
             canvas, propEnum, rect.centerX(), rect.top + ch * 0.42f, min(cw, ch) * 0.52f, p, ink, stroke
         )
+        if (isMystery && listOf("কী ছিল", "ভেতরে", "রহস্য", "জানতে", "mystery", "inside").any { lower.contains(it) }) {
+            p.color = 0xFFFACC15.toInt()
+            p.textAlign = Paint.Align.CENTER
+            p.typeface = Typeface.create(tf, Typeface.BOLD)
+            p.textSize = (ch * 0.28f).coerceIn(16f, 28f)
+            canvas.drawText("?", rect.centerX(), rect.top + ch * 0.48f, p)
+        }
 
-        p.color = 0xFF1E293B.toInt()
+        p.color = if (isMystery) 0xFFFEF08A.toInt() else 0xFF1E293B.toInt()
         p.textAlign = Paint.Align.CENTER
         p.typeface = Typeface.create(tf, Typeface.BOLD)
         p.textSize = (ch * 0.165f).coerceIn(11f, 18f)
@@ -461,6 +588,7 @@ internal object FamilyDramaScenesAndPropsRenderer {
         val timeMatch = timelineYearsRegex.find(text)?.value?.trim()
         val label = when {
             timeMatch != null -> timeMatch
+            listOf("পরবর্তী পর্ব", "পরের পর্ব", "আগামীকাল আমাদের", "next episode", "part 2", "coming soon").any { lower.contains(it) } -> "পরবর্তী পর্ব আসছে..."
             listOf("অতীত স্মৃতি", "ফ্ল্যাশব্যাক", "flashback", "পুরনো দিন").any { lower.contains(it) } -> "অতীত স্মৃতি"
             listOf("বাস্তব গল্প", "সত্য ঘটনা", "true story").any { lower.contains(it) } -> "বাস্তব গল্প"
             listOf("পারিবারিক গল্প", "family drama", "family story").any { lower.contains(it) } -> "পারিবারিক গল্প"

@@ -218,17 +218,25 @@ internal object BusinessStoryScenesAndPropsRenderer {
         t: Float
     ) {
         val lower = fullContext.lowercase()
-        val shouldRain = listOf("বন্ধ দোকান", "শাটার বন্ধ", "বৃষ্টি", "লোকসান", "ব্যর্থতা ও লোকসান", "closed shutter", "rainy loss").any { lower.contains(it) }
+        val isNightMood = listOf("রাত ১২", "মধ্যরাত", "রাত তখন", "অন্ধকার গলি", "অন্ধকার", "midnight", "dark alley", "night rain").any { lower.contains(it) }
+        if (isNightMood) {
+            val nightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(68, 8, 14, 38)
+            }
+            canvas.drawRect(0f, 0f, w, h, nightPaint)
+        }
+        val shouldRain = listOf("বন্ধ দোকান", "শাটার বন্ধ", "বৃষ্টি", "ঝুম বৃষ্টি", "বর্ষা", "বাদল", "ঝড়", "ঝড়", "লোকসান", "ব্যর্থতা ও লোকসান", "closed shutter", "rainy", "rain", "storm").any { lower.contains(it) }
         if (!shouldRain) return
         val rainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x66BAE6FD
-            strokeWidth = 2.5f
+            color = if (isNightMood) 0x8893C5FD.toInt() else 0x66BAE6FD
+            strokeWidth = if (lower.contains("ঝুম") || lower.contains("ঝড়") || lower.contains("ঝড়")) 3.0f else 2.5f
             strokeCap = Paint.Cap.ROUND
         }
-        for (i in 0 until 26) {
-            val rx = ((i * 73f + t * 90f) % (w + 60f)) - 30f
-            val ry = ((i * 97f + t * 420f) % (h + 80f)) - 40f
-            canvas.drawLine(rx, ry, rx - 10f, ry + 26f, rainPaint)
+        val drops = if (lower.contains("ঝুম") || lower.contains("storm")) 38 else 26
+        for (i in 0 until drops) {
+            val rx = ((i * 73f + t * 110f) % (w + 60f)) - 30f
+            val ry = ((i * 97f + t * 480f) % (h + 80f)) - 40f
+            canvas.drawLine(rx, ry, rx - 12f, ry + 30f, rainPaint)
         }
     }
 

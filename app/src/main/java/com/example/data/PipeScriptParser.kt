@@ -62,10 +62,20 @@ object PipeScriptParser {
         "think", "thinking", "imagine", "target", "startup"
     )
     private val sunburstExplainerKeywords = listOf(
-        "হিসাব", "লাভ", "ক্ষতি", "টিপস", "২০২৭", "২০২৬", "বাজেট", "খরচ", "আয়", "আয়",
-        "ইনকাম", "উপায়", "উপায়", "রেট", "ফি", "চার্ট", "শতাংশ", "গাইড", "তথ্য",
-        "calculation", "profit", "loss", "tips", "2027", "2026", "budget", "income",
-        "chart", "guide", "stats", "percent", "earning", "strategy"
+        "টিপস", "২০২৭", "২০২৬", "বাজেট", "অনলাইন ইনকাম", "আয়ের উপায়", "আয়ের উপায়",
+        "ইনকাম", "রেট", "ফি চার্ট", "চার্ট", "শতাংশ", "গাইড", "ফর্মুলা", "সাফল্যের সূত্র",
+        "calculation", "profit", "tips", "2027", "2026", "budget", "income",
+        "chart", "guide", "stats", "percent", "earning", "strategy", "formula"
+    )
+    private val dramaticStoryKeywords = listOf(
+        "রাত", "মধ্যরাত", "বৃষ্টি", "ঝুম বৃষ্টি", "হাসপাতাল", "অপারেশন", "কিডনি", "বারান্দা",
+        "ডাক্তার", "রোগী", "কান্না", "কাঁদছে", "কাঁদ", "বাড়ি", "বাড়ি", "গুলশান", "কোটিপতি",
+        "চাচা", "বাবা", "মা", "বউ", "শাশুড়ি", "শাশুড়ি", "দারোয়ান", "দারোয়ান", "গেট", "দরজা",
+        "পার্টি", "ড্রয়িং রুম", "ড্রইং রুম", "অপমান", "ধাক্কা", "ছুড়ে", "ছুড়ে", "ভিখারি",
+        "অন্ধকার", "গলি", "অচেনা", "রহস্য", "ব্রিফকেস", "আগন্তুক", "পরবর্তী পর্ব", "পরের পর্ব",
+        "গল্প", "অভিনয়", "সালিশ", "পা জড়িয়ে", "পা জড়িয়ে", "তাচ্ছিল্য", "আগামীকাল",
+        "hospital", "rain", "midnight", "alley", "crying", "mansion", "gate", "briefcase",
+        "stranger", "story", "episode", "kidney", "operation"
     )
     private val narratorExplanatoryKeywords = listOf(
         "২০২৭", "২০২৬", "অনলাইন ইনকাম", "ড্রাইভিং লাইসেন্স", "কিভাবে", "কীভাবে", "জানেন কি",
@@ -101,6 +111,8 @@ object PipeScriptParser {
 
         val result = mutableListOf<MotionSlide>()
         var previousSfx: SfxCueType? = null
+        var lastStoryScene: WorldSceneId? = null
+        var lastProtagonistRoleId: String? = null
         var cursorMs = 0L
 
         candidateLines.forEach { rawLine ->
@@ -119,7 +131,7 @@ object PipeScriptParser {
                 .trim()
                 .ifEmpty { rawLine }
 
-            val slide = buildPipeSlide(
+            val rawSlide = buildPipeSlide(
                 index = result.size,
                 startMs = startMs,
                 endMs = endMs,
@@ -130,6 +142,33 @@ object PipeScriptParser {
                 spokenText = spokenText,
                 previousSfx = previousSfx
             )
+            val detectedScene = WorldSceneCatalog.detectScene("${rawSlide.settingDetails} ${rawSlide.text}")
+            val slideWithScene = when {
+                detectedScene != null -> {
+                    lastStoryScene = detectedScene
+                    rawSlide
+                }
+                lastStoryScene != null && !isSunburstExplainerSlide(rawSlide.text, rawSlide.settingDetails) -> {
+                    val inherited = if (rawSlide.settingDetails.isBlank()) {
+                        lastStoryScene!!.titleBn
+                    } else {
+                        "${rawSlide.settingDetails} • ${lastStoryScene!!.titleBn}"
+                    }
+                    rawSlide.copy(settingDetails = inherited)
+                }
+                else -> rawSlide
+            }
+            val slide = if (slideWithScene.characterRoleId == "narrator" &&
+                (isDramaticStoryLine(slideWithScene.text, slideWithScene.speakerLabel) || lastProtagonistRoleId != null)
+            ) {
+                val safeSpec = FullBodyCharacterRig.findById(lastProtagonistRoleId ?: "elder_son")
+                slideWithScene.copy(characterRoleId = safeSpec.id, characterScene = safeSpec.fallbackScene)
+            } else {
+                if (slideWithScene.characterRoleId != "narrator") {
+                    lastProtagonistRoleId = slideWithScene.characterRoleId
+                }
+                slideWithScene
+            }
             previousSfx = slide.sfxCue
             result.add(slide)
         }
@@ -247,8 +286,16 @@ object PipeScriptParser {
         }
     }
 
+    fun isDramaticStoryLine(text: String, speakerLabel: String = ""): Boolean {
+        val scan = "$speakerLabel $text".lowercase()
+        return dramaticStoryKeywords.any { scan.contains(it) }
+    }
+
     fun isSunburstExplainerSlide(text: String, settingDetails: String = ""): Boolean {
         val scan = "$settingDetails $text".lowercase()
+        if (isDramaticStoryLine(text, settingDetails)) return false
+        val matchedScene = WorldSceneCatalog.detectScene(scan)
+        if (matchedScene != null && matchedScene != WorldSceneId.BUSINESS_FORMULA_EXPLAINER) return false
         return sunburstExplainerKeywords.any { scan.contains(it) }
     }
 
@@ -258,6 +305,7 @@ object PipeScriptParser {
                 .any { speakerLower.contains(it) }
         ) return true
         if (speakerLower.isNotEmpty()) return false
+        if (isDramaticStoryLine(text, speakerLabel)) return false
         val lower = text.lowercase()
         return narratorExplanatoryKeywords.any { lower.contains(it) }
     }

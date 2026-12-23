@@ -251,6 +251,9 @@ internal object MarketLandmarkHomeScenesPainter {
                 // Sparkling pool in front
                 p.color = 0xFF22D3EE.toInt(); canvas.drawRoundRect(RectF(w * 0.22f, h * 0.76f, w * 0.78f, h * 0.90f), 14f, 14f, p)
             }
+            WorldSceneId.MANSION_GATE_SECURITY,
+            WorldSceneId.LUXURY_DRAWING_ROOM_PARTY,
+            WorldSceneId.DARK_RAINY_ALLEY,
             WorldSceneId.MIDDLE_CLASS_LIVING_ROOM,
             WorldSceneId.DINING_TABLE_FLOOR_MAT,
             WorldSceneId.MODERN_RURAL_KITCHEN,

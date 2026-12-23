@@ -71,6 +71,8 @@ import com.example.graphics.career2027.success_stories.SuccessStoriesRenderer
 import com.example.graphics.career2027.failure_laziness.FailureLazinessRenderer
 import com.example.graphics.career2027.problems_solutions.ProblemsSolutionsRenderer
 import com.example.graphics.scenes.AutoSceneBackdropRenderer
+import com.example.graphics.scenes.WorldSceneCatalog
+import com.example.graphics.scenes.WorldSceneId
 import com.example.graphics.vehicles.AnimatedVehicleTrafficLayer
 
 /**
@@ -170,7 +172,11 @@ class SlideCanvasRenderer(context: Context) {
         val previousSceneMatchText = previousSlide?.let { prev ->
             if (prev.settingDetails.isNotBlank()) "${prev.settingDetails} ${prev.text}" else prev.text
         }
-        val isSunburstExplainer = !hasCustomBg && PipeScriptParser.isSunburstExplainerSlide(slide.text, slide.settingDetails)
+        val matchedWorldScene = if (!hasCustomBg) WorldSceneCatalog.detectScene(currentSceneMatchText) else null
+        val isSunburstExplainer = !hasCustomBg && (
+            matchedWorldScene == WorldSceneId.BUSINESS_FORMULA_EXPLAINER ||
+                (matchedWorldScene == null && PipeScriptParser.isSunburstExplainerSlide(slide.text, slide.settingDetails))
+            )
         val drewMatchedScene = if (!hasCustomBg) {
             if (isSunburstExplainer) {
                 SceneActingEffectsRenderer.drawSunburstExplainerBackdrop(canvas, w, h, slide, globalTimeSec, beatLevel, tf)
