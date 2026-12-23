@@ -200,9 +200,11 @@ object PipeScriptParser {
             expression == CharacterExpression.SAD_CRYING ||
                 expression == CharacterExpression.WIPING_TEARS ||
                 expression == CharacterExpression.SILENT_SUFFERING ||
+                expression == CharacterExpression.BUSINESS_LOSS_DESPAIR ||
                 sadFailureKeywords.any { scan.contains(it) } -> ActingMood.SAD_FAILURE
             dreamPlanKeywords.any { scan.contains(it) } -> ActingMood.DREAM_PLAN
             expression == CharacterExpression.HAPPY ||
+                expression == CharacterExpression.BUSINESS_VICTORY_TRIUMPH ||
                 successKeywords.any { scan.contains(it) } -> ActingMood.SUCCESS
             else -> ActingMood.NEUTRAL
         }
@@ -225,6 +227,22 @@ object PipeScriptParser {
                 CharacterExpression.COMFORTING_CARE
             listOf("কানাকানি", "ষড়যন্ত্র", "ষড়যন্ত্র", "ফিসফিস", "চুপিচুপি", "whisper", "plot", "plotting").any { scan.contains(it) } ->
                 CharacterExpression.WHISPERING_PLOT
+            else -> null
+        }
+    }
+
+    /**
+     * Detects the 4-stage business storytelling expressions (Loss/Despair, Comeback/Idea, Victory/Triumph).
+     */
+    fun detectBusinessExpression(text: String, moodHint: String = ""): CharacterExpression? {
+        val scan = "$moodHint $text".lowercase()
+        return when {
+            listOf("লোকসান", "ব্যবসায় ক্ষতি", "ব্যবসায় ক্ষতি", "বন্ধ দোকান", "দেউলিয়া", "দেউলিয়া", "শাটার বন্ধ", "business loss", "bankrupt").any { scan.contains(it) } ->
+                CharacterExpression.BUSINESS_LOSS_DESPAIR
+            listOf("ঘুরে দাঁড়ানো", "ঘুরে দাঁড়ানো", "কামব্যাক", "নতুন আইডিয়া", "নতুন আইডিয়া", "আইডিয়া এল", "আইডিয়া এল", "ভুল বিশ্লেষণ", "comeback", "breakthrough idea").any { scan.contains(it) } ->
+                CharacterExpression.BUSINESS_COMEBACK_IDEA
+            listOf("সফলতা ও বিজয়", "সফলতা ও বিজয়", "জমজমাট ব্যবসা", "বড় লাভ", "বড় লাভ", "ব্যবসায় সফল", "ব্যবসায় সফল", "হাত মিলানো", "business triumph", "grand success").any { scan.contains(it) } ->
+                CharacterExpression.BUSINESS_VICTORY_TRIUMPH
             else -> null
         }
     }
@@ -297,6 +315,13 @@ object PipeScriptParser {
             listOf("বিবাহিত বোন", "বড় বোন", "বড় বোন", "ননদ", "married sister", "elder sister").any { lower.contains(it) } -> "married_sister"
             listOf("প্রতিবেশী", "পাশের বাড়ি", "পাশের বাড়ি", "আত্মীয়", "আত্মীয়", "কানাকানি", "neighbor", "relative").any { lower.contains(it) } -> "neighbor_gossip"
             listOf("সালিশ", "পারিবারিক সালিশ", "গ্রাম্য সালিশ", "মাতব্বর", "মুরুব্বি", "পঞ্চায়েত", "arbitrator", "salish").any { lower.contains(it) } -> "arbitrator_salish"
+            listOf("সংগ্রামী উদ্যোক্তা", "উদ্যোক্তা", "নতুন ব্যবসায়ী", "নতুন ব্যবসায়ী", "startup entrepreneur", "entrepreneur", "founder").any { lower.contains(it) } -> "entrepreneur_startup"
+            listOf("সফল ব্যবসায়ী", "সফল ব্যবসায়ী", "মেন্টর", "বিজনেস কোচ", "business mentor", "mentor").any { lower.contains(it) } -> "business_mentor"
+            listOf("নিন্দুক", "অবিশ্বাসী", "উপহাস", "সমালোচক", "হিংসুক", "critic", "mocker").any { lower.contains(it) } -> "critic_mocker"
+            listOf("ক্রেতা", "গ্রাহক", "খরিদ্দার", "কাস্টমার", "customer", "buyer").any { lower.contains(it) } -> "customer_buyer"
+            listOf("ডেলিভারি ম্যান", "ডেলিভারি রাইডার", "কুরিয়ার", "কুরিয়ার", "delivery rider", "delivery man").any { lower.contains(it) } -> "delivery_rider"
+            listOf("কর্মচারী", "কারিগর", "সেলসম্যান", "দোকানের কর্মচারী", "staff", "shop assistant").any { lower.contains(it) } -> "staff_worker"
+            listOf("ব্যাংক কর্মকর্তা", "মহাজন", "ঋণদাতা", "লোন অফিসার", "সাপ্লায়ার", "সাপ্লায়ার", "bank officer", "lender", "supplier").any { lower.contains(it) } -> "bank_officer_lender"
             listOf("বাবা", "পিতা", "আব্বু", "father", "baba", "dad").any { lower.contains(it) } -> "father"
             listOf("মা", "আম্মু", "মাতা", "mother", "mom", "ma").any { lower.contains(it) } -> "mother"
             listOf("প্রতারক", "হ্যাকার", "স্ক্যামার", "ভিলেন", "চাঁদাবাজ", "scammer", "hacker", "fraud", "villain").any { lower.contains(it) } -> "villain"
@@ -386,9 +411,11 @@ object PipeScriptParser {
         val tertiaryRole = roleParts.getOrNull(2)?.let { resolveRoleSpec(it, "") }
 
         val moodLower = moodRaw.lowercase()
+        val businessExpression = detectBusinessExpression(spokenText, moodRaw)
         val familyExpression = detectFamilyExpression(spokenText, moodRaw)
-        val actingMood = detectActingMood(spokenText, moodRaw, familyExpression)
-        val expression = familyExpression ?: when {
+        val specialExpression = businessExpression ?: familyExpression
+        val actingMood = detectActingMood(spokenText, moodRaw, specialExpression)
+        val expression = specialExpression ?: when {
             listOf("রাগ", "সতর্ক", "হুঁশিয়ার", "হুঁশিয়ার", "angry", "warning", "alert").any { moodLower.contains(it) } ||
                 actingMood == ActingMood.WARNING_SCAM -> CharacterExpression.ANGRY_WARNING
             listOf("দুঃখ", "কষ্ট", "ব্যর্থ", "হতাশ", "অলস", "কান্না", "sad", "fail", "lazy", "cry").any { moodLower.contains(it) } ||

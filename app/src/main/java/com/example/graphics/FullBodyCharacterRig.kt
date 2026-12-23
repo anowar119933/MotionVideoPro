@@ -55,7 +55,8 @@ object FullBodyCharacterRig {
         FIRST_AID, BALLOT_STAMP, STEERING_WHEEL, RED_GREEN_FLAG, RELIEF_PACK,
         CASH_BUNDLE, CANVAS_SACK,
         LEDGER_BOOK, EMPTY_WALLET, PROPERTY_DEED, MEDICINE_PRESCRIPTION,
-        SUITCASE_LUGGAGE, TASBIH_BEADS, SERVING_TRAY, VIDEO_CALL_PHONE
+        SUITCASE_LUGGAGE, TASBIH_BEADS, SERVING_TRAY, VIDEO_CALL_PHONE,
+        LOSS_CHART, PROFIT_ROCKET, LOAN_FILE, DELIVERY_PARCEL
     }
 
     enum class OutfitType {
@@ -361,6 +362,9 @@ object FullBodyCharacterRig {
             expression == CharacterExpression.DUA_PRAYER -> 122f + sin(t * 1.8f) * 3f
             expression == CharacterExpression.WIPING_TEARS -> 146f + sin(t * 5.2f) * 8f
             expression == CharacterExpression.SILENT_SUFFERING -> 162f + sin(t * 2.0f) * 3f
+            expression == CharacterExpression.BUSINESS_LOSS_DESPAIR -> 166f + sin(t * 2.8f) * 3f
+            expression == CharacterExpression.BUSINESS_COMEBACK_IDEA -> 132f + sin(t * 4.5f) * 10f
+            expression == CharacterExpression.BUSINESS_VICTORY_TRIUMPH -> 158f + sin(t * 5.4f) * 12f
             expression == CharacterExpression.COMFORTING_CARE -> 66f + sin(t * 2.6f) * 5f
             expression == CharacterExpression.WHISPERING_PLOT -> 138f + sin(t * 4.0f) * 4f
             expression == CharacterExpression.SPEECH_RALLY -> 148f + sin(t * 6.4f) * 16f
@@ -424,6 +428,9 @@ object FullBodyCharacterRig {
         val nodTilt = when {
             expression == CharacterExpression.DUA_PRAYER -> 6f + sin(t * 1.4f) * 1.5f
             expression == CharacterExpression.SILENT_SUFFERING -> 16f + sin(t * 1.6f) * 2.0f
+            expression == CharacterExpression.BUSINESS_LOSS_DESPAIR -> 20f + sin(t * 2.4f) * 2.5f
+            expression == CharacterExpression.BUSINESS_COMEBACK_IDEA -> -4f + sin(t * 3.8f) * 3.0f
+            expression == CharacterExpression.BUSINESS_VICTORY_TRIUMPH -> -6f + sin(t * 4.8f) * 3.5f
             expression == CharacterExpression.WIPING_TEARS -> 10f + sin(t * 3.6f) * 3.0f
             expression == CharacterExpression.WHISPERING_PLOT -> -9f + sin(t * 3.0f) * 2.5f
             expression == CharacterExpression.COMFORTING_CARE -> -5f + sin(t * 2.0f) * 2.0f
@@ -466,6 +473,9 @@ object FullBodyCharacterRig {
             expression == CharacterExpression.DUA_PRAYER -> -122f + sin(t * 1.8f) * 3f
             expression == CharacterExpression.WIPING_TEARS -> -24f + sin(t * 2.2f) * 4f
             expression == CharacterExpression.SILENT_SUFFERING -> -162f + sin(t * 2.0f) * 3f
+            expression == CharacterExpression.BUSINESS_LOSS_DESPAIR -> -166f + sin(t * 2.8f) * 3f
+            expression == CharacterExpression.BUSINESS_COMEBACK_IDEA -> -118f + sin(t * 5.0f) * 12f
+            expression == CharacterExpression.BUSINESS_VICTORY_TRIUMPH -> -158f + sin(t * 5.4f) * 12f
             expression == CharacterExpression.COMFORTING_CARE -> -88f + sin(t * 2.4f) * 5f
             expression == CharacterExpression.WHISPERING_PLOT -> -32f + sin(t * 2.8f) * 3f
             expression == CharacterExpression.SPEECH_RALLY -> -138f + sin(t * 6.0f) * 16f

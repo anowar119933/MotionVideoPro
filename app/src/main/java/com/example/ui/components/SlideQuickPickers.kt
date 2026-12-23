@@ -76,7 +76,7 @@ fun QuickCharacterPickerSheet(
     onSelect: (MotionSlide) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var familyOnly by remember { mutableStateOf(false) }
+    var selectedFilter by remember { mutableStateOf("all") }
     val familyIds = remember {
         setOf(
             "father", "father_retired", "mother", "mother_in_law",
@@ -86,9 +86,19 @@ fun QuickCharacterPickerSheet(
             "neighbor_gossip", "arbitrator_salish"
         )
     }
-    val visibleRoles = remember(familyOnly) {
-        if (familyOnly) FullBodyCharacterRig.ROLES.filter { it.id in familyIds }
-        else FullBodyCharacterRig.ROLES
+    val businessIds = remember {
+        setOf(
+            "entrepreneur_startup", "business_mentor", "critic_mocker",
+            "customer_buyer", "staff_worker", "delivery_rider", "bank_officer_lender",
+            "businessman", "shopkeeper", "freelancer", "worker", "narrator"
+        )
+    }
+    val visibleRoles = remember(selectedFilter) {
+        when (selectedFilter) {
+            "family" -> FullBodyCharacterRig.ROLES.filter { it.id in familyIds }
+            "business" -> FullBodyCharacterRig.ROLES.filter { it.id in businessIds }
+            else -> FullBodyCharacterRig.ROLES
+        }
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -110,12 +120,14 @@ fun QuickCharacterPickerSheet(
                 color = TextPrimary
             )
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
-                    selected = !familyOnly,
-                    onClick = { familyOnly = false },
+                    selected = selectedFilter == "all",
+                    onClick = { selectedFilter = "all" },
                     label = { Text("All (${FullBodyCharacterRig.ROLES.size})", fontSize = 12.sp, maxLines = 1) },
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -126,12 +138,24 @@ fun QuickCharacterPickerSheet(
                     )
                 )
                 FilterChip(
-                    selected = familyOnly,
-                    onClick = { familyOnly = true },
+                    selected = selectedFilter == "family",
+                    onClick = { selectedFilter = "family" },
                     label = { Text("Family Drama (পারিবারিক)", fontSize = 12.sp, maxLines = 1) },
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("role_filter_family"),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = CyanPrimary.copy(alpha = 0.2f),
+                        selectedLabelColor = CyanPrimary
+                    )
+                )
+                FilterChip(
+                    selected = selectedFilter == "business",
+                    onClick = { selectedFilter = "business" },
+                    label = { Text("Business (ব্যবসা)", fontSize = 12.sp, maxLines = 1) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("role_filter_business"),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = CyanPrimary.copy(alpha = 0.2f),
                         selectedLabelColor = CyanPrimary

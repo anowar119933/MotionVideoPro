@@ -539,8 +539,16 @@ class SlideCanvasRenderer(context: Context) {
             }
             // Circular pop-up callout icons in Narrator / Host Mode + White Cloud Thought-Bubble (চিন্তার মেঘ)
             // + Family Drama Prop Cards (ledger, deed, wallet, medicine, video call, suitcase, tea) & peeking neighbor cue
+            // + Business Story Prop Cards (loss graph, profit rocket, idea bulb, check/cross, loan file, parcel) & rain mood
+            BusinessStoryScenesAndPropsRenderer.drawBusinessRainIfLoss(
+                canvas = canvas,
+                w = w,
+                h = h,
+                fullContext = fullContext,
+                t = globalTimeSec
+            )
             if (!hasGovtOverlay) {
-                FamilyDramaScenesAndPropsRenderer.drawFamilyPropCard(
+                val drewBusinessProp = BusinessStoryScenesAndPropsRenderer.drawBusinessPropCard(
                     canvas = canvas,
                     stageRect = charRect,
                     fullContext = fullContext,
@@ -548,6 +556,16 @@ class SlideCanvasRenderer(context: Context) {
                     progress = clampedProgress,
                     t = globalTimeSec
                 )
+                if (!drewBusinessProp) {
+                    FamilyDramaScenesAndPropsRenderer.drawFamilyPropCard(
+                        canvas = canvas,
+                        stageRect = charRect,
+                        fullContext = fullContext,
+                        tf = tf,
+                        progress = clampedProgress,
+                        t = globalTimeSec
+                    )
+                }
                 FamilyDramaScenesAndPropsRenderer.drawPeekingNeighborHint(
                     canvas = canvas,
                     stageRect = charRect,
@@ -607,7 +625,8 @@ class SlideCanvasRenderer(context: Context) {
         canvas.restore()
 
         // Crisp non-wrapping Bengali Timeline & Flashback pill banner ("৫ বছর পর...", "অতীত স্মৃতি", "বাস্তব গল্প")
-        FamilyDramaScenesAndPropsRenderer.drawTimelineFlashbackBadge(
+        // and 4-Stage Business Arc pill banner ("স্বপ্ন ও পরিকল্পনা", "ব্যর্থতা ও লোকসান", "ঘুরে দাঁড়ানো", "সফলতা ও বিজয়")
+        val drewTimelineBadge = FamilyDramaScenesAndPropsRenderer.drawTimelineFlashbackBadge(
             canvas = canvas,
             w = w,
             h = h,
@@ -615,6 +634,16 @@ class SlideCanvasRenderer(context: Context) {
             tf = tf,
             progress = clampedProgress
         )
+        if (!drewTimelineBadge) {
+            BusinessStoryScenesAndPropsRenderer.drawBusinessStageBadge(
+                canvas = canvas,
+                w = w,
+                h = h,
+                text = slide.text,
+                tf = tf,
+                progress = clampedProgress
+            )
+        }
 
         // Mood Lighting & Alert Border synchronization (Success glow / Sad dim cool wash / Warning red border)
         SceneActingEffectsRenderer.drawMoodLightingAndFrame(

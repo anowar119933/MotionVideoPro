@@ -1363,9 +1363,15 @@ object BangladeshiCharacters {
             }
             CharacterExpression.SAD_CRYING,
             CharacterExpression.WIPING_TEARS,
-            CharacterExpression.SILENT_SUFFERING -> {
+            CharacterExpression.SILENT_SUFFERING,
+            CharacterExpression.BUSINESS_LOSS_DESPAIR -> {
                 canvas.drawLine(cx - eyeOff - s * 0.036f, eyeY - s * 0.038f, cx - eyeOff + s * 0.034f, eyeY - s * 0.064f, stroke)
                 canvas.drawLine(cx + eyeOff - s * 0.034f, eyeY - s * 0.064f, cx + eyeOff + s * 0.036f, eyeY - s * 0.038f, stroke)
+            }
+            CharacterExpression.BUSINESS_COMEBACK_IDEA,
+            CharacterExpression.BUSINESS_VICTORY_TRIUMPH -> {
+                canvas.drawLine(cx - eyeOff - s * 0.036f, eyeY - s * 0.056f, cx - eyeOff + s * 0.036f, eyeY - s * 0.068f, stroke)
+                canvas.drawLine(cx + eyeOff - s * 0.036f, eyeY - s * 0.068f, cx + eyeOff + s * 0.036f, eyeY - s * 0.056f, stroke)
             }
             CharacterExpression.COMFORTING_CARE,
             CharacterExpression.DUA_PRAYER -> {

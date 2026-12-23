@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import com.example.graphics.BusinessStoryScenesAndPropsRenderer
 import com.example.graphics.FamilyDramaScenesAndPropsRenderer
 import kotlin.math.min
 
@@ -88,6 +89,13 @@ internal object MarketLandmarkHomeScenesPainter {
                 ScenePrimitives.awningStripes(canvas, w * 0.18f, h * 0.36f, w * 0.82f, h * 0.44f, 0xFFEF4444.toInt(), 0xFFFACC15.toInt(), 8)
                 p.color = 0xFFF59E0B.toInt(); canvas.drawRect(w * 0.24f, h * 0.44f, w * 0.76f, h * 0.74f, p)
                 p.color = 0xFFFEF08A.toInt(); canvas.drawRect(w * 0.28f, h * 0.48f, w * 0.72f, h * 0.58f, p)
+            }
+            WorldSceneId.STARTUP_EMPTY_SHOP,
+            WorldSceneId.CLOSED_SHUTTER_LOSS_SHOP,
+            WorldSceneId.WHOLESALE_BAZAAR_WAREHOUSE,
+            WorldSceneId.CROWDED_SHOWROOM_FACTORY,
+            WorldSceneId.BUSINESS_FORMULA_EXPLAINER -> {
+                BusinessStoryScenesAndPropsRenderer.drawBusinessScene(canvas, w, h, id, t = 0f)
             }
 
             // --- Category 8: National & International Landmarks ---

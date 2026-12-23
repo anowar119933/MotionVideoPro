@@ -456,7 +456,7 @@ internal object FamilyDramaScenesAndPropsRenderer {
         text: String,
         tf: Typeface,
         progress: Float
-    ) {
+    ): Boolean {
         val lower = text.lowercase()
         val timeMatch = timelineYearsRegex.find(text)?.value?.trim()
         val label = when {
@@ -465,7 +465,7 @@ internal object FamilyDramaScenesAndPropsRenderer {
             listOf("বাস্তব গল্প", "সত্য ঘটনা", "true story").any { lower.contains(it) } -> "বাস্তব গল্প"
             listOf("পারিবারিক গল্প", "family drama", "family story").any { lower.contains(it) } -> "পারিবারিক গল্প"
             listOf("দুঃখজনক পরিণতি", "করুণ পরিণতি").any { lower.contains(it) } -> "করুণ পরিণতি"
-            else -> return
+            else -> return false
         }
 
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -493,5 +493,6 @@ internal object FamilyDramaScenesAndPropsRenderer {
         val fm = p.fontMetrics
         val textY = rect.centerY() - (fm.ascent + fm.descent) * 0.5f
         canvas.drawText(label, rect.centerX(), textY, p)
+        return true
     }
 }

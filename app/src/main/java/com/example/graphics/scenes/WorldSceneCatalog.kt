@@ -474,6 +474,36 @@ enum class WorldSceneId(
         "Street Food Cart",
         listOf("স্ট্রিট ফুড", "ফুড কার্ট", "ফাস্টফুড", "ফুচকা", "চটপটি", "ভ্যানগাড়ি খাবার", "street food", "food cart", "fast food")
     ),
+    STARTUP_EMPTY_SHOP(
+        SceneCategory.SHOPS_MARKETS,
+        "শুরুর খালি দোকান ও স্টার্টআপ",
+        "Empty Startup Shop",
+        listOf("খালি দোকান", "ছোট দোকান", "শুরুর দোকান", "নতুন দোকান", "স্টার্টআপ দোকান", "মাকড়সার জাল", "সাইনবোর্ড লাগানো", "empty shop", "startup shop")
+    ),
+    CLOSED_SHUTTER_LOSS_SHOP(
+        SceneCategory.SHOPS_MARKETS,
+        "বন্ধ দোকান ও লোকসানের শাটার",
+        "Closed Shutter Loss Shop",
+        listOf("বন্ধ দোকান", "শাটার বন্ধ", "তালাবদ্ধ দোকান", "লোকসান", "ব্যবসায় লোকসান", "ব্যবসায় লোকসান", "দেউলিয়া", "দেউলিয়া", "closed shutter", "business loss")
+    ),
+    WHOLESALE_BAZAAR_WAREHOUSE(
+        SceneCategory.SHOPS_MARKETS,
+        "পাইকারি বাজার ও গোডাউন",
+        "Wholesale Bazaar & Warehouse",
+        listOf("পাইকারি বাজার", "গোডাউন", "গুদাম", "মার্কেট রিসার্চ", "গবেষণা", "মালামাল", "হোলসেল", "wholesale market", "warehouse")
+    ),
+    CROWDED_SHOWROOM_FACTORY(
+        SceneCategory.SHOPS_MARKETS,
+        "জমজমাট শোরুম ও কারখানা",
+        "Crowded Showroom & Factory",
+        listOf("জমজমাট ব্যবসা", "জমজমাট দোকান", "আধুনিক শোরুম", "বড় শোরুম", "বড় শোরুম", "কারখানা", "ফ্যাক্টরি", "ক্রেতার লাইন", "ভিড়", "ভিড়", "crowded showroom", "factory")
+    ),
+    BUSINESS_FORMULA_EXPLAINER(
+        SceneCategory.SHOPS_MARKETS,
+        "সাফল্যের সূত্র ও গ্রোথ গাইড",
+        "Business Formula Explainer",
+        listOf("সাফল্যের সূত্র", "ব্যবসার টিপস", "গ্রোথ গাইড", "বিজনেস ফর্মুলা", "লাভ-ক্ষতি", "বিনিয়োগ সূত্র", "business formula", "growth guide")
+    ),
 
     // 8. দেশ ও বিদেশের বিখ্যাত স্থান (12 scenes)
     NATIONAL_PARLIAMENT(

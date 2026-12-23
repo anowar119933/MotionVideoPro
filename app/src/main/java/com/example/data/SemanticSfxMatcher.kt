@@ -142,6 +142,14 @@ object SemanticSfxMatcher {
         addIf(listOf("রাগ", "ক্ষোভ", "প্রতিবাদ", "angry", "rage", "protest"), SfxCueType.ANGRY_BOOM, SfxCueType.BASS_DROP)
         addIf(listOf("হৃদস্পন্দন", "উত্তেজনা", "heartbeat", "tension"), SfxCueType.HEARTBEAT, SfxCueType.TENSION_BUILD)
 
+        // Business Story SFX (Loss sigh, Idea pop/ding, Comeback/Success cash & uplifting cue)
+        addIf(listOf("লোকসান", "ব্যবসায় ক্ষতি", "ব্যবসায় ক্ষতি", "দেউলিয়া", "দেউলিয়া", "বন্ধ দোকান", "bankrupt", "business loss"),
+            SfxCueType.SIGH, SfxCueType.SAD_TROMBONE, SfxCueType.CRY_SAD)
+        addIf(listOf("নতুন আইডিয়া", "নতুন আইডিয়া", "আইডিয়া", "আইডিয়া", "বুদ্ধি", "idea", "lightbulb", "breakthrough"),
+            SfxCueType.NOTIFICATION_DING, SfxCueType.POP, SfxCueType.CHIME)
+        addIf(listOf("ঘুরে দাঁড়ানো", "ঘুরে দাঁড়ানো", "কামব্যাক", "জমজমাট ব্যবসা", "comeback", "showroom"),
+            SfxCueType.COIN_CHIME, SfxCueType.LEVEL_UP, SfxCueType.VICTORY)
+
         // Cat 3: UI, Quiz / Fact Check, Phone / Chat & Social CTAs
         addIf(listOf("ভুল", "নিষেধ", "না", "বন্ধ", "wrong", "error", "ban", "fake", "no"), SfxCueType.WRONG_BUZZ, SfxCueType.ERROR_BEEP)
         addIf(listOf("সঠিক", "সম্মতি", "হ্যাঁ", "নিশ্চিত", "সফল", "agree", "correct", "right", "approved", "yes", "verified"),

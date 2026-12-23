@@ -96,7 +96,10 @@ enum class CharacterExpression(val label: String) {
     COMFORTING_CARE("Caring / সান্ত্বনা"),
     WHISPERING_PLOT("Whispering / কানাকানি"),
     DUA_PRAYER("Dua / মোনাজাত"),
-    SILENT_SUFFERING("Regret / নীরব কষ্ট")
+    SILENT_SUFFERING("Regret / নীরব কষ্ট"),
+    BUSINESS_LOSS_DESPAIR("Business Loss / লোকসান"),
+    BUSINESS_COMEBACK_IDEA("Comeback Idea / ঘুরে দাঁড়ানো"),
+    BUSINESS_VICTORY_TRIUMPH("Victory / ব্যবসায়িক বিজয়")
 }
 
 enum class MovingPropType(val label: String) {

@@ -524,9 +524,11 @@ object KeywordMatcher {
         val entrance = CardEntranceStyle.entries[index % CardEntranceStyle.entries.size]
 
         val moodScan = if (moodDirectiveLower.isNotEmpty()) "$moodDirectiveLower $lower" else lower
+        val businessExpression = PipeScriptParser.detectBusinessExpression(cleanText, moodDirectiveLower)
         val familyExpression = PipeScriptParser.detectFamilyExpression(cleanText, moodDirectiveLower)
-        val detectedActingMood = PipeScriptParser.detectActingMood(cleanText, moodDirectiveLower, familyExpression)
-        val expression = familyExpression ?: when {
+        val specialExpression = businessExpression ?: familyExpression
+        val detectedActingMood = PipeScriptParser.detectActingMood(cleanText, moodDirectiveLower, specialExpression)
+        val expression = specialExpression ?: when {
             listOf("ভাষণ", "স্লোগান", "বক্তৃতা", "জনসভা", "speech", "rally", "slogan").any { moodScan.contains(it) } ->
                 CharacterExpression.SPEECH_RALLY
             listOf("দুঃখিত", "কান্না", "কান্দ", "হতাশ", "কষ্ট", "বেদনা", "মন খারাপ", "sad", "crying", "cry", "frustrated").any { moodScan.contains(it) } ||

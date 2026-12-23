@@ -737,12 +737,43 @@ internal object CartoonCharacterFeatures {
                 path.close()
                 drawOutlinedPath(canvas, path, clothColor, fillPaint, ink)
             }
-            CharacterExpression.SILENT_SUFFERING -> {
+            CharacterExpression.SILENT_SUFFERING,
+            CharacterExpression.BUSINESS_LOSS_DESPAIR -> {
                 canvas.drawLine(-eyeOff - headR * 0.20f, browBaseY + headR * 0.06f, -eyeOff + headR * 0.16f, browBaseY - headR * 0.08f, stroke)
                 canvas.drawLine(eyeOff - headR * 0.16f, browBaseY - headR * 0.08f, eyeOff + headR * 0.20f, browBaseY + headR * 0.06f, stroke)
-                // Soft sombre forehead shade line indicating quiet grief/regret
-                fillPaint.color = 0x260F172A
+                // Soft sombre forehead shade line indicating quiet grief/regret or business loss despair
+                fillPaint.color = if (expression == CharacterExpression.BUSINESS_LOSS_DESPAIR) 0x337F1D1D else 0x260F172A
                 canvas.drawOval(RectF(-headR * 0.78f, -headR * 0.62f, headR * 0.78f, -headR * 0.10f), fillPaint)
+                if (expression == CharacterExpression.BUSINESS_LOSS_DESPAIR) {
+                    val dropFrac = (t * 1.4f) % 1f
+                    fillPaint.color = SWEAT_BLUE
+                    canvas.drawCircle(headR * 0.80f, -headR * 0.26f + dropFrac * headR * 0.28f, headR * 0.075f, fillPaint)
+                }
+            }
+            CharacterExpression.BUSINESS_COMEBACK_IDEA -> {
+                canvas.drawLine(-eyeOff - headR * 0.19f, browBaseY - headR * 0.04f, -eyeOff + headR * 0.17f, browBaseY - headR * 0.10f, stroke)
+                canvas.drawLine(eyeOff - headR * 0.17f, browBaseY - headR * 0.10f, eyeOff + headR * 0.19f, browBaseY - headR * 0.04f, stroke)
+                // Glowing idea lightbulb popping above head!
+                val bobBulb = sin(t * 4.6f) * headR * 0.09f
+                val bx = headR * 1.05f
+                val by = -headR * 1.18f + bobBulb
+                fillPaint.color = 0x55FACC15
+                canvas.drawCircle(bx, by, headR * 0.42f, fillPaint)
+                drawOutlinedCircle(canvas, bx, by, headR * 0.24f, 0xFFFACC15.toInt(), fillPaint, ink)
+                drawOutlinedRoundRect(canvas, RectF(bx - headR * 0.11f, by + headR * 0.20f, bx + headR * 0.11f, by + headR * 0.36f), 3f, 3f, 0xFF94A3B8.toInt(), fillPaint, ink)
+                // Hard-work sweat drop
+                fillPaint.color = SWEAT_BLUE
+                canvas.drawCircle(-headR * 0.78f, -headR * 0.18f, headR * 0.065f, fillPaint)
+            }
+            CharacterExpression.BUSINESS_VICTORY_TRIUMPH -> {
+                val lift = headR * 0.10f + browBounce
+                canvas.drawArc(RectF(-eyeOff - headR * 0.19f, browBaseY - lift - headR * 0.08f, -eyeOff + headR * 0.17f, browBaseY - lift + headR * 0.12f), 195f, 150f, false, stroke)
+                canvas.drawArc(RectF(eyeOff - headR * 0.17f, browBaseY - lift - headR * 0.08f, eyeOff + headR * 0.19f, browBaseY - lift + headR * 0.12f), 195f, 150f, false, stroke)
+                // Golden triumph sparkles flanking head
+                val sp = 0.75f + 0.25f * abs(sin(t * 5.2f))
+                fillPaint.color = 0xFFFACC15.toInt()
+                canvas.drawCircle(-headR * 1.12f, -headR * 0.92f, headR * 0.11f * sp, fillPaint)
+                canvas.drawCircle(headR * 1.12f, -headR * 0.92f, headR * 0.11f * sp, fillPaint)
             }
             CharacterExpression.COMFORTING_CARE -> {
                 canvas.drawArc(RectF(-eyeOff - headR * 0.19f, browBaseY - headR * 0.08f, -eyeOff + headR * 0.17f, browBaseY + headR * 0.10f), 195f, 150f, false, stroke)
@@ -863,7 +894,8 @@ internal object CartoonCharacterFeatures {
             }
             expression == CharacterExpression.SAD_CRYING ||
                 expression == CharacterExpression.WIPING_TEARS ||
-                expression == CharacterExpression.SILENT_SUFFERING -> {
+                expression == CharacterExpression.SILENT_SUFFERING ||
+                expression == CharacterExpression.BUSINESS_LOSS_DESPAIR -> {
                 // Expressive downturned frown (refs #2, #13!)
                 canvas.drawArc(
                     RectF(-headR * 0.30f, mY - headR * 0.02f, headR * 0.30f, mY + headR * 0.34f),
@@ -1147,6 +1179,46 @@ internal object CartoonCharacterFeatures {
                 canvas.drawCircle(x - s * 0.09f, y + s * 0.04f, s * 0.05f, fillPaint)
                 fillPaint.color = 0xFFEF4444.toInt()
                 canvas.drawCircle(x + s * 0.09f, y + s * 0.04f, s * 0.05f, fillPaint)
+            }
+            PropType.LOSS_CHART -> {
+                // White chart card with red downward loss arrow
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.44f, y - s * 0.36f, x + s * 0.44f, y + s * 0.30f), 7f, 7f, Color.WHITE, fillPaint, ink)
+                stroke.color = 0xFFDC2626.toInt()
+                stroke.strokeWidth = (s * 0.09f).coerceAtLeast(2.2f)
+                canvas.drawLine(x - s * 0.30f, y - s * 0.18f, x - s * 0.04f, y - s * 0.02f, stroke)
+                canvas.drawLine(x - s * 0.04f, y - s * 0.02f, x + s * 0.28f, y + s * 0.18f, stroke)
+                canvas.drawLine(x + s * 0.14f, y + s * 0.18f, x + s * 0.28f, y + s * 0.18f, stroke)
+                canvas.drawLine(x + s * 0.28f, y + s * 0.04f, x + s * 0.28f, y + s * 0.18f, stroke)
+            }
+            PropType.PROFIT_ROCKET -> {
+                // White chart card with rising green profit arrow bars
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.44f, y - s * 0.36f, x + s * 0.44f, y + s * 0.30f), 7f, 7f, Color.WHITE, fillPaint, ink)
+                fillPaint.color = 0xFF16A34A.toInt()
+                canvas.drawRect(x - s * 0.30f, y + s * 0.06f, x - s * 0.16f, y + s * 0.22f, fillPaint)
+                canvas.drawRect(x - s * 0.08f, y - s * 0.06f, x + s * 0.06f, y + s * 0.22f, fillPaint)
+                canvas.drawRect(x + s * 0.14f, y - s * 0.20f, x + s * 0.28f, y + s * 0.22f, fillPaint)
+                stroke.color = 0xFF15803D.toInt()
+                stroke.strokeWidth = (s * 0.08f).coerceAtLeast(2f)
+                canvas.drawLine(x - s * 0.30f, y + s * 0.02f, x + s * 0.30f, y - s * 0.24f, stroke)
+            }
+            PropType.LOAN_FILE -> {
+                // Manila loan/bank folder with green top tab and rupee/taka emblem
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.40f, y - s * 0.38f, x + s * 0.40f, y + s * 0.32f), 7f, 7f, 0xFFFDE68A.toInt(), fillPaint, ink)
+                fillPaint.color = 0xFF1E3A8A.toInt()
+                canvas.drawRect(x - s * 0.32f, y - s * 0.28f, x + s * 0.32f, y - s * 0.16f, fillPaint)
+                fillPaint.color = 0xFFDC2626.toInt()
+                fillPaint.textAlign = Paint.Align.CENTER
+                fillPaint.textSize = s * 0.26f
+                fillPaint.isFakeBoldText = true
+                canvas.drawText("৳%", x, y + s * 0.16f, fillPaint)
+            }
+            PropType.DELIVERY_PARCEL -> {
+                // Cardboard delivery box with packing tape stripe
+                drawOutlinedRoundRect(canvas, RectF(x - s * 0.38f, y - s * 0.28f, x + s * 0.38f, y + s * 0.34f), 6f, 6f, 0xFFD97706.toInt(), fillPaint, ink)
+                fillPaint.color = 0xFFFEF08A.toInt()
+                canvas.drawRect(x - s * 0.10f, y - s * 0.28f, x + s * 0.10f, y + s * 0.34f, fillPaint)
+                fillPaint.color = 0xFF0F172A.toInt()
+                canvas.drawRect(x + s * 0.14f, y + s * 0.08f, x + s * 0.30f, y + s * 0.20f, fillPaint)
             }
             else -> {}
         }
