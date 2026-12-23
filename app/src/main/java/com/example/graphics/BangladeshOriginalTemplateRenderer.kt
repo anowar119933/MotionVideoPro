@@ -44,7 +44,7 @@ object BangladeshOriginalTemplateRenderer {
         for (spec in allTemplates) {
             for (kw in spec.keywords) {
                 val lk = kw.lowercase()
-                if (lower.contains(lk)) {
+                if (com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, lk)) {
                     val domainBonus = if (lk.contains(".gov.bd") || lk.contains(".org.bd") || lk.contains(".bd")) 25 else 0
                     val spaceBonus = if (lk.contains(' ')) 14 else 0
                     val score = lk.length * 10 + spaceBonus + domainBonus

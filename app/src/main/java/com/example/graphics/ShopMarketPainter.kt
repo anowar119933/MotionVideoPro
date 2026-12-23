@@ -39,24 +39,29 @@ object ShopMarketPainter {
     fun detectShopType(text: String): ShopType? {
         val t = text.lowercase()
         if (t.isBlank()) return null
+        val isHospitalOrBedroom = listOf("হাসপাতাল", "আইসিইউ", "icu", "ক্লিনিক", "অসুস্থের বিছানা", "রোগীর বিছানা", "hospital", "sickbed")
+            .any { com.example.data.BengaliKeywordMatcher.containsSmartWord(t, it) }
+        val hasKw: (List<String>) -> Boolean = { kws ->
+            kws.any { com.example.data.BengaliKeywordMatcher.containsSmartWord(t, it) }
+        }
         return when {
-            listOf("ফার্মেসি", "ফার্মেসী", "ওষুধের দোকান", "ওষুধ", "মেডিকেল", "pharmacy", "medicine", "drugstore").any { t.contains(it) } ->
+            !isHospitalOrBedroom && hasKw(listOf("ফার্মেসি", "ফার্মেসী", "ওষুধের দোকান", "ঔষধালয়", "ঔষধালয়", "pharmacy", "drugstore")) ->
                 ShopType.PHARMACY
-            listOf("চায়ের দোকান", "চায়ের দোকান", "টং", "টি স্টল", "চা", "tea stall", "tong", "tea shop").any { t.contains(it) } ->
+            hasKw(listOf("চায়ের দোকান", "চায়ের দোকান", "চায়ের টং", "চায়ের টং", "টং দোকান", "টি স্টল", "চা স্টল", "এক কাপ চা", "চা-দোকান", "tea stall", "tea shop", "tong")) ->
                 ShopType.TEA_STALL
-            listOf("মুদি", "মুদি দোকান", "চাল", "ডাল", "তেল", "grocery", "kirana", "mudi").any { t.contains(it) } ->
+            hasKw(listOf("মুদি দোকান", "মুদির দোকান", "মুদি", "grocery", "kirana", "mudi")) ->
                 ShopType.GROCERY
-            listOf("মোবাইল", "ইলেকট্রনিক্স", "কম্পিউটার দোকান", "ল্যাপটপ", "ফোন সার্ভিস", "mobile shop", "electronics", "gadget").any { t.contains(it) } ->
+            hasKw(listOf("মোবাইল দোকান", "মোবাইলের দোকান", "মোবাইল ফোনের দোকান", "ইলেকট্রনিক্স", "কম্পিউটার দোকান", "ফোন সার্ভিস", "mobile shop", "electronics shop", "gadget shop")) ->
                 ShopType.MOBILE_ELECTRONICS
-            listOf("কাপড়", "কাপড়", "গার্মেন্টস", "শাড়ি", "পাঞ্জাবি", "জুতা", "স্বর্ণ", "জুয়েলারি", "জুয়েলারি", "clothing", "shoe", "jewelry", "saree", "fashion").any { t.contains(it) } ->
+            hasKw(listOf("কাপড়ের দোকান", "কাপড়ের দোকান", "গার্মেন্টস দোকান", "বস্ত্রবিতান", "জুতার দোকান", "স্বর্ণের দোকান", "জুয়েলারি দোকান", "জুয়েলারি দোকান", "জুয়েলার্স", "জুয়েলার্স", "clothing shop", "shoe shop", "jewelry shop", "fashion house")) ->
                 ShopType.CLOTHING_SHOE_JEWELRY
-            listOf("কাঁচাবাজার", "কাচাবাজার", "মাছের বাজার", "মাছ", "মাংস", "সবজি", "তরকারি", "fish market", "meat", "vegetable", "bazaar").any { t.contains(it) } ->
+            hasKw(listOf("কাঁচাবাজার", "কাচাবাজার", "মাছের বাজার", "সবজি বাজার", "সবজির দোকান", "মাংসের দোকান", "fish market", "meat shop", "vegetable market", "kacha bazaar")) ->
                 ShopType.RAW_FISH_MEAT_MARKET
-            listOf("ফলের দোকান", "ফল", "মিষ্টি", "বেকারি", "কেক", "দই", "আম", "fruit", "sweet", "bakery", "cake").any { t.contains(it) } ->
+            hasKw(listOf("ফলের দোকান", "ফল ভান্ডার", "ফলমূল", "মিষ্টির দোকান", "মিষ্টান্ন ভান্ডার", "বেকারি", "কনফেকশনারি", "fruit shop", "sweet shop", "bakery", "cake shop")) ->
                 ShopType.FRUIT_SWEET_BAKERY
-            listOf("সুপারশপ", "শপিং মল", "মল", "রেস্তোরাঁ", "রেস্টুরেন্ট", "হোটেল", "বিরিয়ানি", "supershop", "shopping mall", "restaurant", "hotel", "cafe").any { t.contains(it) } ->
+            hasKw(listOf("সুপারশপ", "সুপার শপ", "শপিং মল", "শপিং কমপ্লেক্স", "রেস্তোরাঁ", "রেস্টুরেন্ট", "খাবারের হোটেল", "বিরিয়ানি হাউস", "supershop", "shopping mall", "restaurant", "cafe")) ->
                 ShopType.SUPERSHOP_RESTAURANT
-            listOf("সেলুন", "লন্ড্রি", "হার্ডওয়্যার", "হার্ডওয়্যার", "গ্যারেজ", "ওয়ার্কশপ", "পেট্রোল পাম্প", "পাম্প", "salon", "laundry", "hardware", "garage", "petrol pump", "fuel").any { t.contains(it) } ->
+            hasKw(listOf("সেলুন", "লন্ড্রি", "হার্ডওয়্যার দোকান", "হার্ডওয়্যারের দোকান", "গ্যারেজ", "ওয়ার্কশপ", "ওয়ার্কশপ", "পেট্রোল পাম্প", "salon", "laundry", "hardware shop", "garage", "petrol pump")) ->
                 ShopType.SALON_HARDWARE_GARAGE_PUMP
             else -> null
         }

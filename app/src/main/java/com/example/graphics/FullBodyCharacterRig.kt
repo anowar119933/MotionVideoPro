@@ -102,9 +102,12 @@ object FullBodyCharacterRig {
 
     fun matchAllRolesFromText(lowerText: String): List<RoleSpec> {
         return ROLES.filter { spec ->
-            spec.id != "narrator" && spec.keywords.any { kw -> lowerText.contains(kw.lowercase()) }
+            spec.id != "narrator" && spec.keywords.any { kw ->
+                com.example.data.BengaliKeywordMatcher.containsSmartWord(lowerText, kw)
+            }
         }.sortedByDescending { spec ->
-            spec.keywords.filter { lowerText.contains(it.lowercase()) }.maxOfOrNull { it.length } ?: 0
+            spec.keywords.filter { com.example.data.BengaliKeywordMatcher.containsSmartWord(lowerText, it) }
+                .maxOfOrNull { it.length } ?: 0
         }
     }
 

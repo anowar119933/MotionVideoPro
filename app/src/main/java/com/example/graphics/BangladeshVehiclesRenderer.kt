@@ -76,13 +76,13 @@ object BangladeshVehiclesRenderer {
             listOf("স্কুটার", "ই-বাইক", "ইলেকট্রিক বাইক", "scooter", "e-bike", "ebike")),
         VehicleSpec("veh_car", "প্রাইভেট কার, সেডান ও এসইউভি", "PRIVATE CAR • SEDAN • SUV • JEEP", Domain.LAND, Shape.CAR_SUV,
             0xFF2563EB.toInt(), 0xFF1E3A8A.toInt(), 0xFFE0F2FE.toInt(),
-            listOf("প্রাইভেট কার", "সেডান", "এসইউভি", "জিপ গাড়ি", "জিপ", "কার", "গাড়ি", "গাড়ি", "private car", "sedan", "suv", "jeep", "car")),
+            listOf("প্রাইভেট কার", "মোটর কার", "সেডান", "এসইউভি", "জিপ গাড়ি", "জিপ গাড়ি", "জিপ", "গাড়ি", "গাড়ি", "private car", "sedan", "suv", "jeep", "car")),
         VehicleSpec("veh_taxi_micro", "ট্যাক্সি ও মাইক্রোবাস", "TAXI CAB & MICROBUS", Domain.LAND, Shape.TAXI_MICRO,
             0xFFFACC15.toInt(), 0xFF0F172A.toInt(), 0xFFFFFFFF.toInt(),
             listOf("মাইক্রোবাস", "হাইয়েস", "ট্যাক্সি ক্যাব", "ট্যাক্সি", "taxi", "microbus", "hiace")),
         VehicleSpec("veh_bus", "বাস, মিনিবাস ও দোতলা বাস", "BUS • COACH • DOUBLE DECKER", Domain.LAND, Shape.BUS_DOUBLE,
             0xFFB91C1C.toInt(), 0xFF7F1D1D.toInt(), 0xFFFDE047.toInt(),
-            listOf("দোতলা বাস", "ডাবল ডেকার", "মিনিবাস", "কোচ", "বাস", "double decker", "minibus", "coach", "bus")),
+            listOf("দোতলা বাস", "ডাবল ডেকার", "মিনিবাস", "কোচ", "লোকাল বাস", "বাসে", "বাস", "double decker", "minibus", "coach", "bus")),
         VehicleSpec("veh_truck", "ট্রাক, কাভার্ড ভ্যান, লরি ও পিকআপ", "TRUCK • COVERED VAN • PICKUP", Domain.LAND, Shape.TRUCK_PICKUP,
             0xFF16A34A.toInt(), 0xFFDC2626.toInt(), 0xFFFACC15.toInt(),
             listOf("কাভার্ড ভ্যান", "ডাম্প ট্রাক", "পিকআপ", "লরি", "ট্রাক", "covered van", "dump truck", "pickup", "lorry", "truck")),
@@ -171,7 +171,8 @@ object BangladeshVehiclesRenderer {
     fun matchVehicle(text: String): VehicleSpec? {
         if (text.isBlank()) return null
         val lower = text.lowercase()
-        val hasBankingWords = listOf("বিকাশ", "নগদ", "ব্যাংক", "ডাচ-বাংলা", "উপায়", "উপায়", "টাকা পাঠানো", "ক্যাশআউট", "পেমেন্ট", "send money", "dbbl", "mfs", "payment").any { lower.contains(it) }
+        val hasBankingWords = listOf("বিকাশ", "নগদ", "ব্যাংক", "ডাচ-বাংলা", "উপায়", "উপায়", "টাকা পাঠানো", "ক্যাশআউট", "পেমেন্ট", "send money", "dbbl", "mfs", "payment")
+            .any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) }
         var best: VehicleSpec? = null
         var bestScore = 0
         for (spec in ALL_VEHICLES) {
@@ -179,7 +180,7 @@ object BangladeshVehiclesRenderer {
             if (spec.key == "veh_rocket" && hasBankingWords && !lower.contains("মহাকাশ") && !lower.contains("space")) continue
             for (kw in spec.keywords) {
                 val lk = kw.lowercase()
-                if (lower.contains(lk)) {
+                if (com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, lk)) {
                     val score = lk.length * 10 + (if (lk.contains(' ')) 15 else 0)
                     if (score > bestScore) {
                         bestScore = score

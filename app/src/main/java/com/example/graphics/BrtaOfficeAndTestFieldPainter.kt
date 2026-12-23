@@ -43,12 +43,15 @@ object BrtaOfficeAndTestFieldPainter {
 
     fun detectGovtScene(text: String): GovtSceneType? {
         val t = text.lowercase()
+        val hasKw: (List<String>) -> Boolean = { kws ->
+            kws.any { com.example.data.BengaliKeywordMatcher.containsSmartWord(t, it) }
+        }
         return when {
-            listOf("পরীক্ষা মাঠ", "ড্রাইভিং পরীক্ষা", "ড্রাইভিং টেস্ট", "জিগজ্যাগ", "কোনস", "প্র্যাকটিক্যাল", "ভাইভা", "লিখিত পরীক্ষা", "test field", "driving test", "zigzag", "cones").any { t.contains(it) } ->
+            hasKw(listOf("পরীক্ষা মাঠ", "ড্রাইভিং পরীক্ষা", "ড্রাইভিং টেস্ট", "জিগজ্যাগ", "প্র্যাকটিক্যাল পরীক্ষা", "driving test", "test field", "zigzag")) ->
                 GovtSceneType.DRIVING_TEST_FIELD
-            listOf("বায়োমেট্রিক", "বায়োমেট্রিক", "ফিঙ্গারপ্রিন্ট", "টোকেন নং", "টোকেন", "biometric", "fingerprint", "brta অফিস", "বিআরটিএ অফিস", "অ্যাপয়েন্টমেন্ট").any { t.contains(it) } ->
+            hasKw(listOf("বায়োমেট্রিক", "বায়োমেট্রিক", "ফিঙ্গারপ্রিন্ট", "টোকেন নং", "biometric", "fingerprint", "brta অফিস", "বিআরটিএ অফিস")) ->
                 GovtSceneType.BRTA_OFFICE_BIOMETRIC
-            listOf("পাসপোর্ট অফিস", "নির্বাচন অফিস", "ইউনিয়ন পরিষদ", "পৌরসভা", "সিটি কর্পোরেশন", "ডিজিটাল সেন্টার", "উদ্যোক্তা", "passport office", "election office", "union parishad").any { t.contains(it) } ->
+            hasKw(listOf("পাসপোর্ট অফিস", "নির্বাচন অফিস", "ইউনিয়ন পরিষদ", "ইউনিয়ন পরিষদ", "পৌরসভা অফিস", "ডিজিটাল সেন্টার", "passport office", "election office", "union parishad")) ->
                 GovtSceneType.GOVT_OFFICE_EXTERIOR
             else -> null
         }

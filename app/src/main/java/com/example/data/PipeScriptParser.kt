@@ -371,7 +371,7 @@ object PipeScriptParser {
             listOf("কর্মচারী", "কারিগর", "সেলসম্যান", "দোকানের কর্মচারী", "staff", "shop assistant").any { lower.contains(it) } -> "staff_worker"
             listOf("ব্যাংক কর্মকর্তা", "মহাজন", "ঋণদাতা", "লোন অফিসার", "সাপ্লায়ার", "সাপ্লায়ার", "bank officer", "lender", "supplier").any { lower.contains(it) } -> "bank_officer_lender"
             listOf("বাবা", "পিতা", "আব্বু", "father", "baba", "dad").any { lower.contains(it) } -> "father"
-            listOf("মা", "আম্মু", "মাতা", "mother", "mom", "ma").any { lower.contains(it) } -> "mother"
+            listOf("মা", "মায়ের", "মায়ের", "মাকে", "আম্মু", "আম্মা", "মাতা", "mother", "mom", "ma").any { BengaliKeywordMatcher.containsSmartWord(lower, it) } -> "mother"
             listOf("প্রতারক", "হ্যাকার", "স্ক্যামার", "ভিলেন", "চাঁদাবাজ", "scammer", "hacker", "fraud", "villain").any { lower.contains(it) } -> "villain"
             listOf("ইমাম", "হুজুর", "মাওলানা", "মুফতি", "imam", "huzur", "maulana").any { lower.contains(it) } -> "huzur_imam"
             listOf("নেতা", "চেয়ারম্যান", "চেয়ারম্যান", "মন্ত্রী", "এমপি", "রাজনীতিবিদ", "politician", "leader", "chairman").any { lower.contains(it) } -> "politician"
@@ -400,21 +400,21 @@ object PipeScriptParser {
         val backdrop = when {
             listOf("গ্রাম", "উঠান", "টিনের ঘর", "কুঁড়েঘর", "বাড়ি", "বাড়ি", "village", "courtyard", "tin shed").any { scan.contains(it) } ->
                 SceneBackdrop.LUSH_VILLAGE
-            listOf("চা", "টং", "tea stall").any { scan.contains(it) } ->
+            listOf("চায়ের দোকান", "চায়ের দোকান", "চায়ের টং", "চায়ের টং", "টং দোকান", "tea stall", "tea shop").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.TEA_STALL
-            listOf("বাজার", "দোকান", "হাট", "bazaar", "market", "shop").any { scan.contains(it) } ->
+            listOf("বাজার", "দোকান", "হাট", "bazaar", "market", "shop").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.MARKET_SHOP
-            listOf("মেট্রো", "ফ্লাইওভার", "শহর", "ঢাকা", "highway", "flyover", "city", "dhaka").any { scan.contains(it) } ->
+            listOf("মেট্রো", "ফ্লাইওভার", "শহর", "ঢাকা", "highway", "flyover", "city", "dhaka").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.HIGHWAY_BRIDGE
-            listOf("অফিস", "কর্পোরেট", "office", "corporate").any { scan.contains(it) } ->
+            listOf("অফিস", "কর্পোরেট", "office", "corporate").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.MODERN_OFFICE
-            listOf("বিমান", "এয়ারপোর্ট", "airport", "flight").any { scan.contains(it) } ->
+            listOf("বিমান", "এয়ারপোর্ট", "এয়ারপোর্ট", "airport", "flight").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.AIRPORT
-            listOf("লঞ্চ", "ঘাট", "launch", "ghat", "ferry").any { scan.contains(it) } ->
+            listOf("লঞ্চ", "ঘাট", "launch", "ghat", "ferry").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.LAUNCH_TERMINAL
-            listOf("ট্রেন", "রেল", "train", "station").any { scan.contains(it) } ->
+            listOf("ট্রেন", "রেল", "train", "station").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.RAILWAY_STATION
-            listOf("বাস", "bus", "terminal").any { scan.contains(it) } ->
+            listOf("বাস টার্মিনাল", "বাস স্ট্যান্ড", "বাসে", "লোকাল বাস", "বাস", "bus", "terminal").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.HIGHWAY_BRIDGE
             listOf("মসজিদ", "মাদ্রাসা", "mosque", "madrasa").any { scan.contains(it) } ->
                 SceneBackdrop.MOSQUE_GROUNDS
@@ -486,15 +486,15 @@ object PipeScriptParser {
         val (backdrop, settingHint) = resolveBackdrop(bgRaw, spokenText)
         val combinedLower = "$bgRaw $propRaw $spokenText".lowercase()
         val movingProp = when {
-            listOf("বিমান", "flight", "airplane").any { combinedLower.contains(it) } -> MovingPropType.AIRPLANE
-            listOf("ট্রেন", "মেট্রো", "train", "metro").any { combinedLower.contains(it) } -> MovingPropType.TRAIN
-            listOf("লঞ্চ", "জাহাজ", "launch", "ship").any { combinedLower.contains(it) } -> MovingPropType.SHIP_LAUNCH
-            listOf("নৌকা", "boat").any { combinedLower.contains(it) } -> MovingPropType.BOAT
-            listOf("বাস", "bus").any { combinedLower.contains(it) } -> MovingPropType.BUS_METRO
-            listOf("সিএনজি", "অটো", "cng").any { combinedLower.contains(it) } -> MovingPropType.CNG
-            listOf("রিকশা", "rickshaw").any { combinedLower.contains(it) } -> MovingPropType.RICKSHAW
-            listOf("বাইক", "মোটরসাইকেল", "bike").any { combinedLower.contains(it) } -> MovingPropType.MOTORCYCLE
-            listOf("গাড়ি", "গাড়ি", "car").any { combinedLower.contains(it) } -> MovingPropType.CAR
+            listOf("বিমান", "flight", "airplane").any { BengaliKeywordMatcher.containsSmartWord(combinedLower, it) } -> MovingPropType.AIRPLANE
+            listOf("ট্রেন", "মেট্রো", "train", "metro").any { BengaliKeywordMatcher.containsSmartWord(combinedLower, it) } -> MovingPropType.TRAIN
+            listOf("লঞ্চ", "জাহাজ", "launch", "ship").any { BengaliKeywordMatcher.containsSmartWord(combinedLower, it) } -> MovingPropType.SHIP_LAUNCH
+            listOf("নৌকা", "boat").any { BengaliKeywordMatcher.containsSmartWord(combinedLower, it) } -> MovingPropType.BOAT
+            listOf("লোকাল বাস", "এসি বাস", "বাসে", "বাস", "bus").any { BengaliKeywordMatcher.containsSmartWord(combinedLower, it) } -> MovingPropType.BUS_METRO
+            listOf("সিএনজি", "অটোরিকশা", "cng").any { BengaliKeywordMatcher.containsSmartWord(combinedLower, it) } -> MovingPropType.CNG
+            listOf("রিকশা", "রিক্সা", "rickshaw").any { BengaliKeywordMatcher.containsSmartWord(combinedLower, it) } -> MovingPropType.RICKSHAW
+            listOf("বাইক", "মোটরসাইকেল", "bike", "motorcycle").any { BengaliKeywordMatcher.containsSmartWord(combinedLower, it) } -> MovingPropType.MOTORCYCLE
+            listOf("গাড়ি", "গাড়ি", "প্রাইভেট কার", "car").any { BengaliKeywordMatcher.containsSmartWord(combinedLower, it) } -> MovingPropType.CAR
             else -> MovingPropType.NONE
         }
 

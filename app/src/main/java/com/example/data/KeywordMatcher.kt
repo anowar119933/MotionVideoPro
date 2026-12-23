@@ -510,7 +510,7 @@ object KeywordMatcher {
             listOf("রিকশা", "রিক্সা", "প্যাডেল ভ্যান", "ভ্যান", "rickshaw", "paddle van").any { containsKeyword(propMatchLower, it) } -> MovingPropType.RICKSHAW
             listOf("সাইকেল", "বাইসাইকেল", "সাইক্লিস্ট", "bicycle", "cycle", "cyclist").any { containsKeyword(propMatchLower, it) } -> MovingPropType.BICYCLE
             listOf("বাইক", "মোটরসাইকেল", "স্কুটার", "পাঠাও", "উবার", "বাইকার", "bike", "motorcycle", "scooter", "pathao").any { containsKeyword(propMatchLower, it) } -> MovingPropType.MOTORCYCLE
-            listOf("গাড়ি", "গাড়ি", "প্রাইভেট কার", "কার", "মাইক্রোবাস", "মাইক্রো", "হাইয়েস", "হাইয়েস", "প্রাডো", "পাজেরো", "জীপ", "চাঁদের গাড়ি", "চাঁদের গাড়ি", "ট্যাক্সি", "পিকআপ", "ট্রাক", "লরি", "কাভার্ড ভ্যান", "অয়েল ট্যাঙ্কার", "অয়েল ট্যাঙ্কার", "ময়লার গাড়ি", "আবর্জনা", "ডাম্প ট্রাক", "রাস্তা", "car", "drive", "traffic", "microbus", "hiace", "suv", "taxi", "pickup", "truck", "covered van", "tanker", "garbage").any { containsKeyword(propMatchLower, it) } -> MovingPropType.CAR
+            listOf("গাড়ি", "গাড়ি", "প্রাইভেট কার", "মোটর কার", "মাইক্রোবাস", "মাইক্রো", "হাইয়েস", "হাইয়েস", "প্রাডো", "পাজেরো", "জীপ", "চাঁদের গাড়ি", "চাঁদের গাড়ি", "ট্যাক্সি", "পিকআপ", "ট্রাক", "লরি", "কাভার্ড ভ্যান", "অয়েল ট্যাঙ্কার", "অয়েল ট্যাঙ্কার", "ময়লার গাড়ি", "আবর্জনা", "ডাম্প ট্রাক", "car", "drive", "traffic", "microbus", "hiace", "suv", "taxi", "pickup", "truck", "covered van", "tanker", "garbage").any { containsKeyword(propMatchLower, it) } -> MovingPropType.CAR
             else -> MovingPropType.NONE
         }
 
@@ -531,7 +531,7 @@ object KeywordMatcher {
             listOf("রাজপ্রাসাদ", "জমিদার বাড়ি", "জমিদার", "রাজা", "রানি", "palace", "zamindar", "kingdom").any { containsKeyword(lower, it) } -> SceneBackdrop.ROYAL_PALACE
             listOf("টং দোকান", "চায়ের দোকান", "চায়ের দোকান", "চায়ের টং", "tea stall").any { containsKeyword(lower, it) } -> SceneBackdrop.TEA_STALL
             listOf("মাদ্রাসা", "মাদরাসা", "হুজুরের ক্লাস", "madrasa", "madrasah").any { containsKeyword(lower, it) } -> SceneBackdrop.MADRASA_CLASS
-            listOf("শপিং মল", "মল", "সুপারশপ", "shopping mall", "mall").any { containsKeyword(lower, it) } -> SceneBackdrop.SHOPPING_MALL
+            listOf("শপিং মল", "সুপারশপ", "shopping mall", "mall").any { containsKeyword(lower, it) } -> SceneBackdrop.SHOPPING_MALL
             listOf("কাঁচাবাজার", "মাছের বাজার", "সবজি বাজার", "kacha bazaar", "fish market").any { containsKeyword(lower, it) } -> SceneBackdrop.FISH_VEG_MARKET
             listOf("মসজিদ", "নামাজ", "ঈদ", "রমজান", "mosque", "prayer").any { containsKeyword(lower, it) } -> SceneBackdrop.MOSQUE_GROUNDS
             listOf("বৃষ্টি", "বর্ষা", "rain", "monsoon").any { containsKeyword(lower, it) } -> SceneBackdrop.MONSOON_RAIN
@@ -739,31 +739,37 @@ object KeywordMatcher {
         val ctaLabel = ctaOptions[index % ctaOptions.size]
 
         // Dynamic Cast Scaling: SOLO (1), DIALOGUE_2 (2), GROUP_3 (3), or CROWD_RALLY (10-14+)
-        // Combines explicit Gemini [কাস্ট: ...] / [সংখ্যা: ...] tags with spoken dialogue analysis!
-        val castScanText = if (castDirectiveLower.isNotEmpty()) "$castDirectiveLower $lower" else lower
+        // STRICTLY honors explicit Gemini [কাস্ট: একক / ২ জন / ৩ জন / জনতা] tags FIRST!
+        val explicitSolo = listOf("একক", "১ জন", "1 জন", "solo", "1 person").any { castDirectiveLower.contains(it) }
+        val explicit2 = listOf("২ জন", "2 জন", "দুইজন", "দুজন", "2 people", "duo").any { castDirectiveLower.contains(it) }
+        val explicit3 = listOf("৩ জন", "3 জন", "তিনজন", "3 people", "trio").any { castDirectiveLower.contains(it) }
+        val explicitCrowd = listOf("জনতা", "ভিড়", "ভিড়", "মিছিল", "সমাবেশ", "crowd", "rally", "১০", "১২").any { castDirectiveLower.contains(it) }
+
         val directiveMatchedRoles = if (castDirectiveLower.isNotEmpty()) {
             FullBodyCharacterRig.matchAllRolesFromText(castDirectiveLower)
         } else emptyList()
         val matchedRoles = (directiveMatchedRoles + FullBodyCharacterRig.matchAllRolesFromText(lower)).distinctBy { it.id }
-        val crowdType = when {
-            listOf("জনসভা", "সমাবেশ", "মিছিল", "র‍্যালি", "জনতা", "স্লোগান", "ভিড়", "ভিড়", "rally", "procession", "crowd").any { castScanText.contains(it) } -> "rally"
-            listOf("ভোটকেন্দ্র", "ভোটারদের লাইন", "পোলিং", "ব্যালট", "polling", "voter queue").any { castScanText.contains(it) } -> "polling"
-            listOf("কাঁচাবাজার", "মাছের বাজার", "বাজার", "হাট", "bazaar", "market").any { castScanText.contains(it) } -> "bazaar"
-            listOf("স্কুল", "মাদ্রাসা", "ক্লাস", "সমাবেশ স্কুল", "classroom", "school assembly").any { castScanText.contains(it) } -> "school"
-            listOf("জুম্মা", "ঈদগাহ", "মসজিদ", "জামাত", "mosque", "eidgah").any { castScanText.contains(it) } -> "mosque"
+
+        // Only detect crowd from dialogue when no explicit 1/2/3 cast directive was provided!
+        val crowdScanText = if (explicitSolo || explicit2 || explicit3) "" else if (castDirectiveLower.isNotEmpty()) "$castDirectiveLower $lower" else lower
+        val crowdType = if (crowdScanText.isEmpty()) "" else when {
+            listOf("জনসভা", "সমাবেশ", "মিছিল", "র‍্যালি", "জনতা", "স্লোগান", "ভিড়", "ভিড়", "rally", "procession", "crowd").any { containsKeyword(crowdScanText, it) } -> "rally"
+            listOf("ভোটকেন্দ্র", "ভোটারদের লাইন", "পোলিং", "ব্যালট", "polling", "voter queue").any { containsKeyword(crowdScanText, it) } -> "polling"
+            listOf("কাঁচাবাজার", "মাছের বাজার", "সবজি বাজার", "হাট-বাজার", "bazaar", "market").any { containsKeyword(crowdScanText, it) } -> "bazaar"
+            listOf("স্কুল সমাবেশ", "ক্লাসরুম", "মাদ্রাসা ক্লাস", "classroom", "school assembly").any { containsKeyword(crowdScanText, it) } -> "school"
+            listOf("জুম্মা", "ঈদগাহ", "জামাত", "eidgah").any { containsKeyword(crowdScanText, it) } -> "mosque"
             else -> ""
         }
-        val explicitSolo = listOf("একক", "১ জন", "1 জন", "solo", "1 person").any { castDirectiveLower.contains(it) }
-        val explicit2 = listOf("২ জন", "2 জন", "দুইজন", "2 people", "duo").any { castDirectiveLower.contains(it) }
-        val explicit3 = listOf("৩ জন", "3 জন", "তিনজন", "3 people", "group").any { castDirectiveLower.contains(it) }
-        val hasGroup3Cue = explicit3 || listOf("পরিবার", "তিনজন", "সবার", "সবাই মিলে", "আদালত", "বিচার", "ডাক্তার ও নার্স", "family", "group", "team", "courtroom").any { lower.contains(it) }
-        val hasDialogueCue = explicit2 || listOf("বলে", "বললেন", "জিজ্ঞেস", "উত্তর", "সংলাপ", "কথোপকথন", "কথা বল", "সাক্ষাৎকার", "\"", "“", "ask", "said", "reply", "dialogue", "conversation").any { lower.contains(it) }
+        val hasGroup3Cue = listOf("তিনজন", "সবাই মিলে", "ডাক্তার ও নার্স", "courtroom").any { containsKeyword(lower, it) }
+        val hasDialogueCue = listOf("বললেন", "জিজ্ঞেস", "উত্তর দিলেন", "সংলাপ", "কথোপকথন", "কথা বল", "সাক্ষাৎকার", "\"", "“", "ask", "reply", "dialogue", "conversation").any { containsKeyword(lower, it) }
 
         val castMode = when {
-            explicitSolo && crowdType.isEmpty() -> CastMode.SOLO
-            crowdType.isNotEmpty() -> CastMode.CROWD_RALLY
-            explicit3 || directiveMatchedRoles.size >= 3 || matchedRoles.size >= 3 || hasGroup3Cue -> CastMode.GROUP_3
-            explicit2 || directiveMatchedRoles.size == 2 -> CastMode.DIALOGUE_2
+            explicitSolo -> CastMode.SOLO
+            explicit2 -> CastMode.DIALOGUE_2
+            explicit3 -> CastMode.GROUP_3
+            explicitCrowd || crowdType.isNotEmpty() -> CastMode.CROWD_RALLY
+            directiveMatchedRoles.size >= 3 || matchedRoles.size >= 3 || hasGroup3Cue -> CastMode.GROUP_3
+            directiveMatchedRoles.size == 2 -> CastMode.DIALOGUE_2
             parsedDialogue.isDialogueLabeled && speakerLabel.isNotBlank() &&
                 !listOf("narrator", "উপস্থাপক", "বর্ণনাকারী").any { speakerLower.contains(it) } -> CastMode.DIALOGUE_2
             matchedRoles.size == 2 || hasDialogueCue -> CastMode.DIALOGUE_2
@@ -912,12 +918,7 @@ object KeywordMatcher {
     private fun parseBengaliInt(raw: String): Int = parseBengaliLong(raw).toInt()
 
     private fun containsKeyword(lowerText: String, kw: String): Boolean {
-        val isAscii = kw.all { it.code < 128 }
-        return if (isAscii) {
-            Regex("""\b${Regex.escape(kw)}\b""", RegexOption.IGNORE_CASE).containsMatchIn(lowerText)
-        } else {
-            lowerText.contains(kw)
-        }
+        return BengaliKeywordMatcher.containsSmartWord(lowerText, kw)
     }
 
     private fun parseTimeToMs(raw: String): Long {

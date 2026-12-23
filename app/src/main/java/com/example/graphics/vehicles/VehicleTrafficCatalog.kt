@@ -202,7 +202,7 @@ object VehicleTrafficCatalog {
         if (text.isBlank()) return null
         val lower = text.lowercase()
         for ((kw, v) in sortedKeywords) {
-            if (lower.contains(kw)) return v
+            if (com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, kw)) return v
         }
         return null
     }

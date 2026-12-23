@@ -164,15 +164,23 @@ class SlideCanvasRenderer(context: Context) {
         } else {
             StudioBackgroundManager.hasCustomBackground(appContext)
         }
-        val currentSceneMatchText = if (slide.settingDetails.isNotBlank()) {
+        val sceneFromSetting = if (slide.settingDetails.isNotBlank()) WorldSceneCatalog.detectScene(slide.settingDetails) else null
+        val matchedWorldScene = if (!hasCustomBg) {
+            sceneFromSetting ?: WorldSceneCatalog.detectScene(slide.text)
+        } else null
+        val currentSceneMatchText = if (sceneFromSetting != null) {
+            slide.settingDetails
+        } else if (slide.settingDetails.isNotBlank()) {
             "${slide.settingDetails} ${slide.text}"
         } else {
             slide.text
         }
         val previousSceneMatchText = previousSlide?.let { prev ->
-            if (prev.settingDetails.isNotBlank()) "${prev.settingDetails} ${prev.text}" else prev.text
+            val prevFromSetting = if (prev.settingDetails.isNotBlank()) WorldSceneCatalog.detectScene(prev.settingDetails) else null
+            if (prevFromSetting != null) prev.settingDetails
+            else if (prev.settingDetails.isNotBlank()) "${prev.settingDetails} ${prev.text}"
+            else prev.text
         }
-        val matchedWorldScene = if (!hasCustomBg) WorldSceneCatalog.detectScene(currentSceneMatchText) else null
         val isSunburstExplainer = !hasCustomBg && (
             matchedWorldScene == WorldSceneId.BUSINESS_FORMULA_EXPLAINER ||
                 (matchedWorldScene == null && PipeScriptParser.isSunburstExplainerSlide(slide.text, slide.settingDetails))
@@ -219,16 +227,26 @@ class SlideCanvasRenderer(context: Context) {
         }
 
         // LAYER 1.5: Animated Vehicles & Transport Traffic + Rural Yard Chickens
-        AnimatedVehicleTrafficLayer.drawMovingVehicleIfPresent(
-            canvas = canvas,
-            w = w,
-            h = h,
-            slideText = currentSceneMatchText,
-            slideIndex = slide.index,
-            slideProgress = clampedProgress,
-            globalTimeSec = globalTimeSec,
-            bengaliTypeface = tf
-        )
+        val allowTrafficOverlay = when (matchedWorldScene?.category) {
+            com.example.graphics.scenes.SceneCategory.ROADS_BRIDGES,
+            com.example.graphics.scenes.SceneCategory.TERMINALS_PORTS,
+            com.example.graphics.scenes.SceneCategory.RIVERS_SEA_HAOR,
+            com.example.graphics.scenes.SceneCategory.CITY_URBAN,
+            null -> true
+            else -> com.example.graphics.vehicles.VehicleTrafficCatalog.detectVehicle(slide.settingDetails) != null
+        }
+        if (allowTrafficOverlay) {
+            AnimatedVehicleTrafficLayer.drawMovingVehicleIfPresent(
+                canvas = canvas,
+                w = w,
+                h = h,
+                slideText = if (com.example.graphics.vehicles.VehicleTrafficCatalog.detectVehicle(slide.settingDetails) != null) slide.settingDetails else currentSceneMatchText,
+                slideIndex = slide.index,
+                slideProgress = clampedProgress,
+                globalTimeSec = globalTimeSec,
+                bengaliTypeface = tf
+            )
+        }
         if (!isSunburstExplainer) {
             SceneActingEffectsRenderer.drawRuralChickensOverlay(
                 canvas = canvas,
@@ -351,13 +369,24 @@ class SlideCanvasRenderer(context: Context) {
             }
 
             // Detect contextual Shop/Market, BRTA/Govt scenes, Portal UI, Fee Charts, Dalal warning & Phone-Call cues
-            val fullContext = "${slide.text} ${slide.settingDetails}"
-            val detectedShop = ShopMarketPainter.detectShopType(fullContext)
-            val detectedGovtScene = BrtaOfficeAndTestFieldPainter.detectGovtScene(fullContext)
+            // Prefer explicit [দৃশ্য: ...] settingDetails and NEVER let stray shop/govt keywords overwrite a real matched scene!
+            val fullContext = "${slide.settingDetails} ${slide.text}"
+            val allowShopOverlay = matchedWorldScene == null ||
+                matchedWorldScene.category == com.example.graphics.scenes.SceneCategory.SHOPS_MARKETS ||
+                matchedWorldScene == WorldSceneId.BANYAN_TEA_STALL
+            val allowGovtOverlay = matchedWorldScene == null ||
+                matchedWorldScene.category == com.example.graphics.scenes.SceneCategory.HOMES_INSTITUTIONS
+            val detectedShop = if (allowShopOverlay) {
+                ShopMarketPainter.detectShopType(slide.settingDetails) ?: ShopMarketPainter.detectShopType(slide.text)
+            } else null
+            val detectedGovtScene = if (allowGovtOverlay) {
+                BrtaOfficeAndTestFieldPainter.detectGovtScene(slide.settingDetails) ?: BrtaOfficeAndTestFieldPainter.detectGovtScene(slide.text)
+            } else null
             val detectedFee = GovtFeeChartRenderer.detectFeeChartType(fullContext)
             val detectedPortal = GovtPortalUiRenderer.detectPortalMode(fullContext)
             val detectedDoc = BrtaOfficeAndTestFieldPainter.detectDocumentCard(fullContext)
-            val detectedTemplate = BangladeshOriginalTemplateRenderer.matchTemplate(fullContext)
+            val detectedTemplate = BangladeshOriginalTemplateRenderer.matchTemplate(slide.settingDetails)
+                ?: if (matchedWorldScene == null) BangladeshOriginalTemplateRenderer.matchTemplate(slide.text) else null
             val isDalalAlert = BrtaOfficeAndTestFieldPainter.detectDalalWarning(fullContext)
             val isPhoneCall = isPhoneCallSlide(slide)
 
@@ -368,7 +397,7 @@ class SlideCanvasRenderer(context: Context) {
                 detectedShop != null -> {
                     ShopMarketPainter.drawShopBackdropLayer(canvas, charRect, detectedShop, tf, globalTimeSec, beatLevel)
                 }
-                detectedTemplate != null -> {
+                detectedTemplate != null && matchedWorldScene == null -> {
                     BangladeshOriginalTemplateRenderer.drawSceneAtmosphere(canvas, charRect, detectedTemplate, globalTimeSec)
                 }
             }
@@ -428,7 +457,8 @@ class SlideCanvasRenderer(context: Context) {
             // Taka Notes/Coins, Original Vehicles, Official Portals/Institutions/Banks/Shops/Markets/Roads/Houses/Areas,
             // 42-Document Original Designs, Fee Breakdown Card, Vector Illustration, Live Portal UI, or Phone Call UI
             val detectedTakaNote = BangladeshTakaNotesRenderer.matchNote(fullContext)
-            val detectedVehicle = BangladeshVehiclesRenderer.matchVehicle(fullContext)
+            val detectedVehicle = BangladeshVehiclesRenderer.matchVehicle(slide.settingDetails)
+                ?: if (allowTrafficOverlay) BangladeshVehiclesRenderer.matchVehicle(slide.text) else null
             val detectedDocLib = BangladeshDocumentLibrary.matchDocument(fullContext)
             val hasExplicitFee = BangladeshDocumentLibrary.hasExplicitFeeIntent(fullContext)
             val hasExplicitDomain = fullContext.lowercase().let { it.contains(".gov.bd") || it.contains(".org.bd") || it.contains(".com.bd") || it.contains("mygov.bd") }
@@ -850,13 +880,15 @@ class SlideCanvasRenderer(context: Context) {
         val paymentBrand = BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
             ?: BangladeshiPaymentBadges.matchBrand(slide.text.lowercase())
         val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
-        val fullContext = "${slide.text} ${slide.settingDetails}"
+        val fullContext = "${slide.settingDetails} ${slide.text}"
         val matchedBdLocations = if (showLiveBdMap) {
             BangladeshGeoData.matchLocationsInText(fullContext, maxResults = 5)
         } else emptyList()
         val detectedTakaNote = BangladeshTakaNotesRenderer.matchNote(fullContext)
-        val detectedVehicle = BangladeshVehiclesRenderer.matchVehicle(fullContext)
-        val detectedTemplate = BangladeshOriginalTemplateRenderer.matchTemplate(fullContext)
+        val detectedVehicle = BangladeshVehiclesRenderer.matchVehicle(slide.settingDetails)
+            ?: BangladeshVehiclesRenderer.matchVehicle(slide.text)
+        val detectedTemplate = BangladeshOriginalTemplateRenderer.matchTemplate(slide.settingDetails)
+            ?: BangladeshOriginalTemplateRenderer.matchTemplate(slide.text)
         val detectedDocLib = BangladeshDocumentLibrary.matchDocument(fullContext)
         val hasExplicitFee = BangladeshDocumentLibrary.hasExplicitFeeIntent(fullContext)
         val hasExplicitDomain = fullContext.lowercase().let { it.contains(".gov.bd") || it.contains(".org.bd") || it.contains(".com.bd") || it.contains("mygov.bd") }

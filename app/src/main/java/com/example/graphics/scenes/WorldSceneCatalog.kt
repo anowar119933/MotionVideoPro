@@ -715,7 +715,7 @@ object WorldSceneCatalog {
         if (text.isBlank()) return null
         val lower = text.lowercase()
         for ((kw, scene) in sortedKeywords) {
-            if (lower.contains(kw)) {
+            if (com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, kw)) {
                 return scene
             }
         }

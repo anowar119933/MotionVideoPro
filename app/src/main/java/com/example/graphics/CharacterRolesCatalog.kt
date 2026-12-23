@@ -17,7 +17,7 @@ internal object CharacterRolesCatalog {
         RoleSpec("father", "Father (বাবা)", listOf("বাবা", "পিতা", "আব্বু", "father", "dad", "papa"),
             0xFF0284C7.toInt(), 0xFF1E293B.toInt(), 0xFFE0F2FE.toInt(),
             outfit = OutfitType.SHIRT_PANT, glasses = true, fallbackScene = CharacterScene.FATHER_MOTHER),
-        RoleSpec("mother", "Mother (মা)", listOf("মা", "আম্মু", "মাতা", "mother", "mom", "mama"),
+        RoleSpec("mother", "Mother (মা)", listOf("মা", "মায়ের", "মায়ের", "মাকে", "আম্মু", "আম্মা", "মাতা", "mother", "mom", "mama"),
             0xFFDB2777.toInt(), 0xFFF43F5E.toInt(), 0xFFFDE047.toInt(),
             outfit = OutfitType.SAREE, headgear = Headgear.SAREE_PALLU,
             hasBindi = true, hasBangles = true, isFemale = true, fallbackScene = CharacterScene.ELDERLY_SAREE_WOMAN),
@@ -173,7 +173,7 @@ internal object CharacterRolesCatalog {
         RoleSpec("customer", "Customer / Buyer (ক্রেতা)", listOf("ক্রেতা", "গ্রাহক", "কিনতে", "customer", "buyer", "shopper"),
             0xFF2563EB.toInt(), 0xFF1E293B.toInt(), 0xFFF97316.toInt(),
             outfit = OutfitType.SHIRT_PANT, prop = PropType.BASKET, fallbackScene = CharacterScene.MODERN_EXPLAINER_MAN),
-        RoleSpec("peon", "Peon / Tea Boy (পিয়ন)", listOf("পিয়ন", "চা", "টং", "tea", "peon"),
+        RoleSpec("peon", "Peon / Tea Boy (পিয়ন)", listOf("পিয়ন", "পিয়ন", "চা ওয়ালা", "চা ওয়ালা", "চাওয়ালা", "tea boy", "peon"),
             0xFF92400E.toInt(), 0xFF451A03.toInt(), 0xFFFDE047.toInt(),
             outfit = OutfitType.SHIRT_PANT, prop = PropType.TEA_CUP, fallbackScene = CharacterScene.VILLAGE_CHECK_SHIRT_MEN),
         RoleSpec("customer_care", "Support / Receptionist", listOf("কাস্টমার কেয়ার", "রিসেপশনিস্ট", "হেল্পলাইন", "সাপোর্ট", "customer care", "support", "receptionist"),
@@ -238,7 +238,7 @@ internal object CharacterRolesCatalog {
             prop = PropType.WALKING_STICK, hasShawl = true, hasMoustache = true, beard = true, fallbackScene = CharacterScene.VILLAGE_PANJABI_MAN),
 
         // 12. Sports & Fitness
-        RoleSpec("cricketer", "Cricketer (ক্রিকেটার)", listOf("ক্রিকেট", "ক্রিকেটার", "ব্যাট", "বল", "উইকেট", "cricket", "cricketer"),
+        RoleSpec("cricketer", "Cricketer (ক্রিকেটার)", listOf("ক্রিকেট", "ক্রিকেটার", "ব্যাটসম্যান", "বোলার", "উইকেট", "cricket", "cricketer"),
             0xFF006A4E.toInt(), 0xFF064E3B.toInt(), 0xFFF42A41.toInt(),
             outfit = OutfitType.JERSEY_SPORT, headgear = Headgear.SPORT_BAND, prop = PropType.CRICKET_BAT, fallbackScene = CharacterScene.STUDENT_YOUTH),
         RoleSpec("athlete", "Footballer / Coach / Gym", listOf("ফুটবল", "ফুটবলার", "খেলোয়াড়", "কোচ", "রেফারি", "আম্পায়ার", "জিম", "সাঁতারু", "খেলা", "ম্যাচ", "football", "athlete", "coach", "referee", "gym", "swimmer"),
