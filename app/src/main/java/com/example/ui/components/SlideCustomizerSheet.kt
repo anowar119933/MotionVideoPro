@@ -909,6 +909,27 @@ fun SlideCustomizerSheet(
                 }
             }
 
+            // 3-Mode Lighting (দিন / বিকেল / রাত / অটো)
+            SectionLabel("লাইটিং মোড (দিন / বিকেল / রাত)")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                com.example.data.SceneLighting.entries.forEach { light ->
+                    val selected = draft.lighting == light
+                    FilterChip(
+                        selected = selected,
+                        onClick = { draft = draft.copy(lighting = light) },
+                        label = { Text("${light.emoji} ${light.label}", fontSize = 12.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("lighting_${light.key}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.24f),
+                            selectedLabelColor = GoldPrimary
+                        )
+                    )
+                }
+            }
+
             // Scene Backdrop
             SectionLabel("Scene Backdrop")
             Row(

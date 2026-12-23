@@ -533,6 +533,15 @@ object KeywordMatcher {
             listOf("মাদ্রাসা", "মাদরাসা", "হুজুরের ক্লাস", "madrasa", "madrasah").any { containsKeyword(lower, it) } -> SceneBackdrop.MADRASA_CLASS
             listOf("শপিং মল", "সুপারশপ", "shopping mall", "mall").any { containsKeyword(lower, it) } -> SceneBackdrop.SHOPPING_MALL
             listOf("কাঁচাবাজার", "মাছের বাজার", "সবজি বাজার", "kacha bazaar", "fish market").any { containsKeyword(lower, it) } -> SceneBackdrop.FISH_VEG_MARKET
+            listOf("পুকুর ঘাট", "পুকুরপাড়", "পুকুরপাড়", "পুকুর", "pond ghat", "village pond").any { containsKeyword(lower, it) } -> SceneBackdrop.POND_GHAT
+            listOf("বস্তি এলাকা", "বস্তি", "ঝুপড়ি", "ঝুপড়ি", "slum").any { containsKeyword(lower, it) } -> SceneBackdrop.SLUM_AREA
+            listOf("বাড়ির ছাদ", "বাড়ির ছাদ", "ছাদে", "rooftop").any { containsKeyword(lower, it) } -> SceneBackdrop.ROOFTOP_TERRACE
+            listOf("বাসের ভেতর", "ট্রেনের ভেতর", "চলন্ত বাস", "চলন্ত ট্রেন", "inside bus", "inside train").any { containsKeyword(lower, it) } -> SceneBackdrop.INSIDE_BUS_TRAIN
+            listOf("জেলখানা", "হাজতখানা", "কারাগার", "হাজত", "jail", "prison").any { containsKeyword(lower, it) } -> SceneBackdrop.JAIL_PRISON
+            listOf("টিভি স্টুডিও", "নিউজ স্টুডিও", "লাইভ নিউজ", "tv studio", "news studio").any { containsKeyword(lower, it) } -> SceneBackdrop.TV_NEWS_STUDIO
+            listOf("মন্দির", "গির্জা", "পূজা", "চার্চ", "temple", "church").any { containsKeyword(lower, it) } -> SceneBackdrop.TEMPLE_CHURCH
+            listOf("গ্রামীণ মেলা", "বৈশাখী মেলা", "নাগরদোলা", "মেলা", "village fair", "mela").any { containsKeyword(lower, it) } -> SceneBackdrop.VILLAGE_FAIR_MELA
+            listOf("বিয়ের বাড়ি", "বিয়ের বাড়ি", "কমিউনিটি সেন্টার", "বিয়ের স্টেজ", "wedding hall").any { containsKeyword(lower, it) } -> SceneBackdrop.WEDDING_HALL
             listOf("মসজিদ", "নামাজ", "ঈদ", "রমজান", "mosque", "prayer").any { containsKeyword(lower, it) } -> SceneBackdrop.MOSQUE_GROUNDS
             listOf("বৃষ্টি", "বর্ষা", "rain", "monsoon").any { containsKeyword(lower, it) } -> SceneBackdrop.MONSOON_RAIN
             listOf("রাত", "তারা", "জোনাকি", "night", "star", "firefly").any { containsKeyword(lower, it) } -> SceneBackdrop.STARRY_NIGHT_FIREFLIES
@@ -920,7 +929,8 @@ object KeywordMatcher {
             positioning = resolvedPositioning,
             interactionMode = resolvedInteraction,
             charactersList = resolvedCharacters,
-            targetListenersList = resolvedListeners
+            targetListenersList = resolvedListeners,
+            lighting = com.example.graphics.scenes.WorldSceneCatalog.detectLighting("$visualDirectiveText $cleanText")
         )
     }
 

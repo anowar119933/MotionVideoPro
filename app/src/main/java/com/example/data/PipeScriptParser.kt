@@ -667,7 +667,8 @@ object PipeScriptParser {
             positioning = positioning,
             interactionMode = if (castMode == CastMode.GROUP_3) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE,
             charactersList = charactersList,
-            targetListenersList = listenersList
+            targetListenersList = listenersList,
+            lighting = com.example.graphics.scenes.WorldSceneCatalog.detectLighting("$bgRaw $moodRaw $spokenText")
         )
     }
 

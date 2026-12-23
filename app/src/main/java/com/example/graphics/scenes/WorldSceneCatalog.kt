@@ -693,6 +693,66 @@ enum class WorldSceneId(
         "ইউনিয়ন পরিষদ ও উপজেলা কমপ্লেক্স",
         "Local Govt Office",
         listOf("ইউনিয়ন পরিষদ", "ইউনিয়ন পরিষদ", "উপজেলা কমপ্লেক্স", "উপজেলা অফিস", "সরকারি অফিস", "পৌরসভা", "union parishad", "upazila office")
+    ),
+    POND_GHAT(
+        SceneCategory.VILLAGE_RURAL,
+        "পুকুর ঘাট ও সিঁড়ি",
+        "Village Pond Ghat",
+        listOf("পুকুর ঘাট", "পুকুরপাড়", "পুকুরপাড়", "পুকুরের ঘাট", "পুকুরে", "পুকুর", "pond ghat", "village pond")
+    ),
+    SLUM_AREA(
+        SceneCategory.CITY_URBAN,
+        "বস্তি এলাকা ও সরু গলি",
+        "Slum Area",
+        listOf("বস্তি এলাকা", "বস্তি", "ঝুপড়ি", "ঝুপড়ি", "টিনের বস্তি", "slum area", "slum")
+    ),
+    ROOFTOP_TERRACE(
+        SceneCategory.CITY_URBAN,
+        "বাড়ির ছাদ ও পানির ট্যাংক",
+        "Rooftop Terrace",
+        listOf("বাড়ির ছাদ", "বাড়ির ছাদ", "ছাদের ওপর", "ছাদে", "rooftop terrace", "rooftop")
+    ),
+    INSIDE_BUS_TRAIN(
+        SceneCategory.TERMINALS_PORTS,
+        "চলন্ত বাস ও ট্রেনের ভেতর",
+        "Inside Bus / Train",
+        listOf("বাসের ভেতর", "বাসের ভিতর", "ট্রেনের ভেতর", "ট্রেনের ভিতর", "চলন্ত বাস", "চলন্ত ট্রেন", "inside bus", "inside train")
+    ),
+    JAIL_PRISON(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "জেলখানা ও হাজতখানা",
+        "Jail & Prison Cell",
+        listOf("জেলখানা", "হাজতখানা", "কারাগার", "হাজত", "জেল", "লোহার শিক", "prison", "jail cell", "lockup")
+    ),
+    TV_NEWS_STUDIO(
+        SceneCategory.CITY_URBAN,
+        "টিভি নিউজ স্টুডিও",
+        "TV News Studio",
+        listOf("টিভি স্টুডিও", "নিউজ স্টুডিও", "লাইভ নিউজ", "সংবাদ স্টুডিও", "tv studio", "news studio", "newsroom")
+    ),
+    TEMPLE_CHURCH(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "মন্দির ও গির্জা",
+        "Temple & Church",
+        listOf("মন্দির", "পূজা", "পুরোহিত", "গির্জা", "ফাদার", "চার্চ", "temple", "church")
+    ),
+    VILLAGE_FAIR_MELA(
+        SceneCategory.VILLAGE_RURAL,
+        "গ্রামীণ মেলা ও নাগরদোলা",
+        "Village Fair (Mela)",
+        listOf("গ্রামীণ মেলা", "বৈশাখী মেলা", "নাগরদোলা", "মেলায়", "মেলায়", "মেলা", "village fair", "mela", "carnival")
+    ),
+    WEDDING_COMMUNITY_HALL(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "বিয়ের বাড়ি ও কমিউনিটি সেন্টার",
+        "Wedding Community Hall",
+        listOf("বিয়ের বাড়ি", "বিয়ের বাড়ি", "কমিউনিটি সেন্টার", "বিয়ের স্টেজ", "বিয়ের আসর", "বিয়ে", "বিয়ে", "wedding hall", "community center")
+    ),
+    POLLING_CENTER_SCENE(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "ভোটকেন্দ্র ও ব্যালট বক্স",
+        "Election Polling Center",
+        listOf("ভোটকেন্দ্র", "পোলিং বুথ", "ব্যালট বক্স", "ভোটারদের লাইন", "ভোট দিতে", "polling center", "ballot box")
     );
 }
 
@@ -720,6 +780,22 @@ object WorldSceneCatalog {
             }
         }
         return null
+    }
+
+    /**
+     * Auto-detects Day / Afternoon / Night lighting mood from Bengali/English script text.
+     */
+    fun detectLighting(text: String): com.example.data.SceneLighting {
+        val lower = text.lowercase()
+        return when {
+            listOf("রাত", "রাত্রি", "গভীর রাত", "অন্ধকার", "চাঁদনী", "চাঁদের আলো", "জোনাকি", "মধ্যরাত", "night", "midnight", "dark", "moonlit").any { lower.contains(it) } ->
+                com.example.data.SceneLighting.NIGHT
+            listOf("বিকেল", "সন্ধ্যা", "গোধূলি", "সূর্যাস্ত", "বিকাল", "afternoon", "evening", "sunset", "dusk", "golden hour").any { lower.contains(it) } ->
+                com.example.data.SceneLighting.AFTERNOON
+            listOf("সকাল", "ভোর", "দুপুর", "দিনে", "দিনের", "রোদ", "morning", "noon", "daylight", "daytime", "sunny").any { lower.contains(it) } ->
+                com.example.data.SceneLighting.DAY
+            else -> com.example.data.SceneLighting.AUTO
+        }
     }
 
     /**

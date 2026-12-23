@@ -186,9 +186,28 @@ class SlideCanvasRenderer(context: Context) {
             matchedWorldScene == WorldSceneId.BUSINESS_FORMULA_EXPLAINER ||
                 (matchedWorldScene == null && PipeScriptParser.isSunburstExplainerSlide(slide.text, slide.settingDetails))
             )
+        val manualWorldOverride = when (slide.backdrop) {
+            com.example.data.SceneBackdrop.POND_GHAT -> WorldSceneId.POND_GHAT
+            com.example.data.SceneBackdrop.SLUM_AREA -> WorldSceneId.SLUM_AREA
+            com.example.data.SceneBackdrop.ROOFTOP_TERRACE -> WorldSceneId.ROOFTOP_TERRACE
+            com.example.data.SceneBackdrop.INSIDE_BUS_TRAIN -> WorldSceneId.INSIDE_BUS_TRAIN
+            com.example.data.SceneBackdrop.JAIL_PRISON -> WorldSceneId.JAIL_PRISON
+            com.example.data.SceneBackdrop.TV_NEWS_STUDIO -> WorldSceneId.TV_NEWS_STUDIO
+            com.example.data.SceneBackdrop.TEMPLE_CHURCH -> WorldSceneId.TEMPLE_CHURCH
+            com.example.data.SceneBackdrop.VILLAGE_FAIR_MELA -> WorldSceneId.VILLAGE_FAIR_MELA
+            com.example.data.SceneBackdrop.WEDDING_HALL -> WorldSceneId.WEDDING_COMMUNITY_HALL
+            com.example.data.SceneBackdrop.ELECTION_POLLING_CENTER -> WorldSceneId.POLLING_CENTER_SCENE
+            else -> null
+        }
+        val effectiveLighting = if (slide.lighting != com.example.data.SceneLighting.AUTO) {
+            slide.lighting
+        } else {
+            WorldSceneCatalog.detectLighting(currentSceneMatchText)
+        }
         val drewMatchedScene = if (!hasCustomBg) {
             if (isSunburstExplainer) {
                 SceneActingEffectsRenderer.drawSunburstExplainerBackdrop(canvas, w, h, slide, globalTimeSec, beatLevel, tf)
+                AutoSceneBackdropRenderer.drawLightingOverlay(canvas, w, h, effectiveLighting, globalTimeSec)
                 true
             } else {
                 AutoSceneBackdropRenderer.drawMatchedSceneIfPresent(
@@ -201,7 +220,9 @@ class SlideCanvasRenderer(context: Context) {
                     slideProgress = clampedProgress,
                     globalTimeSec = globalTimeSec,
                     bengaliTypeface = tf,
-                    isPreview = isPreview
+                    isPreview = isPreview,
+                    lighting = slide.lighting,
+                    overrideScene = manualWorldOverride
                 )
             }
         } else {
@@ -224,6 +245,7 @@ class SlideCanvasRenderer(context: Context) {
             )
             if (!hasCustomBg) {
                 AutoSceneBackdropRenderer.drawFallbackMoodTint(canvas, w, h, currentSceneMatchText)
+                AutoSceneBackdropRenderer.drawLightingOverlay(canvas, w, h, effectiveLighting, globalTimeSec)
             }
         }
 

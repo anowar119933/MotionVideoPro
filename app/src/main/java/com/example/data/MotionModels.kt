@@ -280,6 +280,20 @@ enum class InteractionMode(val key: String, val label: String) {
     }
 }
 
+enum class SceneLighting(val key: String, val label: String, val emoji: String) {
+    AUTO("auto", "অটো লাইট", "✨"),
+    DAY("day", "দিন", "☀️"),
+    AFTERNOON("afternoon", "বিকেল", "🌅"),
+    NIGHT("night", "রাত", "🌙");
+
+    companion object {
+        fun fromKey(raw: String): SceneLighting =
+            entries.firstOrNull {
+                it.key.equals(raw.trim(), ignoreCase = true) || it.name.equals(raw.trim(), ignoreCase = true)
+            } ?: AUTO
+    }
+}
+
 enum class SceneBackdrop(val label: String) {
     STUDIO_DARK("Studio"),
     MODERN_OFFICE("Office"),
@@ -319,7 +333,16 @@ enum class SceneBackdrop(val label: String) {
     TEA_STALL("Tea Stall"),
     MADRASA_CLASS("Madrasa Class"),
     SHOPPING_MALL("Shopping Mall"),
-    FISH_VEG_MARKET("Kacha Bazaar")
+    FISH_VEG_MARKET("Kacha Bazaar"),
+    POND_GHAT("পুকুর ঘাট"),
+    SLUM_AREA("বস্তি এলাকা"),
+    ROOFTOP_TERRACE("বাড়ির ছাদ"),
+    INSIDE_BUS_TRAIN("বাস/ট্রেনের ভেতর"),
+    JAIL_PRISON("জেলখানা"),
+    TV_NEWS_STUDIO("টিভি নিউজ স্টুডিও"),
+    TEMPLE_CHURCH("মন্দির / গির্জা"),
+    VILLAGE_FAIR_MELA("গ্রামীণ মেলা"),
+    WEDDING_HALL("বিয়ের বাড়ি")
 }
 
 enum class Animation3DStyle(val label: String) {
@@ -581,7 +604,8 @@ data class MotionSlide(
     val positioning: ScenePositioning = ScenePositioning.FACE_TO_FACE_DESK,
     val interactionMode: InteractionMode = InteractionMode.ONE_ON_ONE,
     val charactersList: List<String> = emptyList(),
-    val targetListenersList: List<String> = emptyList()
+    val targetListenersList: List<String> = emptyList(),
+    val lighting: SceneLighting = SceneLighting.AUTO
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -647,6 +671,7 @@ data class MotionSlide(
         put("interaction_mode", interactionMode.key)
         put("characters", JSONArray(charactersList))
         put("target_listeners", JSONArray(targetListenersList))
+        put("lighting", lighting.key)
     }
 
     companion object {
@@ -747,7 +772,8 @@ data class MotionSlide(
                 } ?: emptyList(),
                 targetListenersList = obj.optJSONArray("target_listeners")?.let { arr ->
                     (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
-                } ?: obj.optString("target_listener", "").takeIf { it.isNotBlank() }?.let { listOf(it) } ?: emptyList()
+                } ?: obj.optString("target_listener", "").takeIf { it.isNotBlank() }?.let { listOf(it) } ?: emptyList(),
+                lighting = SceneLighting.fromKey(obj.optString("lighting", "auto"))
             )
         }
     }

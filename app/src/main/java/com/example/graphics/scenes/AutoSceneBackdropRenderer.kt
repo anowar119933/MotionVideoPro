@@ -49,7 +49,8 @@ object AutoSceneBackdropRenderer {
         val handled =
             VillageAndNatureScenesPainter.draw(c, wf, hf, scene) ||
                 UrbanRoadTerminalScenesPainter.draw(c, wf, hf, scene) ||
-                MarketLandmarkHomeScenesPainter.draw(c, wf, hf, scene)
+                MarketLandmarkHomeScenesPainter.draw(c, wf, hf, scene) ||
+                ExtraSpecScenesPainter.draw(c, wf, hf, scene)
         if (!handled) {
             ScenePrimitives.sky(c, wf, hf, intArrayOf(0xFF0F172A.toInt(), 0xFF1E293B.toInt()))
         }
@@ -72,10 +73,15 @@ object AutoSceneBackdropRenderer {
         slideProgress: Float,
         globalTimeSec: Float,
         bengaliTypeface: Typeface,
-        isPreview: Boolean
+        isPreview: Boolean,
+        lighting: com.example.data.SceneLighting = com.example.data.SceneLighting.AUTO,
+        overrideScene: WorldSceneId? = null
     ): Boolean {
-        val currentScene = WorldSceneCatalog.detectScene(currentSlideText) ?: return false
+        val currentScene = overrideScene ?: WorldSceneCatalog.detectScene(currentSlideText) ?: return false
         val previousScene = previousSlideText?.let { WorldSceneCatalog.detectScene(it) }
+        val resolvedLighting = if (lighting == com.example.data.SceneLighting.AUTO) {
+            WorldSceneCatalog.detectLighting(currentSlideText)
+        } else lighting
 
         val maxSide = if (isPreview) 640f else max(w, h)
         val scale = (maxSide / max(w, h).coerceAtLeast(1f)).coerceAtMost(1f)
@@ -127,24 +133,94 @@ object AutoSceneBackdropRenderer {
         // Subtle animated drifting particles/birds layered over the baked scene for living feel
         drawAmbientLivingLayer(canvas, w, h, currentScene, globalTimeSec)
 
+        // 3-Mode Atmospheric Lighting Engine (দিন / বিকেল / রাত)
+        drawLightingOverlay(canvas, w, h, resolvedLighting, globalTimeSec)
+
         // Cinematic dark gradient scrim so foreground Bengali text, icons & host desk stay crisp
+        val scrimTopAlpha = if (resolvedLighting == com.example.data.SceneLighting.NIGHT) 172 else 142
+        val scrimMidAlpha = if (resolvedLighting == com.example.data.SceneLighting.NIGHT) 128 else 92
         val scrim = Paint(Paint.ANTI_ALIAS_FLAG)
         scrim.shader = LinearGradient(
             0f, 0f, 0f, h,
             intArrayOf(
-                Color.argb(145, 5, 10, 22),
-                Color.argb(95, 5, 10, 22),
+                Color.argb(scrimTopAlpha, 5, 10, 22),
+                Color.argb(scrimMidAlpha, 5, 10, 22),
                 Color.argb(135, 5, 10, 22),
-                Color.argb(195, 4, 8, 18)
+                Color.argb(198, 4, 8, 18)
             ),
             floatArrayOf(0f, 0.35f, 0.72f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w, h, scrim)
 
-        // Subtle corner location tag pill showing the matched Bengali scene name
-        drawSceneBadgePill(canvas, w, h, currentScene, bengaliTypeface)
+        // Subtle corner location tag pill showing the matched Bengali scene name & lighting mode
+        drawSceneBadgePill(canvas, w, h, currentScene, resolvedLighting, bengaliTypeface)
         return true
+    }
+
+    /**
+     * Applies crisp Day, golden-hour Afternoon, or moonlit Night lighting over any scene.
+     */
+    fun drawLightingOverlay(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        lighting: com.example.data.SceneLighting,
+        t: Float
+    ) {
+        val lp = Paint(Paint.ANTI_ALIAS_FLAG)
+        when (lighting) {
+            com.example.data.SceneLighting.DAY -> {
+                lp.shader = android.graphics.RadialGradient(
+                    w * 0.80f, h * 0.14f, max(w, h) * 0.55f,
+                    intArrayOf(Color.argb(62, 255, 252, 220), Color.argb(20, 186, 230, 253), Color.TRANSPARENT),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, w, h, lp)
+            }
+            com.example.data.SceneLighting.AFTERNOON -> {
+                lp.shader = LinearGradient(
+                    0f, 0f, 0f, h,
+                    intArrayOf(Color.argb(95, 251, 146, 60), Color.argb(64, 245, 158, 11), Color.argb(46, 124, 45, 18)),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, w, h, lp)
+                lp.shader = android.graphics.RadialGradient(
+                    w * 0.76f, h * 0.28f, max(w, h) * 0.34f,
+                    intArrayOf(Color.argb(120, 254, 240, 138), Color.argb(48, 249, 115, 22), Color.TRANSPARENT),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, w, h, lp)
+            }
+            com.example.data.SceneLighting.NIGHT -> {
+                lp.shader = LinearGradient(
+                    0f, 0f, 0f, h,
+                    intArrayOf(Color.argb(150, 9, 13, 38), Color.argb(115, 15, 23, 62), Color.argb(130, 6, 10, 26)),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, w, h, lp)
+                // Soft glowing moonlight
+                val moonX = w * 0.16f; val moonY = h * 0.14f; val mr = min(w, h) * 0.045f
+                lp.shader = android.graphics.RadialGradient(
+                    moonX, moonY, mr * 3.8f,
+                    intArrayOf(Color.argb(110, 224, 242, 254), Color.argb(30, 147, 197, 253), Color.TRANSPARENT),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(moonX, moonY, mr * 3.8f, lp)
+                lp.shader = null
+                lp.color = Color.argb(235, 248, 250, 252)
+                canvas.drawCircle(moonX, moonY, mr, lp)
+                // Twinkling stars
+                for (i in 0..14) {
+                    val sx = w * (((i * 73) % 97) / 100f)
+                    val sy = h * (((i * 41) % 34) / 100f + 0.03f)
+                    val sa = (110 + 115 * kotlin.math.sin(t * 2.8f + i * 1.4f)).toInt().coerceIn(30, 230)
+                    lp.color = Color.argb(sa, 241, 245, 249)
+                    canvas.drawCircle(sx, sy, if (i % 3 == 0) 2.8f else 1.8f, lp)
+                }
+            }
+            com.example.data.SceneLighting.AUTO -> {}
+        }
     }
 
     /**
@@ -243,9 +319,11 @@ object AutoSceneBackdropRenderer {
         w: Float,
         h: Float,
         scene: WorldSceneId,
+        lighting: com.example.data.SceneLighting,
         tf: Typeface
     ) {
-        val label = "📍 ${scene.titleBn}"
+        val lightSuffix = if (lighting != com.example.data.SceneLighting.AUTO) " • ${lighting.emoji} ${lighting.label}" else ""
+        val label = "📍 ${scene.titleBn}$lightSuffix"
         val textSize = (min(w, h) * 0.025f).coerceIn(13f, 22f)
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = tf
