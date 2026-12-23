@@ -477,7 +477,22 @@ object PipeScriptParser {
             listOf("কাজ", "টাইপ", "স্ক্রল", "working", "typing").any { moodLower.contains(it) } -> CharacterExpression.WORKING_ACTION
             else -> CharacterExpression.EXPLAINING
         }
+        val poseScan = "$moodLower ${spokenText.lowercase()}"
         val pose = when {
+            listOf("দৌড়", "দৌড়", "পালা", "running", "run away", "sprint").any { poseScan.contains(it) } -> CharacterPose.RUNNING
+            listOf("খুঁড়িয়ে", "খুঁড়িয়ে", "খোঁড়া", "ল্যাংড়", "limp", "limping").any { poseScan.contains(it) } -> CharacterPose.LIMPING
+            listOf("রেগে চলে", "ঝগড়া করে চলে", "মুখ ফিরিয়ে", "storm off", "walk away angry").any { poseScan.contains(it) } -> CharacterPose.STORMING_OFF
+            listOf("চড়", "থাপ্পড়", "থাপ্পড়", "slap", "slapping").any { poseScan.contains(it) } -> CharacterPose.SLAPPING
+            listOf("ঘুষি", "কিল", "মারামারি", "punch", "punching").any { poseScan.contains(it) } -> CharacterPose.PUNCHING
+            listOf("ধাক্কা", "ঠেলে", "push", "pushing", "shove").any { poseScan.contains(it) } -> CharacterPose.PUSHING
+            listOf("লাঠি নিয়ে", "লাঠি হাতে", "তাড়া", "তাড়া", "chase", "stick").any { poseScan.contains(it) } -> CharacterPose.CHASING_STICK
+            listOf("পড়ে গে", "পড়ে গে", "মাটিতে পড়ে", "অজ্ঞান", "fallen", "fall down", "faint").any { poseScan.contains(it) } -> CharacterPose.FALLEN_DOWN
+            listOf("মাটিতে বসে", "পাটি", "মেঝেতে বসে", "sit on floor", "sit ground").any { poseScan.contains(it) } -> CharacterPose.SITTING_GROUND
+            listOf("চা খা", "চা পান", "চায়ের কাপ", "চায়ের কাপ", "drink tea", "drinking tea").any { poseScan.contains(it) } -> CharacterPose.DRINKING_TEA
+            listOf("ভাত খা", "খাবার খা", "খেতে বসে", "eat rice", "eating").any { poseScan.contains(it) } -> CharacterPose.EATING_RICE
+            listOf("ফোনে কথা", "কল দি", "কল কর", "হ্যালো", "phone call", "calling").any { poseScan.contains(it) } -> CharacterPose.PHONE_CALL
+            listOf("হাতজোড়", "হাতজোড়", "ক্ষমা", "মাফ", "ভোট চা", "দোয়া", "folded hands", "apolog", "beg").any { poseScan.contains(it) } -> CharacterPose.FOLDED_HANDS
+            listOf("রাগে দাঁড়িয়ে", "রেগে দাঁড়িয়ে", "হাত নাড়িয়ে চিৎকার", "stand angry", "angry stance").any { poseScan.contains(it) } -> CharacterPose.STANDING_ANGRY
             listOf("বসে", "চেয়ার", "চেয়ার", "বিছানা", "sit", "sitting", "seated", "bed").any { moodLower.contains(it) } -> CharacterPose.SITTING
             listOf("হাঁট", "চল", "যাচ্ছ", "walk", "walking").any { moodLower.contains(it) } -> CharacterPose.WALKING
             else -> CharacterPose.STANDING

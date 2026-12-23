@@ -96,7 +96,8 @@ object FullBodyCharacterRig {
 
     val ROLES: List<RoleSpec> get() = CharacterRolesCatalog.ALL_ROLES
 
-    fun findById(id: String): RoleSpec = ROLES.firstOrNull { it.id == id } ?: ROLES.last()
+    fun findById(id: String): RoleSpec =
+        ROLES.firstOrNull { it.id == id } ?: ROLES.firstOrNull { it.id == "narrator" } ?: ROLES.last()
 
     fun matchRoleFromText(lowerText: String): RoleSpec? = matchAllRolesFromText(lowerText).firstOrNull()
 
@@ -144,8 +145,15 @@ object FullBodyCharacterRig {
         onPhoneCall: Boolean = false
     ) {
         val effectivePose = if (pose == CharacterPose.STANDING && isWalking) CharacterPose.WALKING else pose
-        val walking = effectivePose == CharacterPose.WALKING
-        val sitting = effectivePose == CharacterPose.SITTING
+        val walking = effectivePose == CharacterPose.WALKING ||
+            effectivePose == CharacterPose.RUNNING ||
+            effectivePose == CharacterPose.LIMPING ||
+            effectivePose == CharacterPose.STORMING_OFF ||
+            effectivePose == CharacterPose.CHASING_STICK
+        val sitting = effectivePose == CharacterPose.SITTING || effectivePose == CharacterPose.SITTING_GROUND
+        val sittingOnGround = effectivePose == CharacterPose.SITTING_GROUND
+        val fallenDown = effectivePose == CharacterPose.FALLEN_DOWN
+        val phonePose = onPhoneCall || effectivePose == CharacterPose.PHONE_CALL
         val h = totalHeight * spec.heightScale
         val outlineW = (h * 0.0085f).coerceIn(1.5f, 4.0f)
         val ink = inkPaint(outlineW)
@@ -160,16 +168,53 @@ object FullBodyCharacterRig {
         val skinColor = resolveSkinColor(spec)
         val hairStyle = hairStyleFor(spec)
 
-        val walkSpeed = if (walking) 7.5f else 2.2f
-        val stride = if (walking) sin(t * walkSpeed) else 0f
-        val sitDropY = if (sitting) h * 0.12f else 0f
+        val walkSpeed = when (effectivePose) {
+            CharacterPose.RUNNING -> 12.5f
+            CharacterPose.STORMING_OFF, CharacterPose.CHASING_STICK -> 10.5f
+            CharacterPose.LIMPING -> 4.6f
+            CharacterPose.WALKING -> 7.5f
+            else -> 2.2f
+        }
+        val stride = when {
+            effectivePose == CharacterPose.LIMPING -> (sin(t * walkSpeed) * 0.72f + 0.18f)
+            walking -> sin(t * walkSpeed)
+            else -> 0f
+        }
+        val sitDropY = when {
+            fallenDown -> h * 0.24f
+            sittingOnGround -> h * 0.20f
+            sitting -> h * 0.12f
+            else -> 0f
+        }
         val bobY = when {
+            fallenDown -> sin(t * 2.0f) * h * 0.004f
+            effectivePose == CharacterPose.RUNNING -> -abs(stride) * h * 0.045f
+            effectivePose == CharacterPose.LIMPING -> -abs(sin(t * walkSpeed)).coerceAtLeast(0f) * h * 0.036f
             walking -> -abs(stride) * h * 0.026f
+            effectivePose == CharacterPose.STANDING_ANGRY -> sin(t * 14f) * h * 0.006f
             sitting -> sin(t * 1.8f) * h * 0.004f
             else -> sin(t * 2.4f) * h * 0.008f
         }
-        val walkShiftX = if (walking) sin(t * 1.3f) * h * 0.052f else 0f
-        val emphasisLean = if (isSpeaking && !walking) sin(t * 3.0f) * 2.0f else 0f
+        val walkShiftX = when (effectivePose) {
+            CharacterPose.RUNNING -> sin(t * 2.2f) * h * 0.07f
+            CharacterPose.STORMING_OFF -> sin(t * 1.8f) * h * 0.06f
+            CharacterPose.LIMPING -> sin(t * 1.0f) * h * 0.03f
+            CharacterPose.WALKING, CharacterPose.CHASING_STICK -> sin(t * 1.3f) * h * 0.052f
+            else -> 0f
+        }
+        val emphasisLean = when {
+            fallenDown -> -82f
+            effectivePose == CharacterPose.RUNNING -> 12f
+            effectivePose == CharacterPose.STORMING_OFF -> 8f
+            effectivePose == CharacterPose.PUSHING -> 10f + sin(t * 5f) * 3f
+            effectivePose == CharacterPose.PUNCHING -> 9f + sin(t * 8f) * 4f
+            effectivePose == CharacterPose.SLAPPING -> 6f + sin(t * 9f) * 4f
+            effectivePose == CharacterPose.LIMPING -> 9f + sin(t * walkSpeed) * 5f
+            effectivePose == CharacterPose.STANDING_ANGRY -> sin(t * 12f) * 3.5f
+            effectivePose == CharacterPose.FOLDED_HANDS -> 6f + sin(t * 2f) * 1.5f
+            isSpeaking && !walking -> sin(t * 3.0f) * 2.0f
+            else -> 0f
+        }
 
         canvas.save()
         canvas.translate(cx + walkShiftX, cy + bobY + sitDropY)
@@ -213,8 +258,15 @@ object FullBodyCharacterRig {
             return
         }
 
-        // Grounded chair / stool when sitting
-        if (sitting) {
+        // Grounded chair / stool when sitting on a chair (or woven pati mat when sitting on ground/bed)
+        if (sittingOnGround) {
+            val matY = groundY - sitDropY + h * 0.02f
+            drawOutlinedRoundRect(
+                canvas,
+                RectF(-torsoW * 0.92f, matY - h * 0.02f, torsoW * 0.92f, matY + h * 0.04f),
+                8f, 8f, 0xFFB45309.toInt(), paint, ink
+            )
+        } else if (sitting) {
             val seatY = hipY + h * 0.02f
             val chairLeft = -torsoW * 0.62f
             val chairRight = torsoW * 0.56f
@@ -344,16 +396,30 @@ object FullBodyCharacterRig {
             }
 
             if (isRightArm) {
-                if (onPhoneCall) {
-                    val ps = h * 0.095f
-                    drawOutlinedRoundRect(canvas, RectF(-ps * 0.30f, handY - ps * 0.55f, ps * 0.30f, handY + ps * 0.45f), 8f, 8f, 0xFF1E293B.toInt(), paint, ink)
-                    drawOutlinedRoundRect(canvas, RectF(-ps * 0.22f, handY - ps * 0.44f, ps * 0.22f, handY + ps * 0.32f), 5f, 5f, 0xFF93C5FD.toInt(), paint, ink)
-                    val waveP = (t * 2.2f) % 1f
-                    stroke.color = Color.argb(((1f - waveP) * 200).toInt(), 56, 189, 248)
-                    stroke.strokeWidth = 2.8f
-                    canvas.drawCircle(ps * 0.35f, handY - ps * 0.1f, ps * (0.28f + waveP * 0.52f), stroke)
-                } else {
-                    drawOutlinedProp(canvas, spec.prop, 0f, handY, h * 0.115f, paint, ink, stroke)
+                when {
+                    phonePose -> {
+                        val ps = h * 0.095f
+                        drawOutlinedRoundRect(canvas, RectF(-ps * 0.30f, handY - ps * 0.55f, ps * 0.30f, handY + ps * 0.45f), 8f, 8f, 0xFF1E293B.toInt(), paint, ink)
+                        drawOutlinedRoundRect(canvas, RectF(-ps * 0.22f, handY - ps * 0.44f, ps * 0.22f, handY + ps * 0.32f), 5f, 5f, 0xFF93C5FD.toInt(), paint, ink)
+                        val waveP = (t * 2.2f) % 1f
+                        stroke.color = Color.argb(((1f - waveP) * 200).toInt(), 56, 189, 248)
+                        stroke.strokeWidth = 2.8f
+                        canvas.drawCircle(ps * 0.35f, handY - ps * 0.1f, ps * (0.28f + waveP * 0.52f), stroke)
+                    }
+                    effectivePose == CharacterPose.CHASING_STICK -> {
+                        // Raised bamboo stick prop for dramatic chasing scenes
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.015f, handY - h * 0.02f, h * 0.015f, handY + h * 0.30f), 4f, 4f, 0xFF92400E.toInt(), paint, ink)
+                    }
+                    effectivePose == CharacterPose.DRINKING_TEA -> {
+                        drawOutlinedProp(canvas, PropType.TEA_CUP, 0f, handY, h * 0.11f, paint, ink, stroke)
+                    }
+                    effectivePose == CharacterPose.EATING_RICE -> {
+                        drawOutlinedOval(canvas, RectF(-h * 0.07f, handY - h * 0.02f, h * 0.07f, handY + h * 0.03f), Color.WHITE, paint, ink)
+                        drawOutlinedOval(canvas, RectF(-h * 0.045f, handY - h * 0.04f, h * 0.045f, handY + h * 0.005f), 0xFFFEF3C7.toInt(), paint, ink)
+                    }
+                    else -> {
+                        drawOutlinedProp(canvas, spec.prop, 0f, handY, h * 0.115f, paint, ink, stroke)
+                    }
                 }
             }
             canvas.restore()
@@ -361,6 +427,14 @@ object FullBodyCharacterRig {
 
         // 2. LEFT ARTICULATED ARM
         val leftArmAngle = when {
+            effectivePose == CharacterPose.FOLDED_HANDS -> 124f + sin(t * 2.2f) * 3f
+            effectivePose == CharacterPose.PUSHING -> 88f + sin(t * 6.5f) * 10f
+            effectivePose == CharacterPose.PUNCHING -> 52f + sin(t * 8.5f) * 26f
+            effectivePose == CharacterPose.SLAPPING -> 32f + sin(t * 10f) * 18f
+            effectivePose == CharacterPose.STANDING_ANGRY -> 54f + sin(t * 9.5f) * 14f
+            effectivePose == CharacterPose.DRINKING_TEA -> 18f + sin(t * 2.0f) * 3f
+            effectivePose == CharacterPose.EATING_RICE -> 24f + sin(t * 3.0f) * 4f
+            effectivePose == CharacterPose.RUNNING -> -stride * 38f
             raisedGreetingHand -> 136f + sin(t * 4.5f) * 12f
             expression == CharacterExpression.DUA_PRAYER -> 122f + sin(t * 1.8f) * 3f
             expression == CharacterExpression.WIPING_TEARS -> 146f + sin(t * 5.2f) * 8f
@@ -377,7 +451,7 @@ object FullBodyCharacterRig {
             expression == CharacterExpression.THINKING_CONFUSED -> 118f + sin(t * 2.2f) * 4f
             expression == CharacterExpression.WORKING_ACTION -> 42f + sin(t * 6.2f) * 20f
             walking -> -stride * 22f
-            onPhoneCall && isSpeaking -> 34f + sin(t * 4.8f) * 16f
+            phonePose && isSpeaking -> 34f + sin(t * 4.8f) * 16f
             sitting && isSpeaking -> 28f + sin(t * 3.8f) * 12f
             sitting -> 20f + sin(t * 1.8f) * 3f
             isSpeaking -> 26f + sin(t * 3.8f) * 14f
@@ -456,8 +530,20 @@ object FullBodyCharacterRig {
         if (spec.headgear != Headgear.HIJAB && spec.headgear != Headgear.SAREE_PALLU && spec.headgear != Headgear.VEIL_GHOMTA) {
             drawEars(canvas, headR, skinColor, paint, ink)
         }
-        // Charming smooth rounded-oval face with crisp ink outline
-        drawOutlinedOval(canvas, RectF(-headR * 0.92f, -headR * 0.98f, headR * 0.92f, headR * 0.98f), skinColor, paint, ink)
+        // Charming 3D Pixar-style volumetric shaded oval face with crisp ink outline
+        val faceOval = RectF(-headR * 0.92f, -headR * 0.98f, headR * 0.92f, headR * 0.98f)
+        paint.shader = RadialGradient(
+            -headR * 0.24f, -headR * 0.28f, headR * 1.38f,
+            intArrayOf(lighten(skinColor, 1.18f), skinColor, darken(skinColor, 0.84f)),
+            floatArrayOf(0f, 0.56f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawOval(faceOval, paint)
+        paint.shader = null
+        canvas.drawOval(faceOval, ink)
+        // Soft glossy 3D forehead highlight
+        paint.color = 0x26FFFFFF
+        canvas.drawOval(RectF(-headR * 0.46f, -headR * 0.72f, headR * 0.16f, -headR * 0.36f), paint)
         drawFrontHairAndHeadgear(canvas, spec, headR, hairStyle, paint, ink, stroke, path, t)
 
         // Optional patient head bandage
@@ -467,12 +553,31 @@ object FullBodyCharacterRig {
             canvas.drawCircle(headR * 0.28f, -headR * 0.54f, headR * 0.11f, paint)
         }
 
+        // Dizzy stars swirling gently above head when fallen down
+        if (fallenDown) {
+            for (s in 0..2) {
+                val ang = t * 5.2f + s * 2.094f
+                val sx = kotlin.math.cos(ang) * headR * 0.88f
+                val sy = -headR * 1.28f + sin(ang) * headR * 0.22f
+                drawOutlinedCircle(canvas, sx, sy, headR * 0.12f, 0xFFFACC15.toInt(), paint, ink)
+            }
+        }
+
         drawCartoonFace(canvas, spec, headR, t, beat, expression, isSpeaking, paint, ink, stroke, path)
         canvas.restore()
 
         // 5. RIGHT ARTICULATED ARM + HAND + PROP
         val rightArmAngle = when {
-            onPhoneCall -> -144f + sin(t * 2.8f) * 3f
+            phonePose -> -144f + sin(t * 2.8f) * 3f
+            effectivePose == CharacterPose.FOLDED_HANDS -> -124f + sin(t * 2.2f) * 3f
+            effectivePose == CharacterPose.DRINKING_TEA -> -132f + sin(t * 2.4f) * 14f
+            effectivePose == CharacterPose.EATING_RICE -> -118f + sin(t * 3.8f) * 20f
+            effectivePose == CharacterPose.SLAPPING -> -108f + sin(t * 10.5f) * 34f
+            effectivePose == CharacterPose.PUNCHING -> -92f + sin(t * 9.0f) * 28f
+            effectivePose == CharacterPose.PUSHING -> -88f + sin(t * 6.5f) * 10f
+            effectivePose == CharacterPose.CHASING_STICK -> -138f + sin(t * 9.5f) * 24f
+            effectivePose == CharacterPose.STANDING_ANGRY -> -122f + sin(t * 9.0f) * 16f
+            effectivePose == CharacterPose.RUNNING -> stride * 38f
             expression == CharacterExpression.DUA_PRAYER -> -122f + sin(t * 1.8f) * 3f
             expression == CharacterExpression.WIPING_TEARS -> -24f + sin(t * 2.2f) * 4f
             expression == CharacterExpression.SILENT_SUFFERING -> -162f + sin(t * 2.0f) * 3f
@@ -695,4 +800,11 @@ object FullBodyCharacterRig {
         }
         ink.strokeWidth = prevW
     }
+
+    private fun darken(color: Int, factor: Float): Int = Color.argb(
+        Color.alpha(color),
+        (Color.red(color) * factor).toInt().coerceIn(0, 255),
+        (Color.green(color) * factor).toInt().coerceIn(0, 255),
+        (Color.blue(color) * factor).toInt().coerceIn(0, 255)
+    )
 }

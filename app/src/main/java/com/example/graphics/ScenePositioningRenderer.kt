@@ -146,7 +146,7 @@ object ScenePositioningRenderer {
         onPhoneCall: Boolean = false
     ) {
         val listener = FullBodyCharacterRig.findById(listenerIds.firstOrNull() ?: "customer")
-        val charH = (min(zone.width() * 0.44f, zone.height() * 0.72f) * framingScale).coerceIn(100f, zone.height() * 0.86f)
+        val charH = (min(zone.width() * 0.48f, zone.height() * 0.80f) * framingScale).coerceIn(104f, zone.height() * 0.88f)
         val leftX = zone.left + zone.width() * 0.27f
         val rightX = zone.right - zone.width() * 0.27f
         val charCy = floorY - charH * 0.46f
@@ -160,6 +160,11 @@ object ScenePositioningRenderer {
         val rightReaction = resolveListenerReaction(slide, listener)
 
         // Left character (facing right toward desk & listener)
+        canvas.save()
+        if (leftSpeaking) {
+            val z = 1.05f + (beat * 0.02f).coerceAtMost(0.03f)
+            canvas.scale(z, z, leftX, floorY)
+        }
         drawActor(
             canvas, speaker, leftX, charCy, floorY, charH, t,
             if (leftSpeaking) beat else beat * 0.12f,
@@ -168,8 +173,14 @@ object ScenePositioningRenderer {
             onPhoneCall = onPhoneCall && leftSpeaking,
             reaction = if (leftSpeaking) null else leftReaction
         )
+        canvas.restore()
 
         // Right character (facing left toward speaker)
+        canvas.save()
+        if (!leftSpeaking) {
+            val z = 1.05f + (beat * 0.02f).coerceAtMost(0.03f)
+            canvas.scale(z, z, rightX, floorY)
+        }
         drawActor(
             canvas, listener, rightX, charCy, floorY, charH, t + 0.8f,
             if (!leftSpeaking) beat else beat * 0.12f,
@@ -177,6 +188,7 @@ object ScenePositioningRenderer {
             facingLeft = true, pose = CharacterPose.SITTING, isSpeaking = !leftSpeaking,
             reaction = if (!leftSpeaking) null else rightReaction
         )
+        canvas.restore()
 
         // Grounded Office Desk between them (with clean laptop prop)
         val deskW = zone.width() * 0.46f
@@ -213,7 +225,7 @@ object ScenePositioningRenderer {
     ) {
         val rightRole = FullBodyCharacterRig.findById(listenerIds.getOrNull(0) ?: "farmer")
         val centerRole = listenerIds.getOrNull(1)?.let { FullBodyCharacterRig.findById(it) }
-        val charH = (min(zone.width() * 0.36f, zone.height() * 0.68f) * framingScale).coerceIn(95f, zone.height() * 0.80f)
+        val charH = (min(zone.width() * 0.40f, zone.height() * 0.78f) * framingScale).coerceIn(98f, zone.height() * 0.85f)
         val charCy = floorY - charH * 0.46f
 
         val positions = if (centerRole != null) {

@@ -49,11 +49,11 @@ internal object CrowdStageRenderer {
             else -> 2
         }
 
-        // Back center slightly smaller/higher for realistic semi-circle depth
-        val centerH = (min(zone.width() * 0.78f, zone.height() * 0.64f)).coerceAtLeast(80f)
-        val sideH = (min(zone.width() * 0.86f, zone.height() * 0.70f)).coerceAtLeast(88f)
-        val backCy = zone.bottom - centerH * 0.56f - zone.height() * 0.08f
-        val frontCy = zone.bottom - sideH * 0.50f
+        // Big expressive semi-circle characters filling 75–85% of the stage height!
+        val centerH = (min(zone.width() * 0.82f, zone.height() * 0.78f)).coerceAtLeast(88f)
+        val sideH = (min(zone.width() * 0.90f, zone.height() * 0.84f)).coerceAtLeast(94f)
+        val backCy = zone.bottom - centerH * 0.52f - zone.height() * 0.04f
+        val frontCy = zone.bottom - sideH * 0.48f
 
         // Ground shadow mat
         paint.color = Color.argb(60, 15, 23, 42)
@@ -104,10 +104,121 @@ internal object CrowdStageRenderer {
             "bazaar" -> drawMarketCrowd(canvas, zone, slide, t, beat)
             "school" -> drawSchoolCrowd(canvas, zone, slide, t, beat)
             "mosque" -> drawMosqueCrowd(canvas, zone, slide, t, beat)
+            "procession" -> drawProcessionCrowd(canvas, zone, slide, t, beat)
+            "meeting" -> drawOfficialMeetingCrowd(canvas, zone, slide, t, beat)
+            "salish" -> drawFamilySalishCrowd(canvas, zone, slide, t, beat)
             else -> drawPoliticalRallyCrowd(canvas, zone, slide, t, beat)
         }
 
         canvas.restore()
+    }
+
+    /**
+     * Procession / মিছিল Template: marching crowd with overhead banner/festoon & chanting arms!
+     */
+    private fun drawProcessionCrowd(canvas: Canvas, zone: RectF, slide: MotionSlide, t: Float, beat: Float) {
+        val zw = zone.width(); val zh = zone.height()
+        // Marching banner across upper stage
+        val bTop = zone.top + zh * 0.14f
+        val bBot = bTop + zh * 0.13f
+        val sway = sin(t * 4.5f) * 6f
+        paint.color = 0xFFDC2626.toInt()
+        canvas.drawRoundRect(RectF(zone.left + zw * 0.08f + sway, bTop, zone.right - zw * 0.08f + sway, bBot), 8f, 8f, paint)
+        stroke.color = 0xFFFACC15.toInt(); stroke.strokeWidth = 3f
+        canvas.drawRoundRect(RectF(zone.left + zw * 0.08f + sway, bTop, zone.right - zw * 0.08f + sway, bBot), 8f, 8f, stroke)
+        // Banner poles
+        stroke.color = 0xFF78350F.toInt(); stroke.strokeWidth = 4.5f
+        canvas.drawLine(zone.left + zw * 0.14f + sway, bTop, zone.left + zw * 0.14f, zone.bottom - 12f, stroke)
+        canvas.drawLine(zone.right - zw * 0.14f + sway, bTop, zone.right - zw * 0.14f, zone.bottom - 12f, stroke)
+
+        val roles = listOf(
+            "student_youth_leader", "political_worker", "youth", "voter", "worker",
+            "political_worker", "brother_sister", "farmer", "student", "shopkeeper"
+        )
+        val backH = (zh * 0.42f).coerceAtLeast(62f)
+        for (i in 0 until 5) {
+            val fx = zone.left + zw * (0.14f + i * 0.18f)
+            val spec = FullBodyCharacterRig.findById(roles[i])
+            FullBodyCharacterRig.drawFullBody(
+                canvas, spec, fx, zone.bottom - backH * 0.72f, backH,
+                t + i * 0.4f, beat * 0.25f, CharacterExpression.SPEECH_RALLY,
+                isWalking = true, isSpeaking = i == 0, raisedGreetingHand = true
+            )
+        }
+        val frontH = (zh * 0.50f).coerceAtLeast(74f)
+        for (i in 0 until 5) {
+            val fx = zone.left + zw * (0.11f + i * 0.195f)
+            val spec = FullBodyCharacterRig.findById(roles[5 + i])
+            FullBodyCharacterRig.drawFullBody(
+                canvas, spec, fx, zone.bottom - frontH * 0.48f, frontH,
+                t + i * 0.5f, beat * 0.35f, CharacterExpression.ANGRY_WARNING,
+                isWalking = true, isSpeaking = i == 2, raisedGreetingHand = (i % 2 == 0)
+            )
+        }
+    }
+
+    /**
+     * Official Meeting / অফিসিয়াল মিটিং Template: 8-10 seated executives/officials around a long table.
+     */
+    private fun drawOfficialMeetingCrowd(canvas: Canvas, zone: RectF, slide: MotionSlide, t: Float, beat: Float) {
+        val zw = zone.width(); val zh = zone.height()
+        val backRow = listOf("ceo_md", "govt_officer", "bank_officer_lender", "magistrate", "office_manager")
+        val frontRow = listOf("lawyer", "teacher", "businessman", "female_teacher", "staff_worker")
+        val backH = (zh * 0.44f).coerceAtLeast(66f)
+        val frontH = (zh * 0.48f).coerceAtLeast(72f)
+        for (i in backRow.indices) {
+            val fx = zone.left + zw * (0.14f + i * 0.18f)
+            val spec = FullBodyCharacterRig.findById(if (i == 2 && slide.characterRoleId != "narrator") slide.characterRoleId else backRow[i])
+            FullBodyCharacterRig.drawFullBody(
+                canvas, spec, fx, zone.bottom - backH * 0.78f, backH,
+                t + i * 0.4f, if (i == 2) beat else beat * 0.1f,
+                if (i == 2) slide.characterExpression else CharacterExpression.SERIOUS,
+                isWalking = false, isSpeaking = i == 2, pose = com.example.data.CharacterPose.SITTING
+            )
+        }
+        // Long conference table across the middle
+        val tableTop = zone.bottom - zh * 0.36f
+        paint.shader = LinearGradient(
+            zone.left, tableTop, zone.left, tableTop + zh * 0.10f,
+            intArrayOf(0xFF92400E.toInt(), 0xFF451A03.toInt()), null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRoundRect(RectF(zone.left + zw * 0.05f, tableTop, zone.right - zw * 0.05f, tableTop + zh * 0.10f), 10f, 10f, paint)
+        paint.shader = null
+        // Front row participants seated facing the table
+        for (i in frontRow.indices) {
+            val fx = zone.left + zw * (0.12f + i * 0.19f)
+            val spec = FullBodyCharacterRig.findById(frontRow[i])
+            FullBodyCharacterRig.drawFullBody(
+                canvas, spec, fx, zone.bottom - frontH * 0.44f, frontH,
+                t + i * 0.6f, beat * 0.08f, CharacterExpression.EXPLAINING,
+                isWalking = false, isSpeaking = false, pose = com.example.data.CharacterPose.SITTING
+            )
+        }
+    }
+
+    /**
+     * Family & Village Salish / পারিবারিক গল্প ও গ্রাম্য সালিশ Template:
+     * Arbitrator/Matobbor seated in center with family/villagers gathered around!
+     */
+    private fun drawFamilySalishCrowd(canvas: Canvas, zone: RectF, slide: MotionSlide, t: Float, beat: Float) {
+        val zw = zone.width(); val zh = zone.height()
+        // Woven courtyard mat (পাটি)
+        paint.color = 0xFFB45309.toInt()
+        canvas.drawRoundRect(RectF(zone.left + zw * 0.06f, zone.bottom - zh * 0.16f, zone.right - zw * 0.06f, zone.bottom - 6f), 14f, 14f, paint)
+        val cast = listOf(
+            slide.characterRoleId.takeIf { it.isNotBlank() && it != "narrator" } ?: "village_matobbor",
+            "father", "mother", "elder_son", "village_elder", "farmer", "neighbor_gossip"
+        )
+        val backH = (zh * 0.56f).coerceAtLeast(78f)
+        val frontH = (zh * 0.64f).coerceAtLeast(86f)
+        // Center arbitrator/elder on mat/chair
+        drawActor(canvas, FullBodyCharacterRig.findById(cast[0]), zone.centerX(), zone.bottom - backH * 0.68f, backH, t, beat, slide.characterExpression, facingLeft = false, isSpeaking = true)
+        // Left family side
+        drawActor(canvas, FullBodyCharacterRig.findById(cast[1]), zone.left + zw * 0.18f, zone.bottom - frontH * 0.50f, frontH, t + 0.4f, beat * 0.15f, CharacterExpression.SERIOUS, facingLeft = false, isSpeaking = false)
+        drawActor(canvas, FullBodyCharacterRig.findById(cast[2]), zone.left + zw * 0.34f, zone.bottom - backH * 0.56f, backH, t + 0.8f, beat * 0.12f, CharacterExpression.SAD_CRYING, facingLeft = false, isSpeaking = false)
+        // Right village/family side
+        drawActor(canvas, FullBodyCharacterRig.findById(cast[3]), zone.right - zw * 0.34f, zone.bottom - backH * 0.56f, backH, t + 1.0f, beat * 0.14f, CharacterExpression.ANGRY_WARNING, facingLeft = true, isSpeaking = false)
+        drawActor(canvas, FullBodyCharacterRig.findById(cast[4]), zone.right - zw * 0.18f, zone.bottom - frontH * 0.50f, frontH, t + 1.3f, beat * 0.12f, CharacterExpression.EXPLAINING, facingLeft = true, isSpeaking = false)
     }
 
     private fun drawPoliticalRallyCrowd(

@@ -753,7 +753,10 @@ object KeywordMatcher {
         // Only detect crowd from dialogue when no explicit 1/2/3 cast directive was provided!
         val crowdScanText = if (explicitSolo || explicit2 || explicit3) "" else if (castDirectiveLower.isNotEmpty()) "$castDirectiveLower $lower" else lower
         val crowdType = if (crowdScanText.isEmpty()) "" else when {
-            listOf("জনসভা", "সমাবেশ", "মিছিল", "র‍্যালি", "জনতা", "স্লোগান", "ভিড়", "ভিড়", "rally", "procession", "crowd").any { containsKeyword(crowdScanText, it) } -> "rally"
+            listOf("মিছিল", "ব্যানার", "ফেস্টুন", "হাত উঁচু", "প্রসেশন", "procession", "march").any { containsKeyword(crowdScanText, it) } -> "procession"
+            listOf("অফিসিয়াল মিটিং", "অফিসিয়াল মিটিং", "মিটিং", "বৈঠক", "আলোচনা সভা", "কনফারেন্স", "board meeting", "conference").any { containsKeyword(crowdScanText, it) } -> "meeting"
+            listOf("সালিশ", "বিচার সালিশ", "গ্রাম্য বিচার", "মাতব্বর", "পারিবারিক বৈঠক", "পারিবারিক সভা", "salish", "arbitration").any { containsKeyword(crowdScanText, it) } -> "salish"
+            listOf("জনসভা", "সমাবেশ", "র‍্যালি", "জনতা", "স্লোগান", "ভিড়", "ভিড়", "rally", "crowd").any { containsKeyword(crowdScanText, it) } -> "rally"
             listOf("ভোটকেন্দ্র", "ভোটারদের লাইন", "পোলিং", "ব্যালট", "polling", "voter queue").any { containsKeyword(crowdScanText, it) } -> "polling"
             listOf("কাঁচাবাজার", "মাছের বাজার", "সবজি বাজার", "হাট-বাজার", "bazaar", "market").any { containsKeyword(crowdScanText, it) } -> "bazaar"
             listOf("স্কুল সমাবেশ", "ক্লাসরুম", "মাদ্রাসা ক্লাস", "classroom", "school assembly").any { containsKeyword(crowdScanText, it) } -> "school"
@@ -807,6 +810,20 @@ object KeywordMatcher {
         } else ""
 
         val detectedPose = when {
+            listOf("দৌড়", "দৌড়", "পালা", "running", "sprint").any { lower.contains(it) } -> CharacterPose.RUNNING
+            listOf("খুঁড়িয়ে", "খুঁড়িয়ে", "খোঁড়া", "limp", "limping").any { lower.contains(it) } -> CharacterPose.LIMPING
+            listOf("রেগে চলে", "ঝগড়া করে চলে", "storm off").any { lower.contains(it) } -> CharacterPose.STORMING_OFF
+            listOf("চড়", "থাপ্পড়", "থাপ্পড়", "slap").any { lower.contains(it) } -> CharacterPose.SLAPPING
+            listOf("ঘুষি", "কিল", "punch").any { lower.contains(it) } -> CharacterPose.PUNCHING
+            listOf("ধাক্কা", "ঠেলে", "push", "shove").any { lower.contains(it) } -> CharacterPose.PUSHING
+            listOf("লাঠি নিয়ে", "লাঠি হাতে", "তাড়া", "তাড়া", "chase").any { lower.contains(it) } -> CharacterPose.CHASING_STICK
+            listOf("পড়ে গে", "পড়ে গে", "মাটিতে পড়ে", "অজ্ঞান", "fallen", "faint").any { lower.contains(it) } -> CharacterPose.FALLEN_DOWN
+            listOf("মাটিতে বসে", "পাটিতে বসে", "মেঝেতে বসে", "sit ground").any { lower.contains(it) } -> CharacterPose.SITTING_GROUND
+            listOf("চা খা", "চা পান", "চায়ের কাপ", "চায়ের কাপ", "drink tea").any { lower.contains(it) } -> CharacterPose.DRINKING_TEA
+            listOf("ভাত খা", "খাবার খা", "eat rice", "eating").any { lower.contains(it) } -> CharacterPose.EATING_RICE
+            listOf("ফোনে কথা", "কল দি", "phone call").any { lower.contains(it) } -> CharacterPose.PHONE_CALL
+            listOf("হাতজোড়", "হাতজোড়", "ক্ষমা", "মাফ", "ভোট চা", "folded hands", "apolog").any { lower.contains(it) } -> CharacterPose.FOLDED_HANDS
+            listOf("রাগে দাঁড়িয়ে", "রেগে দাঁড়িয়ে", "stand angry").any { lower.contains(it) } -> CharacterPose.STANDING_ANGRY
             listOf("বসে", "চেয়ারে", "চেয়ারে", "আড্ডা", "টেবিলে", "sitting", "seated", "chair").any { lower.contains(it) } -> CharacterPose.SITTING
             movingProp != MovingPropType.NONE || listOf("হাঁট", "চল", "যাচ্ছ", "walking", "walk").any { lower.contains(it) } -> CharacterPose.WALKING
             else -> CharacterPose.STANDING

@@ -654,14 +654,20 @@ internal object CartoonCharacterFeatures {
                 CharacterExpression.SILENT_SUFFERING -> headR * 0.06f
                 else -> headR * 0.01f
             }
+            fillPaint.color = 0xFF3A2418.toInt()
+            canvas.drawCircle(-eyeOff + gazeX + extraGazeX, eyeY + extraGazeY, pupilR * 1.16f, fillPaint)
+            canvas.drawCircle(eyeOff + gazeX + extraGazeX, eyeY + extraGazeY, pupilR * 1.16f, fillPaint)
             fillPaint.color = INK
-            canvas.drawCircle(-eyeOff + gazeX + extraGazeX, eyeY + extraGazeY, pupilR, fillPaint)
-            canvas.drawCircle(eyeOff + gazeX + extraGazeX, eyeY + extraGazeY, pupilR, fillPaint)
+            canvas.drawCircle(-eyeOff + gazeX + extraGazeX, eyeY + extraGazeY, pupilR * 0.88f, fillPaint)
+            canvas.drawCircle(eyeOff + gazeX + extraGazeX, eyeY + extraGazeY, pupilR * 0.88f, fillPaint)
 
-            // Crisp bright white specular catch-light dot
+            // Crisp 3D Pixar-style dual glossy specular catch-lights
             fillPaint.color = Color.WHITE
-            canvas.drawCircle(-eyeOff + gazeX + extraGazeX + pupilR * 0.34f, eyeY + extraGazeY - pupilR * 0.30f, pupilR * 0.34f, fillPaint)
-            canvas.drawCircle(eyeOff + gazeX + extraGazeX + pupilR * 0.34f, eyeY + extraGazeY - pupilR * 0.30f, pupilR * 0.34f, fillPaint)
+            canvas.drawCircle(-eyeOff + gazeX + extraGazeX + pupilR * 0.36f, eyeY + extraGazeY - pupilR * 0.32f, pupilR * 0.36f, fillPaint)
+            canvas.drawCircle(eyeOff + gazeX + extraGazeX + pupilR * 0.36f, eyeY + extraGazeY - pupilR * 0.32f, pupilR * 0.36f, fillPaint)
+            fillPaint.color = 0xCCFFFFFF.toInt()
+            canvas.drawCircle(-eyeOff + gazeX + extraGazeX - pupilR * 0.28f, eyeY + extraGazeY + pupilR * 0.30f, pupilR * 0.16f, fillPaint)
+            canvas.drawCircle(eyeOff + gazeX + extraGazeX - pupilR * 0.28f, eyeY + extraGazeY + pupilR * 0.30f, pupilR * 0.16f, fillPaint)
         }
 
         // Round black-rimmed or rectangular glasses (matches refs #1, #8, #9, #10, #12, #14!)

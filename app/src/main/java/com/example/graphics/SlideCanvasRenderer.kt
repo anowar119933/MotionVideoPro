@@ -1231,7 +1231,13 @@ class SlideCanvasRenderer(context: Context) {
             t = globalTimeSec,
             beat = beatLevel,
             expression = slide.characterExpression,
-            isWalking = slide.isWalking || slide.pose == CharacterPose.WALKING,
+            isWalking = slide.isWalking || slide.pose in listOf(
+                CharacterPose.WALKING,
+                CharacterPose.RUNNING,
+                CharacterPose.LIMPING,
+                CharacterPose.STORMING_OFF,
+                CharacterPose.CHASING_STICK
+            ),
             roleId = slide.characterRoleId,
             facingLeft = facingLeft,
             pose = slide.pose,

@@ -188,14 +188,31 @@ enum class CastMode(val label: String) {
 }
 
 enum class CharacterPose(val key: String, val label: String) {
-    STANDING("standing", "Standing"),
-    SITTING("sitting", "Sitting"),
-    WALKING("walking", "Walking");
+    STANDING("standing", "দাঁড়ানো"),
+    SITTING("sitting", "চেয়ারে বসা"),
+    WALKING("walking", "হাঁটা"),
+    RUNNING("running", "দৌড়ানো"),
+    LIMPING("limping", "খুঁড়িয়ে হাঁটা"),
+    STORMING_OFF("storming_off", "রেগে চলে যাওয়া"),
+    SLAPPING("slapping", "চড় মারা"),
+    PUNCHING("punching", "ঘুষি মারা"),
+    PUSHING("pushing", "ধাক্কা দেওয়া"),
+    CHASING_STICK("chasing_stick", "লাঠি নিয়ে তেড়ে আসা"),
+    FALLEN_DOWN("fallen_down", "পড়ে যাওয়া"),
+    SITTING_GROUND("sitting_ground", "মাটিতে/খাটে বসা"),
+    STANDING_ANGRY("standing_angry", "রেগে দাঁড়ানো"),
+    DRINKING_TEA("drinking_tea", "চা খাওয়া"),
+    EATING_RICE("eating_rice", "ভাত খাওয়া"),
+    PHONE_CALL("phone_call", "ফোনে কথা"),
+    FOLDED_HANDS("folded_hands", "হাতজোড়/ভোট/ক্ষমা");
 
     companion object {
-        fun fromKey(raw: String): CharacterPose =
-            entries.firstOrNull { it.key.equals(raw.trim(), ignoreCase = true) || it.name.equals(raw.trim(), ignoreCase = true) }
-                ?: STANDING
+        fun fromKey(raw: String): CharacterPose {
+            val k = raw.trim().replace("-", "_").replace(" ", "_")
+            return entries.firstOrNull {
+                it.key.equals(k, ignoreCase = true) || it.name.equals(k, ignoreCase = true)
+            } ?: STANDING
+        }
     }
 }
 

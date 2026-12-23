@@ -617,6 +617,62 @@ fun SlideCustomizerSheet(
                 }
             }
 
+            // 7 Ready-Made Scene & Group Templates (Quick One-Tap Presets)
+            SectionLabel("রেডিমেড সিন ও গ্রুপ টেমপ্লেট (৭টি)")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                data class SceneTpl(
+                    val tag: String,
+                    val label: String,
+                    val mode: CastMode,
+                    val framing: CameraFraming,
+                    val crowd: String = "",
+                    val pos: ScenePositioning = draft.positioning
+                )
+                val templates = listOf(
+                    SceneTpl("tpl_solo_closeup", "১ জন ক্লোজ-আপ", CastMode.SOLO, CameraFraming.CLOSE_UP),
+                    SceneTpl("tpl_duo_talk", "২ জন কথা", CastMode.DIALOGUE_2, CameraFraming.MEDIUM, pos = ScenePositioning.FACE_TO_FACE_DESK),
+                    SceneTpl("tpl_group_34", "৩-৪ জন আলোচনা", CastMode.GROUP_3, CameraFraming.MEDIUM, pos = ScenePositioning.GROUP_CIRCLE),
+                    SceneTpl("tpl_rally", "জনসভা/পথসভা", CastMode.CROWD_RALLY, CameraFraming.WIDE, crowd = "rally"),
+                    SceneTpl("tpl_procession", "মিছিল", CastMode.CROWD_RALLY, CameraFraming.WIDE, crowd = "procession"),
+                    SceneTpl("tpl_meeting", "অফিসিয়াল মিটিং", CastMode.CROWD_RALLY, CameraFraming.WIDE, crowd = "meeting", pos = ScenePositioning.SEATED_MEETING),
+                    SceneTpl("tpl_salish", "পারিবারিক/সালিশ", CastMode.CROWD_RALLY, CameraFraming.WIDE, crowd = "salish", pos = ScenePositioning.GROUP_CIRCLE)
+                )
+                templates.forEach { tpl ->
+                    val isSelected = draft.castMode == tpl.mode &&
+                        (tpl.crowd.isEmpty() || draft.crowdType == tpl.crowd) &&
+                        (tpl.mode != CastMode.SOLO || draft.cameraFraming == tpl.framing)
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            val fallback2 = draft.secondaryCharacterRoleId.ifBlank {
+                                FullBodyCharacterRig.ROLES.firstOrNull { it.id != draft.characterRoleId }?.id ?: "mother"
+                            }
+                            val fallback3 = draft.tertiaryCharacterRoleId.ifBlank {
+                                FullBodyCharacterRig.ROLES.firstOrNull { it.id != draft.characterRoleId && it.id != fallback2 }?.id ?: "voter"
+                            }
+                            draft = draft.copy(
+                                castMode = tpl.mode,
+                                isDialogue = tpl.mode != CastMode.SOLO,
+                                cameraFraming = tpl.framing,
+                                positioning = tpl.pos,
+                                crowdType = tpl.crowd.ifBlank { draft.crowdType },
+                                secondaryCharacterRoleId = if (tpl.mode == CastMode.DIALOGUE_2 || tpl.mode == CastMode.GROUP_3) fallback2 else draft.secondaryCharacterRoleId,
+                                tertiaryCharacterRoleId = if (tpl.mode == CastMode.GROUP_3) fallback3 else draft.tertiaryCharacterRoleId
+                            )
+                        },
+                        label = { Text(tpl.label, fontSize = 11.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag(tpl.tag),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.25f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+
             // Dynamic Cast Mode (1 Person, 2 People, 3 People, Crowd / Rally)
             SectionLabel("Cast Mode (Solo / 2 / 3 / Crowd)")
             Row(
@@ -699,7 +755,16 @@ fun SlideCustomizerSheet(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("rally" to "Rally / Speech", "polling" to "Polling Queue", "bazaar" to "Bazaar Crowd", "school" to "School Group", "mosque" to "Mosque Crowd").forEach { (key, label) ->
+                    listOf(
+                        "rally" to "জনসভা / Rally",
+                        "procession" to "মিছিল / Procession",
+                        "meeting" to "অফিসিয়াল মিটিং",
+                        "salish" to "পারিবারিক / সালিশ",
+                        "polling" to "ভোটকেন্দ্র লাইন",
+                        "bazaar" to "বাজারের ভিড়",
+                        "school" to "স্কুল গ্রুপ",
+                        "mosque" to "মসজিদ / ঈদগাহ"
+                    ).forEach { (key, label) ->
                         val selected = (draft.crowdType.ifBlank { "rally" }) == key
                         FilterChip(
                             selected = selected,
@@ -1019,6 +1084,33 @@ fun SlideCustomizerSheet(
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = GoldPrimary.copy(alpha = 0.2f),
+                            selectedLabelColor = GoldPrimary
+                        )
+                    )
+                }
+            }
+
+            // 5 Expression & Speaking Presets (Quick One-Tap)
+            SectionLabel("এক্সপ্রেশন ও কথা বলার প্রিসেট (৫টি)")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    Triple("preset_expr_normal", "স্বাভাবিক কথা", CharacterExpression.EXPLAINING),
+                    Triple("preset_expr_angry", "রাগান্বিত ও চিৎকার", CharacterExpression.ANGRY_WARNING),
+                    Triple("preset_expr_cry", "কান্না ও দুঃখ", CharacterExpression.SAD_CRYING),
+                    Triple("preset_expr_happy", "হাসি ও আনন্দ", CharacterExpression.HAPPY),
+                    Triple("preset_expr_speech", "রাজনৈতিক ভাষণ", CharacterExpression.SPEECH_RALLY)
+                ).forEach { (tag, label, expr) ->
+                    val selected = draft.characterExpression == expr
+                    FilterChip(
+                        selected = selected,
+                        onClick = { draft = draft.copy(characterExpression = expr) },
+                        label = { Text(label, fontSize = 11.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag(tag),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.25f),
                             selectedLabelColor = GoldPrimary
                         )
                     )
