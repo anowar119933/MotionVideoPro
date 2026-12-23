@@ -293,9 +293,13 @@ object KeywordMatcher {
                 entry.toMotionSlide(idx)
             }
         }
-        val lines = rawScript.lines()
+        PipeScriptParser.tryParsePipeScript(rawScript)?.let { pipeSlides ->
+            return pipeSlides
+        }
+        val rawLines = rawScript.lines()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("```") }
+        val lines = PipeScriptParser.autoSplitLongPlainLines(rawLines)
 
         if (lines.isEmpty()) return emptyList()
 
@@ -520,20 +524,25 @@ object KeywordMatcher {
         val entrance = CardEntranceStyle.entries[index % CardEntranceStyle.entries.size]
 
         val moodScan = if (moodDirectiveLower.isNotEmpty()) "$moodDirectiveLower $lower" else lower
+        val detectedActingMood = PipeScriptParser.detectActingMood(cleanText, moodDirectiveLower)
         val expression = when {
             listOf("ভাষণ", "স্লোগান", "বক্তৃতা", "জনসভা", "speech", "rally", "slogan").any { moodScan.contains(it) } ->
                 CharacterExpression.SPEECH_RALLY
-            listOf("দুঃখিত", "কান্না", "কান্দ", "হতাশ", "কষ্ট", "বেদনা", "মন খারাপ", "sad", "crying", "cry", "frustrated").any { moodScan.contains(it) } ->
+            listOf("দুঃখিত", "কান্না", "কান্দ", "হতাশ", "কষ্ট", "বেদনা", "মন খারাপ", "sad", "crying", "cry", "frustrated").any { moodScan.contains(it) } ||
+                detectedActingMood == ActingMood.SAD_FAILURE ->
                 CharacterExpression.SAD_CRYING
-            listOf("রাগান্বিত", "রাগ", "প্রতিবাদ", "হুঁশিয়ার", "হুঁশিয়ার", "সতর্কবার্তা", "বিক্ষোভ", "angry", "protest", "warning").any { moodScan.contains(it) } ->
+            listOf("রাগান্বিত", "রাগ", "প্রতিবাদ", "হুঁশিয়ার", "হুঁশিয়ার", "সতর্কবার্তা", "বিক্ষোভ", "angry", "protest", "warning").any { moodScan.contains(it) } ||
+                detectedActingMood == ActingMood.WARNING_SCAM ->
                 CharacterExpression.ANGRY_WARNING
-            listOf("চিন্তিত", "দ্বিধা", "ভাব", "কনফিউজড", "প্রশ্ন", "কীভাবে", "কেন", "thinking", "confused").any { moodScan.contains(it) } ->
+            listOf("চিন্তিত", "দ্বিধা", "ভাব", "কনফিউজড", "প্রশ্ন", "কীভাবে", "কেন", "thinking", "confused").any { moodScan.contains(it) } ||
+                detectedActingMood == ActingMood.DREAM_PLAN ->
                 CharacterExpression.THINKING_CONFUSED
             listOf("কাজ", "চলাফেরা", "টাইপ", "স্যালুট", "চালা", "হাঁট", "দৌড়", "দৌড়", "working", "action", "typing", "salute").any { moodScan.contains(it) } ->
                 CharacterExpression.WORKING_ACTION
             hasScamCall || isTwist -> CharacterExpression.SHOCKED
             listOf("আনন্দিত", "বিজয়ী", "বিজয়ী", "খুশি", "হাসি", "happy", "celebrating", "victory").any { moodScan.contains(it) } ||
-                bestRule?.confetti == true || containsKeyword(lower, "সফল") || containsKeyword(lower, "অভিনন্দন") -> CharacterExpression.HAPPY
+                bestRule?.confetti == true || detectedActingMood == ActingMood.SUCCESS ||
+                containsKeyword(lower, "সফল") || containsKeyword(lower, "অভিনন্দন") -> CharacterExpression.HAPPY
             bestRule?.badgeLabel?.contains("এনআইডি") == true || containsKeyword(lower, "বাধ্যতামূলক") -> CharacterExpression.SERIOUS
             else -> CharacterExpression.EXPLAINING
         }
@@ -643,9 +652,11 @@ object KeywordMatcher {
         // Match full-body articulated character role across 13 Bangladeshi & universal categories
         // Prioritize explicit [Speaker Role] from dialogue-structured scripts!
         val speakerHintId = FactCheckEngine.resolveSpeakerRoleHint(speakerLabel)
+        val isNarratorHostMode = PipeScriptParser.isNarratorExplanatoryLine(cleanText, speakerLabel)
         val speakerMatchedRole = when {
             speakerHintId.isNotEmpty() -> FullBodyCharacterRig.findById(speakerHintId)
             speakerLower.isNotEmpty() -> FullBodyCharacterRig.matchRoleFromText(speakerLower)
+            isNarratorHostMode -> FullBodyCharacterRig.findById("narrator")
             else -> null
         }
         val matchedRole = speakerMatchedRole ?: FullBodyCharacterRig.matchRoleFromText(matchTextLower)

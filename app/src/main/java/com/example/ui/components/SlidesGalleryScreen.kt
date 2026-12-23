@@ -54,8 +54,11 @@ import com.example.data.MotionSlide
 import com.example.data.VerdictType
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +97,8 @@ fun SlidesGalleryScreen(
     modifier: Modifier = Modifier
 ) {
     var rolePickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
+    var posePickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
+    var bgPickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
     var emojiPickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
     var sfxPickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
     if (slides.isEmpty()) {
@@ -210,6 +215,8 @@ fun SlidesGalleryScreen(
                 onNudgeEnd = { delta -> onNudgeTiming(slide.id, 0L, delta) },
                 onSliderTiming = { st, en -> onSetTiming(slide.id, st, en) },
                 onTapCharacterBadge = { rolePickerSlide = slide },
+                onTapPoseBadge = { posePickerSlide = slide },
+                onTapBackdropBadge = { bgPickerSlide = slide },
                 onTapEmojiBadge = { emojiPickerSlide = slide },
                 onTapSfxBadge = { sfxPickerSlide = slide },
                 onSelectFactCheck = { mode ->
@@ -231,6 +238,20 @@ fun SlidesGalleryScreen(
         QuickCharacterPickerSheet(
             slide = s,
             onDismiss = { rolePickerSlide = null },
+            onSelect = { onQuickUpdateSlide(it) }
+        )
+    }
+    posePickerSlide?.let { s ->
+        QuickPosePickerSheet(
+            slide = s,
+            onDismiss = { posePickerSlide = null },
+            onSelect = { onQuickUpdateSlide(it) }
+        )
+    }
+    bgPickerSlide?.let { s ->
+        QuickBackdropPickerSheet(
+            slide = s,
+            onDismiss = { bgPickerSlide = null },
             onSelect = { onQuickUpdateSlide(it) }
         )
     }
@@ -262,6 +283,8 @@ private fun SlideItemCard(
     onNudgeEnd: (Long) -> Unit,
     onSliderTiming: (Long, Long) -> Unit,
     onTapCharacterBadge: () -> Unit,
+    onTapPoseBadge: () -> Unit,
+    onTapBackdropBadge: () -> Unit,
     onTapEmojiBadge: () -> Unit,
     onTapSfxBadge: () -> Unit,
     onSelectFactCheck: (FactCheckOverride) -> Unit,
@@ -444,6 +467,20 @@ private fun SlideItemCard(
                 onClick = onTapCharacterBadge
             )
             OverrideBadgeChip(
+                icon = Icons.Default.DirectionsRun,
+                text = slide.pose.label,
+                tint = Color(0xFFA78BFA),
+                testTag = "badge_pose_${slide.index}",
+                onClick = onTapPoseBadge
+            )
+            OverrideBadgeChip(
+                icon = Icons.Default.Landscape,
+                text = slide.settingDetails.substringBefore(" • ").take(14).ifBlank { slide.backdrop.label },
+                tint = Color(0xFF38BDF8),
+                testTag = "badge_bg_${slide.index}",
+                onClick = onTapBackdropBadge
+            )
+            OverrideBadgeChip(
                 icon = null,
                 text = emojiSummary.ifBlank { "💡" },
                 tint = GoldPrimary,
@@ -604,6 +641,7 @@ private fun OverrideBadgeChip(
         shape = RoundedCornerShape(10.dp),
         color = tint.copy(alpha = 0.14f),
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .border(1.dp, tint.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
             .testTag(testTag)
     ) {

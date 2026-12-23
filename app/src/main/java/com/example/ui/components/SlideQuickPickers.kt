@@ -47,13 +47,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.CharacterExpression
+import com.example.data.CharacterPose
 import com.example.data.MotionSlide
+import com.example.data.SceneBackdrop
 import com.example.data.SfxCatalog
 import com.example.data.SfxCategory
 import com.example.data.SfxCueType
 import com.example.data.UniversalAssetCatalog
 import com.example.graphics.BangladeshiCharacters
 import com.example.graphics.FullBodyCharacterRig
+import com.example.graphics.scenes.SceneCategory
+import com.example.graphics.scenes.WorldSceneCatalog
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.GoldPrimary
 import com.example.ui.theme.StudioBorder
@@ -362,6 +367,315 @@ fun QuickSfxPickerSheet(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QuickPosePickerSheet(
+    slide: MotionSlide,
+    onDismiss: () -> Unit,
+    onSelect: (MotionSlide) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = StudioSurface,
+        contentColor = TextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column {
+                Text(
+                    text = "Pose & Acting Expression • Slide #${slide.index + 1}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Text(
+                    text = "One-click swap for body pose and acting mood",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CyanPrimary
+                )
+            }
+            Text(
+                text = "Body Pose",
+                style = MaterialTheme.typography.labelMedium,
+                color = GoldPrimary,
+                fontWeight = FontWeight.Bold
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CharacterPose.entries.forEach { poseOption ->
+                    val selected = slide.pose == poseOption
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) CyanPrimary.copy(alpha = 0.22f) else StudioSurfaceElevated)
+                            .border(
+                                if (selected) 1.5.dp else 1.dp,
+                                if (selected) CyanPrimary else StudioBorder,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                onSelect(
+                                    slide.copy(
+                                        pose = poseOption,
+                                        isWalking = poseOption == CharacterPose.WALKING
+                                    )
+                                )
+                            }
+                            .testTag("quick_pose_${poseOption.key}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = poseOption.label,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) CyanPrimary else TextPrimary,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            Text(
+                text = "Acting Expression",
+                style = MaterialTheme.typography.labelMedium,
+                color = GoldPrimary,
+                fontWeight = FontWeight.Bold
+            )
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(CharacterExpression.entries, key = { it.name }) { expr ->
+                    val selected = slide.characterExpression == expr
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) GoldPrimary.copy(alpha = 0.22f) else StudioSurfaceElevated)
+                            .border(
+                                if (selected) 1.5.dp else 1.dp,
+                                if (selected) GoldPrimary else StudioBorder,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                onSelect(slide.copy(characterExpression = expr))
+                                onDismiss()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .testTag("quick_expr_${expr.name.lowercase()}"),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = expr.label,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) GoldPrimary else TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QuickBackdropPickerSheet(
+    slide: MotionSlide,
+    onDismiss: () -> Unit,
+    onSelect: (MotionSlide) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selectedCategory by remember { mutableStateOf(SceneCategory.VILLAGE_RURAL) }
+    val worldScenes = remember(selectedCategory) {
+        WorldSceneCatalog.ALL_SCENES.filter { it.category == selectedCategory }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = StudioSurface,
+        contentColor = TextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column {
+                Text(
+                    text = "Background Scene Picker • Slide #${slide.index + 1}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Text(
+                    text = "Swap to Sunburst Explainer or any of 94 2D world scenes",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CyanPrimary
+                )
+            }
+            // Instant Sunburst Explainer shortcut
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(GoldPrimary.copy(alpha = 0.16f))
+                        .border(1.dp, GoldPrimary.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                        .clickable {
+                            onSelect(
+                                slide.copy(
+                                    backdrop = SceneBackdrop.WARM_CREAM,
+                                    settingDetails = "২০২৭ টিপস সানবার্স্ট"
+                                )
+                            )
+                            onDismiss()
+                        }
+                        .padding(horizontal = 10.dp)
+                        .testTag("quick_bg_sunburst"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "📊 ২০২৭ সানবার্স্ট",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = GoldPrimary,
+                        maxLines = 1
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(StudioSurfaceElevated)
+                        .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
+                        .clickable {
+                            onSelect(
+                                slide.copy(
+                                    backdrop = SceneBackdrop.STUDIO_DARK,
+                                    settingDetails = ""
+                                )
+                            )
+                            onDismiss()
+                        }
+                        .padding(horizontal = 10.dp)
+                        .testTag("quick_bg_auto"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Auto (Studio)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                        maxLines = 1
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                SceneCategory.entries.forEach { cat ->
+                    val selected = cat == selectedCategory
+                    FilterChip(
+                        selected = selected,
+                        onClick = { selectedCategory = cat },
+                        label = { Text(cat.titleBn, fontSize = 11.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(250.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(worldScenes, key = { it.name }) { ws ->
+                    val selected = slide.settingDetails.contains(ws.titleBn)
+                    val mappedBackdrop = when (ws.category) {
+                        SceneCategory.VILLAGE_RURAL -> SceneBackdrop.LUSH_VILLAGE
+                        SceneCategory.CITY_URBAN -> SceneBackdrop.CITY_SKYLINE
+                        SceneCategory.ROADS_BRIDGES -> SceneBackdrop.HIGHWAY_BRIDGE
+                        SceneCategory.TERMINALS_PORTS -> SceneBackdrop.LAUNCH_TERMINAL
+                        SceneCategory.RIVERS_SEA_HAOR -> SceneBackdrop.RIVER_SAILBOAT
+                        SceneCategory.MOUNTAINS_FORESTS -> SceneBackdrop.MISTY_HILLS_WATERFALL
+                        SceneCategory.SHOPS_MARKETS -> SceneBackdrop.MARKET_SHOP
+                        SceneCategory.LANDMARKS_WORLD -> SceneBackdrop.CITY_SKYLINE
+                        SceneCategory.HOMES_INSTITUTIONS -> SceneBackdrop.MODERN_OFFICE
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) CyanPrimary.copy(alpha = 0.20f) else StudioSurfaceElevated)
+                            .border(
+                                if (selected) 1.5.dp else 1.dp,
+                                if (selected) CyanPrimary else StudioBorder,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                onSelect(
+                                    slide.copy(
+                                        backdrop = mappedBackdrop,
+                                        settingDetails = ws.titleBn
+                                    )
+                                )
+                                onDismiss()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .testTag("quick_bg_${ws.name.lowercase()}"),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = ws.titleBn,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) CyanPrimary else TextPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
     }
 }

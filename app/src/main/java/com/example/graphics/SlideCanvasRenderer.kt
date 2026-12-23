@@ -30,6 +30,7 @@ import com.example.data.EmojiIconDatabase
 import com.example.data.FactCheckEngine
 import com.example.data.InteractionMode
 import com.example.data.MotionSlide
+import com.example.data.PipeScriptParser
 import com.example.data.ScenePositioning
 import com.example.data.SlideFontStyle
 import com.example.data.SlideLayoutType
@@ -169,19 +170,25 @@ class SlideCanvasRenderer(context: Context) {
         val previousSceneMatchText = previousSlide?.let { prev ->
             if (prev.settingDetails.isNotBlank()) "${prev.settingDetails} ${prev.text}" else prev.text
         }
+        val isSunburstExplainer = !hasCustomBg && PipeScriptParser.isSunburstExplainerSlide(slide.text, slide.settingDetails)
         val drewMatchedScene = if (!hasCustomBg) {
-            AutoSceneBackdropRenderer.drawMatchedSceneIfPresent(
-                canvas = canvas,
-                w = w,
-                h = h,
-                currentSlideText = currentSceneMatchText,
-                previousSlideText = previousSceneMatchText,
-                slideIndex = slide.index,
-                slideProgress = clampedProgress,
-                globalTimeSec = globalTimeSec,
-                bengaliTypeface = tf,
-                isPreview = isPreview
-            )
+            if (isSunburstExplainer) {
+                SceneActingEffectsRenderer.drawSunburstExplainerBackdrop(canvas, w, h, slide, globalTimeSec, beatLevel, tf)
+                true
+            } else {
+                AutoSceneBackdropRenderer.drawMatchedSceneIfPresent(
+                    canvas = canvas,
+                    w = w,
+                    h = h,
+                    currentSlideText = currentSceneMatchText,
+                    previousSlideText = previousSceneMatchText,
+                    slideIndex = slide.index,
+                    slideProgress = clampedProgress,
+                    globalTimeSec = globalTimeSec,
+                    bengaliTypeface = tf,
+                    isPreview = isPreview
+                )
+            }
         } else {
             false
         }
@@ -205,7 +212,7 @@ class SlideCanvasRenderer(context: Context) {
             }
         }
 
-        // LAYER 1.5: Animated Vehicles & Transport Traffic (36 Bangladeshi & Universal vehicles)
+        // LAYER 1.5: Animated Vehicles & Transport Traffic + Rural Yard Chickens
         AnimatedVehicleTrafficLayer.drawMovingVehicleIfPresent(
             canvas = canvas,
             w = w,
@@ -216,6 +223,16 @@ class SlideCanvasRenderer(context: Context) {
             globalTimeSec = globalTimeSec,
             bengaliTypeface = tf
         )
+        if (!isSunburstExplainer) {
+            SceneActingEffectsRenderer.drawRuralChickensOverlay(
+                canvas = canvas,
+                w = w,
+                h = h,
+                sceneText = slide.text,
+                settingDetails = slide.settingDetails,
+                t = globalTimeSec
+            )
+        }
 
         // Apply Energetic Twist Scene Transition on entry
         canvas.save()
@@ -520,6 +537,25 @@ class SlideCanvasRenderer(context: Context) {
                     )
                 }
             }
+            // Circular pop-up callout icons in Narrator / Host Mode + White Cloud Thought-Bubble (চিন্তার মেঘ)
+            if (!hasGovtOverlay && slide.castMode == CastMode.SOLO) {
+                SceneActingEffectsRenderer.drawNarratorCalloutBubbles(
+                    canvas = canvas,
+                    stageRect = charRect,
+                    slide = slide,
+                    tf = tf,
+                    t = globalTimeSec,
+                    progress = clampedProgress
+                )
+            }
+            SceneActingEffectsRenderer.drawDreamThoughtBubble(
+                canvas = canvas,
+                stageRect = charRect,
+                slide = slide,
+                tf = tf,
+                t = globalTimeSec,
+                progress = clampedProgress
+            )
             canvas.restore()
 
             // Restore rich visual design graphics inside the character zone corners (zero text overlap!)
@@ -552,6 +588,17 @@ class SlideCanvasRenderer(context: Context) {
             )
         }
         canvas.restore()
+
+        // Mood Lighting & Alert Border synchronization (Success glow / Sad dim cool wash / Warning red border)
+        SceneActingEffectsRenderer.drawMoodLightingAndFrame(
+            canvas = canvas,
+            w = w,
+            h = h,
+            slide = slide,
+            tf = tf,
+            t = globalTimeSec,
+            progress = clampedProgress
+        )
 
         // Larger Tech-Creator Desk Host (user's real photo cutout, original mouth untouched!)
         // anchored flush at the very bottom-left corner with natural eye blinks, head/body sway,
@@ -1066,6 +1113,12 @@ class SlideCanvasRenderer(context: Context) {
         rect.set(charCx - charSize * 0.28f, floorY - 8f, charCx + charSize * 0.28f, floorY + 8f)
         canvas.drawOval(rect, paint)
 
+        // Active Speaker spotlight halo & subtle focus zoom
+        SceneActingEffectsRenderer.drawActiveSpeakerSpotlight(canvas, charCx, floorY, charSize, beatLevel, globalTimeSec)
+        val speakerZoom = 1.04f + (beatLevel * 0.025f).coerceAtMost(0.03f)
+        canvas.save()
+        canvas.scale(speakerZoom, speakerZoom, charCx, floorY)
+
         val facingLeft = slide.index % 2 == 1
         BangladeshiCharacters.drawCharacter(
             canvas = canvas,
@@ -1083,6 +1136,7 @@ class SlideCanvasRenderer(context: Context) {
             isSpeaking = true,
             onPhoneCall = onPhoneCall
         )
+        canvas.restore()
         canvas.restore()
     }
 

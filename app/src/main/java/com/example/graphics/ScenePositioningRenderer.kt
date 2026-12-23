@@ -6,12 +6,15 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import com.example.data.ActingMood
 import com.example.data.CameraFraming
 import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
 import com.example.data.InteractionMode
 import com.example.data.MotionSlide
+import com.example.data.PipeScriptParser
 import com.example.data.ScenePositioning
+import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -20,15 +23,49 @@ import kotlin.math.sin
  * - SEATED_MEETING (official / formal venues: conference table + upright seated cast)
  * - FACE_TO_FACE_DESK (office interiors: desk + laptop + face-to-face seated dialogue)
  * - STANDING_FRONT_OF_SHOP (shops / storefronts: awning + counter + optional official brand mark)
- * - GROUP_CIRCLE / ONE_TO_MANY (curved speaker-to-group discussion with attentive nodding listeners)
+ * - GROUP_CIRCLE / ONE_TO_MANY (curved speaker-to-group discussion with attentive reactive listeners)
  *
- * Maintains consistent character identity, proportions, floor shadow contact, and eye-line orientation.
+ * Maintains consistent character identity, proportions, floor shadow contact, eye-line orientation,
+ * Active Speaker focus zoom/spotlight, and real-time Passive Listener reactions.
  */
 object ScenePositioningRenderer {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val rect = RectF()
+
+    private enum class ListenerReaction {
+        NODDING,
+        SURPRISED,
+        WORRIED,
+        CURIOUS,
+        SMIRKING_MOCKING
+    }
+
+    private fun resolveListenerReaction(
+        slide: MotionSlide,
+        listener: FullBodyCharacterRig.RoleSpec
+    ): ListenerReaction {
+        val mood = PipeScriptParser.detectActingMood(slide.text, slide.settingDetails, slide.characterExpression)
+        val lower = "${slide.text} ${slide.settingDetails}".lowercase()
+        val isMockingCue = (listener.id == "brother_sister" || listener.id == "villain" || listener.id == "youth") &&
+            (mood == ActingMood.SAD_FAILURE || listOf("টিটকারি", "হাসাহাসি", "বিদ্রূপ", "ঠাট্টা", "mock", "smirk", "taunt", "laugh at").any { lower.contains(it) })
+        return when {
+            isMockingCue -> ListenerReaction.SMIRKING_MOCKING
+            mood == ActingMood.WARNING_SCAM || slide.characterExpression == CharacterExpression.SHOCKED -> ListenerReaction.SURPRISED
+            mood == ActingMood.SAD_FAILURE || slide.characterExpression == CharacterExpression.SAD_CRYING -> ListenerReaction.WORRIED
+            mood == ActingMood.DREAM_PLAN || slide.characterExpression == CharacterExpression.THINKING_CONFUSED -> ListenerReaction.CURIOUS
+            else -> ListenerReaction.NODDING
+        }
+    }
+
+    private fun expressionForReaction(reaction: ListenerReaction): CharacterExpression = when (reaction) {
+        ListenerReaction.NODDING -> CharacterExpression.HAPPY
+        ListenerReaction.SURPRISED -> CharacterExpression.SHOCKED
+        ListenerReaction.WORRIED -> CharacterExpression.SAD_CRYING
+        ListenerReaction.CURIOUS -> CharacterExpression.THINKING_CONFUSED
+        ListenerReaction.SMIRKING_MOCKING -> CharacterExpression.HAPPY
+    }
 
     fun drawPositionedScene(
         canvas: Canvas,
@@ -119,15 +156,27 @@ object ScenePositioningRenderer {
         drawGroundShadow(canvas, leftX, floorY, charH * 0.28f)
         drawGroundShadow(canvas, rightX, floorY, charH * 0.28f)
 
+        val leftReaction = resolveListenerReaction(slide, speaker)
+        val rightReaction = resolveListenerReaction(slide, listener)
+
         // Left character (facing right toward desk & listener)
-        drawActor(canvas, speaker, leftX, charCy, charH, t, if (leftSpeaking) beat else beat * 0.12f,
-            if (leftSpeaking) slide.characterExpression else CharacterExpression.HAPPY,
-            facingLeft = false, pose = CharacterPose.SITTING, isSpeaking = leftSpeaking, onPhoneCall = onPhoneCall && leftSpeaking)
+        drawActor(
+            canvas, speaker, leftX, charCy, floorY, charH, t,
+            if (leftSpeaking) beat else beat * 0.12f,
+            if (leftSpeaking) slide.characterExpression else expressionForReaction(leftReaction),
+            facingLeft = false, pose = CharacterPose.SITTING, isSpeaking = leftSpeaking,
+            onPhoneCall = onPhoneCall && leftSpeaking,
+            reaction = if (leftSpeaking) null else leftReaction
+        )
 
         // Right character (facing left toward speaker)
-        drawActor(canvas, listener, rightX, charCy, charH, t + 0.8f, if (!leftSpeaking) beat else beat * 0.12f,
-            if (!leftSpeaking) slide.characterExpression else CharacterExpression.HAPPY,
-            facingLeft = true, pose = CharacterPose.SITTING, isSpeaking = !leftSpeaking)
+        drawActor(
+            canvas, listener, rightX, charCy, floorY, charH, t + 0.8f,
+            if (!leftSpeaking) beat else beat * 0.12f,
+            if (!leftSpeaking) slide.characterExpression else expressionForReaction(rightReaction),
+            facingLeft = true, pose = CharacterPose.SITTING, isSpeaking = !leftSpeaking,
+            reaction = if (!leftSpeaking) null else rightReaction
+        )
 
         // Grounded Office Desk between them (with clean laptop prop)
         val deskW = zone.width() * 0.46f
@@ -182,15 +231,17 @@ object ScenePositioningRenderer {
 
         positions.forEachIndexed { idx, (role, x, facingLeft) ->
             val isActive = idx == 0 && progress < 0.82f
+            val reaction = if (isActive) null else resolveListenerReaction(slide, role)
             drawGroundShadow(canvas, x, floorY, charH * 0.26f)
             drawActor(
-                canvas, role, x, charCy, charH,
+                canvas, role, x, charCy, floorY, charH,
                 t + idx * 0.7f, if (isActive) beat else beat * 0.12f,
-                if (isActive) slide.characterExpression else CharacterExpression.HAPPY,
+                if (isActive) slide.characterExpression else expressionForReaction(reaction ?: ListenerReaction.NODDING),
                 facingLeft = facingLeft,
                 pose = CharacterPose.SITTING,
                 isSpeaking = isActive,
-                onPhoneCall = onPhoneCall && isActive
+                onPhoneCall = onPhoneCall && isActive,
+                reaction = reaction
             )
         }
 
@@ -259,16 +310,18 @@ object ScenePositioningRenderer {
         if (listener != null) {
             val leftX = zone.left + zone.width() * 0.30f
             val rightX = zone.right - zone.width() * 0.30f
+            val reaction = resolveListenerReaction(slide, listener)
             drawGroundShadow(canvas, leftX, floorY, charH * 0.28f)
             drawGroundShadow(canvas, rightX, floorY, charH * 0.28f)
-            drawActor(canvas, speaker, leftX, charCy, charH, t, beat, slide.characterExpression,
+            drawActor(canvas, speaker, leftX, charCy, floorY, charH, t, beat, slide.characterExpression,
                 facingLeft = false, pose = CharacterPose.STANDING, isSpeaking = true, onPhoneCall = onPhoneCall)
-            drawActor(canvas, listener, rightX, charCy, charH, t + 1.0f, beat * 0.12f, CharacterExpression.HAPPY,
-                facingLeft = true, pose = CharacterPose.STANDING, isSpeaking = false)
+            drawActor(canvas, listener, rightX, charCy, floorY, charH, t + 1.0f, beat * 0.12f,
+                expressionForReaction(reaction),
+                facingLeft = true, pose = CharacterPose.STANDING, isSpeaking = false, reaction = reaction)
         } else {
             val cx = zone.centerX()
             drawGroundShadow(canvas, cx, floorY, charH * 0.30f)
-            drawActor(canvas, speaker, cx, charCy, charH, t, beat, slide.characterExpression,
+            drawActor(canvas, speaker, cx, charCy, floorY, charH, t, beat, slide.characterExpression,
                 facingLeft = false, pose = slide.pose, isSpeaking = true, onPhoneCall = onPhoneCall)
         }
 
@@ -305,7 +358,7 @@ object ScenePositioningRenderer {
         val speakerCy = floorY - speakerH * 0.46f
         drawGroundShadow(canvas, speakerX, floorY, speakerH * 0.28f)
         drawActor(
-            canvas, speaker, speakerX, speakerCy, speakerH,
+            canvas, speaker, speakerX, speakerCy, floorY, speakerH,
             t, beat, slide.characterExpression,
             facingLeft = false,
             pose = if (slide.positioning == ScenePositioning.GROUP_CIRCLE) CharacterPose.SITTING else CharacterPose.STANDING,
@@ -313,7 +366,7 @@ object ScenePositioningRenderer {
             onPhoneCall = onPhoneCall
         )
 
-        // Curved arc of attentive listeners turning gaze toward speaker
+        // Curved arc of attentive reactive listeners turning gaze toward speaker
         val listenerH = speakerH * 0.88f
         val startX = zone.left + zone.width() * 0.48f
         val endX = zone.right - zone.width() * 0.14f
@@ -323,14 +376,16 @@ object ScenePositioningRenderer {
             val lx = startX + span * frac
             val arcLift = sin(frac * Math.PI).toFloat() * 14f
             val lFloor = floorY - arcLift
+            val reaction = resolveListenerReaction(slide, role)
             drawGroundShadow(canvas, lx, lFloor, listenerH * 0.24f)
             drawActor(
-                canvas, role, lx, lFloor - listenerH * 0.46f, listenerH,
+                canvas, role, lx, lFloor - listenerH * 0.46f, lFloor, listenerH,
                 t + (idx + 1) * 0.9f, beat * 0.10f,
-                CharacterExpression.HAPPY,
+                expressionForReaction(reaction),
                 facingLeft = true,
                 pose = if (slide.positioning == ScenePositioning.GROUP_CIRCLE) CharacterPose.SITTING else CharacterPose.STANDING,
-                isSpeaking = false
+                isSpeaking = false,
+                reaction = reaction
             )
         }
     }
@@ -340,6 +395,7 @@ object ScenePositioningRenderer {
         role: FullBodyCharacterRig.RoleSpec,
         cx: Float,
         cy: Float,
+        floorY: Float,
         height: Float,
         t: Float,
         beat: Float,
@@ -347,9 +403,51 @@ object ScenePositioningRenderer {
         facingLeft: Boolean,
         pose: CharacterPose,
         isSpeaking: Boolean,
-        onPhoneCall: Boolean = false
+        onPhoneCall: Boolean = false,
+        reaction: ListenerReaction? = null
     ) {
+        // Active Speaker spotlight focus halo beneath feet
+        if (isSpeaking) {
+            SceneActingEffectsRenderer.drawActiveSpeakerSpotlight(canvas, cx, floorY, height, beat, t)
+        }
+
+        // Active vs. Passive motion transforms:
+        // Active speaker gets slight focus zoom; passive listeners react dynamically in real time!
+        val scale = if (isSpeaking) 1.06f + (beat * 0.02f).coerceAtMost(0.03f) else 0.97f
+        var reactTx = 0f
+        var reactTy = 0f
+        var reactTiltDeg = 0f
+        if (!isSpeaking && reaction != null) {
+            when (reaction) {
+                ListenerReaction.NODDING -> {
+                    reactTy = abs(sin(t * 3.8f)) * height * 0.015f
+                    reactTiltDeg = sin(t * 3.8f) * 2.2f
+                }
+                ListenerReaction.SURPRISED -> {
+                    reactTx = if (facingLeft) height * 0.025f else -height * 0.025f
+                    reactTy = -abs(sin(t * 6.0f)) * height * 0.016f
+                    reactTiltDeg = if (facingLeft) 4.5f else -4.5f
+                }
+                ListenerReaction.WORRIED -> {
+                    reactTy = height * 0.018f + sin(t * 2.2f) * height * 0.008f
+                    reactTiltDeg = if (facingLeft) -3.5f else 3.5f
+                }
+                ListenerReaction.CURIOUS -> {
+                    reactTiltDeg = sin(t * 1.9f) * 5.0f
+                }
+                ListenerReaction.SMIRKING_MOCKING -> {
+                    reactTy = sin(t * 5.2f) * height * 0.012f
+                    reactTiltDeg = sin(t * 2.6f) * 5.5f
+                }
+            }
+        }
+
         canvas.save()
+        canvas.translate(reactTx, reactTy)
+        canvas.scale(scale, scale, cx, floorY)
+        if (reactTiltDeg != 0f) {
+            canvas.rotate(reactTiltDeg, cx, floorY - height * 0.35f)
+        }
         if (facingLeft) {
             canvas.scale(-1f, 1f, cx, cy)
         }
