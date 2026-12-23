@@ -224,7 +224,8 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onOpenScript = { viewModel.selectTab(StudioTab.SCRIPT) },
                             onToggleCharacters = viewModel::setCharactersEnabled,
                             onToggleDesignGraphics = viewModel::setDesignGraphicsEnabled,
-                            onToggleCreatorDeskHost = viewModel::setCreatorDeskHostEnabled
+                            onToggleCreatorDeskHost = viewModel::setCreatorDeskHostEnabled,
+                            onUpdateActiveSlide = viewModel::updateSlideQuick
                         )
 
                         StudioTab.SCRIPT -> ScriptEditorScreen(

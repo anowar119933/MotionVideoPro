@@ -611,7 +611,10 @@ data class MotionSlide(
     val interactionMode: InteractionMode = InteractionMode.ONE_ON_ONE,
     val charactersList: List<String> = emptyList(),
     val targetListenersList: List<String> = emptyList(),
-    val lighting: SceneLighting = SceneLighting.AUTO
+    val lighting: SceneLighting = SceneLighting.AUTO,
+    val propKey: String = "",
+    val animalKey: String = "",
+    val roleplayPresetKey: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -678,6 +681,9 @@ data class MotionSlide(
         put("characters", JSONArray(charactersList))
         put("target_listeners", JSONArray(targetListenersList))
         put("lighting", lighting.key)
+        put("propKey", propKey)
+        put("animalKey", animalKey)
+        put("roleplayPresetKey", roleplayPresetKey)
     }
 
     companion object {
@@ -779,7 +785,10 @@ data class MotionSlide(
                 targetListenersList = obj.optJSONArray("target_listeners")?.let { arr ->
                     (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
                 } ?: obj.optString("target_listener", "").takeIf { it.isNotBlank() }?.let { listOf(it) } ?: emptyList(),
-                lighting = SceneLighting.fromKey(obj.optString("lighting", "auto"))
+                lighting = SceneLighting.fromKey(obj.optString("lighting", "auto")),
+                propKey = obj.optString("propKey", ""),
+                animalKey = obj.optString("animalKey", ""),
+                roleplayPresetKey = obj.optString("roleplayPresetKey", "")
             )
         }
     }

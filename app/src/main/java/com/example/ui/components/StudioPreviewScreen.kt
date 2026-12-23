@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.AspectRatioMode
+import com.example.data.MotionSlide
 import com.example.data.formatSlideRange
 import com.example.data.formatTimeMs
 import com.example.graphics.SlideCanvasRenderer
@@ -107,6 +109,7 @@ fun StudioPreviewScreen(
     onToggleCharacters: (Boolean) -> Unit = {},
     onToggleDesignGraphics: (Boolean) -> Unit = {},
     onToggleCreatorDeskHost: (Boolean) -> Unit = {},
+    onUpdateActiveSlide: (MotionSlide) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -608,6 +611,41 @@ fun StudioPreviewScreen(
         }
         if (showBankingSimulator) {
             LiveBankingSimulatorDialog(onDismiss = { showBankingSimulator = false })
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        var showExtrasStudio by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = { showExtrasStudio = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .height(48.dp)
+                .testTag("open_props_animals_roleplay_button"),
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.65f))
+        ) {
+            Icon(
+                imageVector = Icons.Default.Pets,
+                contentDescription = "প্রপস, প্রাণী ও রোলপ্লে স্টুডিও",
+                tint = CyanPrimary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "প্রপস, প্রাণী ও রোলপ্লে স্টুডিও",
+                color = CyanPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+        }
+        if (showExtrasStudio) {
+            PropsAnimalsRoleplayDialog(
+                activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
+                onApplySlideUpdate = onUpdateActiveSlide,
+                onDismiss = { showExtrasStudio = false }
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))

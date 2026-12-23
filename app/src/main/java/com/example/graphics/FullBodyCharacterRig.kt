@@ -11,6 +11,8 @@ import android.graphics.Typeface
 import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
 import com.example.data.CharacterScene
+import com.example.data.PropsCatalog
+import com.example.data.PropsCatalog.PropAnchor
 import com.example.graphics.CartoonCharacterFeatures.INK
 import com.example.graphics.CartoonCharacterFeatures.drawCartoonFace
 import com.example.graphics.CartoonCharacterFeatures.drawEars
@@ -142,8 +144,10 @@ object FullBodyCharacterRig {
         isSpeaking: Boolean = true,
         raisedGreetingHand: Boolean = false,
         pose: CharacterPose = if (isWalking) CharacterPose.WALKING else CharacterPose.STANDING,
-        onPhoneCall: Boolean = false
+        onPhoneCall: Boolean = false,
+        heldPropKey: String = ""
     ) {
+        val attachedProp = PropsCatalog.findByKey(heldPropKey)
         val effectivePose = if (pose == CharacterPose.STANDING && isWalking) CharacterPose.WALKING else pose
         val walking = effectivePose == CharacterPose.WALKING ||
             effectivePose == CharacterPose.RUNNING ||
@@ -469,6 +473,9 @@ object FullBodyCharacterRig {
                         // Fanned real-looking Bangladesh Taka banknotes right in hand!
                         BangladeshTakaNotesRenderer.drawMiniNoteInHand(canvas, 0f, handY, h * 0.21f, 1000, t)
                     }
+                    attachedProp != null && attachedProp.anchor == PropAnchor.HAND_FRONT -> {
+                        PropsRenderer.drawProp(canvas, attachedProp, 0f, handY, h * 0.22f, t)
+                    }
                     else -> {
                         drawOutlinedProp(canvas, spec.prop, 0f, handY, h * 0.115f, paint, ink, stroke)
                     }
@@ -516,8 +523,27 @@ object FullBodyCharacterRig {
         }
         drawCartoonArm(-torsoW * 0.48f, leftArmAngle, isRightArm = false)
 
+        // Optional BACK-anchored prop (backpack, delivery bag, sack, etc.) drawn behind torso
+        if (attachedProp != null && attachedProp.anchor == PropAnchor.BACK) {
+            PropsRenderer.drawProp(canvas, attachedProp, -torsoW * 0.28f, shoulderY + h * 0.14f, h * 0.28f, t)
+        }
+
         // 3. TORSO / FULL AUTHENTIC OUTLINED COSTUME
         drawOutlinedTorso(canvas, spec, torsoW, shoulderY, hipY, groundY, h, outlineW, paint, ink, stroke, rect, path)
+
+        // Optional SHOULDER / WAIST / NECK_CHEST anchored props
+        when (attachedProp?.anchor) {
+            PropAnchor.SHOULDER -> {
+                PropsRenderer.drawProp(canvas, attachedProp, -torsoW * 0.36f, shoulderY + h * 0.11f, h * 0.22f, t)
+            }
+            PropAnchor.WAIST -> {
+                PropsRenderer.drawProp(canvas, attachedProp, -torsoW * 0.44f, hipY - h * 0.02f, h * 0.23f, t)
+            }
+            PropAnchor.NECK_CHEST -> {
+                PropsRenderer.drawProp(canvas, attachedProp, 0f, shoulderY + h * 0.11f, h * 0.19f, t)
+            }
+            else -> Unit
+        }
 
         // Shoulder shawl (grandfather, village elder, writer)
         if (spec.hasShawl) {
@@ -630,6 +656,15 @@ object FullBodyCharacterRig {
         }
 
         drawCartoonFace(canvas, spec, headR, t, beat, expression, isSpeaking && effectivePose != CharacterPose.SLEEPING, paint, ink, stroke, path)
+        when (attachedProp?.anchor) {
+            PropAnchor.FACE_EYES -> {
+                PropsRenderer.drawProp(canvas, attachedProp, 0f, -headR * 0.06f, headR * 1.45f, t)
+            }
+            PropAnchor.HEAD -> {
+                PropsRenderer.drawProp(canvas, attachedProp, 0f, -headR * 1.18f, headR * 1.55f, t)
+            }
+            else -> Unit
+        }
         canvas.restore()
 
         // 5. RIGHT ARTICULATED ARM + HAND + PROP
@@ -670,11 +705,16 @@ object FullBodyCharacterRig {
         }
         drawCartoonArm(torsoW * 0.48f, rightArmAngle, isRightArm = true)
 
-        if (spec.prop == PropType.STETHOSCOPE) {
+        if (spec.prop == PropType.STETHOSCOPE && attachedProp?.key != "stethoscope") {
             stroke.color = INK
             stroke.strokeWidth = h * 0.015f
             canvas.drawArc(RectF(-torsoW * 0.28f, shoulderY - h * 0.02f, torsoW * 0.28f, shoulderY + h * 0.16f), 0f, 180f, false, stroke)
             drawOutlinedCircle(canvas, 0f, shoulderY + h * 0.18f, h * 0.028f, 0xFFCBD5E1.toInt(), paint, ink)
+        }
+
+        // Optional GROUND_FRONT prop resting beside character feet
+        if (attachedProp != null && attachedProp.anchor == PropAnchor.GROUND_FRONT) {
+            PropsRenderer.drawProp(canvas, attachedProp, torsoW * 0.72f, groundY - h * 0.10f, h * 0.24f, t)
         }
 
         canvas.restore()

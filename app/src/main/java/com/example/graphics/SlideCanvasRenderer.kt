@@ -19,9 +19,12 @@ import android.text.style.StyleSpan
 import androidx.core.content.res.ResourcesCompat
 import com.example.R
 import com.example.data.Animation3DStyle
+import com.example.data.AnimalsCatalog
 import com.example.data.CardBoxStyle
 import com.example.data.BangladeshGeoData
 import com.example.data.BengaliKeywordMatcher
+import com.example.data.PropsCatalog
+import com.example.data.RoleplayCatalog
 import com.example.data.CameraFraming
 import com.example.data.CardEntranceStyle
 import com.example.data.CastMode
@@ -445,6 +448,12 @@ class SlideCanvasRenderer(context: Context) {
             val isDramaticLine = slide.isDialogue || PipeScriptParser.isDramaticStoryLine(slide.text, slide.speakerLabel)
             val isNarratorRoleOnly = slide.characterRoleId.isBlank() || slide.characterRoleId == "narrator"
 
+            val activeRoleplay = RoleplayCatalog.findByKey(slide.roleplayPresetKey)
+                ?: RoleplayCatalog.detectPreset(slide.text, slide.settingDetails)
+            val activeAnimals = listOfNotNull(AnimalsCatalog.findByKey(slide.animalKey))
+                .ifEmpty { AnimalsCatalog.matchAnimals(fullContext, maxResults = 2) }
+            val hasExplicitProp = slide.propKey.isNotBlank() && PropsCatalog.findByKey(slide.propKey) != null
+
             val shouldShowCharacterActors = showCharacters &&
                 slide.characterScene != CharacterScene.NONE &&
                 (
@@ -453,6 +462,8 @@ class SlideCanvasRenderer(context: Context) {
                         hasDirectRoleInText ||
                         hasFamilyOrHumanCue ||
                         isDramaticLine ||
+                        slide.roleplayPresetKey.isNotBlank() ||
+                        activeRoleplay != null ||
                         (!isNarratorRoleOnly && !hasNonHumanVisualHero && matchedWorldScene == null && detectedShop == null && detectedGovtScene == null)
                     )
 
@@ -463,7 +474,11 @@ class SlideCanvasRenderer(context: Context) {
             )
             val detectedTakaHeroCheck = BangladeshTakaNotesRenderer.matchNote(fullContext) != null ||
                 BangladeshTakaNotesRenderer.hasGenericMoneyKeyword(fullContext)
-            val useOpenSceneBlending = shouldShowCharacterActors || detectedBankingAppHero != null || detectedTakaHeroCheck
+            val useOpenSceneBlending = shouldShowCharacterActors ||
+                detectedBankingAppHero != null ||
+                detectedTakaHeroCheck ||
+                slide.animalKey.isNotBlank() ||
+                hasExplicitProp
 
             // Smooth entrance animation without trapping characters in a boxed frame!
             val cardCorner = min(charRect.width(), charRect.height()).let { (it * 0.055f).coerceIn(18f, 30f) }
@@ -542,8 +557,24 @@ class SlideCanvasRenderer(context: Context) {
                 }
 
                 // Render matched character(s) blended directly into the background scene/environment
+                // Draw sky/perch/ground animated animals behind characters when present
+                if (activeAnimals.isNotEmpty()) {
+                    AnimatedAnimalsRenderer.drawSceneAnimals(canvas, stageContentRect, activeAnimals, globalTimeSec)
+                }
+
                 val hasMultiList = slide.charactersList.size >= 2 || slide.targetListenersList.isNotEmpty()
                 when {
+                    activeRoleplay != null && slide.castMode != CastMode.CROWD_RALLY -> {
+                        RoleplayInteractionRenderer.drawRoleplayScene(
+                            canvas = canvas,
+                            stageZone = stageContentRect,
+                            preset = activeRoleplay,
+                            slide = slide,
+                            tf = tf,
+                            t = globalTimeSec,
+                            beat = beatLevel
+                        )
+                    }
                     slide.castMode == CastMode.CROWD_RALLY -> {
                         CrowdStageRenderer.drawCrowdScene(canvas, stageContentRect, slide, globalTimeSec, beatLevel)
                     }
@@ -631,7 +662,7 @@ class SlideCanvasRenderer(context: Context) {
                     }
                 }
             } else {
-                // === MODE B: PURE SCENE / VISUAL / MOBILE BANKING / TAKA NOTES ===
+                // === MODE B: PURE SCENE / VISUAL / MOBILE BANKING / TAKA NOTES / ANIMALS / PROPS ===
                 val visualRect = RectF(charRect.left, charRect.top + 4f, charRect.right, charRect.bottom - bottomBarH)
                 drawHeroGraphicsStrip(
                     canvas = canvas,
@@ -647,6 +678,9 @@ class SlideCanvasRenderer(context: Context) {
                     detectedShop = detectedShop,
                     detectedGovtScene = detectedGovtScene
                 )
+                if (activeAnimals.isNotEmpty()) {
+                    AnimatedAnimalsRenderer.drawSceneAnimals(canvas, visualRect, activeAnimals, globalTimeSec)
+                }
             }
 
             // Bold "❌ দালাল পরিহার করুন" stamp warning strictly along bottom edge when broker/dalal keywords appear
@@ -945,6 +979,9 @@ class SlideCanvasRenderer(context: Context) {
         )
         val hasGenericMoney = BangladeshTakaNotesRenderer.hasGenericMoneyKeyword(fullContext)
 
+        val manualPropHero = PropsCatalog.findByKey(slide.propKey)
+        val manualAnimalHero = AnimalsCatalog.findByKey(slide.animalKey)
+
         when {
             detectedBankingApp != null -> {
                 MobileBankingPhoneRenderer.drawLivePhoneFrame(
@@ -955,6 +992,29 @@ class SlideCanvasRenderer(context: Context) {
                     progress = progress,
                     t = t,
                     drawOuterGlow = true
+                )
+            }
+            manualAnimalHero != null && slide.roleplayPresetKey.isBlank() -> {
+                val animalSize = min(zone.width(), zone.height()) * 0.56f
+                AnimatedAnimalsRenderer.drawAnimal(
+                    canvas = canvas,
+                    animal = manualAnimalHero,
+                    cx = zone.centerX(),
+                    cy = zone.centerY() + animalSize * 0.08f,
+                    size = animalSize,
+                    t = t,
+                    facingLeft = false
+                )
+            }
+            manualPropHero != null && slide.roleplayPresetKey.isBlank() -> {
+                val propSize = min(zone.width(), zone.height()) * 0.62f
+                PropsRenderer.drawProp(
+                    canvas = canvas,
+                    prop = manualPropHero,
+                    cx = zone.centerX(),
+                    cy = zone.centerY(),
+                    size = propSize,
+                    t = t
                 )
             }
             matchedBdLocations.isNotEmpty() && slide.layoutType != SlideLayoutType.MAP_LOCATION_PIN -> {
@@ -1306,6 +1366,9 @@ class SlideCanvasRenderer(context: Context) {
         } else {
             slide.index % 2 == 1
         }
+        val resolvedPropKey = slide.propKey.ifBlank {
+            PropsCatalog.matchProps("${slide.settingDetails} ${slide.text}", 1).firstOrNull()?.key.orEmpty()
+        }
         BangladeshiCharacters.drawCharacter(
             canvas = canvas,
             scene = slide.characterScene,
@@ -1320,7 +1383,8 @@ class SlideCanvasRenderer(context: Context) {
             facingLeft = facingLeft,
             pose = livePose,
             isSpeaking = true,
-            onPhoneCall = onPhoneCall
+            onPhoneCall = onPhoneCall,
+            heldPropKey = resolvedPropKey
         )
         canvas.restore()
         canvas.restore()

@@ -744,7 +744,8 @@ object BangladeshiCharacters {
         facingLeft: Boolean = false,
         pose: CharacterPose = if (isWalking) CharacterPose.WALKING else CharacterPose.STANDING,
         isSpeaking: Boolean = true,
-        onPhoneCall: Boolean = false
+        onPhoneCall: Boolean = false,
+        heldPropKey: String = ""
     ) {
         val spec = if (roleId.isNotBlank()) {
             FullBodyCharacterRig.findById(roleId)
@@ -767,7 +768,8 @@ object BangladeshiCharacters {
             isWalking = isWalking || pose == CharacterPose.WALKING,
             isSpeaking = isSpeaking,
             pose = pose,
-            onPhoneCall = onPhoneCall
+            onPhoneCall = onPhoneCall,
+            heldPropKey = heldPropKey
         )
         canvas.restore()
     }
