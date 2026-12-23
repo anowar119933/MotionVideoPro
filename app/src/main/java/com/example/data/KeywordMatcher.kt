@@ -818,25 +818,11 @@ object KeywordMatcher {
                 }
         } else ""
 
-        val detectedPose = when {
-            listOf("দৌড়", "দৌড়", "পালা", "running", "sprint").any { lower.contains(it) } -> CharacterPose.RUNNING
-            listOf("খুঁড়িয়ে", "খুঁড়িয়ে", "খোঁড়া", "limp", "limping").any { lower.contains(it) } -> CharacterPose.LIMPING
-            listOf("রেগে চলে", "ঝগড়া করে চলে", "storm off").any { lower.contains(it) } -> CharacterPose.STORMING_OFF
-            listOf("চড়", "থাপ্পড়", "থাপ্পড়", "slap").any { lower.contains(it) } -> CharacterPose.SLAPPING
-            listOf("ঘুষি", "কিল", "punch").any { lower.contains(it) } -> CharacterPose.PUNCHING
-            listOf("ধাক্কা", "ঠেলে", "push", "shove").any { lower.contains(it) } -> CharacterPose.PUSHING
-            listOf("লাঠি নিয়ে", "লাঠি হাতে", "তাড়া", "তাড়া", "chase").any { lower.contains(it) } -> CharacterPose.CHASING_STICK
-            listOf("পড়ে গে", "পড়ে গে", "মাটিতে পড়ে", "অজ্ঞান", "fallen", "faint").any { lower.contains(it) } -> CharacterPose.FALLEN_DOWN
-            listOf("মাটিতে বসে", "পাটিতে বসে", "মেঝেতে বসে", "sit ground").any { lower.contains(it) } -> CharacterPose.SITTING_GROUND
-            listOf("চা খা", "চা পান", "চায়ের কাপ", "চায়ের কাপ", "drink tea").any { lower.contains(it) } -> CharacterPose.DRINKING_TEA
-            listOf("ভাত খা", "খাবার খা", "eat rice", "eating").any { lower.contains(it) } -> CharacterPose.EATING_RICE
-            listOf("ফোনে কথা", "কল দি", "phone call").any { lower.contains(it) } -> CharacterPose.PHONE_CALL
-            listOf("হাতজোড়", "হাতজোড়", "ক্ষমা", "মাফ", "ভোট চা", "folded hands", "apolog").any { lower.contains(it) } -> CharacterPose.FOLDED_HANDS
-            listOf("রাগে দাঁড়িয়ে", "রেগে দাঁড়িয়ে", "stand angry").any { lower.contains(it) } -> CharacterPose.STANDING_ANGRY
-            listOf("বসে", "চেয়ারে", "চেয়ারে", "আড্ডা", "টেবিলে", "sitting", "seated", "chair").any { lower.contains(it) } -> CharacterPose.SITTING
-            movingProp != MovingPropType.NONE || listOf("হাঁট", "চল", "যাচ্ছ", "walking", "walk").any { lower.contains(it) } -> CharacterPose.WALKING
-            else -> CharacterPose.STANDING
-        }
+        val detectedPose = CharacterActionDetector.detectPose(
+            text = lower,
+            hint = "",
+            fallback = if (movingProp != MovingPropType.NONE) CharacterPose.WALKING else CharacterPose.STANDING
+        )
         val detectedFraming = when {
             castMode == CastMode.CROWD_RALLY -> CameraFraming.WIDE
             castMode == CastMode.DIALOGUE_2 -> CameraFraming.OVER_SHOULDER

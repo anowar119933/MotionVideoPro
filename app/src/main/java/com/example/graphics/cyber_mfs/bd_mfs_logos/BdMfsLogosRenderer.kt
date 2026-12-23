@@ -178,43 +178,17 @@ object BdMfsLogosRenderer {
     }
 
     private fun drawHomeUiHero(c: Canvas, b: RectF, tf: Typeface, t: Float) {
-        PoliticsCharactersRenderer.drawCardBackdrop(c, b, 0xFFE2136E.toInt(), 0xFF4C0519.toInt(), 0xFFF9A8D4.toInt(), tf, "মোবাইল ব্যাংকিং অ্যাপ ইন্টারফেস")
-        val phone = RectF(b.left + 20f, b.top + b.height() * 0.25f, b.centerX() - 12f, b.bottom - 10f)
-        p.color = 0xFFFFFFFF.toInt()
-        c.drawRoundRect(phone, 16f, 16f, p)
-        // Top magenta bar
-        p.color = 0xFFE2136E.toInt()
-        c.drawRoundRect(RectF(phone.left + 6f, phone.top + 6f, phone.right - 6f, phone.top + phone.height() * 0.34f), 10f, 10f, p)
-        p.typeface = tf
-        p.color = Color.WHITE
-        p.textAlign = Paint.Align.CENTER
-        p.textSize = (phone.height() * 0.11f).coerceIn(10f, 14f)
-        c.drawText("Tap for Balance", phone.centerX(), phone.top + phone.height() * 0.24f, p)
-
-        // 4 action buttons
-        val labels = listOf("Send Money", "Cash Out", "Payment", "Mobile Recharge")
-        val cols = listOf(0xFFE2136E.toInt(), 0xFFF7941D.toInt(), 0xFF8C3494.toInt(), 0xFF0054A6.toInt())
-        val topY = phone.top + phone.height() * 0.42f
-        val bh = (phone.bottom - topY - 12f) * 0.44f
-        val bw = (phone.width() - 22f) * 0.5f
-        for (i in 0..3) {
-            val col = i % 2
-            val row = i / 2
-            val btn = RectF(
-                phone.left + 8f + col * (bw + 6f),
-                topY + row * (bh + 6f),
-                phone.left + 8f + col * (bw + 6f) + bw,
-                topY + row * (bh + 6f) + bh
-            )
-            p.color = cols[i]
-            c.drawRoundRect(btn, 8f, 8f, p)
-            p.color = Color.WHITE
-            p.textSize = (bh * 0.32f).coerceIn(8f, 11f)
-            c.drawText(labels[i], btn.centerX(), btn.centerY() + p.textSize * 0.34f, p)
-        }
-
-        // Right-side brand badges stack
-        PoliticsCharactersRenderer.drawTraitPills(c, b, listOf("bKash / নগদ", "Rocket / upay", "সতর্ক থাকুন"), tf, 0xFFF9A8D4.toInt())
+        val apps = com.example.graphics.MobileBankingPhoneRenderer.BankingAppType.entries
+        val app = apps[((t / 11.2f).toInt()) % apps.size]
+        com.example.graphics.MobileBankingPhoneRenderer.drawLivePhoneFrame(
+            canvas = c,
+            area = b,
+            appType = app,
+            tf = tf,
+            progress = 1f,
+            t = t,
+            drawOuterGlow = true
+        )
     }
 
     private fun drawOtpPinHero(c: Canvas, b: RectF, tf: Typeface, t: Float) {

@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Edit
@@ -52,7 +53,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -574,6 +577,37 @@ fun StudioPreviewScreen(
                     }
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        var showBankingSimulator by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = { showBankingSimulator = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .height(48.dp)
+                .testTag("open_live_banking_simulator_button"),
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
+        ) {
+            Icon(
+                imageVector = Icons.Default.AccountBalanceWallet,
+                contentDescription = "লাইভ ব্যাংকিং ও টাকার নোট",
+                tint = GoldPrimary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "লাইভ ব্যাংকিং ও টাকার নোট প্রিভিউ",
+                color = GoldPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+        }
+        if (showBankingSimulator) {
+            LiveBankingSimulatorDialog(onDismiss = { showBankingSimulator = false })
         }
 
         Spacer(modifier = Modifier.height(16.dp))

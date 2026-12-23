@@ -25,6 +25,7 @@ import com.example.data.BengaliKeywordMatcher
 import com.example.data.CameraFraming
 import com.example.data.CardEntranceStyle
 import com.example.data.CastMode
+import com.example.data.CharacterActionDetector
 import com.example.data.CharacterPose
 import com.example.data.CharacterScene
 import com.example.data.EmojiIconDatabase
@@ -455,55 +456,64 @@ class SlideCanvasRenderer(context: Context) {
                         (!isNarratorRoleOnly && !hasNonHumanVisualHero && matchedWorldScene == null && detectedShop == null && detectedGovtScene == null)
                     )
 
-            // Animated rounded Card Box framing the matched Scene or Characters opposite the Text Slide!
+            // Detect if a live Mobile Banking Phone Frame or Taka Banknotes hero should float cleanly WITHOUT a heavy box
+            val detectedBankingAppHero = MobileBankingPhoneRenderer.detectApp(
+                fullContext,
+                slide.paymentBrandKey.ifBlank { slide.brandLogoKey }
+            )
+            val detectedTakaHeroCheck = BangladeshTakaNotesRenderer.matchNote(fullContext) != null ||
+                BangladeshTakaNotesRenderer.hasGenericMoneyKeyword(fullContext)
+            val useOpenSceneBlending = shouldShowCharacterActors || detectedBankingAppHero != null || detectedTakaHeroCheck
+
+            // Smooth entrance animation without trapping characters in a boxed frame!
             val cardCorner = min(charRect.width(), charRect.height()).let { (it * 0.055f).coerceIn(18f, 30f) }
             val boxEnter = DynamicMotionWidgets.easeOutBack((clampedProgress / 0.28f).coerceIn(0f, 1f))
             val boxSlideOffsetX = when {
                 isPortrait -> 0f
-                charFirst -> -(1f - boxEnter) * (charRect.width() * 0.18f)
-                else -> (1f - boxEnter) * (charRect.width() * 0.18f)
+                charFirst -> -(1f - boxEnter) * (charRect.width() * 0.14f)
+                else -> (1f - boxEnter) * (charRect.width() * 0.14f)
             }
-            val boxSlideOffsetY = if (isPortrait) (if (charFirst) -1f else 1f) * (1f - boxEnter) * 28f else 0f
-            val boxScale = 0.93f + 0.07f * boxEnter
+            val boxSlideOffsetY = if (isPortrait) (if (charFirst) -1f else 1f) * (1f - boxEnter) * 24f else 0f
+            val boxScale = 0.94f + 0.06f * boxEnter
             val cardPath = Path().apply {
                 addRoundRect(charRect, cardCorner, cardCorner, Path.Direction.CW)
             }
 
-            canvas.save() // #A: Card box entrance transform
+            canvas.save() // #A: Scene entrance transform
             canvas.translate(boxSlideOffsetX, boxSlideOffsetY)
             canvas.scale(boxScale, boxScale, charRect.centerX(), charRect.centerY())
 
-            // Soft outer elevation shadow + subtle dark glass card fill so characters/scenes pop cleanly
-            paint.shader = null
-            paint.color = Color.argb(128, 2, 6, 23)
-            rect.set(charRect.left + 4f, charRect.top + 8f, charRect.right + 4f, charRect.bottom + 10f)
-            canvas.drawRoundRect(rect, cardCorner, cardCorner, paint)
+            if (!useOpenSceneBlending) {
+                // Keep subtle glass card styling ONLY for pure non-character infographics/cards (docs, maps, fee charts)
+                paint.shader = null
+                paint.color = Color.argb(115, 2, 6, 23)
+                rect.set(charRect.left + 4f, charRect.top + 8f, charRect.right + 4f, charRect.bottom + 10f)
+                canvas.drawRoundRect(rect, cardCorner, cardCorner, paint)
 
-            paint.shader = LinearGradient(
-                charRect.left, charRect.top, charRect.right, charRect.bottom,
-                intArrayOf(
-                    Color.argb(if (matchedWorldScene != null) 140 else 212, 10, 18, 36),
-                    Color.argb(if (matchedWorldScene != null) 160 else 228, 17, 29, 54)
-                ),
-                null, Shader.TileMode.CLAMP
-            )
-            canvas.drawRoundRect(charRect, cardCorner, cardCorner, paint)
-            paint.shader = null
+                paint.shader = LinearGradient(
+                    charRect.left, charRect.top, charRect.right, charRect.bottom,
+                    intArrayOf(
+                        Color.argb(if (matchedWorldScene != null) 132 else 204, 10, 18, 36),
+                        Color.argb(if (matchedWorldScene != null) 152 else 220, 17, 29, 54)
+                    ),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRoundRect(charRect, cardCorner, cardCorner, paint)
+                paint.shader = null
+            }
 
-            canvas.save() // #B: Clip all Card Box contents cleanly inside the rounded frame
-            canvas.clipPath(cardPath)
+            canvas.save() // #B: Clip non-character cards; characters blend freely on the open scene!
+            if (!useOpenSceneBlending) {
+                canvas.clipPath(cardPath)
+            }
 
-            // Reserve dedicated non-overlapping top header strip (for compact script icons/logos)
-            // and bottom label bar (for scene/speaker pill) so NO element EVER touches a character's face!
-            val bottomBarH = if (charRect.height() >= 150f && !isDalalAlert) {
+            // Characters blend directly onto the full open stage with NO boxed top bar or bottom bar trapping them!
+            val bottomBarH = if (!useOpenSceneBlending && charRect.height() >= 150f && !isDalalAlert) {
                 (min(charRect.width(), charRect.height()) * 0.115f).coerceIn(28f, 38f)
-            } else 0f
-            val topBarH = if (showDesignGraphics && charRect.height() >= 170f && shouldShowCharacterActors) {
-                (min(charRect.width(), charRect.height()) * 0.145f).coerceIn(34f, 46f)
             } else 0f
             val stageContentRect = RectF(
                 charRect.left,
-                charRect.top + topBarH,
+                charRect.top,
                 charRect.right,
                 charRect.bottom - bottomBarH
             )
@@ -518,7 +528,7 @@ class SlideCanvasRenderer(context: Context) {
             )
 
             if (shouldShowCharacterActors) {
-                // === MODE A: CLEAN CHARACTER ACTING STAGE (ZERO overlay boxes over faces!) ===
+                // === MODE A: OPEN ENVIRONMENT CHARACTER ACTING (NO BOX! Characters stand/walk/act right on the scene floor!) ===
                 when {
                     detectedGovtScene != null -> {
                         BrtaOfficeAndTestFieldPainter.drawGovtSceneLayer(canvas, stageContentRect, detectedGovtScene, fullContext, tf, globalTimeSec, beatLevel)
@@ -531,7 +541,7 @@ class SlideCanvasRenderer(context: Context) {
                     }
                 }
 
-                // Render ONLY the matched character(s) acting cleanly inside stageContentRect
+                // Render matched character(s) blended directly into the background scene/environment
                 val hasMultiList = slide.charactersList.size >= 2 || slide.targetListenersList.isNotEmpty()
                 when {
                     slide.castMode == CastMode.CROWD_RALLY -> {
@@ -582,19 +592,46 @@ class SlideCanvasRenderer(context: Context) {
                     ShopMarketPainter.drawShopCounterOverlay(canvas, stageContentRect, detectedShop)
                 }
 
-                // Slim header strip strictly ABOVE characters' heads holds script emoji/icon/brand logo/motion icon
-                if (topBarH > 0f) {
-                    drawStageHeaderStrip(
-                        canvas = canvas,
-                        barRect = RectF(charRect.left, charRect.top, charRect.right, charRect.top + topBarH),
-                        slide = slide,
-                        tf = tf,
-                        t = globalTimeSec,
-                        beat = beatLevel
+                // If script mentions a specific mobile banking app alongside a human actor,
+                // float a compact crisp Dynamic Island phone frame beside them on the open scene!
+                if (detectedBankingAppHero != null && stageContentRect.width() >= 220f) {
+                    val miniW = (stageContentRect.width() * 0.31f).coerceIn(72f, 118f)
+                    val miniH = (stageContentRect.height() * 0.56f).coerceIn(138f, 224f)
+                    val miniRect = RectF(
+                        stageContentRect.right - miniW - 6f,
+                        stageContentRect.top + 8f,
+                        stageContentRect.right - 6f,
+                        stageContentRect.top + 8f + miniH
                     )
+                    MobileBankingPhoneRenderer.drawLivePhoneFrame(
+                        canvas = canvas,
+                        area = miniRect,
+                        appType = detectedBankingAppHero,
+                        tf = tf,
+                        progress = clampedProgress,
+                        t = globalTimeSec,
+                        drawOuterGlow = false
+                    )
+                } else if (detectedTakaHeroCheck && !CharacterActionDetector.isWalkingOrMoving(
+                        CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
+                    ) && stageContentRect.width() >= 240f
+                ) {
+                    // Float crisp Taka banknotes neatly in upper-right corner without boxing the character!
+                    val noteSpec = BangladeshTakaNotesRenderer.matchNote(fullContext)
+                    val nw = (stageContentRect.width() * 0.34f).coerceIn(92f, 148f)
+                    val nh = nw * 0.48f
+                    val nRect = RectF(
+                        stageContentRect.right - nw - 6f,
+                        stageContentRect.top + 10f,
+                        stageContentRect.right - 6f,
+                        stageContentRect.top + 10f + nh
+                    )
+                    if (noteSpec != null) {
+                        BangladeshTakaNotesRenderer.drawTakaCard(canvas, nRect, noteSpec, tf, clampedProgress, globalTimeSec)
+                    }
                 }
             } else {
-                // === MODE B: PURE SCENE / VISUAL / MOTION CARD (no forced random human!) ===
+                // === MODE B: PURE SCENE / VISUAL / MOBILE BANKING / TAKA NOTES ===
                 val visualRect = RectF(charRect.left, charRect.top + 4f, charRect.right, charRect.bottom - bottomBarH)
                 drawHeroGraphicsStrip(
                     canvas = canvas,
@@ -619,23 +656,14 @@ class SlideCanvasRenderer(context: Context) {
                 )
             }
 
-            // Clean bottom Scene / Active Role pill anchored strictly BELOW stageContentRect (never covers faces or legs!)
-            if (bottomBarH > 0f) {
-                val activeRoleLabel = if (shouldShowCharacterActors) {
-                    FullBodyCharacterRig.findById(slide.characterRoleId)
-                        .displayLabel.substringAfter('(').substringBefore(')').trim()
-                        .ifBlank { slide.speakerLabel }
-                } else ""
+            // Bottom label bar ONLY for non-character pure infographic/doc cards
+            if (bottomBarH > 0f && !useOpenSceneBlending) {
                 val sceneShortLabel = matchedWorldScene?.titleBn
                     ?: detectedShop?.titleBn
                     ?: detectedGovtScene?.name?.replace('_', ' ')
                     ?: ""
-                val pillText = listOfNotNull(
-                    sceneShortLabel.takeIf { it.isNotBlank() }?.let { "📍 $it" },
-                    activeRoleLabel.takeIf { it.isNotBlank() }?.let { "👤 $it" }
-                ).joinToString(" • ").ifBlank {
-                    if (!shouldShowCharacterActors && slide.emoji.isNotBlank()) "${slide.emoji} মোশন দৃশ্য" else ""
-                }
+                val pillText = sceneShortLabel.takeIf { it.isNotBlank() }?.let { "📍 $it" }
+                    ?: if (slide.emoji.isNotBlank()) "${slide.emoji} মোশন দৃশ্য" else ""
                 if (pillText.isNotBlank()) {
                     val barTop = charRect.bottom - bottomBarH
                     paint.color = Color.argb(215, 6, 12, 26)
@@ -658,15 +686,17 @@ class SlideCanvasRenderer(context: Context) {
                 }
             }
 
-            canvas.restore() // #B: End rounded Card Box clipPath
+            canvas.restore() // #B: End clipPath
 
-            // Crisp luminous rounded Card Box border pulsing subtly with audio beat
-            val rimAlpha = (180 + (beatLevel * 65f).toInt()).coerceIn(170, 248)
-            strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, rimAlpha)
-            strokePaint.strokeWidth = 3.5f
-            canvas.drawRoundRect(charRect, cardCorner, cardCorner, strokePaint)
+            // Card border ONLY for non-character pure infographic cards — NEVER box characters!
+            if (!useOpenSceneBlending) {
+                val rimAlpha = (180 + (beatLevel * 65f).toInt()).coerceIn(170, 248)
+                strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, rimAlpha)
+                strokePaint.strokeWidth = 3.5f
+                canvas.drawRoundRect(charRect, cardCorner, cardCorner, strokePaint)
+            }
 
-            canvas.restore() // #A: End Card Box entrance transform
+            canvas.restore() // #A: End scene entrance transform
 
             val showInlineBrand = !showDesignGraphics && activeBrandLogoKey.isNotBlank() &&
                 slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP
@@ -909,7 +939,24 @@ class SlideCanvasRenderer(context: Context) {
         val detectedCyberMfsHero = CyberMfsUnifiedAssetCatalog.matchHero(fullContext)
         val detectedCareerHero = Career2027UnifiedAssetCatalog.matchHero(fullContext)
 
+        val detectedBankingApp = MobileBankingPhoneRenderer.detectApp(
+            fullContext,
+            slide.paymentBrandKey.ifBlank { slide.brandLogoKey }
+        )
+        val hasGenericMoney = BangladeshTakaNotesRenderer.hasGenericMoneyKeyword(fullContext)
+
         when {
+            detectedBankingApp != null -> {
+                MobileBankingPhoneRenderer.drawLivePhoneFrame(
+                    canvas = canvas,
+                    area = zone,
+                    appType = detectedBankingApp,
+                    tf = tf,
+                    progress = progress,
+                    t = t,
+                    drawOuterGlow = true
+                )
+            }
             matchedBdLocations.isNotEmpty() && slide.layoutType != SlideLayoutType.MAP_LOCATION_PIN -> {
                 val mw = (zone.width() * 0.90f).coerceIn(200f, 480f)
                 val mh = (zone.height() * 0.94f).coerceIn(130f, 260f)
@@ -1040,6 +1087,9 @@ class SlideCanvasRenderer(context: Context) {
                 val bw = (zone.width() * 0.60f).coerceIn(180f, 320f)
                 val bh = (zone.height() * 0.42f).coerceIn(48f, 88f)
                 BangladeshiPaymentBadges.drawBadge(canvas, paymentBrand, zone.centerX(), zone.centerY(), bw, bh, t)
+            }
+            hasGenericMoney -> {
+                BangladeshTakaNotesRenderer.drawTakaFanShowcase(canvas, zone, tf, progress, t)
             }
             detectedGovtScene != null -> {
                 BrtaOfficeAndTestFieldPainter.drawGovtSceneLayer(canvas, zone, detectedGovtScene, fullContext, tf, t, beat)
@@ -1217,14 +1267,21 @@ class SlideCanvasRenderer(context: Context) {
             CameraFraming.CLOSE_UP -> 1.18f
             CameraFraming.OVER_SHOULDER -> 1.04f
         }
-        val charCx = if (onPhoneCall && slide.layoutType != SlideLayoutType.PHONE_CALL_OVERLAY) {
+        val livePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
+        val isMoving = slide.isWalking || CharacterActionDetector.isWalkingOrMoving(livePose)
+        val speed = if (livePose == CharacterPose.RUNNING) 3.2f else 1.65f
+        val walkSpan = (zone.width() * 0.24f).coerceAtLeast(18f)
+        val walkOffsetX = if (isMoving) sin(globalTimeSec * speed) * walkSpan else 0f
+
+        val baseCx = if (onPhoneCall && slide.layoutType != SlideLayoutType.PHONE_CALL_OVERLAY) {
             zone.left + zone.width() * 0.34f
         } else {
             zone.centerX()
         }
-        val charHLimit = (zone.height() * 0.84f * framingScale).coerceAtMost(zone.height() * 0.88f)
+        val charCx = baseCx + walkOffsetX
+        val charHLimit = (zone.height() * 0.86f * framingScale).coerceAtMost(zone.height() * 0.92f)
         val charWLimit = zone.width() * 1.05f * framingScale
-        val charSize = min(charWLimit, charHLimit).coerceAtLeast(92f)
+        val charSize = min(charWLimit, charHLimit).coerceAtLeast(94f)
         val floorY = zone.bottom - 10f
         val charCy = if (slide.cameraFraming == CameraFraming.CLOSE_UP) {
             floorY - charSize * 0.40f
@@ -1232,18 +1289,23 @@ class SlideCanvasRenderer(context: Context) {
             floorY - charSize * 0.46f
         }
 
-        // Ground shadow anchoring character cleanly to the scene floor
-        paint.color = Color.argb(65, 15, 23, 42)
+        // Ground shadow anchoring character directly to the scene/environment floor
+        paint.color = Color.argb(72, 15, 23, 42)
         rect.set(charCx - charSize * 0.28f, floorY - 8f, charCx + charSize * 0.28f, floorY + 8f)
         canvas.drawOval(rect, paint)
 
-        // Active Speaker spotlight halo & subtle focus zoom
+        // Subtle Active Speaker spotlight halo beneath feet on the ground
         SceneActingEffectsRenderer.drawActiveSpeakerSpotlight(canvas, charCx, floorY, charSize, beatLevel, globalTimeSec)
         val speakerZoom = 1.04f + (beatLevel * 0.025f).coerceAtMost(0.03f)
         canvas.save()
         canvas.scale(speakerZoom, speakerZoom, charCx, floorY)
 
-        val facingLeft = slide.index % 2 == 1
+        // Walking/running characters turn naturally toward their direction of travel
+        val facingLeft = if (isMoving) {
+            cos(globalTimeSec * speed) < 0f
+        } else {
+            slide.index % 2 == 1
+        }
         BangladeshiCharacters.drawCharacter(
             canvas = canvas,
             scene = slide.characterScene,
@@ -1253,16 +1315,10 @@ class SlideCanvasRenderer(context: Context) {
             t = globalTimeSec,
             beat = beatLevel,
             expression = slide.characterExpression,
-            isWalking = slide.isWalking || slide.pose in listOf(
-                CharacterPose.WALKING,
-                CharacterPose.RUNNING,
-                CharacterPose.LIMPING,
-                CharacterPose.STORMING_OFF,
-                CharacterPose.CHASING_STICK
-            ),
+            isWalking = isMoving,
             roleId = slide.characterRoleId,
             facingLeft = facingLeft,
-            pose = slide.pose,
+            pose = livePose,
             isSpeaking = true,
             onPhoneCall = onPhoneCall
         )
@@ -1309,9 +1365,18 @@ class SlideCanvasRenderer(context: Context) {
                 drawSpeechBubbleCard(canvas, cardRect, isPortrait, true, slide, progress, t, tailPointLeft, beat)
             }
             SlideLayoutType.PHONE_FORM_TYPING -> {
-                val phoneH = zone.height() * 0.42f
-                val phoneW = (phoneH * 0.62f).coerceAtMost(zone.width() * 0.78f)
-                DynamicMotionWidgets.drawPhoneFormMockup(canvas, zone.centerX(), zone.top + phoneH * 0.5f, phoneW, phoneH, slide, tf, progress)
+                val phoneH = zone.height() * 0.46f
+                val bankApp = MobileBankingPhoneRenderer.detectApp(
+                    "${slide.settingDetails} ${slide.text}",
+                    slide.paymentBrandKey.ifBlank { slide.brandLogoKey }
+                )
+                if (bankApp != null) {
+                    val pr = RectF(zone.centerX() - phoneH * 0.34f, zone.top, zone.centerX() + phoneH * 0.34f, zone.top + phoneH)
+                    MobileBankingPhoneRenderer.drawLivePhoneFrame(canvas, pr, bankApp, tf, progress, t, drawOuterGlow = false)
+                } else {
+                    val phoneW = (phoneH * 0.62f).coerceAtMost(zone.width() * 0.78f)
+                    DynamicMotionWidgets.drawPhoneFormMockup(canvas, zone.centerX(), zone.top + phoneH * 0.5f, phoneW, phoneH, slide, tf, progress)
+                }
                 val cardRect = RectF(zone.left, zone.top + phoneH + innerGap, zone.right, zone.bottom)
                 drawSpeechBubbleCard(canvas, cardRect, isPortrait, true, slide, progress, t, tailPointLeft, beat)
             }

@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import com.example.data.ActingMood
 import com.example.data.CameraFraming
+import com.example.data.CharacterActionDetector
 import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
 import com.example.data.InteractionMode
@@ -151,25 +152,34 @@ object ScenePositioningRenderer {
         val rightX = zone.right - zone.width() * 0.27f
         val charCy = floorY - charH * 0.46f
 
+        val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
+        val hasActionPose = CharacterActionDetector.isExplicitStoryAction(effectivePose)
+        val walkOffset = if (CharacterActionDetector.isWalkingOrMoving(effectivePose)) {
+            sin(t * if (effectivePose == CharacterPose.RUNNING) 3.4f else 1.7f) * zone.width() * 0.10f
+        } else 0f
+
         val leftSpeaking = progress < 0.75f
+        val leftDrawX = leftX + if (leftSpeaking) walkOffset else 0f
+        val rightDrawX = rightX - if (!leftSpeaking) walkOffset else 0f
         // Ground contact shadows
-        drawGroundShadow(canvas, leftX, floorY, charH * 0.28f)
-        drawGroundShadow(canvas, rightX, floorY, charH * 0.28f)
+        drawGroundShadow(canvas, leftDrawX, floorY, charH * 0.28f)
+        drawGroundShadow(canvas, rightDrawX, floorY, charH * 0.28f)
 
         val leftReaction = resolveListenerReaction(slide, speaker)
         val rightReaction = resolveListenerReaction(slide, listener)
+        val activePose = if (hasActionPose) effectivePose else CharacterPose.SITTING
 
         // Left character (facing right toward desk & listener)
         canvas.save()
         if (leftSpeaking) {
             val z = 1.05f + (beat * 0.02f).coerceAtMost(0.03f)
-            canvas.scale(z, z, leftX, floorY)
+            canvas.scale(z, z, leftDrawX, floorY)
         }
         drawActor(
-            canvas, speaker, leftX, charCy, floorY, charH, t,
+            canvas, speaker, leftDrawX, charCy, floorY, charH, t,
             if (leftSpeaking) beat else beat * 0.12f,
             if (leftSpeaking) slide.characterExpression else expressionForReaction(leftReaction),
-            facingLeft = false, pose = CharacterPose.SITTING, isSpeaking = leftSpeaking,
+            facingLeft = false, pose = if (leftSpeaking) activePose else CharacterPose.SITTING, isSpeaking = leftSpeaking,
             onPhoneCall = onPhoneCall && leftSpeaking,
             reaction = if (leftSpeaking) null else leftReaction
         )
@@ -179,13 +189,13 @@ object ScenePositioningRenderer {
         canvas.save()
         if (!leftSpeaking) {
             val z = 1.05f + (beat * 0.02f).coerceAtMost(0.03f)
-            canvas.scale(z, z, rightX, floorY)
+            canvas.scale(z, z, rightDrawX, floorY)
         }
         drawActor(
-            canvas, listener, rightX, charCy, floorY, charH, t + 0.8f,
+            canvas, listener, rightDrawX, charCy, floorY, charH, t + 0.8f,
             if (!leftSpeaking) beat else beat * 0.12f,
             if (!leftSpeaking) slide.characterExpression else expressionForReaction(rightReaction),
-            facingLeft = true, pose = CharacterPose.SITTING, isSpeaking = !leftSpeaking,
+            facingLeft = true, pose = if (!leftSpeaking) activePose else CharacterPose.SITTING, isSpeaking = !leftSpeaking,
             reaction = if (!leftSpeaking) null else rightReaction
         )
         canvas.restore()
@@ -241,6 +251,9 @@ object ScenePositioningRenderer {
             )
         }
 
+        val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
+        val hasActionPose = CharacterActionDetector.isExplicitStoryAction(effectivePose)
+
         positions.forEachIndexed { idx, (role, x, facingLeft) ->
             val isActive = idx == 0 && progress < 0.82f
             val reaction = if (isActive) null else resolveListenerReaction(slide, role)
@@ -250,7 +263,7 @@ object ScenePositioningRenderer {
                 t + idx * 0.7f, if (isActive) beat else beat * 0.12f,
                 if (isActive) slide.characterExpression else expressionForReaction(reaction ?: ListenerReaction.NODDING),
                 facingLeft = facingLeft,
-                pose = CharacterPose.SITTING,
+                pose = if (isActive && hasActionPose) effectivePose else CharacterPose.SITTING,
                 isSpeaking = isActive,
                 onPhoneCall = onPhoneCall && isActive,
                 reaction = reaction
@@ -319,22 +332,27 @@ object ScenePositioningRenderer {
         val charH = (min(zone.width() * 0.44f, zone.height() * 0.66f) * framingScale).coerceIn(100f, zone.height() * 0.78f)
         val charCy = floorY - charH * 0.46f
 
+        val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
+        val hasActionPose = CharacterActionDetector.isExplicitStoryAction(effectivePose)
+        val isMoving = CharacterActionDetector.isWalkingOrMoving(effectivePose)
+        val walkShift = if (isMoving) sin(t * if (effectivePose == CharacterPose.RUNNING) 3.4f else 1.8f) * zone.width() * 0.14f else 0f
+
         if (listener != null) {
-            val leftX = zone.left + zone.width() * 0.30f
+            val leftX = zone.left + zone.width() * 0.30f + walkShift * 0.65f
             val rightX = zone.right - zone.width() * 0.30f
             val reaction = resolveListenerReaction(slide, listener)
             drawGroundShadow(canvas, leftX, floorY, charH * 0.28f)
             drawGroundShadow(canvas, rightX, floorY, charH * 0.28f)
             drawActor(canvas, speaker, leftX, charCy, floorY, charH, t, beat, slide.characterExpression,
-                facingLeft = false, pose = CharacterPose.STANDING, isSpeaking = true, onPhoneCall = onPhoneCall)
+                facingLeft = false, pose = if (hasActionPose) effectivePose else CharacterPose.STANDING, isSpeaking = true, onPhoneCall = onPhoneCall)
             drawActor(canvas, listener, rightX, charCy, floorY, charH, t + 1.0f, beat * 0.12f,
                 expressionForReaction(reaction),
                 facingLeft = true, pose = CharacterPose.STANDING, isSpeaking = false, reaction = reaction)
         } else {
-            val cx = zone.centerX()
+            val cx = zone.centerX() + walkShift
             drawGroundShadow(canvas, cx, floorY, charH * 0.30f)
             drawActor(canvas, speaker, cx, charCy, floorY, charH, t, beat, slide.characterExpression,
-                facingLeft = false, pose = slide.pose, isSpeaking = true, onPhoneCall = onPhoneCall)
+                facingLeft = isMoving && kotlin.math.cos(t * 1.8f) < 0f, pose = effectivePose, isSpeaking = true, onPhoneCall = onPhoneCall)
         }
 
         // Low storefront counter rail grounded at bottom edge
@@ -368,12 +386,19 @@ object ScenePositioningRenderer {
         val speakerH = (min(zone.width() * 0.36f, zone.height() * 0.72f) * framingScale).coerceIn(100f, zone.height() * 0.82f)
         val speakerX = zone.left + zone.width() * 0.22f
         val speakerCy = floorY - speakerH * 0.46f
+        val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
+        val hasActionPose = CharacterActionDetector.isExplicitStoryAction(effectivePose)
+        val speakerPose = when {
+            hasActionPose -> effectivePose
+            slide.positioning == ScenePositioning.GROUP_CIRCLE -> CharacterPose.SITTING
+            else -> CharacterPose.STANDING
+        }
         drawGroundShadow(canvas, speakerX, floorY, speakerH * 0.28f)
         drawActor(
             canvas, speaker, speakerX, speakerCy, floorY, speakerH,
             t, beat, slide.characterExpression,
             facingLeft = false,
-            pose = if (slide.positioning == ScenePositioning.GROUP_CIRCLE) CharacterPose.SITTING else CharacterPose.STANDING,
+            pose = speakerPose,
             isSpeaking = true,
             onPhoneCall = onPhoneCall
         )

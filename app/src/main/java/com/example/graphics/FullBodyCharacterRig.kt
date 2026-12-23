@@ -182,16 +182,20 @@ object FullBodyCharacterRig {
         }
         val sitDropY = when {
             fallenDown -> h * 0.24f
+            effectivePose == CharacterPose.SLEEPING -> h * 0.26f
             sittingOnGround -> h * 0.20f
             sitting -> h * 0.12f
             else -> 0f
         }
         val bobY = when {
             fallenDown -> sin(t * 2.0f) * h * 0.004f
+            effectivePose == CharacterPose.SLEEPING -> sin(t * 1.4f) * h * 0.007f
             effectivePose == CharacterPose.RUNNING -> -abs(stride) * h * 0.045f
             effectivePose == CharacterPose.LIMPING -> -abs(sin(t * walkSpeed)).coerceAtLeast(0f) * h * 0.036f
             walking -> -abs(stride) * h * 0.026f
             effectivePose == CharacterPose.STANDING_ANGRY -> sin(t * 14f) * h * 0.006f
+            effectivePose == CharacterPose.COOKING -> sin(t * 4.2f) * h * 0.008f
+            effectivePose == CharacterPose.WORKING_FARM -> sin(t * 5.2f) * h * 0.015f
             sitting -> sin(t * 1.8f) * h * 0.004f
             else -> sin(t * 2.4f) * h * 0.008f
         }
@@ -204,6 +208,7 @@ object FullBodyCharacterRig {
         }
         val emphasisLean = when {
             fallenDown -> -82f
+            effectivePose == CharacterPose.SLEEPING -> -78f
             effectivePose == CharacterPose.RUNNING -> 12f
             effectivePose == CharacterPose.STORMING_OFF -> 8f
             effectivePose == CharacterPose.PUSHING -> 10f + sin(t * 5f) * 3f
@@ -211,6 +216,10 @@ object FullBodyCharacterRig {
             effectivePose == CharacterPose.SLAPPING -> 6f + sin(t * 9f) * 4f
             effectivePose == CharacterPose.LIMPING -> 9f + sin(t * walkSpeed) * 5f
             effectivePose == CharacterPose.STANDING_ANGRY -> sin(t * 12f) * 3.5f
+            effectivePose == CharacterPose.COOKING -> 5f + sin(t * 3.6f) * 2.5f
+            effectivePose == CharacterPose.WORKING_FARM -> 10f + sin(t * 4.8f) * 6f
+            effectivePose == CharacterPose.READING -> 5f
+            effectivePose == CharacterPose.PRAYING -> 4f + sin(t * 1.6f) * 1.8f
             effectivePose == CharacterPose.FOLDED_HANDS -> 6f + sin(t * 2f) * 1.5f
             isSpeaking && !walking -> sin(t * 3.0f) * 2.0f
             else -> 0f
@@ -411,11 +420,54 @@ object FullBodyCharacterRig {
                         drawOutlinedRoundRect(canvas, RectF(-h * 0.015f, handY - h * 0.02f, h * 0.015f, handY + h * 0.30f), 4f, 4f, 0xFF92400E.toInt(), paint, ink)
                     }
                     effectivePose == CharacterPose.DRINKING_TEA -> {
-                        drawOutlinedProp(canvas, PropType.TEA_CUP, 0f, handY, h * 0.11f, paint, ink, stroke)
+                        drawOutlinedProp(canvas, PropType.TEA_CUP, 0f, handY, h * 0.12f, paint, ink, stroke)
+                        // Animated rising steam wisps above teacup
+                        stroke.color = Color.argb(175, 255, 255, 255)
+                        stroke.strokeWidth = (h * 0.008f).coerceAtLeast(1.5f)
+                        val steamShift = (t * 26f) % (h * 0.09f)
+                        for (s in -1..1) {
+                            val sx = s * h * 0.018f + sin(t * 5f + s) * h * 0.008f
+                            canvas.drawLine(sx, handY - h * 0.04f - steamShift * 0.4f, sx, handY - h * 0.085f - steamShift, stroke)
+                        }
                     }
                     effectivePose == CharacterPose.EATING_RICE -> {
-                        drawOutlinedOval(canvas, RectF(-h * 0.07f, handY - h * 0.02f, h * 0.07f, handY + h * 0.03f), Color.WHITE, paint, ink)
-                        drawOutlinedOval(canvas, RectF(-h * 0.045f, handY - h * 0.04f, h * 0.045f, handY + h * 0.005f), 0xFFFEF3C7.toInt(), paint, ink)
+                        // Steaming plate of rice + curry held near mouth/chest with animated spoonful!
+                        drawOutlinedOval(canvas, RectF(-h * 0.085f, handY - h * 0.022f, h * 0.085f, handY + h * 0.036f), Color.WHITE, paint, ink)
+                        drawOutlinedOval(canvas, RectF(-h * 0.058f, handY - h * 0.046f, h * 0.058f, handY + h * 0.008f), 0xFFFEF3C7.toInt(), paint, ink)
+                        // Curry / fish dot on rice
+                        paint.color = 0xFFEA580C.toInt()
+                        canvas.drawCircle(h * 0.018f, handY - h * 0.020f, h * 0.019f, paint)
+                        paint.color = 0xFF16A34A.toInt()
+                        canvas.drawCircle(-h * 0.022f, handY - h * 0.014f, h * 0.012f, paint)
+                    }
+                    effectivePose == CharacterPose.COOKING -> {
+                        // Ladle stirring over steaming cooking pot
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.012f, handY - h * 0.01f, h * 0.012f, handY + h * 0.16f), 3f, 3f, 0xFF78350F.toInt(), paint, ink)
+                        drawOutlinedOval(canvas, RectF(-h * 0.068f, handY + h * 0.08f, h * 0.068f, handY + h * 0.18f), 0xFF475569.toInt(), paint, ink)
+                        stroke.color = Color.argb(180, 255, 255, 255)
+                        stroke.strokeWidth = (h * 0.008f).coerceAtLeast(1.4f)
+                        val steam = (t * 24f) % (h * 0.08f)
+                        canvas.drawLine(-h * 0.02f, handY + h * 0.05f - steam, -h * 0.02f, handY - steam, stroke)
+                        canvas.drawLine(h * 0.02f, handY + h * 0.04f - steam * 0.8f, h * 0.02f, handY - h * 0.01f - steam * 0.8f, stroke)
+                    }
+                    effectivePose == CharacterPose.READING -> {
+                        // Open colorful Bengali book held right in front
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.095f, handY - h * 0.055f, 0f, handY + h * 0.045f), 4f, 4f, 0xFFF8FAFC.toInt(), paint, ink)
+                        drawOutlinedRoundRect(canvas, RectF(0f, handY - h * 0.055f, h * 0.095f, handY + h * 0.045f), 4f, 4f, 0xFFFEF3C7.toInt(), paint, ink)
+                        stroke.color = 0xFF0284C7.toInt()
+                        stroke.strokeWidth = (h * 0.01f).coerceAtLeast(1.6f)
+                        canvas.drawLine(-h * 0.075f, handY - h * 0.02f, -h * 0.02f, handY - h * 0.02f, stroke)
+                        canvas.drawLine(h * 0.02f, handY - h * 0.02f, h * 0.075f, handY - h * 0.02f, stroke)
+                        canvas.drawLine(h * 0.02f, handY + h * 0.01f, h * 0.075f, handY + h * 0.01f, stroke)
+                    }
+                    effectivePose == CharacterPose.WORKING_FARM -> {
+                        // Wooden handle hoe / broom / tool swinging actively
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.014f, handY - h * 0.02f, h * 0.014f, handY + h * 0.25f), 4f, 4f, 0xFF92400E.toInt(), paint, ink)
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.055f, handY + h * 0.22f, h * 0.055f, handY + h * 0.27f), 3f, 3f, 0xFF64748B.toInt(), paint, ink)
+                    }
+                    effectivePose == CharacterPose.COUNTING_MONEY -> {
+                        // Fanned real-looking Bangladesh Taka banknotes right in hand!
+                        BangladeshTakaNotesRenderer.drawMiniNoteInHand(canvas, 0f, handY, h * 0.21f, 1000, t)
                     }
                     else -> {
                         drawOutlinedProp(canvas, spec.prop, 0f, handY, h * 0.115f, paint, ink, stroke)
@@ -427,13 +479,18 @@ object FullBodyCharacterRig {
 
         // 2. LEFT ARTICULATED ARM
         val leftArmAngle = when {
-            effectivePose == CharacterPose.FOLDED_HANDS -> 124f + sin(t * 2.2f) * 3f
+            effectivePose == CharacterPose.FOLDED_HANDS || effectivePose == CharacterPose.PRAYING -> 124f + sin(t * 2.2f) * 3f
             effectivePose == CharacterPose.PUSHING -> 88f + sin(t * 6.5f) * 10f
             effectivePose == CharacterPose.PUNCHING -> 52f + sin(t * 8.5f) * 26f
             effectivePose == CharacterPose.SLAPPING -> 32f + sin(t * 10f) * 18f
             effectivePose == CharacterPose.STANDING_ANGRY -> 54f + sin(t * 9.5f) * 14f
             effectivePose == CharacterPose.DRINKING_TEA -> 18f + sin(t * 2.0f) * 3f
-            effectivePose == CharacterPose.EATING_RICE -> 24f + sin(t * 3.0f) * 4f
+            effectivePose == CharacterPose.EATING_RICE -> 88f + sin(t * 5.2f) * 28f
+            effectivePose == CharacterPose.COOKING -> 76f + sin(t * 4.5f) * 16f
+            effectivePose == CharacterPose.READING -> 74f + sin(t * 1.8f) * 3f
+            effectivePose == CharacterPose.WORKING_FARM -> 62f + sin(t * 5.8f) * 26f
+            effectivePose == CharacterPose.COUNTING_MONEY -> 84f + sin(t * 6.4f) * 14f
+            effectivePose == CharacterPose.SLEEPING -> 14f
             effectivePose == CharacterPose.RUNNING -> -stride * 38f
             raisedGreetingHand -> 136f + sin(t * 4.5f) * 12f
             expression == CharacterExpression.DUA_PRAYER -> 122f + sin(t * 1.8f) * 3f
@@ -553,7 +610,7 @@ object FullBodyCharacterRig {
             canvas.drawCircle(headR * 0.28f, -headR * 0.54f, headR * 0.11f, paint)
         }
 
-        // Dizzy stars swirling gently above head when fallen down
+        // Dizzy stars swirling gently above head when fallen down / floating Zzz when sleeping
         if (fallenDown) {
             for (s in 0..2) {
                 val ang = t * 5.2f + s * 2.094f
@@ -561,17 +618,31 @@ object FullBodyCharacterRig {
                 val sy = -headR * 1.28f + sin(ang) * headR * 0.22f
                 drawOutlinedCircle(canvas, sx, sy, headR * 0.12f, 0xFFFACC15.toInt(), paint, ink)
             }
+        } else if (effectivePose == CharacterPose.SLEEPING) {
+            paint.typeface = Typeface.DEFAULT_BOLD
+            paint.textAlign = Paint.Align.CENTER
+            for (z in 0..2) {
+                val prog = ((t * 0.9f + z * 0.33f) % 1f)
+                paint.color = Color.argb(((1f - prog) * 235).toInt(), 224, 242, 254)
+                paint.textSize = headR * (0.34f + prog * 0.34f)
+                canvas.drawText("Z", headR * (0.4f + prog * 0.8f), -headR * (0.9f + prog * 1.1f), paint)
+            }
         }
 
-        drawCartoonFace(canvas, spec, headR, t, beat, expression, isSpeaking, paint, ink, stroke, path)
+        drawCartoonFace(canvas, spec, headR, t, beat, expression, isSpeaking && effectivePose != CharacterPose.SLEEPING, paint, ink, stroke, path)
         canvas.restore()
 
         // 5. RIGHT ARTICULATED ARM + HAND + PROP
         val rightArmAngle = when {
             phonePose -> -144f + sin(t * 2.8f) * 3f
-            effectivePose == CharacterPose.FOLDED_HANDS -> -124f + sin(t * 2.2f) * 3f
-            effectivePose == CharacterPose.DRINKING_TEA -> -132f + sin(t * 2.4f) * 14f
-            effectivePose == CharacterPose.EATING_RICE -> -118f + sin(t * 3.8f) * 20f
+            effectivePose == CharacterPose.FOLDED_HANDS || effectivePose == CharacterPose.PRAYING -> -124f + sin(t * 2.2f) * 3f
+            effectivePose == CharacterPose.DRINKING_TEA -> -128f + sin(t * 2.8f) * 22f
+            effectivePose == CharacterPose.EATING_RICE -> -116f + sin(t * 5.0f) * 26f
+            effectivePose == CharacterPose.COOKING -> -94f + sin(t * 4.8f) * 18f
+            effectivePose == CharacterPose.READING -> -82f + sin(t * 1.6f) * 2.5f
+            effectivePose == CharacterPose.WORKING_FARM -> -92f + sin(t * 5.8f) * 28f
+            effectivePose == CharacterPose.COUNTING_MONEY -> -88f + sin(t * 5.4f) * 12f
+            effectivePose == CharacterPose.SLEEPING -> -18f
             effectivePose == CharacterPose.SLAPPING -> -108f + sin(t * 10.5f) * 34f
             effectivePose == CharacterPose.PUNCHING -> -92f + sin(t * 9.0f) * 28f
             effectivePose == CharacterPose.PUSHING -> -88f + sin(t * 6.5f) * 10f

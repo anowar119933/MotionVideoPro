@@ -204,7 +204,13 @@ enum class CharacterPose(val key: String, val label: String) {
     DRINKING_TEA("drinking_tea", "চা খাওয়া"),
     EATING_RICE("eating_rice", "ভাত খাওয়া"),
     PHONE_CALL("phone_call", "ফোনে কথা"),
-    FOLDED_HANDS("folded_hands", "হাতজোড়/ভোট/ক্ষমা");
+    FOLDED_HANDS("folded_hands", "হাতজোড়/ভোট/ক্ষমা"),
+    COOKING("cooking", "রান্না করা"),
+    SLEEPING("sleeping", "ঘুমানো/বিশ্রাম"),
+    READING("reading", "পড়া/লেখা"),
+    PRAYING("praying", "নামাজ/দোয়া"),
+    WORKING_FARM("working_farm", "কাজ/চাষাবাদ"),
+    COUNTING_MONEY("counting_money", "টাকা গোনা/দেওয়া");
 
     companion object {
         fun fromKey(raw: String): CharacterPose {
