@@ -136,10 +136,7 @@ object RoleplayCatalog {
         if (scan.isBlank()) return null
         return RoleplayPresetId.entries.mapNotNull { preset ->
             val bestLen = preset.keywords
-                .filter { kw ->
-                    if (kw.any { it in '\u0980'..'\u09FF' } || kw.contains(' ')) scan.contains(kw.lowercase())
-                    else BengaliKeywordMatcher.containsSmartWord(scan, kw.lowercase())
-                }
+                .filter { kw -> BengaliKeywordMatcher.containsSmartWord(scan, kw.lowercase()) }
                 .maxOfOrNull { it.length }
             if (bestLen != null && bestLen > 0) preset to bestLen else null
         }

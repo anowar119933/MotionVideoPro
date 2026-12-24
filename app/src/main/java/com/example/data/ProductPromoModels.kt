@@ -68,7 +68,7 @@ enum class AdScenePreset(val key: String, val labelBn: String, val keywords: Lis
         fun detectFromText(text: String): AdScenePreset {
             val lower = text.lowercase()
             return entries.firstOrNull { preset ->
-                preset.keywords.any { lower.contains(it.lowercase()) }
+                preset.keywords.any { BengaliKeywordMatcher.containsSmartWord(lower, it) }
             } ?: PRODUCT_SHOWCASE
         }
     }
@@ -158,7 +158,7 @@ enum class PromoProductType(
         fun detectFromText(text: String): PromoProductType {
             val lower = text.lowercase()
             return entries.firstOrNull { type ->
-                type.keywords.any { lower.contains(it.lowercase()) }
+                type.keywords.any { BengaliKeywordMatcher.containsSmartWord(lower, it) }
             } ?: PREMIUM_BOX
         }
     }
@@ -171,12 +171,12 @@ enum class PromoOfferType(
     val badgeHex: Int,
     val keywords: List<String>
 ) {
-    DISCOUNT_PERCENT("discount", "৫০% ছাড় / ডিসকাউন্ট", "৫০% ছাড়!", 0xFFDC2626.toInt(),
-        listOf("ছাড়", "ছাড়", "ডিসকাউন্ট", "%", "discount", "off")),
+    DISCOUNT_PERCENT("discount", "ডিসকাউন্ট (% ছাড়)", "বিশেষ ছাড়!", 0xFFDC2626.toInt(),
+        listOf("ছাড়", "ছাড়", "ডিসকাউন্ট", "%", "শতাংশ", "discount", "off")),
     SPECIAL_OFFER("special", "স্পেশাল অফার", "স্পেশাল অফার", 0xFFD97706.toInt(),
         listOf("স্পেশাল", "বিশেষ অফার", "special offer")),
     BUY_ONE_GET_ONE("bogo", "১টা কিনলে ১টা ফ্রি (BOGO)", "১+১ ফ্রি!", 0xFF7C3AED.toInt(),
-        listOf("বাই ওয়ান", "বাই ওয়ান", "গেট ওয়ান", "১টা কিনলে", "1+1", "bogo", "buy one")),
+        listOf("বাই ওয়ান", "বাই ওয়ান", "গেট ওয়ান", "১টা কিনলে", "1+1", "১+১", "bogo", "buy one")),
     FREE_DELIVERY("free_delivery", "সারা দেশে ফ্রি ডেলিভারি", "ফ্রি ডেলিভারি", 0xFF059669.toInt(),
         listOf("ফ্রি ডেলিভারি", "ডেলিভারি ফ্রি", "free delivery", "free shipping")),
     CASH_ON_DELIVERY("cod", "ক্যাশ অন ডেলিভারি", "ক্যাশ অন ডেলিভারি", 0xFF0284C7.toInt(),
@@ -196,8 +196,11 @@ enum class PromoOfferType(
         fun detectFromText(text: String): PromoOfferType {
             val lower = text.lowercase()
             return entries.firstOrNull { type ->
-                type.keywords.any { lower.contains(it.lowercase()) }
-            } ?: DISCOUNT_PERCENT
+                type.keywords.any { kw ->
+                    if (kw == "%" || kw == "1+1" || kw == "১+১") lower.contains(kw)
+                    else BengaliKeywordMatcher.containsSmartWord(lower, kw)
+                }
+            } ?: SPECIAL_OFFER
         }
     }
 }
@@ -227,23 +230,40 @@ data class PromoShowcaseSpec(
 object ProductPromoDetector {
 
     private val promoTriggerKeywords = listOf(
-        "অফার", "ডিসকাউন্ট", "ছাড়", "ছাড়", "ফ্ল্যাশ সেল", "প্রমোশন", "প্রোডাক্ট", "পণ্য",
-        "অর্ডার করুন", "এখনই অর্ডার", "ফ্রি ডেলিভারি", "ক্যাশ অন ডেলিভারি", "কম্বো", "বাই ওয়ান",
-        "বাই ওয়ান", "স্টক সীমিত", "মূল্য মাত্র", "দাম মাত্র", "বিক্রি", "সেল চলছে", "বিজ্ঞাপন",
-        "promo", "offer", "discount", "flash sale", "order now", "free delivery", "bogo", "combo", "buy now"
+        "অফার", "ডিসকাউন্ট", "ফ্ল্যাশ সেল", "প্রমোশন", "বিজ্ঞাপন",
+        "অর্ডার করুন", "এখনই অর্ডার", "ফ্রি ডেলিভারি", "ক্যাশ অন ডেলিভারি", "কম্বো অফার",
+        "বাই ওয়ান", "বাই ওয়ান", "স্টক সীমিত", "মূল্য মাত্র", "দাম মাত্র", "সেল চলছে",
+        "১+১", "1+1", "ছাড় চলছে", "ছাড় চলছে", "বিশেষ ছাড়", "বিশেষ ছাড়",
+        "promo", "offer", "discount", "flash sale", "order now", "free delivery",
+        "cash on delivery", "bogo", "buy now"
     )
+
+    private val discountPercentRegex = Regex(
+        "([0-9০-৯]{1,3})\\s*(?:%|শতাংশ)(?:\\s*(?:ছাড়|ছাড়|অফ|ডিসকাউন্ট|off|discount))?",
+        RegexOption.IGNORE_CASE
+    )
+    private val explicitDiscountOfferRegex = Regex(
+        "([0-9০-৯]{1,3})\\s*(?:%|শতাংশ)\\s*(?:ছাড়|ছাড়|অফ|ডিসকাউন্ট|off|discount)",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun extractExactDiscountPercent(text: String): String? =
+        discountPercentRegex.find(text)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
 
     fun resolvePromoIfActive(slide: MotionSlide): PromoShowcaseSpec? {
         val full = "${slide.settingDetails} ${slide.text}"
         val lower = full.lowercase()
+        val hasExplicitCommercialCue = promoTriggerKeywords.any { kw ->
+            if (kw == "১+১" || kw == "1+1") lower.contains(kw)
+            else BengaliKeywordMatcher.containsSmartWord(lower, kw)
+        } || explicitDiscountOfferRegex.containsMatchIn(lower)
+
+        // NEVER auto-trigger promo just because an everyday noun matched OnlinePromoCategory!
+        if (!slide.promoEnabled && !hasExplicitCommercialCue) return null
+
         val scriptMatch = OnlinePromoScriptMatcher.analyzeAudioScriptSlide(slide.text, slide.settingDetails)
         val explicitCategory = OnlinePromoCategory.fromKey(slide.onlinePromoCategoryKey)
         val resolvedCategory = explicitCategory ?: scriptMatch.category
-        val autoDetected = promoTriggerKeywords.any { lower.contains(it) } ||
-            resolvedCategory != null ||
-            Regex("\\d+%\\s*(ছাড়|ছাড়|off|discount)", RegexOption.IGNORE_CASE).containsMatchIn(lower)
-
-        if (!slide.promoEnabled && !autoDetected) return null
 
         val productType = if (slide.promoProductKey.isNotBlank()) {
             PromoProductType.fromKey(slide.promoProductKey)
@@ -271,10 +291,10 @@ object ProductPromoDetector {
             scriptMatch.suggestedCharPreset
         }
 
-        val pctMatch = Regex("([0-9০-৯]{1,2})\\s*%").find(full)?.groupValues?.getOrNull(1)
+        val exactPct = extractExactDiscountPercent(full)
         val badgeText = when {
             slide.promoDiscountLabel.isNotBlank() -> slide.promoDiscountLabel
-            pctMatch != null -> "$pctMatch% ছাড়!"
+            exactPct != null -> "$exactPct% ছাড়!"
             else -> offerType.defaultBadgeBn
         }
 
@@ -284,14 +304,15 @@ object ProductPromoDetector {
             .filter { it.isNotEmpty() }
             .toList()
 
+        // Never fabricate fake ৳১,৫০০ / ৳৭৫০ prices when script/user didn't provide them!
         val oldPrice = slide.promoOldPrice.ifBlank {
-            if (priceMatches.size >= 2) "৳${priceMatches[0]}" else "৳১,৫০০"
+            if (priceMatches.size >= 2) "৳${priceMatches[0]}" else ""
         }
         val newPrice = slide.promoNewPrice.ifBlank {
             when {
                 priceMatches.size >= 2 -> "৳${priceMatches[1]}"
                 priceMatches.size == 1 -> "৳${priceMatches[0]}"
-                else -> "৳৭৫০"
+                else -> ""
             }
         }
         val title = slide.promoTitle.ifBlank { productType.labelBn }

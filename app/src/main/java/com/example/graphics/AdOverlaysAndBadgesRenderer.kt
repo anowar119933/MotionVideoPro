@@ -291,19 +291,29 @@ object AdOverlaysAndBadgesRenderer {
         p.textSize = (cardRect.height() * 0.22f).coerceIn(11f, 16f)
         canvas.drawText(spec.titleBn, cardRect.left + 12f, cardRect.top + p.textSize + 6f, p)
 
-        // Old price (strikethrough) -> New price (glowing emerald)
+        // Old price (strikethrough) -> New price (glowing emerald) — only when actually provided!
         val priceY = cardRect.top + cardRect.height() * 0.64f
-        p.textSize = (cardRect.height() * 0.22f).coerceIn(11f, 15f)
-        p.color = 0xFFF87171.toInt()
-        val oldW = p.measureText(spec.oldPriceBn)
-        canvas.drawText(spec.oldPriceBn, cardRect.left + 12f, priceY, p)
-        sp.color = 0xFFEF4444.toInt()
-        sp.strokeWidth = 2.2f
-        canvas.drawLine(cardRect.left + 10f, priceY - p.textSize * 0.30f, cardRect.left + 14f + oldW, priceY - p.textSize * 0.30f, sp)
+        var priceX = cardRect.left + 12f
+        if (spec.oldPriceBn.isNotBlank()) {
+            p.textSize = (cardRect.height() * 0.22f).coerceIn(11f, 15f)
+            p.color = 0xFFF87171.toInt()
+            val oldW = p.measureText(spec.oldPriceBn)
+            canvas.drawText(spec.oldPriceBn, priceX, priceY, p)
+            sp.color = 0xFFEF4444.toInt()
+            sp.strokeWidth = 2.2f
+            canvas.drawLine(priceX - 2f, priceY - p.textSize * 0.30f, priceX + 2f + oldW, priceY - p.textSize * 0.30f, sp)
+            priceX += oldW + 8f
+        }
 
-        p.color = 0xFF4ADE80.toInt()
-        p.textSize = (cardRect.height() * 0.30f).coerceIn(14f, 21f)
-        canvas.drawText(spec.newPriceBn, cardRect.left + 20f + oldW, priceY + 2f, p)
+        if (spec.newPriceBn.isNotBlank()) {
+            p.color = 0xFF4ADE80.toInt()
+            p.textSize = (cardRect.height() * 0.30f).coerceIn(14f, 21f)
+            canvas.drawText(spec.newPriceBn, priceX, priceY + 2f, p)
+        } else {
+            p.color = 0xFFFACC15.toInt()
+            p.textSize = (cardRect.height() * 0.23f).coerceIn(12f, 16f)
+            canvas.drawText(spec.badgeTextBn, priceX, priceY + 1f, p)
+        }
 
         // Pulsing CTA button
         val btnW = (cardRect.width() * 0.35f).coerceIn(72f, 120f)

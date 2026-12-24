@@ -179,8 +179,120 @@ enum class OnlinePromoCategory(
         fun detectCategory(text: String): OnlinePromoCategory? {
             val lower = text.lowercase()
             return entries.firstOrNull { cat ->
-                cat.keywords.any { kw -> lower.contains(kw.lowercase()) }
+                cat.keywords.any { kw -> BengaliKeywordMatcher.containsSmartWord(lower, kw) }
             }
+        }
+    }
+}
+
+/**
+ * Strict gender detection from Bengali & English script cues so a scene never
+ * injects an unmentioned woman into a male-only story or an unmentioned man
+ * into a female-only story.
+ */
+enum class ExplicitGender {
+    FEMALE_ONLY,
+    MALE_ONLY,
+    BOTH,
+    NONE
+}
+
+object ScriptGenderGuard {
+    private val femaleCues = listOf(
+        "নারী", "মহিলা", "মেয়ে", "মেয়ে", "মা", "মায়ের", "মায়ের", "মাকে", "আম্মু", "আম্মা", "মাতা",
+        "বোন", "বোনের", "স্ত্রী", "বউ", "বউমা", "পুত্রবধূ", "শাশুড়ি", "শাশুড়ি", "শ্বাশুড়ি", "ননদ",
+        "ভাবী", "ভাবি", "খালা", "ফুফু", "চাচি", "মামি", "দাদি", "দাদী", "নানি", "নানী",
+        "ছাত্রী", "তরুণী", "যুবতী", "কিশোরী", "শিক্ষিকা", "ম্যাডাম", "নার্স", "নেত্রী", "গৃহিণী",
+        "কন্যা", "দাদীমা", "নানীমা", "শাড়ি", "শাড়ি", "হিজাব", "বোরকা", "থ্রি-পিস", "থ্রিপিস",
+        "woman", "women", "female", "lady", "girl", "girls", "mother", "mom", "sister",
+        "wife", "bride", "daughter", "aunt", "grandmother", "madam", "nurse", "queen", "she", "her"
+    )
+
+    private val maleCues = listOf(
+        "পুরুষ", "ছেলে", "লোক", "লোকটি", "বাবা", "বাবার", "বাবাকে", "আব্বু", "আব্বা", "পিতা",
+        "ভাই", "ভাইয়ের", "ভাইয়ের", "স্বামী", "বর", "চাচা", "মামা", "খালু", "ফুফা",
+        "দাদা", "নানা", "ছাত্র", "তরুণ", "যুবক", "কিশোর", "শিক্ষক", "স্যার", "কৃষক",
+        "ডাক্তার", "ইমাম", "হুজুর", "মাওলানা", "মুফতি", "নেতা", "চেয়ারম্যান", "চেয়ারম্যান",
+        "এমপি", "মন্ত্রী", "পুলিশ", "দারোয়ান", "দারোয়ান", "দোকানদার", "ব্যবসায়ী", "ব্যবসায়ী",
+        "পুত্র", "পাঞ্জাবি", "লুঙ্গি", "জামাই", "শ্বশুর",
+        "man", "men", "male", "boy", "boys", "father", "dad", "brother", "husband",
+        "groom", "son", "uncle", "grandfather", "sir", "farmer", "imam", "king", "he", "his", "him"
+    )
+
+    private val femaleFallbackPool = listOf("young_woman", "young_sister", "mother", "female_teacher", "brand_ambassador_female")
+    private val maleFallbackPool = listOf("youth", "brother_sister", "customer", "student", "brand_ambassador_male")
+
+    fun hasFemaleCue(text: String): Boolean {
+        val lower = text.lowercase()
+        return femaleCues.any { BengaliKeywordMatcher.containsSmartWord(lower, it) }
+    }
+
+    fun hasMaleCue(text: String): Boolean {
+        val lower = text.lowercase()
+        return maleCues.any { BengaliKeywordMatcher.containsSmartWord(lower, it) }
+    }
+
+    fun detectGender(text: String): ExplicitGender {
+        if (text.isBlank()) return ExplicitGender.NONE
+        val f = hasFemaleCue(text)
+        val m = hasMaleCue(text)
+        return when {
+            f && m -> ExplicitGender.BOTH
+            f -> ExplicitGender.FEMALE_ONLY
+            m -> ExplicitGender.MALE_ONLY
+            else -> ExplicitGender.NONE
+        }
+    }
+
+    fun isFemaleRoleId(roleId: String): Boolean {
+        if (roleId.isBlank()) return false
+        return com.example.graphics.FullBodyCharacterRig.findById(roleId).isFemale
+    }
+
+    fun sameGenderFallback(isFemale: Boolean, exclude: Set<String> = emptySet()): String {
+        val pool = if (isFemale) femaleFallbackPool else maleFallbackPool
+        return pool.firstOrNull { it !in exclude } ?: pool.first()
+    }
+
+    fun enforceRoleGender(roleId: String, gender: ExplicitGender, exclude: Set<String> = emptySet()): String {
+        if (roleId.isBlank()) {
+            return when (gender) {
+                ExplicitGender.FEMALE_ONLY -> sameGenderFallback(true, exclude)
+                ExplicitGender.MALE_ONLY -> sameGenderFallback(false, exclude)
+                else -> "narrator"
+            }
+        }
+        val roleIsFemale = isFemaleRoleId(roleId)
+        return when {
+            gender == ExplicitGender.FEMALE_ONLY && !roleIsFemale -> sameGenderFallback(true, exclude)
+            gender == ExplicitGender.MALE_ONLY && roleIsFemale -> sameGenderFallback(false, exclude)
+            else -> roleId
+        }
+    }
+
+    fun filterRolePool(roles: List<String>, gender: ExplicitGender): List<String> {
+        val filtered = when (gender) {
+            ExplicitGender.FEMALE_ONLY -> roles.filter { isFemaleRoleId(it) }
+            ExplicitGender.MALE_ONLY -> roles.filter { !isFemaleRoleId(it) }
+            ExplicitGender.BOTH, ExplicitGender.NONE -> roles
+        }
+        return filtered.ifEmpty {
+            when (gender) {
+                ExplicitGender.FEMALE_ONLY -> femaleFallbackPool
+                ExplicitGender.MALE_ONLY -> maleFallbackPool
+                else -> roles
+            }
+        }
+    }
+
+    fun reviewersForGender(gender: ExplicitGender, presenterRoleId: String): List<String> = when (gender) {
+        ExplicitGender.FEMALE_ONLY -> listOf("brand_ambassador_female", "young_woman", "mother")
+        ExplicitGender.MALE_ONLY -> listOf("after_customer", "businessman", "youth")
+        ExplicitGender.BOTH -> listOf("after_customer", "mother", "youth")
+        ExplicitGender.NONE -> if (isFemaleRoleId(presenterRoleId)) {
+            listOf("brand_ambassador_female", "young_woman", "mother")
+        } else {
+            listOf("after_customer", "businessman", "youth")
         }
     }
 }
@@ -213,8 +325,9 @@ object OnlinePromoScriptMatcher {
         val full = "$settingDetails $text"
         val lower = full.lowercase()
         val category = OnlinePromoCategory.detectCategory(full)
-        val isProblem = problemWords.any { lower.contains(it) }
-        val isOffer = offerCtaWords.any { lower.contains(it) }
+        val isProblem = problemWords.any { BengaliKeywordMatcher.containsSmartWord(lower, it) }
+        val isOffer = offerCtaWords.any { BengaliKeywordMatcher.containsSmartWord(lower, it) }
+        val gender = ScriptGenderGuard.detectGender(full)
 
         val expr = when {
             isProblem -> CharacterExpression.SAD_CRYING
@@ -222,10 +335,16 @@ object OnlinePromoScriptMatcher {
             else -> CharacterExpression.HAPPY
         }
         val charPreset = when {
+            gender == ExplicitGender.FEMALE_ONLY -> PromoCharacterPreset.AMBASSADOR_FEMALE
+            gender == ExplicitGender.MALE_ONLY -> when {
+                isProblem -> PromoCharacterPreset.BEFORE_WORRIED
+                category == OnlinePromoCategory.HERBAL_HEALTH -> PromoCharacterPreset.EXPERT_DOCTOR
+                category == OnlinePromoCategory.RESTAURANT_FASTFOOD -> PromoCharacterPreset.DELIVERY_SALESMAN
+                isOffer -> PromoCharacterPreset.AFTER_HAPPY
+                else -> PromoCharacterPreset.AMBASSADOR_MALE
+            }
             isProblem -> PromoCharacterPreset.BEFORE_WORRIED
             category == OnlinePromoCategory.HERBAL_HEALTH -> PromoCharacterPreset.EXPERT_DOCTOR
-            category == OnlinePromoCategory.COSMETICS_BEAUTY || category == OnlinePromoCategory.CLOTHING_FASHION ->
-                PromoCharacterPreset.AMBASSADOR_FEMALE
             category == OnlinePromoCategory.RESTAURANT_FASTFOOD -> PromoCharacterPreset.DELIVERY_SALESMAN
             isOffer -> PromoCharacterPreset.AFTER_HAPPY
             else -> PromoCharacterPreset.AMBASSADOR_MALE
@@ -241,7 +360,8 @@ object OnlinePromoScriptMatcher {
             else -> CinemaCameraMode.KEN_BURNS_PUSH_IN
         }
         val slidePos = when {
-            isOffer && (lower.contains("অর্ডার করুন") || lower.contains("order now")) -> AdSlidePosition.CTA_ENDING
+            isOffer && (BengaliKeywordMatcher.containsSmartWord(lower, "অর্ডার করুন") ||
+                BengaliKeywordMatcher.containsSmartWord(lower, "order now")) -> AdSlidePosition.CTA_ENDING
             isProblem -> AdSlidePosition.LEFT_CHAR_RIGHT_PROD
             else -> AdSlidePosition.LEFT_CHAR_RIGHT_PROD
         }

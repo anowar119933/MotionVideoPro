@@ -670,7 +670,8 @@ object KeywordMatcher {
             else -> bdLocations.firstOrNull()?.breadcrumbBn ?: ""
         }
 
-        // Keyword-to-Character Auto-Binder covering ALL 14 roles (NEVER NONE!)
+        val scriptGender = ScriptGenderGuard.detectGender("$speakerLabel $castDirectiveLower $matchTextLower")
+        // Keyword-to-Character Auto-Binder respecting explicit gender cues
         val boundCharacter = when {
             listOf("নেতা", "চেয়ারম্যান", "চেয়ারম্যান", "এমপি", "মন্ত্রী", "ভোট", "নির্বাচন", "leader", "chairman", "politics", "vote").any { containsKeyword(lower, it) } -> CharacterScene.POLITICIAN_LEADER
             listOf("হুজুর", "ইমাম", "মসজিদ", "নামাজ", "ইসলাম", "কুরআন", "রমজান", "ঈদ", "imam", "mosque", "islam", "prayer").any { containsKeyword(lower, it) } -> CharacterScene.VILLAGE_PANJABI_MAN
@@ -681,6 +682,7 @@ object KeywordMatcher {
             listOf("কৃষক", "চাষ", "ফসল", "ধান", "গ্রাম", "farmer", "agriculture", "village").any { containsKeyword(lower, it) } -> CharacterScene.FARMER_VILLAGER
             listOf("পুলিশ", "থানা", "অফিসার", "আইন", "গ্রেপ্তার", "মামলা", "police", "officer", "law", "security").any { containsKeyword(lower, it) } -> CharacterScene.POLICE_OFFICER
             listOf("সিম", "কাস্টমার", "সাপোর্ট", "হেল্পলাইন", "sim", "support", "helpline").any { containsKeyword(lower, it) } -> CharacterScene.CUSTOMER_CARE_AGENT
+            scriptGender == ExplicitGender.FEMALE_ONLY -> CharacterScene.ELDERLY_SAREE_WOMAN
             listOf("মা", "বাবা", "পরিবার", "সন্তান", "parent", "father", "mother", "family").any { containsKeyword(lower, it) } -> CharacterScene.FATHER_MOTHER
             listOf("ছেলে", "মেয়ে", "মেয়ে", "বন্ধু", "তরুণ", "boy", "girl", "youth", "friend").any { containsKeyword(lower, it) } -> CharacterScene.BOY_GIRL
             bestRule != null && bestRule.characterScene != CharacterScene.NONE -> bestRule.characterScene
@@ -720,7 +722,8 @@ object KeywordMatcher {
             ?: if (isDramaticLine || (parsedDialogue.isDialogueLabeled && speakerLabel.isNotBlank() && !listOf("narrator", "উপস্থাপক", "বর্ণনাকারী").any { speakerLower.contains(it) })) {
                 FullBodyCharacterRig.findById("youth")
             } else null
-        val resolvedRoleId = matchedRole?.id ?: FullBodyCharacterRig.defaultRoleForScene(boundCharacter).id
+        val rawResolvedRoleId = matchedRole?.id ?: FullBodyCharacterRig.defaultRoleForScene(boundCharacter).id
+        val resolvedRoleId = ScriptGenderGuard.enforceRoleGender(rawResolvedRoleId, scriptGender)
 
         // Match Bangladeshi MFS, commercial bank, or payment gateway badge
         val matchedBrand = BangladeshiPaymentBadges.matchBrand(matchTextLower)
@@ -788,33 +791,62 @@ object KeywordMatcher {
             else -> CastMode.SOLO
         }
 
+        val genderMatchedRoles = when (scriptGender) {
+            ExplicitGender.FEMALE_ONLY -> matchedRoles.filter { it.isFemale }
+            ExplicitGender.MALE_ONLY -> matchedRoles.filter { !it.isFemale }
+            else -> matchedRoles
+        }
+        val primaryIsFemale = ScriptGenderGuard.isFemaleRoleId(resolvedRoleId)
+
         val secondaryRoleId = if (castMode == CastMode.DIALOGUE_2 || castMode == CastMode.GROUP_3) {
-            matchedRoles.firstOrNull { it.id != resolvedRoleId }?.id
-                ?: when (resolvedRoleId) {
-                    "police", "traffic_police", "db_police" -> "villain"
-                    "doctor" -> "nurse"
-                    "judge" -> "lawyer"
-                    "teacher" -> "student"
-                    "father" -> "mother"
-                    "mother" -> "baby_child"
-                    "politician" -> "voter"
-                    "huzur_imam" -> "student"
-                    "shopkeeper" -> "customer"
-                    "rich_arrogant_man" -> "youth"
-                    "security_gatekeeper" -> "youth"
-                    "mysterious_stranger" -> "youth"
-                    else -> "brother_sister"
+            genderMatchedRoles.firstOrNull { it.id != resolvedRoleId }?.id
+                ?: when {
+                    scriptGender == ExplicitGender.FEMALE_ONLY ->
+                        ScriptGenderGuard.sameGenderFallback(true, setOf(resolvedRoleId))
+                    scriptGender == ExplicitGender.MALE_ONLY -> when (resolvedRoleId) {
+                        "police", "traffic_police", "db_police" -> "villain"
+                        "doctor" -> "patient"
+                        "judge" -> "lawyer"
+                        "teacher" -> "student"
+                        "father" -> "elder_son"
+                        "politician" -> "voter"
+                        "huzur_imam" -> "student"
+                        "shopkeeper" -> "customer"
+                        else -> ScriptGenderGuard.sameGenderFallback(false, setOf(resolvedRoleId))
+                    }
+                    else -> when (resolvedRoleId) {
+                        "police", "traffic_police", "db_police" -> "villain"
+                        "doctor" -> "patient"
+                        "judge" -> "lawyer"
+                        "teacher" -> "student"
+                        "father" -> if (scriptGender == ExplicitGender.BOTH) "mother" else "elder_son"
+                        "mother" -> if (scriptGender == ExplicitGender.BOTH) "baby_child" else "young_sister"
+                        "politician" -> "voter"
+                        "huzur_imam" -> "student"
+                        "shopkeeper" -> "customer"
+                        "rich_arrogant_man", "security_gatekeeper", "mysterious_stranger" -> "youth"
+                        else -> ScriptGenderGuard.sameGenderFallback(primaryIsFemale, setOf(resolvedRoleId))
+                    }
                 }
         } else ""
 
         val tertiaryRoleId = if (castMode == CastMode.GROUP_3) {
-            matchedRoles.firstOrNull { it.id != resolvedRoleId && it.id != secondaryRoleId }?.id
-                ?: when (resolvedRoleId) {
-                    "doctor" -> "patient"
-                    "judge" -> "villain"
-                    "father", "mother" -> "baby_child"
-                    "shopkeeper" -> "youth"
-                    else -> "voter"
+            genderMatchedRoles.firstOrNull { it.id != resolvedRoleId && it.id != secondaryRoleId }?.id
+                ?: when {
+                    scriptGender == ExplicitGender.FEMALE_ONLY ->
+                        ScriptGenderGuard.sameGenderFallback(true, setOf(resolvedRoleId, secondaryRoleId))
+                    scriptGender == ExplicitGender.MALE_ONLY -> when (resolvedRoleId) {
+                        "doctor" -> "customer"
+                        "judge" -> "villain"
+                        "shopkeeper" -> "youth"
+                        else -> ScriptGenderGuard.sameGenderFallback(false, setOf(resolvedRoleId, secondaryRoleId))
+                    }
+                    else -> when (resolvedRoleId) {
+                        "doctor" -> "patient"
+                        "judge" -> "villain"
+                        "shopkeeper" -> "youth"
+                        else -> ScriptGenderGuard.sameGenderFallback(primaryIsFemale, setOf(resolvedRoleId, secondaryRoleId))
+                    }
                 }
         } else ""
 

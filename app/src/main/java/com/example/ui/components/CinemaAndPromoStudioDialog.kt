@@ -137,8 +137,8 @@ fun CinemaAndPromoStudioDialog(
     var selectedTrustBadges by remember { mutableStateOf(PromoTrustBadge.parseCsv(activeSlide?.promoTrustBadgesCsv.orEmpty())) }
 
     var promoTitle by remember { mutableStateOf(activeSlide?.promoTitle.orEmpty()) }
-    var promoOldPrice by remember { mutableStateOf(activeSlide?.promoOldPrice.orEmpty().ifBlank { "৳১,৫০০" }) }
-    var promoNewPrice by remember { mutableStateOf(activeSlide?.promoNewPrice.orEmpty().ifBlank { "৳৭৫০" }) }
+    var promoOldPrice by remember { mutableStateOf(activeSlide?.promoOldPrice.orEmpty()) }
+    var promoNewPrice by remember { mutableStateOf(activeSlide?.promoNewPrice.orEmpty()) }
     var promoDiscountLabel by remember { mutableStateOf(activeSlide?.promoDiscountLabel.orEmpty()) }
     var promoFeatures by remember { mutableStateOf(activeSlide?.promoFeaturesText.orEmpty()) }
     var promoWebsite by remember { mutableStateOf(activeSlide?.promoWebsite.orEmpty().ifBlank { "www.yourshop.com" }) }
@@ -191,8 +191,8 @@ fun CinemaAndPromoStudioDialog(
         productType = selectedProduct,
         offerType = selectedOffer,
         titleBn = promoTitle.ifBlank { selectedProduct.labelBn },
-        oldPriceBn = promoOldPrice.ifBlank { "৳১,৫০০" },
-        newPriceBn = promoNewPrice.ifBlank { "৳৭৫০" },
+        oldPriceBn = promoOldPrice.trim(),
+        newPriceBn = promoNewPrice.trim(),
         badgeTextBn = promoDiscountLabel.ifBlank { selectedOffer.defaultBadgeBn },
         scenePreset = selectedScene,
         slidePosition = selectedPosition,
@@ -366,11 +366,13 @@ fun CinemaAndPromoStudioDialog(
                                     val srcText = activeSlide?.text.orEmpty()
                                     val srcSetting = activeSlide?.settingDetails.orEmpty()
                                     val matched = OnlinePromoScriptMatcher.analyzeAudioScriptSlide(srcText, srcSetting)
-                                    selectedOnlineCategory = matched.category ?: OnlinePromoCategory.HERBAL_HEALTH
+                                    val exactPct = com.example.data.ProductPromoDetector.extractExactDiscountPercent("$srcSetting $srcText")
+                                    if (matched.category != null) selectedOnlineCategory = matched.category
                                     selectedScene = matched.suggestedScenePreset
                                     selectedChar = matched.suggestedCharPreset
                                     selectedCameraMode = matched.suggestedCameraMode
                                     selectedPosition = matched.suggestedSlidePosition
+                                    if (exactPct != null) promoDiscountLabel = "$exactPct% ছাড়!"
                                     promoEnabled = true
                                 },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("auto_match_script_btn"),
@@ -505,10 +507,10 @@ fun CinemaAndPromoStudioDialog(
 
                             OutlinedTextField(promoTitle, { promoTitle = it }, label = { Text("প্রোডাক্টের নাম") }, placeholder = { Text(selectedProduct.labelBn, color = TextMuted) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth().testTag("promo_title_input"))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(promoOldPrice, { promoOldPrice = it }, label = { Text("পূর্বের দাম") }, singleLine = true, colors = fieldColors, modifier = Modifier.weight(1f).testTag("promo_old_price_input"))
-                                OutlinedTextField(promoNewPrice, { promoNewPrice = it }, label = { Text("অফার দাম") }, singleLine = true, colors = fieldColors, modifier = Modifier.weight(1f).testTag("promo_new_price_input"))
+                                OutlinedTextField(promoOldPrice, { promoOldPrice = it }, label = { Text("পূর্বের দাম (ঐচ্ছিক)") }, placeholder = { Text("যেমন: ৳১২০০", color = TextMuted) }, singleLine = true, colors = fieldColors, modifier = Modifier.weight(1f).testTag("promo_old_price_input"))
+                                OutlinedTextField(promoNewPrice, { promoNewPrice = it }, label = { Text("অফার দাম (ঐচ্ছিক)") }, placeholder = { Text("যেমন: ৳৮৯৯", color = TextMuted) }, singleLine = true, colors = fieldColors, modifier = Modifier.weight(1f).testTag("promo_new_price_input"))
                             }
-                            OutlinedTextField(promoDiscountLabel, { promoDiscountLabel = it }, label = { Text("ডিসকাউন্ট ব্যাজ টেক্সট") }, placeholder = { Text(selectedOffer.defaultBadgeBn, color = TextMuted) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth().testTag("promo_discount_badge_input"))
+                            OutlinedTextField(promoDiscountLabel, { promoDiscountLabel = it }, label = { Text("ডিসকাউন্ট ব্যাজ (যেমন: ২০% ছাড়!)") }, placeholder = { Text(selectedOffer.defaultBadgeBn, color = TextMuted) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth().testTag("promo_discount_badge_input"))
                             OutlinedTextField(promoFeatures, { promoFeatures = it }, label = { Text("সুবিধা/ফিচার (কমা বা | দিয়ে আলাদা করুন)") }, placeholder = { Text("১০০% অরিজিনাল, দ্রুত ডেলিভারি", color = TextMuted) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth().testTag("promo_features_input"))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(promoWebsite, { promoWebsite = it }, label = { Text("ওয়েবসাইট") }, singleLine = true, colors = fieldColors, modifier = Modifier.weight(1f).testTag("promo_website_input"))

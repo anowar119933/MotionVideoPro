@@ -463,6 +463,7 @@ class SlideCanvasRenderer(context: Context) {
                 .ifEmpty { AnimalsCatalog.matchAnimals(fullContext, maxResults = 2) }
             val hasExplicitProp = slide.propKey.isNotBlank() && PropsCatalog.findByKey(slide.propKey) != null
 
+            val scriptGender = com.example.data.ScriptGenderGuard.detectGender("${slide.speakerLabel} $fullContext")
             val shouldShowCharacterActors = showCharacters &&
                 slide.characterScene != CharacterScene.NONE &&
                 (
@@ -470,10 +471,10 @@ class SlideCanvasRenderer(context: Context) {
                         hasExplicitSpeakerRole ||
                         hasDirectRoleInText ||
                         hasFamilyOrHumanCue ||
+                        scriptGender != com.example.data.ExplicitGender.NONE ||
                         isDramaticLine ||
                         slide.roleplayPresetKey.isNotBlank() ||
-                        activeRoleplay != null ||
-                        (!isNarratorRoleOnly && !hasNonHumanVisualHero && matchedWorldScene == null && detectedShop == null && detectedGovtScene == null)
+                        activeRoleplay != null
                     )
 
             // Detect if a live Mobile Banking Phone Frame or Taka Banknotes hero should float cleanly WITHOUT a heavy box
@@ -592,7 +593,8 @@ class SlideCanvasRenderer(context: Context) {
                             beat = beatLevel,
                             presenterRoleId = slide.characterRoleId.ifBlank { "youth" },
                             showPresenter = true,
-                            context = appContext
+                            context = appContext,
+                            genderHint = scriptGender
                         )
                     }
                     activeRoleplay != null && slide.castMode != CastMode.CROWD_RALLY -> {

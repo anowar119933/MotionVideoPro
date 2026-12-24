@@ -370,7 +370,7 @@ object PipeScriptParser {
             listOf("ডেলিভারি ম্যান", "ডেলিভারি রাইডার", "কুরিয়ার", "কুরিয়ার", "delivery rider", "delivery man").any { lower.contains(it) } -> "delivery_rider"
             listOf("কর্মচারী", "কারিগর", "সেলসম্যান", "দোকানের কর্মচারী", "staff", "shop assistant").any { lower.contains(it) } -> "staff_worker"
             listOf("ব্যাংক কর্মকর্তা", "মহাজন", "ঋণদাতা", "লোন অফিসার", "সাপ্লায়ার", "সাপ্লায়ার", "bank officer", "lender", "supplier").any { lower.contains(it) } -> "bank_officer_lender"
-            listOf("বাবা", "পিতা", "আব্বু", "father", "baba", "dad").any { lower.contains(it) } -> "father"
+            listOf("বাবা", "পিতা", "আব্বু", "father", "baba", "dad").any { BengaliKeywordMatcher.containsSmartWord(lower, it) } -> "father"
             listOf("মা", "মায়ের", "মায়ের", "মাকে", "আম্মু", "আম্মা", "মাতা", "mother", "mom", "ma").any { BengaliKeywordMatcher.containsSmartWord(lower, it) } -> "mother"
             listOf("প্রতারক", "হ্যাকার", "স্ক্যামার", "ভিলেন", "চাঁদাবাজ", "scammer", "hacker", "fraud", "villain").any { lower.contains(it) } -> "villain"
             listOf("ইমাম", "হুজুর", "মাওলানা", "মুফতি", "imam", "huzur", "maulana").any { lower.contains(it) } -> "huzur_imam"

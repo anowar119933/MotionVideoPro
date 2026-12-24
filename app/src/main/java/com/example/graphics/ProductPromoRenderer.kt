@@ -16,10 +16,12 @@ import com.example.data.AdScenePreset
 import com.example.data.AdSlidePosition
 import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
+import com.example.data.ExplicitGender
 import com.example.data.OnlinePromoCategory
 import com.example.data.PromoAssetManager
 import com.example.data.PromoProductType
 import com.example.data.PromoShowcaseSpec
+import com.example.data.ScriptGenderGuard
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -63,14 +65,16 @@ object ProductPromoRenderer {
         beat: Float,
         presenterRoleId: String = "youth",
         showPresenter: Boolean = true,
-        context: Context? = null
+        context: Context? = null,
+        genderHint: ExplicitGender = ExplicitGender.NONE
     ) {
         canvas.save()
         canvas.clipRect(zone)
 
         val productBmp = if (spec.useCustomImage) PromoAssetManager.getProductBitmap(context) else null
         val logoBmp = PromoAssetManager.getLogoBitmap(context)
-        val effectiveRole = spec.characterPreset.roleId.ifBlank { presenterRoleId.ifBlank { "brand_ambassador_male" } }
+        val rawRole = spec.characterPreset.roleId.ifBlank { presenterRoleId.ifBlank { "brand_ambassador_male" } }
+        val effectiveRole = ScriptGenderGuard.enforceRoleGender(rawRole, genderHint)
 
         // Dispatch CTA Ending & PiP positions first; otherwise dispatch selected Ad Scene Preset!
         when {
@@ -87,16 +91,16 @@ object ProductPromoRenderer {
                 drawSlideInFeaturesScene(canvas, zone, spec, tf, progress, t, beat, effectiveRole, showPresenter, productBmp)
             }
             spec.scenePreset == AdScenePreset.PROBLEM_SOLUTION -> {
-                drawProblemSolutionScene(canvas, zone, spec, tf, progress, t, beat, productBmp)
+                drawProblemSolutionScene(canvas, zone, spec, tf, progress, t, beat, productBmp, genderHint, effectiveRole)
             }
             spec.scenePreset == AdScenePreset.BEFORE_VS_AFTER -> {
                 drawBeforeVsAfterScene(canvas, zone, spec, tf, progress, t, productBmp)
             }
             spec.scenePreset == AdScenePreset.CUSTOMER_REVIEW -> {
-                drawCustomerReviewScene(canvas, zone, spec, tf, progress, t, beat)
+                drawCustomerReviewScene(canvas, zone, spec, tf, progress, t, beat, genderHint, effectiveRole)
             }
             spec.scenePreset == AdScenePreset.ORDER_DELIVERY -> {
-                drawOrderDeliveryScene(canvas, zone, spec, tf, progress, t, beat)
+                drawOrderDeliveryScene(canvas, zone, spec, tf, progress, t, beat, genderHint, effectiveRole)
             }
             else -> {
                 drawShowcaseAndActionScene(
@@ -212,7 +216,9 @@ object ProductPromoRenderer {
         progress: Float,
         t: Float,
         beat: Float,
-        productBmp: Bitmap?
+        productBmp: Bitmap?,
+        genderHint: ExplicitGender = ExplicitGender.NONE,
+        presenterRoleId: String = "brand_ambassador_male"
     ) {
         val midX = zone.centerX()
         // Left: Problem side (red/slate tint + Before worried customer)
@@ -228,15 +234,20 @@ object ProductPromoRenderer {
         val actorH = (zone.height() * 0.72f).coerceIn(96f, zone.height() * 0.82f)
         val cy = floorY - actorH * 0.46f
 
+        val useFemaleActors = genderHint == ExplicitGender.FEMALE_ONLY ||
+            (genderHint == ExplicitGender.NONE && ScriptGenderGuard.isFemaleRoleId(presenterRoleId))
+        val beforeRoleId = if (useFemaleActors) "young_woman" else "before_customer"
+        val afterRoleId = if (useFemaleActors) "brand_ambassador_female" else "after_customer"
+
         FullBodyCharacterRig.drawFullBody(
-            canvas, FullBodyCharacterRig.findById("before_customer"),
+            canvas, FullBodyCharacterRig.findById(beforeRoleId),
             zone.left + zone.width() * 0.25f, cy, actorH, t, beat * 0.3f,
             CharacterExpression.SAD_CRYING, isWalking = false, isSpeaking = true
         )
 
         val rightCx = zone.left + zone.width() * 0.76f
         FullBodyCharacterRig.drawFullBody(
-            canvas, FullBodyCharacterRig.findById("after_customer"),
+            canvas, FullBodyCharacterRig.findById(afterRoleId),
             rightCx, cy, actorH, t + 0.5f, beat,
             CharacterExpression.BUSINESS_VICTORY_TRIUMPH, isWalking = false, isSpeaking = true, raisedGreetingHand = true
         )
@@ -303,14 +314,16 @@ object ProductPromoRenderer {
         tf: Typeface,
         progress: Float,
         t: Float,
-        beat: Float
+        beat: Float,
+        genderHint: ExplicitGender = ExplicitGender.NONE,
+        presenterRoleId: String = "brand_ambassador_male"
     ) {
         val zw = zone.width()
         val floorY = zone.bottom - 14f
         val actorH = (zone.height() * 0.68f).coerceIn(92f, zone.height() * 0.78f)
         val cy = floorY - actorH * 0.46f
 
-        val reviewers = listOf("after_customer", "mother", "youth")
+        val reviewers = ScriptGenderGuard.reviewersForGender(genderHint, presenterRoleId)
         reviewers.forEachIndexed { idx, rId ->
             val rx = zone.left + zw * (0.20f + idx * 0.30f)
             val turn = ((t / 2.8f).toInt() % reviewers.size) == idx
@@ -341,18 +354,25 @@ object ProductPromoRenderer {
         tf: Typeface,
         progress: Float,
         t: Float,
-        beat: Float
+        beat: Float,
+        genderHint: ExplicitGender = ExplicitGender.NONE,
+        presenterRoleId: String = "brand_ambassador_male"
     ) {
         val zw = zone.width()
         val floorY = zone.bottom - 14f
         val actorH = (zone.height() * 0.72f).coerceIn(96f, zone.height() * 0.80f)
         val cy = floorY - actorH * 0.46f
 
-        // Delivery man walking smoothly toward happy customer
+        val useFemaleCustomer = genderHint == ExplicitGender.FEMALE_ONLY ||
+            (genderHint == ExplicitGender.NONE && ScriptGenderGuard.isFemaleRoleId(presenterRoleId))
+        val riderRoleId = if (genderHint == ExplicitGender.FEMALE_ONLY) "young_sister" else "delivery_rider"
+        val customerRoleId = if (useFemaleCustomer) "brand_ambassador_female" else "after_customer"
+
+        // Delivery person walking smoothly toward happy customer
         val approach = (progress * 1.4f).coerceIn(0f, 1f)
         val riderX = zone.left + zw * (0.18f + approach * 0.24f)
         FullBodyCharacterRig.drawFullBody(
-            canvas, FullBodyCharacterRig.findById("delivery_rider"),
+            canvas, FullBodyCharacterRig.findById(riderRoleId),
             riderX, cy, actorH, t, beat,
             CharacterExpression.HAPPY, isWalking = approach < 0.9f, isSpeaking = true
         )
@@ -362,7 +382,7 @@ object ProductPromoRenderer {
         canvas.save()
         canvas.scale(-1f, 1f, custX, cy)
         FullBodyCharacterRig.drawFullBody(
-            canvas, FullBodyCharacterRig.findById("after_customer"),
+            canvas, FullBodyCharacterRig.findById(customerRoleId),
             custX, cy, actorH, t + 0.5f, beat * 0.4f,
             CharacterExpression.BUSINESS_VICTORY_TRIUMPH, isWalking = false, isSpeaking = true, raisedGreetingHand = true
         )
@@ -510,7 +530,8 @@ object ProductPromoRenderer {
         canvas.drawRoundRect(bRect, btnH * 0.5f, btnH * 0.5f, p)
         p.shader = null
         p.typeface = tf; p.isFakeBoldText = true; p.color = 0xFF0F172A.toInt(); p.textAlign = Paint.Align.CENTER; p.textSize = 16f
-        canvas.drawText("এখনই অর্ডার করুন • ${spec.newPriceBn}", cx, btnCy + 6f, p)
+        val ctaText = if (spec.newPriceBn.isNotBlank()) "এখনই অর্ডার করুন • ${spec.newPriceBn}" else "এখনই অর্ডার করুন"
+        canvas.drawText(ctaText, cx, btnCy + 6f, p)
         canvas.restore()
 
         // Website + WhatsApp contact footer card

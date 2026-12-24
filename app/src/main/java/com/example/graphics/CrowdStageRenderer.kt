@@ -39,9 +39,16 @@ internal object CrowdStageRenderer {
         canvas.save()
         canvas.clipRect(zone)
 
+        val scriptGender = com.example.data.ScriptGenderGuard.detectGender("${slide.speakerLabel} ${slide.settingDetails} ${slide.text}")
         val roleA = FullBodyCharacterRig.findById(slide.characterRoleId)
-        val roleB = FullBodyCharacterRig.findById(slide.secondaryCharacterRoleId.ifBlank { "brother_sister" })
-        val roleC = FullBodyCharacterRig.findById(slide.tertiaryCharacterRoleId.ifBlank { "voter" })
+        val roleBId = slide.secondaryCharacterRoleId.ifBlank {
+            com.example.data.ScriptGenderGuard.sameGenderFallback(roleA.isFemale, setOf(roleA.id))
+        }
+        val roleB = FullBodyCharacterRig.findById(com.example.data.ScriptGenderGuard.enforceRoleGender(roleBId, scriptGender, setOf(roleA.id)))
+        val roleCId = slide.tertiaryCharacterRoleId.ifBlank {
+            com.example.data.ScriptGenderGuard.sameGenderFallback(roleA.isFemale, setOf(roleA.id, roleB.id))
+        }
+        val roleC = FullBodyCharacterRig.findById(com.example.data.ScriptGenderGuard.enforceRoleGender(roleCId, scriptGender, setOf(roleA.id, roleB.id)))
 
         val activeIdx = when {
             progress < 0.34f -> 0
@@ -271,16 +278,20 @@ internal object CrowdStageRenderer {
         canvas.drawLine(zone.centerX() + 8f, podTop, zone.centerX() + 14f, podTop - 16f, stroke)
 
         // 4. Multi-Layered Diverse Audience Crowd (12 Full-Body People waving flags/placards!)
-        val audiencePool = listOf(
-            "voter", "political_worker", "farmer", "mother", "grandfather", "youth",
-            "sister", "political_worker", "village_elder", "shopkeeper", "student", "worker"
+        val crowdGender = com.example.data.ScriptGenderGuard.detectGender("${slide.speakerLabel} ${slide.settingDetails} ${slide.text}")
+        val audiencePool = com.example.data.ScriptGenderGuard.filterRolePool(
+            listOf(
+                "voter", "political_worker", "farmer", "mother", "grandfather", "youth",
+                "sister", "political_worker", "village_elder", "shopkeeper", "student", "worker"
+            ),
+            crowdGender
         )
         // Back Row (6 people)
         val backH = (zh * 0.25f).coerceAtLeast(52f)
         for (i in 0 until 6) {
             val fx = zone.left + zw * (0.10f + i * 0.16f)
             val cheer = abs(sin(t * 5.2f + i * 1.1f)) * (4f + beat * 8f)
-            val spec = FullBodyCharacterRig.findById(audiencePool[i])
+            val spec = FullBodyCharacterRig.findById(audiencePool[i % audiencePool.size])
             FullBodyCharacterRig.drawFullBody(
                 canvas, spec, fx, zone.bottom - backH * 0.78f - cheer, backH,
                 t + i * 0.4f, beat * 0.2f, CharacterExpression.HAPPY,
@@ -292,7 +303,7 @@ internal object CrowdStageRenderer {
         for (i in 0 until 6) {
             val fx = zone.left + zw * (0.08f + i * 0.168f)
             val cheer = abs(sin(t * 5.8f + i * 0.8f + 1f)) * (5f + beat * 10f)
-            val spec = FullBodyCharacterRig.findById(audiencePool[6 + i])
+            val spec = FullBodyCharacterRig.findById(audiencePool[(6 + i) % audiencePool.size])
             FullBodyCharacterRig.drawFullBody(
                 canvas, spec, fx, zone.bottom - frontH * 0.48f - cheer, frontH,
                 t + i * 0.5f, beat * 0.25f, CharacterExpression.HAPPY,
@@ -312,30 +323,43 @@ internal object CrowdStageRenderer {
         canvas.drawRoundRect(RectF(zone.left + zw * 0.06f, deskTop, zone.left + zw * 0.36f, deskTop + 26f), 6f, 6f, paint)
 
         // Orderly queue of 8 diverse voters holding NID cards
-        val queueRoles = listOf("voter", "mother", "grandfather", "youth", "sister", "farmer", "shopkeeper", "grandmother")
+        val queueGender = com.example.data.ScriptGenderGuard.detectGender("${slide.speakerLabel} ${slide.settingDetails} ${slide.text}")
+        val queueRoles = com.example.data.ScriptGenderGuard.filterRolePool(
+            listOf("voter", "mother", "grandfather", "youth", "sister", "farmer", "shopkeeper", "grandmother"),
+            queueGender
+        )
         val vH = (zh * 0.32f).coerceAtLeast(60f)
         for (i in 0 until 8) {
             val row = i / 4
             val col = i % 4
             val vx = zone.left + zw * (0.28f + col * 0.20f)
             val vy = if (row == 0) zone.bottom - vH * 0.86f else zone.bottom - vH * 0.48f
-            val spec = FullBodyCharacterRig.findById(queueRoles[i])
+            val spec = FullBodyCharacterRig.findById(queueRoles[i % queueRoles.size])
             drawActor(canvas, spec, vx, vy, vH, t + i * 0.3f, beat * 0.12f, CharacterExpression.EXPLAINING, facingLeft = true, isSpeaking = false)
         }
     }
 
     private fun drawMarketCrowd(canvas: Canvas, zone: RectF, slide: MotionSlide, t: Float, beat: Float) {
-        val roles = listOf("shopkeeper", "customer", "farmer", "mother", "sister", "worker", "peon", "youth", "voter", "father")
+        val g = com.example.data.ScriptGenderGuard.detectGender("${slide.speakerLabel} ${slide.settingDetails} ${slide.text}")
+        val roles = com.example.data.ScriptGenderGuard.filterRolePool(
+            listOf("shopkeeper", "customer", "farmer", "mother", "sister", "worker", "peon", "youth", "voter", "father"), g
+        )
         drawTwoRowCrowd(canvas, zone, roles, slide, t, beat)
     }
 
     private fun drawSchoolCrowd(canvas: Canvas, zone: RectF, slide: MotionSlide, t: Float, beat: Float) {
-        val roles = listOf("teacher", "student", "student", "student", "student", "student", "student", "youth", "sister", "baby_child")
+        val g = com.example.data.ScriptGenderGuard.detectGender("${slide.speakerLabel} ${slide.settingDetails} ${slide.text}")
+        val roles = com.example.data.ScriptGenderGuard.filterRolePool(
+            listOf("teacher", "student", "student", "student", "student", "student", "student", "youth", "sister", "baby_child"), g
+        )
         drawTwoRowCrowd(canvas, zone, roles, slide, t, beat)
     }
 
     private fun drawMosqueCrowd(canvas: Canvas, zone: RectF, slide: MotionSlide, t: Float, beat: Float) {
-        val roles = listOf("huzur_imam", "grandfather", "village_elder", "haji_pilgrim", "father", "huzur_imam", "youth", "student", "grandfather", "brother_sister")
+        val g = com.example.data.ScriptGenderGuard.detectGender("${slide.speakerLabel} ${slide.settingDetails} ${slide.text}")
+        val roles = com.example.data.ScriptGenderGuard.filterRolePool(
+            listOf("huzur_imam", "grandfather", "village_elder", "haji_pilgrim", "father", "huzur_imam", "youth", "student", "grandfather", "brother_sister"), g
+        )
         drawTwoRowCrowd(canvas, zone, roles, slide, t, beat)
     }
 

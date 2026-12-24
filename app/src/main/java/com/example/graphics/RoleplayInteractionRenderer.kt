@@ -40,10 +40,13 @@ object RoleplayInteractionRenderer {
         t: Float,
         beat: Float
     ) {
-        val leftRoleId = slide.activeSpeaker.takeIf { it.isNotBlank() && it != "narrator" } ?: preset.defaultLeftRole
-        val rightRoleId = slide.targetListener.takeIf { it.isNotBlank() && it != leftRoleId }
+        val scriptGender = com.example.data.ScriptGenderGuard.detectGender("${slide.speakerLabel} ${slide.settingDetails} ${slide.text}")
+        val rawLeft = slide.activeSpeaker.takeIf { it.isNotBlank() && it != "narrator" } ?: preset.defaultLeftRole
+        val leftRoleId = com.example.data.ScriptGenderGuard.enforceRoleGender(rawLeft, scriptGender)
+        val rawRight = slide.targetListener.takeIf { it.isNotBlank() && it != leftRoleId }
             ?: slide.secondaryCharacterRoleId.takeIf { it.isNotBlank() && it != leftRoleId }
             ?: preset.defaultRightRole
+        val rightRoleId = com.example.data.ScriptGenderGuard.enforceRoleGender(rawRight, scriptGender, setOf(leftRoleId))
 
         val leftSpec = FullBodyCharacterRig.findById(leftRoleId)
         val rightSpec = FullBodyCharacterRig.findById(rightRoleId)
