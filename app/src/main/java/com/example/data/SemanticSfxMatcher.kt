@@ -508,6 +508,20 @@ object SemanticSfxMatcher {
             listOf(SfxCueType.SPARKLE_DING, SfxCueType.CRISP_CLAP, SfxCueType.LEVEL_UP_CHIME)
         SceneBackdrop.ROYAL_PALACE ->
             listOf(SfxCueType.CINEMATIC_BRAAM_SHORT, SfxCueType.SPARKLE_DING, SfxCueType.GLASS_CHIME)
+        SceneBackdrop.DATA_ANALYTICS_ROOM, SceneBackdrop.FINANCE_STOCK_EXCHANGE ->
+            listOf(SfxCueType.DATA_TICK_BURST, SfxCueType.RADAR_PING, SfxCueType.UI_TAP_CLEAN)
+        SceneBackdrop.MODERN_LIBRARY ->
+            listOf(SfxCueType.PAPER_FLICK, SfxCueType.SOFT_SILK_SWISH, SfxCueType.GLASS_CHIME)
+        SceneBackdrop.SCIENCE_LAB ->
+            listOf(SfxCueType.RADAR_PING, SfxCueType.SHIMMER_WHOOSH, SfxCueType.GLASS_CLINK)
+        SceneBackdrop.PODCAST_STUDIO ->
+            listOf(SfxCueType.SNAP_TRANSITION, SfxCueType.SUB_WHOOSH, SfxCueType.SOFT_TICK)
+        SceneBackdrop.ECOMMERCE_HUB ->
+            listOf(SfxCueType.CASH_REGISTER_DING, SfxCueType.SNAPPY_WIPE, SfxCueType.NOTIFICATION_PING)
+        SceneBackdrop.STADIUM_NIGHT ->
+            listOf(SfxCueType.CLEAN_LOGO_BOOM, SfxCueType.PUNCHY_KICK_HIT, SfxCueType.GO_START_CHIME)
+        SceneBackdrop.SOLAR_ENERGY ->
+            listOf(SfxCueType.SHIMMER_WHOOSH, SfxCueType.LIGHT_LEAK_SWEEP, SfxCueType.GLASS_CHIME)
         SceneBackdrop.STUDIO_DARK ->
             listOf(SfxCueType.SUB_WHOOSH, SfxCueType.ZOOM_IN_SWEEP, SfxCueType.CYBER_GLITCH_TEAR)
         else ->

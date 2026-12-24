@@ -202,6 +202,14 @@ class SlideCanvasRenderer(context: Context) {
             com.example.data.SceneBackdrop.VILLAGE_FAIR_MELA -> WorldSceneId.VILLAGE_FAIR_MELA
             com.example.data.SceneBackdrop.WEDDING_HALL -> WorldSceneId.WEDDING_COMMUNITY_HALL
             com.example.data.SceneBackdrop.ELECTION_POLLING_CENTER -> WorldSceneId.POLLING_CENTER_SCENE
+            com.example.data.SceneBackdrop.DATA_ANALYTICS_ROOM -> WorldSceneId.DATA_ANALYTICS_ROOM
+            com.example.data.SceneBackdrop.FINANCE_STOCK_EXCHANGE -> WorldSceneId.FINANCE_STOCK_EXCHANGE
+            com.example.data.SceneBackdrop.MODERN_LIBRARY -> WorldSceneId.MODERN_LIBRARY
+            com.example.data.SceneBackdrop.SCIENCE_LAB -> WorldSceneId.SCIENCE_LAB
+            com.example.data.SceneBackdrop.PODCAST_STUDIO -> WorldSceneId.PODCAST_RECORDING_STUDIO
+            com.example.data.SceneBackdrop.ECOMMERCE_HUB -> WorldSceneId.ECOMMERCE_DELIVERY_HUB
+            com.example.data.SceneBackdrop.STADIUM_NIGHT -> WorldSceneId.SPORTS_STADIUM_NIGHT
+            com.example.data.SceneBackdrop.SOLAR_ENERGY -> WorldSceneId.SOLAR_GREEN_ENERGY
             else -> null
         }
         val effectiveLighting = if (slide.lighting != com.example.data.SceneLighting.AUTO) {
@@ -489,14 +497,39 @@ class SlideCanvasRenderer(context: Context) {
             val detectedTakaHeroCheck = BangladeshTakaNotesRenderer.matchNote(fullContext) != null ||
                 BangladeshTakaNotesRenderer.hasGenericMoneyKeyword(fullContext)
             val activePromo = ProductPromoDetector.resolvePromoIfActive(slide)
-            val useOpenSceneBlending = shouldShowCharacterActors ||
-                activePromo != null ||
-                activeAgriSupply != null ||
-                activeDailyLife != null ||
-                detectedBankingAppHero != null ||
-                detectedTakaHeroCheck ||
-                slide.animalKey.isNotBlank() ||
-                hasExplicitProp
+            val isIconOnlyLogoMode = !showCharacters && showDesignGraphics
+            val stageAnalysis = if (!shouldShowCharacterActors && isIconOnlyLogoMode) {
+                com.example.data.SlideAnalyticsExtractor.analyzeSlide(slide)
+            } else null
+            val useFullBoxAnalyticsExplainer = isIconOnlyLogoMode &&
+                stageAnalysis != null &&
+                stageAnalysis.mode != com.example.data.StageVisualMode.ICON_FLOW_STORYBOARD &&
+                activePromo == null &&
+                detectedBankingAppHero == null &&
+                slide.animalKey.isBlank() &&
+                !hasExplicitProp
+            val willDrawFullBoxExplainer = isIconOnlyLogoMode && (
+                useFullBoxAnalyticsExplainer || (
+                    !hasNonHumanVisualHero &&
+                        activePromo == null &&
+                        detectedBankingAppHero == null &&
+                        slide.animalKey.isBlank() &&
+                        !hasExplicitProp &&
+                        detectedGovtScene == null &&
+                        detectedShop == null &&
+                        !detectedTakaHeroCheck
+                    )
+                )
+            val useOpenSceneBlending = !willDrawFullBoxExplainer && (
+                shouldShowCharacterActors ||
+                    activePromo != null ||
+                    activeAgriSupply != null ||
+                    activeDailyLife != null ||
+                    detectedBankingAppHero != null ||
+                    detectedTakaHeroCheck ||
+                    slide.animalKey.isNotBlank() ||
+                    hasExplicitProp
+                )
 
             // Smooth entrance animation without trapping characters in a boxed frame!
             val cardCorner = min(charRect.width(), charRect.height()).let { (it * 0.055f).coerceIn(18f, 30f) }
@@ -547,7 +580,7 @@ class SlideCanvasRenderer(context: Context) {
             }
 
             // Characters blend directly onto the full open stage with NO boxed top bar or bottom bar trapping them!
-            val bottomBarH = if (!useOpenSceneBlending && charRect.height() >= 150f && !isDalalAlert) {
+            val bottomBarH = if (!useOpenSceneBlending && !willDrawFullBoxExplainer && charRect.height() >= 150f && !isDalalAlert) {
                 (min(charRect.width(), charRect.height()) * 0.115f).coerceIn(28f, 38f)
             } else 0f
             val stageContentRect = RectF(
@@ -745,24 +778,42 @@ class SlideCanvasRenderer(context: Context) {
                     }
                 }
             } else {
-                // === MODE B: PURE SCENE / VISUAL / MOBILE BANKING / TAKA NOTES / ANIMALS / PROPS ===
-                val visualRect = RectF(charRect.left, charRect.top + 4f, charRect.right, charRect.bottom - bottomBarH)
-                drawHeroGraphicsStrip(
-                    canvas = canvas,
-                    zone = visualRect,
-                    slide = slide,
-                    tf = tf,
-                    progress = clampedProgress,
-                    t = globalTimeSec,
-                    beat = beatLevel,
-                    showHumanIconBadge = false,
-                    showLiveBdMap = showLiveBdMap,
-                    matchedWorldScene = matchedWorldScene,
-                    detectedShop = detectedShop,
-                    detectedGovtScene = detectedGovtScene
-                )
-                if (activeAnimals.isNotEmpty()) {
-                    AnimatedAnimalsRenderer.drawSceneAnimals(canvas, visualRect, activeAnimals, globalTimeSec)
+                // === MODE B: PURE SCENE / FULL-BOX ANIMATED EXPLAINER / MOBILE BANKING / TAKA NOTES / ANIMALS / PROPS ===
+                if (useFullBoxAnalyticsExplainer) {
+                    StageMotionExplainerRenderer.drawFullBoxExplainer(
+                        canvas = canvas,
+                        zone = charRect,
+                        slide = slide,
+                        tf = hindSiliguri ?: tf,
+                        progress = clampedProgress,
+                        t = globalTimeSec,
+                        beat = beatLevel
+                    )
+                } else {
+                    val visualRect = RectF(
+                        charRect.left,
+                        if (willDrawFullBoxExplainer) charRect.top else charRect.top + 4f,
+                        charRect.right,
+                        charRect.bottom - bottomBarH
+                    )
+                    drawHeroGraphicsStrip(
+                        canvas = canvas,
+                        zone = visualRect,
+                        slide = slide,
+                        tf = hindSiliguri ?: tf,
+                        progress = clampedProgress,
+                        t = globalTimeSec,
+                        beat = beatLevel,
+                        showHumanIconBadge = false,
+                        showLiveBdMap = showLiveBdMap,
+                        matchedWorldScene = matchedWorldScene,
+                        detectedShop = detectedShop,
+                        detectedGovtScene = detectedGovtScene,
+                        isIconOnlyLogoMode = isIconOnlyLogoMode
+                    )
+                    if (activeAnimals.isNotEmpty() && !willDrawFullBoxExplainer) {
+                        AnimatedAnimalsRenderer.drawSceneAnimals(canvas, visualRect, activeAnimals, globalTimeSec)
+                    }
                 }
             }
 
@@ -1066,7 +1117,8 @@ class SlideCanvasRenderer(context: Context) {
         showLiveBdMap: Boolean = true,
         matchedWorldScene: WorldSceneId? = null,
         detectedShop: ShopMarketPainter.ShopType? = null,
-        detectedGovtScene: BrtaOfficeAndTestFieldPainter.GovtSceneType? = null
+        detectedGovtScene: BrtaOfficeAndTestFieldPainter.GovtSceneType? = null,
+        isIconOnlyLogoMode: Boolean = false
     ) {
         canvas.save()
         canvas.clipRect(zone)
@@ -1106,6 +1158,7 @@ class SlideCanvasRenderer(context: Context) {
         val manualPropHero = PropsCatalog.findByKey(slide.propKey)
         val manualAnimalHero = AnimalsCatalog.findByKey(slide.animalKey)
         val activePromoHero = ProductPromoDetector.resolvePromoIfActive(slide)
+        var drewSpecializedHero = true
 
         when {
             activePromoHero != null -> {
@@ -1297,40 +1350,79 @@ class SlideCanvasRenderer(context: Context) {
                 ShopMarketPainter.drawShopBackdropLayer(canvas, zone, detectedShop, tf, t, beat)
             }
             matchedWorldScene != null && detectedTakaNote == null && detectedVehicle == null && detectedDocLib == null && detectedTemplate == null -> {
-                // Showcase the matched animated World Scene cleanly inside the Card Box with motion accent
-                val ringR = (minDim * 0.28f).coerceIn(38f, 84f)
-                val pulse = 0.94f + 0.08f * sin(t * 2.8f)
-                strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, 95)
-                strokePaint.strokeWidth = 2.4f
-                canvas.drawCircle(zone.centerX(), zone.centerY(), ringR * pulse, strokePaint)
-                strokePaint.color = withAlpha(slide.theme.accentSecondaryHex, 65)
-                canvas.drawCircle(zone.centerX(), zone.centerY(), ringR * 1.24f, strokePaint)
-                if (slide.emoji.isNotBlank()) {
-                    emojiPaint.textSize = ringR * 0.95f
-                    canvas.drawText(slide.emoji, zone.centerX(), zone.centerY() + emojiPaint.textSize * 0.32f + sin(t * 3.1f) * 5f, emojiPaint)
+                if (isIconOnlyLogoMode) {
+                    drewSpecializedHero = false
+                    StageMotionExplainerRenderer.drawFullBoxExplainer(
+                        canvas = canvas,
+                        zone = zone,
+                        slide = slide,
+                        tf = tf,
+                        progress = progress,
+                        t = t,
+                        beat = beat
+                    )
                 } else {
-                    drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), ringR * 0.78f, t, beat)
+                    // Showcase the matched animated World Scene cleanly inside the Card Box with motion accent
+                    val ringR = (minDim * 0.28f).coerceIn(38f, 84f)
+                    val pulse = 0.94f + 0.08f * sin(t * 2.8f)
+                    strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, 95)
+                    strokePaint.strokeWidth = 2.4f
+                    canvas.drawCircle(zone.centerX(), zone.centerY(), ringR * pulse, strokePaint)
+                    strokePaint.color = withAlpha(slide.theme.accentSecondaryHex, 65)
+                    canvas.drawCircle(zone.centerX(), zone.centerY(), ringR * 1.24f, strokePaint)
+                    if (slide.emoji.isNotBlank()) {
+                        emojiPaint.textSize = ringR * 0.95f
+                        canvas.drawText(slide.emoji, zone.centerX(), zone.centerY() + emojiPaint.textSize * 0.32f + sin(t * 3.1f) * 5f, emojiPaint)
+                    } else {
+                        drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), ringR * 0.78f, t, beat)
+                    }
                 }
             }
             else -> {
-                val heroTech = SmartIconMatcher.matchStrict(fullContext)
-                if (heroTech != null) {
-                    PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
+                if (isIconOnlyLogoMode) {
+                    drewSpecializedHero = false
+                    StageMotionExplainerRenderer.drawFullBoxExplainer(
                         canvas = canvas,
-                        icon = heroTech,
-                        cx = zone.centerX(),
-                        cy = zone.centerY(),
-                        boxSize = (iconR * 2.15f).coerceIn(82f, 178f),
+                        zone = zone,
+                        slide = slide,
+                        tf = tf,
+                        progress = progress,
                         t = t,
-                        beat = beat,
-                        showBadgePill = true,
-                        phaseOffset = slide.index * 0.3f,
-                        badgeTypeface = hindSiliguri ?: tf
+                        beat = beat
                     )
                 } else {
-                    drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), iconR, t, beat)
+                    val heroTech = SmartIconMatcher.matchStrict(fullContext)
+                    if (heroTech != null) {
+                        PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
+                            canvas = canvas,
+                            icon = heroTech,
+                            cx = zone.centerX(),
+                            cy = zone.centerY(),
+                            boxSize = (iconR * 2.15f).coerceIn(82f, 178f),
+                            t = t,
+                            beat = beat,
+                            showBadgePill = true,
+                            phaseOffset = slide.index * 0.3f,
+                            badgeTypeface = hindSiliguri ?: tf
+                        )
+                    } else {
+                        drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), iconR, t, beat)
+                    }
                 }
             }
+        }
+
+        // Sync the text-slide's exact matched premium boxed icons across the top edge of specialized cards
+        if (isIconOnlyLogoMode && drewSpecializedHero) {
+            StageMotionExplainerRenderer.drawDockedIconSyncStrip(
+                canvas = canvas,
+                zone = zone,
+                slide = slide,
+                tf = tf,
+                progress = progress,
+                t = t,
+                beat = beat
+            )
         }
 
         // Flanking Force-Visible Motion Icons Cluster (no cartoon human stickman when characters are off!)

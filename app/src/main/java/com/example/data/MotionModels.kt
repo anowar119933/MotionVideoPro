@@ -348,7 +348,15 @@ enum class SceneBackdrop(val label: String) {
     TV_NEWS_STUDIO("টিভি নিউজ স্টুডিও"),
     TEMPLE_CHURCH("মন্দির / গির্জা"),
     VILLAGE_FAIR_MELA("গ্রামীণ মেলা"),
-    WEDDING_HALL("বিয়ের বাড়ি")
+    WEDDING_HALL("বিয়ের বাড়ি"),
+    DATA_ANALYTICS_ROOM("অ্যানালিটিক্স রুম"),
+    FINANCE_STOCK_EXCHANGE("শেয়ারবাজার হল"),
+    MODERN_LIBRARY("আধুনিক লাইব্রেরি"),
+    SCIENCE_LAB("বিজ্ঞান ল্যাব"),
+    PODCAST_STUDIO("পডকাস্ট স্টুডিও"),
+    ECOMMERCE_HUB("ডেলিভারি হাব"),
+    STADIUM_NIGHT("রাতের স্টেডিয়াম"),
+    SOLAR_ENERGY("সৌরবিদ্যুৎ মাঠ")
 }
 
 enum class Animation3DStyle(val label: String) {

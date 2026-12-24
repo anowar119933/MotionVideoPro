@@ -753,6 +753,54 @@ enum class WorldSceneId(
         "ভোটকেন্দ্র ও ব্যালট বক্স",
         "Election Polling Center",
         listOf("ভোটকেন্দ্র", "পোলিং বুথ", "ব্যালট বক্স", "ভোটারদের লাইন", "ভোট দিতে", "polling center", "ballot box")
+    ),
+    DATA_ANALYTICS_ROOM(
+        SceneCategory.CITY_URBAN,
+        "ডেটা অ্যানালিটিক্স কন্ট্রোল রুম",
+        "Data Analytics Room",
+        listOf("ডেটা অ্যানালিটিক্স", "ড্যাশবোর্ড", "গ্রাফ", "চার্ট", "পরিসংখ্যান", "সার্ভার রুম", "analytics", "dashboard", "data room", "statistics", "graph", "chart")
+    ),
+    FINANCE_STOCK_EXCHANGE(
+        SceneCategory.CITY_URBAN,
+        "শেয়ারবাজার ও ফিন্যান্স হল",
+        "Finance & Stock Exchange",
+        listOf("শেয়ারবাজার", "শেয়ারবাজার", "স্টক মার্কেট", "ট্রেডিং", "বিনিয়োগ", "বিনিয়োগ", "মুদ্রাস্ফীতি", "বাজেট", "stock exchange", "trading", "finance", "investment", "inflation")
+    ),
+    MODERN_LIBRARY(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "আধুনিক লাইব্রেরি ও গবেষণা কেন্দ্র",
+        "Modern Library",
+        listOf("লাইব্রেরি", "পাঠাগার", "বইমেলা", "গবেষণা", "বই পড়া", "বই পড়া", "library", "research", "bookstore", "study room")
+    ),
+    SCIENCE_LAB(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "বিজ্ঞান ও প্রযুক্তি ল্যাবরেটরি",
+        "Science Laboratory",
+        listOf("ল্যাবরেটরি", "গবেষণাগার", "বিজ্ঞান ল্যাব", "টেস্টটিউব", "মাইক্রোস্কোপ", "পরীক্ষাগার", "science lab", "laboratory", "chemistry", "biotech")
+    ),
+    PODCAST_RECORDING_STUDIO(
+        SceneCategory.CITY_URBAN,
+        "পডকাস্ট ও ভয়েস স্টুডিও",
+        "Podcast Studio",
+        listOf("পডকাস্ট", "রেকর্ডিং স্টুডিও", "ভয়েসওভার", "ভয়েসওভার", "মাইক্রোফোন", "রেডিও স্টুডিও", "podcast", "recording studio", "voiceover", "radio")
+    ),
+    ECOMMERCE_DELIVERY_HUB(
+        SceneCategory.SHOPS_MARKETS,
+        "ই-কমার্স ও পার্সেল ডেলিভারি হাব",
+        "E-Commerce Delivery Hub",
+        listOf("ই-কমার্স", "পার্সেল", "ডেলিভারি হাব", "কুরিয়ার", "কুরিয়ার", "ওয়্যারহাউস", "অনলাইন অর্ডার", "ecommerce", "parcel", "delivery hub", "warehouse", "courier")
+    ),
+    SPORTS_STADIUM_NIGHT(
+        SceneCategory.CITY_URBAN,
+        "রাতের ফ্লাডলাইট স্টেডিয়াম",
+        "Floodlit Stadium Night",
+        listOf("ফ্লাডলাইট স্টেডিয়াম", "ক্রিকেট ম্যাচ", "ফুটবল ম্যাচ", "খেলাধুলা", "গ্যালারি", "stadium night", "cricket match", "football match", "tournament")
+    ),
+    SOLAR_GREEN_ENERGY(
+        SceneCategory.MOUNTAINS_FORESTS,
+        "সৌরবিদ্যুৎ ও সবুজ জ্বালানি মাঠ",
+        "Solar & Green Energy",
+        listOf("সৌরবিদ্যুৎ", "সোলার প্যানেল", "সবুজ জ্বালানি", "বায়ু বিদ্যুৎ", "নবায়নযোগ্য", "পরিবেশবান্ধব", "solar panel", "green energy", "renewable", "wind turbine")
     );
 }
 

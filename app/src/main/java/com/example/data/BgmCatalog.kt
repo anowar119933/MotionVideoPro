@@ -174,7 +174,9 @@ object BgmAutoMatcher {
         // 10. Info / Tech / News / Guide / Default
         return when {
             expression == CharacterExpression.HAPPY -> BgmMood.HAPPY_WARM
-            backdrop in setOf(SceneBackdrop.TV_NEWS_STUDIO, SceneBackdrop.MODERN_OFFICE, SceneBackdrop.CITY_SKYLINE, SceneBackdrop.HIGHWAY_BRIDGE, SceneBackdrop.BANK_MFS_SHOP) -> BgmMood.NEWS_TECH
+            backdrop in setOf(SceneBackdrop.TV_NEWS_STUDIO, SceneBackdrop.MODERN_OFFICE, SceneBackdrop.CITY_SKYLINE, SceneBackdrop.HIGHWAY_BRIDGE, SceneBackdrop.BANK_MFS_SHOP, SceneBackdrop.DATA_ANALYTICS_ROOM, SceneBackdrop.FINANCE_STOCK_EXCHANGE, SceneBackdrop.SCIENCE_LAB, SceneBackdrop.PODCAST_STUDIO, SceneBackdrop.ECOMMERCE_HUB) -> BgmMood.NEWS_TECH
+            backdrop in setOf(SceneBackdrop.STADIUM_NIGHT) -> BgmMood.DRAMATIC_ACTION
+            backdrop in setOf(SceneBackdrop.MODERN_LIBRARY, SceneBackdrop.SOLAR_ENERGY) -> BgmMood.BUSINESS_INSPIRE
             listOf("২০২৭", "২০২৬", "টিপস", "গাইড", "নিয়ম", "নিয়ম", "ধাপ", "তথ্য", "অনলাইন", "ডিজিটাল", "অ্যাপ", "guide", "tips", "news", "tech", "info").any { scan.contains(it) } -> BgmMood.NEWS_TECH
             else -> BgmMood.EMOTIONAL_PIANO
         }

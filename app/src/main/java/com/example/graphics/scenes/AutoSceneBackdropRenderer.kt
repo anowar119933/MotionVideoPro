@@ -50,7 +50,8 @@ object AutoSceneBackdropRenderer {
             VillageAndNatureScenesPainter.draw(c, wf, hf, scene) ||
                 UrbanRoadTerminalScenesPainter.draw(c, wf, hf, scene) ||
                 MarketLandmarkHomeScenesPainter.draw(c, wf, hf, scene) ||
-                ExtraSpecScenesPainter.draw(c, wf, hf, scene)
+                ExtraSpecScenesPainter.draw(c, wf, hf, scene) ||
+                ExtraScenesPainterB.draw(c, wf, hf, scene)
         if (!handled) {
             ScenePrimitives.sky(c, wf, hf, intArrayOf(0xFF0F172A.toInt(), 0xFF1E293B.toInt()))
         }

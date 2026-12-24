@@ -562,6 +562,14 @@ object KeywordMatcher {
             listOf("মন্দির", "গির্জা", "পূজা", "চার্চ", "temple", "church").any { containsKeyword(lower, it) } -> SceneBackdrop.TEMPLE_CHURCH
             listOf("গ্রামীণ মেলা", "বৈশাখী মেলা", "নাগরদোলা", "মেলা", "village fair", "mela").any { containsKeyword(lower, it) } -> SceneBackdrop.VILLAGE_FAIR_MELA
             listOf("বিয়ের বাড়ি", "বিয়ের বাড়ি", "কমিউনিটি সেন্টার", "বিয়ের স্টেজ", "wedding hall").any { containsKeyword(lower, it) } -> SceneBackdrop.WEDDING_HALL
+            listOf("ডেটা অ্যানালিটিক্স", "ড্যাশবোর্ড", "গ্রাফ", "চার্ট", "পরিসংখ্যান", "সার্ভার রুম", "analytics", "dashboard", "statistics", "data room").any { containsKeyword(lower, it) } -> SceneBackdrop.DATA_ANALYTICS_ROOM
+            listOf("শেয়ারবাজার", "শেয়ারবাজার", "স্টক মার্কেট", "ট্রেডিং", "বিনিয়োগ", "বিনিয়োগ", "মুদ্রাস্ফীতি", "stock exchange", "trading", "inflation", "investment").any { containsKeyword(lower, it) } -> SceneBackdrop.FINANCE_STOCK_EXCHANGE
+            listOf("লাইব্রেরি", "পাঠাগার", "বইমেলা", "গবেষণা", "library", "bookstore", "research").any { containsKeyword(lower, it) } -> SceneBackdrop.MODERN_LIBRARY
+            listOf("ল্যাবরেটরি", "গবেষণাগার", "বিজ্ঞান ল্যাব", "মাইক্রোস্কোপ", "পরীক্ষাগার", "science lab", "laboratory", "chemistry", "biotech").any { containsKeyword(lower, it) } -> SceneBackdrop.SCIENCE_LAB
+            listOf("পডকাস্ট", "রেকর্ডিং স্টুডিও", "ভয়েসওভার", "ভয়েসওভার", "মাইক্রোফোন", "podcast", "recording studio", "voiceover").any { containsKeyword(lower, it) } -> SceneBackdrop.PODCAST_STUDIO
+            listOf("ই-কমার্স", "পার্সেল", "ডেলিভারি হাব", "কুরিয়ার", "কুরিয়ার", "ওয়্যারহাউস", "ecommerce", "parcel", "delivery hub", "courier", "warehouse").any { containsKeyword(lower, it) } -> SceneBackdrop.ECOMMERCE_HUB
+            listOf("ফ্লাডলাইট স্টেডিয়াম", "ক্রিকেট ম্যাচ", "ফুটবল ম্যাচ", "stadium night", "cricket match", "football match", "tournament").any { containsKeyword(lower, it) } -> SceneBackdrop.STADIUM_NIGHT
+            listOf("সৌরবিদ্যুৎ", "সোলার প্যানেল", "সবুজ জ্বালানি", "বায়ু বিদ্যুৎ", "নবায়নযোগ্য", "solar panel", "green energy", "renewable", "wind turbine").any { containsKeyword(lower, it) } -> SceneBackdrop.SOLAR_ENERGY
             listOf("মসজিদ", "নামাজ", "ঈদ", "রমজান", "mosque", "prayer").any { containsKeyword(lower, it) } -> SceneBackdrop.MOSQUE_GROUNDS
             listOf("বৃষ্টি", "বর্ষা", "rain", "monsoon").any { containsKeyword(lower, it) } -> SceneBackdrop.MONSOON_RAIN
             listOf("রাত", "তারা", "জোনাকি", "night", "star", "firefly").any { containsKeyword(lower, it) } -> SceneBackdrop.STARRY_NIGHT_FIREFLIES
