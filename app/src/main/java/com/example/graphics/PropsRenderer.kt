@@ -642,6 +642,69 @@ object PropsRenderer {
                 strokeDiag(canvas, s * 0.20f, -s * 0.06f, s * 0.48f, -s * 0.22f, 0xFF0F172A.toInt(), 3f)
                 p.color = 0x9938BDF8.toInt(); canvas.drawCircle(s * 0.50f, -s * 0.24f, s * 0.10f, p)
             }
+            "wooden_oar" -> {
+                strokeDiag(canvas, -s * 0.34f, -s * 0.38f, s * 0.16f, s * 0.12f, 0xFF78350F.toInt(), s * 0.07f)
+                path.reset()
+                path.moveTo(s * 0.12f, s * 0.08f); path.lineTo(s * 0.42f, s * 0.26f)
+                path.lineTo(s * 0.28f, s * 0.44f); path.lineTo(s * 0.02f, s * 0.18f); path.close()
+                p.color = 0xFFD97706.toInt(); canvas.drawPath(path, p); canvas.drawPath(path, ink)
+            }
+            "bamboo_pole_logi" -> {
+                strokeDiag(canvas, -s * 0.42f, -s * 0.46f, s * 0.42f, s * 0.46f, 0xFFCA8A04.toInt(), s * 0.07f)
+                strokeDiag(canvas, -s * 0.16f, -s * 0.18f, -s * 0.12f, -s * 0.14f, 0xFF78350F.toInt(), s * 0.09f)
+                strokeDiag(canvas, s * 0.14f, s * 0.14f, s * 0.18f, s * 0.18f, 0xFF78350F.toInt(), s * 0.09f)
+            }
+            "bamboo_polo" -> {
+                path.reset()
+                path.moveTo(-s * 0.16f, -s * 0.36f); path.lineTo(s * 0.16f, -s * 0.36f)
+                path.lineTo(s * 0.42f, s * 0.34f); path.lineTo(-s * 0.42f, s * 0.34f); path.close()
+                p.color = 0xFFD97706.toInt(); canvas.drawPath(path, p); canvas.drawPath(path, ink)
+                sp.color = 0xFF78350F.toInt(); sp.strokeWidth = 2f
+                for (i in -2..2) canvas.drawLine(i * s * 0.06f, -s * 0.36f, i * s * 0.16f, s * 0.34f, sp)
+            }
+            "fishing_rod" -> {
+                strokeDiag(canvas, -s * 0.42f, s * 0.32f, s * 0.38f, -s * 0.42f, 0xFF92400E.toInt(), s * 0.055f)
+                sp.color = 0xFFE0F2FE.toInt(); sp.strokeWidth = 1.6f
+                canvas.drawLine(s * 0.38f, -s * 0.42f, s * 0.38f, s * 0.24f, sp)
+                p.color = 0xFFEF4444.toInt(); canvas.drawCircle(s * 0.38f, s * 0.20f, s * 0.06f, p)
+            }
+            "sickle_kaste" -> {
+                strokeDiag(canvas, -s * 0.28f, s * 0.34f, -s * 0.08f, s * 0.08f, 0xFF78350F.toInt(), s * 0.09f)
+                sp.color = 0xFFCBD5E1.toInt(); sp.strokeWidth = s * 0.09f
+                canvas.drawArc(RectF(-s * 0.20f, -s * 0.36f, s * 0.36f, s * 0.18f), 190f, 185f, false, sp)
+            }
+            "bamboo_kula" -> {
+                p.color = 0xFFD97706.toInt()
+                canvas.drawOval(RectF(-s * 0.42f, -s * 0.22f, s * 0.42f, s * 0.28f), p)
+                canvas.drawOval(RectF(-s * 0.42f, -s * 0.22f, s * 0.42f, s * 0.28f), ink)
+                p.color = 0xFFFDE047.toInt()
+                for (i in -2..2) canvas.drawCircle(i * s * 0.10f, s * 0.02f + (i % 2) * s * 0.04f, s * 0.05f, p)
+            }
+            "betel_basket" -> {
+                drawBox(canvas, -s * 0.34f, -s * 0.04f, s * 0.34f, s * 0.32f, s * 0.07f, 0xFFB45309.toInt())
+                p.color = 0xFF15803D.toInt()
+                for (i in -1..1) canvas.drawOval(RectF(i * s * 0.16f - s * 0.11f, -s * 0.28f, i * s * 0.16f + s * 0.11f, s * 0.02f), p)
+            }
+            "tea_leaf_basket" -> {
+                path.reset()
+                path.moveTo(-s * 0.32f, -s * 0.30f); path.lineTo(s * 0.32f, -s * 0.30f)
+                path.lineTo(s * 0.22f, s * 0.36f); path.lineTo(-s * 0.22f, s * 0.36f); path.close()
+                p.color = 0xFFB45309.toInt(); canvas.drawPath(path, p); canvas.drawPath(path, ink)
+                p.color = 0xFF16A34A.toInt(); canvas.drawOval(RectF(-s * 0.30f, -s * 0.40f, s * 0.30f, -s * 0.22f), p)
+            }
+            "plastic_crate" -> {
+                drawBox(canvas, -s * 0.40f, -s * 0.16f, s * 0.40f, s * 0.30f, s * 0.05f, 0xFF0284C7.toInt())
+                sp.color = 0xFFBAE6FD.toInt(); sp.strokeWidth = 2f
+                for (i in -2..2) canvas.drawLine(i * s * 0.14f, -s * 0.10f, i * s * 0.14f, s * 0.24f, sp)
+                p.color = 0xFFFACC15.toInt(); canvas.drawCircle(-s * 0.16f, -s * 0.18f, s * 0.10f, p)
+                p.color = 0xFFEF4444.toInt(); canvas.drawCircle(s * 0.10f, -s * 0.18f, s * 0.10f, p)
+            }
+            "date_juice_pot" -> {
+                p.color = 0xFFC2410C.toInt()
+                canvas.drawCircle(0f, s * 0.08f, s * 0.30f, p); canvas.drawCircle(0f, s * 0.08f, s * 0.30f, ink)
+                drawBox(canvas, -s * 0.14f, -s * 0.28f, s * 0.14f, -s * 0.12f, 4f, 0xFF9A3412.toInt())
+                p.color = 0xFFFEF3C7.toInt(); canvas.drawOval(RectF(-s * 0.18f, -s * 0.32f, s * 0.18f, -s * 0.22f), p)
+            }
             else -> {
                 p.color = prop.primaryHex
                 canvas.drawCircle(0f, 0f, s * 0.30f, p); canvas.drawCircle(0f, 0f, s * 0.30f, ink)

@@ -74,13 +74,28 @@ object AgriFishLivestockRenderer {
             AgriScenePreset.ENTREPRENEUR_HOME_CRAFT -> drawEntrepreneurStage(canvas, zone, 1, t)
             AgriScenePreset.ENTREPRENEUR_FACTORY_MIDDLE -> drawEntrepreneurStage(canvas, zone, 2, t)
             AgriScenePreset.ENTREPRENEUR_SUCCESS_EMPIRE -> drawEntrepreneurStage(canvas, zone, 3, t)
+            // Section 16 comprehensive agriculture, river, boating & rural master scenes
+            AgriScenePreset.JUTE_FIELD_AND_RETTING -> RuralMasterScenesRenderer.drawJuteRettingScene(canvas, zone, t)
+            AgriScenePreset.WHEAT_CORN_SUGARCANE_SPICE -> RuralMasterScenesRenderer.drawWheatSugarcaneSpiceScene(canvas, zone, t)
+            AgriScenePreset.BETEL_LEAF_BOROJ -> RuralMasterScenesRenderer.drawBetelBorojScene(canvas, zone, t)
+            AgriScenePreset.SYLHET_TEA_GARDEN -> RuralMasterScenesRenderer.drawSylhetTeaGardenScene(canvas, zone, t)
+            AgriScenePreset.CHAR_WATERMELON_DATE_PALM -> RuralMasterScenesRenderer.drawWatermelonDatePalmScene(canvas, zone, t)
+            AgriScenePreset.COLORFUL_SAILBOAT_RIVER -> RuralMasterScenesRenderer.drawColorfulSailboatRiver(canvas, zone, t)
+            AgriScenePreset.HAOR_BEEL_DINGI_LILY -> RuralMasterScenesRenderer.drawHaorBeelDingiScene(canvas, zone, t)
+            AgriScenePreset.FERRY_BOAT_CROSSING -> RuralMasterScenesRenderer.drawFerryCrossingScene(canvas, zone, t)
+            AgriScenePreset.RIVER_TRADER_BOAT -> RuralMasterScenesRenderer.drawRiverTraderBoatScene(canvas, zone, t)
+            AgriScenePreset.RURAL_FARMHOUSE_COURTYARD -> RuralMasterScenesRenderer.drawRuralCourtyardScene(canvas, zone, t)
         }
 
         // Choose acting character respecting ScriptGenderGuard
         val rawRole = when {
             presenterRoleId.isNotBlank() && presenterRoleId != "narrator" -> presenterRoleId
             preset == AgriScenePreset.ENTREPRENEUR_SUCCESS_EMPIRE -> "businessman"
-            preset == AgriScenePreset.RIVER_BOAT_ILISH -> "fisherman"
+            preset == AgriScenePreset.RIVER_BOAT_ILISH ||
+                preset == AgriScenePreset.COLORFUL_SAILBOAT_RIVER ||
+                preset == AgriScenePreset.HAOR_BEEL_DINGI_LILY ||
+                preset == AgriScenePreset.FERRY_BOAT_CROSSING ||
+                preset == AgriScenePreset.RIVER_TRADER_BOAT -> "fisherman"
             else -> "farmer"
         }
         val effectiveRole = ScriptGenderGuard.enforceRoleGender(rawRole, genderHint)
@@ -133,21 +148,33 @@ object AgriFishLivestockRenderer {
         val walking: Boolean
     )
 
-    private fun resolveActionState(action: AgriActionPreset): ActionState = when (action) {
-        AgriActionPreset.PLOW_FIELD -> ActionState(CharacterExpression.WORKING_ACTION, CharacterPose.WORKING_FARM, "walking_stick", true)
-        AgriActionPreset.SOW_WEED -> ActionState(CharacterExpression.WORKING_ACTION, CharacterPose.WORKING_FARM, "bamboo_basket", false)
-        AgriActionPreset.SPRAY_CROP -> ActionState(CharacterExpression.SERIOUS, CharacterPose.WORKING_FARM, "spray_machine", true)
-        AgriActionPreset.HARVEST_PADDY -> ActionState(CharacterExpression.HAPPY, CharacterPose.WORKING_FARM, "paddy_sheaf", false)
-        AgriActionPreset.CAST_NET -> ActionState(CharacterExpression.WORKING_ACTION, CharacterPose.WORKING_FARM, "fishing_net", false)
-        AgriActionPreset.PULL_NET_BASKET -> ActionState(CharacterExpression.HAPPY, CharacterPose.WORKING_FARM, "bamboo_basket", false)
-        AgriActionPreset.FEED_FISH -> ActionState(CharacterExpression.EXPLAINING, CharacterPose.STANDING, "bucket_mug", false)
-        AgriActionPreset.FEED_COW -> ActionState(CharacterExpression.HAPPY, CharacterPose.WORKING_FARM, "paddy_sheaf", false)
-        AgriActionPreset.MILK_COW -> ActionState(CharacterExpression.WORKING_ACTION, CharacterPose.SITTING_GROUND, "bucket_mug", false)
-        AgriActionPreset.FEED_POULTRY -> ActionState(CharacterExpression.HAPPY, CharacterPose.STANDING, "bamboo_basket", false)
-        AgriActionPreset.COLLECT_EGGS -> ActionState(CharacterExpression.HAPPY, CharacterPose.STANDING, "bamboo_basket", false)
-        AgriActionPreset.WORRY_DEBT -> ActionState(CharacterExpression.SAD_CRYING, CharacterPose.SITTING_GROUND, "empty_wallet", false)
-        AgriActionPreset.WORK_HARD -> ActionState(CharacterExpression.BUSINESS_COMEBACK_IDEA, CharacterPose.WORKING_FARM, "invoice_ledger", false)
-        AgriActionPreset.SUCCESS_AWARD -> ActionState(CharacterExpression.BUSINESS_VICTORY_TRIUMPH, CharacterPose.STANDING, "gift_box", false)
+    private fun resolveActionState(action: AgriActionPreset): ActionState {
+        RuralMasterScenesRenderer.resolveExtraActionProp(action)?.let { (expr, prop) ->
+            return ActionState(
+                expr = expr,
+                pose = if (action == AgriActionPreset.ROW_BOAT_OAR_POLE || action == AgriActionPreset.FISHING_ROD_ANGLING)
+                    CharacterPose.STANDING else CharacterPose.WORKING_FARM,
+                propKey = prop,
+                walking = action == AgriActionPreset.POWER_TILLER_TRACTOR || action == AgriActionPreset.CARRY_BAAN_BAMBOO
+            )
+        }
+        return when (action) {
+            AgriActionPreset.PLOW_FIELD -> ActionState(CharacterExpression.WORKING_ACTION, CharacterPose.WORKING_FARM, "walking_stick", true)
+            AgriActionPreset.SOW_WEED -> ActionState(CharacterExpression.WORKING_ACTION, CharacterPose.WORKING_FARM, "bamboo_basket", false)
+            AgriActionPreset.SPRAY_CROP -> ActionState(CharacterExpression.SERIOUS, CharacterPose.WORKING_FARM, "spray_machine", true)
+            AgriActionPreset.HARVEST_PADDY -> ActionState(CharacterExpression.HAPPY, CharacterPose.WORKING_FARM, "paddy_sheaf", false)
+            AgriActionPreset.CAST_NET -> ActionState(CharacterExpression.WORKING_ACTION, CharacterPose.WORKING_FARM, "fishing_net", false)
+            AgriActionPreset.PULL_NET_BASKET -> ActionState(CharacterExpression.HAPPY, CharacterPose.WORKING_FARM, "bamboo_basket", false)
+            AgriActionPreset.FEED_FISH -> ActionState(CharacterExpression.EXPLAINING, CharacterPose.STANDING, "bucket_mug", false)
+            AgriActionPreset.FEED_COW -> ActionState(CharacterExpression.HAPPY, CharacterPose.WORKING_FARM, "paddy_sheaf", false)
+            AgriActionPreset.MILK_COW -> ActionState(CharacterExpression.WORKING_ACTION, CharacterPose.SITTING_GROUND, "bucket_mug", false)
+            AgriActionPreset.FEED_POULTRY -> ActionState(CharacterExpression.HAPPY, CharacterPose.STANDING, "bamboo_basket", false)
+            AgriActionPreset.COLLECT_EGGS -> ActionState(CharacterExpression.HAPPY, CharacterPose.STANDING, "bamboo_basket", false)
+            AgriActionPreset.WORRY_DEBT -> ActionState(CharacterExpression.SAD_CRYING, CharacterPose.SITTING_GROUND, "empty_wallet", false)
+            AgriActionPreset.WORK_HARD -> ActionState(CharacterExpression.BUSINESS_COMEBACK_IDEA, CharacterPose.WORKING_FARM, "invoice_ledger", false)
+            AgriActionPreset.SUCCESS_AWARD -> ActionState(CharacterExpression.BUSINESS_VICTORY_TRIUMPH, CharacterPose.STANDING, "gift_box", false)
+            else -> ActionState(CharacterExpression.WORKING_ACTION, CharacterPose.WORKING_FARM, "bamboo_basket", false)
+        }
     }
 
     private fun drawActionFx(canvas: Canvas, zone: RectF, action: AgriActionPreset, x: Float, y: Float, t: Float) {

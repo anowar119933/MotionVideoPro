@@ -248,7 +248,28 @@ object PropsCatalog {
         PropItem("paddy_sheaf", "সোনালী ধানের আঁটি", PropCategory.PROFESSIONAL, PropAnchor.HEAD, 0xFFEAB308.toInt(), 0xFF92400E.toInt(),
             listOf("ধানের আঁটি", "পাকা ধান", "paddy sheaf")),
         PropItem("spray_machine", "স্প্রে মেশিন", PropCategory.PROFESSIONAL, PropAnchor.BACK, 0xFF059669.toInt(), 0xFF38BDF8.toInt(),
-            listOf("স্প্রে মেশিন", "স্প্রেয়ার", "spray machine"))
+            listOf("স্প্রে মেশিন", "স্প্রেয়ার", "spray machine")),
+        // ঝ) গ্রামীণ কৃষি, নৌকা ও মাছ ধরার প্রপস (Section 16)
+        PropItem("wooden_oar", "কাঠের বৈঠা", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFF78350F.toInt(), 0xFFD97706.toInt(),
+            listOf("কাঠের বৈঠা", "বৈঠা", "wooden oar")),
+        PropItem("bamboo_pole_logi", "লগি বাঁশ", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFFCA8A04.toInt(), 0xFFFDE047.toInt(),
+            listOf("লগি বাঁশ", "লগি ঠেলে", "bamboo pole")),
+        PropItem("bamboo_polo", "মাছ ধরার বাঁশের পলো", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFFB45309.toInt(), 0xFFFCD34D.toInt(),
+            listOf("বাঁশের পলো", "পলো দিয়ে", "পলো দিয়ে", "bamboo polo")),
+        PropItem("fishing_rod", "ছিপ ও বড়শি", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFF92400E.toInt(), 0xFFE0F2FE.toInt(),
+            listOf("ছিপ দিয়ে", "ছিপ দিয়ে", "বড়শি", "বড়শি", "fishing rod")),
+        PropItem("sickle_kaste", "ধান কাটার কাস্তে", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFF64748B.toInt(), 0xFF78350F.toInt(),
+            listOf("কাস্তে", "sickle")),
+        PropItem("bamboo_kula", "ধান ঝাড়ার কুলা", PropCategory.MARKET_HOME, PropAnchor.HAND_FRONT, 0xFFD97706.toInt(), 0xFFFDE047.toInt(),
+            listOf("কুলা দিয়ে", "কুলা দিয়ে", "কুলা", "winnowing tray")),
+        PropItem("betel_basket", "পানের বিড়া ও ঝুড়ি", PropCategory.MARKET_HOME, PropAnchor.HAND_FRONT, 0xFF15803D.toInt(), 0xFF86EFAC.toInt(),
+            listOf("পানের বিড়া", "পানের বিড়া", "পান পাতা", "betel leaf")),
+        PropItem("tea_leaf_basket", "চা পাতার ঝুড়ি (পিঠে)", PropCategory.PROFESSIONAL, PropAnchor.BACK, 0xFF166534.toInt(), 0xFFD97706.toInt(),
+            listOf("চা পাতার ঝুড়ি", "চা পাতার ঝুড়ি", "চা পাতা তোলা", "tea basket")),
+        PropItem("plastic_crate", "প্লাস্টিক ক্যারেট", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFF0284C7.toInt(), 0xFFFACC15.toInt(),
+            listOf("প্লাস্টিক ক্যারেট", "ক্যারেট", "plastic crate")),
+        PropItem("date_juice_pot", "খেজুর রসের হাঁড়ি", PropCategory.MARKET_HOME, PropAnchor.HAND_FRONT, 0xFFC2410C.toInt(), 0xFFFEF3C7.toInt(),
+            listOf("রসের হাঁড়ি", "রসের হাঁড়ি", "খেজুরের রস", "date juice pot"))
     )
 
     fun findByKey(key: String): PropItem? =

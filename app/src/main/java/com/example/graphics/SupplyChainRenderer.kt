@@ -73,6 +73,9 @@ object SupplyChainRenderer {
             SupplyChainScenePreset.SUPERSHOP_WHOLESALE_MARKET -> {
                 drawSupershopScene(canvas, zone, floorY, actorH, t, beat, genderHint)
             }
+            SupplyChainScenePreset.RIVER_FISH_VEG_AROT -> {
+                RuralMasterScenesRenderer.drawRiverFishVegArotScene(canvas, zone, floorY, actorH, t, beat, genderHint, tf)
+            }
         }
 
         // Top scene label pill

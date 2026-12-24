@@ -263,7 +263,7 @@ fun AgriAndSupplyStudioDialog(
 
                     when (selectedTab) {
                         0 -> {
-                            Text("ফসল, সবজি, ফল বাগান ও ছাদ কৃষি", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Text("ফসল, পাট, আখ, মসলা, পানের বরজ, চা ও ফল বাগান", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                             val crops = AgriScenePreset.entries.filter { it.sector == AgriSector.CROPS_ORCHARD }
                             AgriPresetRows(crops, selectedAgri, !modeIsSupply) {
                                 selectedAgri = it
@@ -271,7 +271,7 @@ fun AgriAndSupplyStudioDialog(
                                 modeIsSupply = false
                             }
 
-                            Text("মাছ চাষ, বায়োফ্লক ও নদী-নালায় মাছ ধরা", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Text("নদী-নালা, নৌকা, হাওর, খেয়া ও মাছ ধরা", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                             val fish = AgriScenePreset.entries.filter { it.sector == AgriSector.FISHERIES_RIVER }
                             AgriPresetRows(fish, selectedAgri, !modeIsSupply) {
                                 selectedAgri = it
@@ -279,7 +279,7 @@ fun AgriAndSupplyStudioDialog(
                                 modeIsSupply = false
                             }
 
-                            Text("অ্যাকশন প্রিসেট (লাঙল, স্প্রে, জাল, আঁটি)", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Text("কৃষি ও নদী অ্যাকশন (লাঙল, টিলার, সেচ, কুলা, বৈঠা, পলো, ছিপ)", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 AgriActionPreset.entries.forEach { act ->
                                     AgriChip(act.labelBn, selectedAction == act && !modeIsSupply, CyanPrimary, Modifier, "agri_action_${act.key}") {
@@ -289,7 +289,7 @@ fun AgriAndSupplyStudioDialog(
                             }
                         }
                         1 -> {
-                            Text("গরু, ছাগল, পোল্ট্রি, হাঁস, মৌমাছি ও কেঁচো সার", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Text("খামারবাড়ি উঠান, গরু, ছাগল, পোল্ট্রি, হাঁস, মৌমাছি ও সার", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                             val livestock = AgriScenePreset.entries.filter { it.sector == AgriSector.LIVESTOCK_POULTRY }
                             AgriPresetRows(livestock, selectedAgri, !modeIsSupply) {
                                 selectedAgri = it
@@ -306,7 +306,7 @@ fun AgriAndSupplyStudioDialog(
                             }
                         }
                         2 -> {
-                            Text("সাপ্লাই চেইন সিন (৬টি সম্পূর্ণ দৃশ্য)", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Text("সাপ্লাই চেইন, আড়ত ও বাজার সিন (৭টি সম্পূর্ণ দৃশ্য)", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                             SupplyChainScenePreset.entries.forEach { sc ->
                                 val isSel = modeIsSupply && selectedSupply == sc
                                 Surface(
