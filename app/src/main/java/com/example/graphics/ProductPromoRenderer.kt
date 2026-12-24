@@ -1,17 +1,22 @@
 package com.example.graphics
 
+import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import com.example.data.AdScenePreset
+import com.example.data.AdSlidePosition
 import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
-import com.example.data.PromoOfferType
+import com.example.data.PromoAssetManager
 import com.example.data.PromoProductType
 import com.example.data.PromoShowcaseSpec
 import kotlin.math.PI
@@ -20,11 +25,14 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Commercial-Grade Product Promotion & Offer Showcase Renderer.
- * Renders a floating 3D-feel product pedestal, glowing spotlight halo, animated sparkles,
- * starburst offer badge (50% Off / BOGO / Free Delivery / COD / Flash Sale / Combo / Limited Stock),
- * strikethrough Old Price → glowing New Price, urgency bar, pulsing "অর্ডার করুন" CTA,
- * and an optional BIG excited presenter actor standing right beside the product!
+ * Commercial-Grade Section 12 Product Promotion & Ad Scene Engine.
+ * Supports:
+ * - All 6 Ad Scene Presets (Showcase 3D Podium, Problem-Solution, Before vs After,
+ *   Product in Action, Customer Review, Order & Delivery)
+ * - All 6 Slide Positions (Left Char / Right Prod, Right Char / Left Prod,
+ *   Center Hero Focus, Slide-in Feature Cards, PiP Presenter, CTA Ending Slide)
+ * - Custom uploaded Product Image & Brand Logo (via Android Photo Picker)
+ * - All Section 12 badges, live countdown timer, highlight arrows/circles & payment logos!
  */
 object ProductPromoRenderer {
 
@@ -42,6 +50,7 @@ object ProductPromoRenderer {
     }
     private val path = Path()
     private val rect = RectF()
+    private val srcRect = Rect()
 
     fun drawPromoScene(
         canvas: Canvas,
@@ -52,217 +61,579 @@ object ProductPromoRenderer {
         t: Float,
         beat: Float,
         presenterRoleId: String = "youth",
-        showPresenter: Boolean = true
+        showPresenter: Boolean = true,
+        context: Context? = null
     ) {
         canvas.save()
         canvas.clipRect(zone)
 
+        val productBmp = if (spec.useCustomImage) PromoAssetManager.getProductBitmap(context) else null
+        val logoBmp = PromoAssetManager.getLogoBitmap(context)
+        val effectiveRole = spec.characterPreset.roleId.ifBlank { presenterRoleId.ifBlank { "brand_ambassador_male" } }
+
+        // Dispatch CTA Ending & PiP positions first; otherwise dispatch selected Ad Scene Preset!
+        when {
+            spec.slidePosition == AdSlidePosition.CTA_ENDING -> {
+                drawCtaEndingSlide(canvas, zone, spec, tf, progress, t, productBmp)
+            }
+            spec.slidePosition == AdSlidePosition.PIP_PRESENTER -> {
+                drawPipPresenterSlide(canvas, zone, spec, tf, progress, t, beat, effectiveRole, productBmp)
+            }
+            spec.slidePosition == AdSlidePosition.CENTER_HERO_FOCUS -> {
+                drawCenterHeroZoomSlide(canvas, zone, spec, tf, progress, t, productBmp)
+            }
+            spec.slidePosition == AdSlidePosition.SLIDE_IN_FEATURES -> {
+                drawSlideInFeaturesScene(canvas, zone, spec, tf, progress, t, beat, effectiveRole, showPresenter, productBmp)
+            }
+            spec.scenePreset == AdScenePreset.PROBLEM_SOLUTION -> {
+                drawProblemSolutionScene(canvas, zone, spec, tf, progress, t, beat, productBmp)
+            }
+            spec.scenePreset == AdScenePreset.BEFORE_VS_AFTER -> {
+                drawBeforeVsAfterScene(canvas, zone, spec, tf, progress, t, productBmp)
+            }
+            spec.scenePreset == AdScenePreset.CUSTOMER_REVIEW -> {
+                drawCustomerReviewScene(canvas, zone, spec, tf, progress, t, beat)
+            }
+            spec.scenePreset == AdScenePreset.ORDER_DELIVERY -> {
+                drawOrderDeliveryScene(canvas, zone, spec, tf, progress, t, beat)
+            }
+            else -> {
+                drawShowcaseAndActionScene(
+                    canvas = canvas,
+                    zone = zone,
+                    spec = spec,
+                    tf = tf,
+                    progress = progress,
+                    t = t,
+                    beat = beat,
+                    roleId = effectiveRole,
+                    showPresenter = showPresenter,
+                    flipLayout = spec.slidePosition == AdSlidePosition.RIGHT_CHAR_LEFT_PROD,
+                    productBmp = productBmp
+                )
+            }
+        }
+
+        // Custom uploaded Brand Logo positioned anywhere user chooses
+        if (logoBmp != null) {
+            AdOverlaysAndBadgesRenderer.drawCustomLogoOverlay(canvas, zone, logoBmp, spec.logoPosition)
+        }
+
+        canvas.restore()
+    }
+
+    private fun drawShowcaseAndActionScene(
+        canvas: Canvas,
+        zone: RectF,
+        spec: PromoShowcaseSpec,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        beat: Float,
+        roleId: String,
+        showPresenter: Boolean,
+        flipLayout: Boolean,
+        productBmp: Bitmap?
+    ) {
         val zw = zone.width()
         val zh = zone.height()
-        val productCx = if (showPresenter && zw >= 260f) zone.left + zw * 0.62f else zone.centerX()
-        val productCy = zone.top + zh * 0.44f
-        val prodSize = (min(if (showPresenter) zw * 0.46f else zw * 0.62f, zh * 0.56f)).coerceIn(72f, 220f)
+        val hasActor = showPresenter && zw >= 240f
+        val prodCx = when {
+            !hasActor -> zone.centerX()
+            flipLayout -> zone.left + zw * 0.36f
+            else -> zone.left + zw * 0.64f
+        }
+        val charCx = if (flipLayout) zone.left + zw * 0.78f else zone.left + zw * 0.22f
+        val prodCy = zone.top + zh * 0.42f
+        val prodSize = (min(if (hasActor) zw * 0.46f else zw * 0.62f, zh * 0.56f)).coerceIn(70f, 210f)
 
-        // 1. Radiant Studio Spotlight Behind Product (NO ugly box trapping the promo!)
-        p.shader = RadialGradient(
-            productCx, productCy, prodSize * 1.15f,
-            intArrayOf(
-                Color.argb(150, Color.red(spec.productType.accentHex), Color.green(spec.productType.accentHex), Color.blue(spec.productType.accentHex)),
-                Color.argb(65, Color.red(spec.productType.primaryHex), Color.green(spec.productType.primaryHex), Color.blue(spec.productType.primaryHex)),
-                Color.TRANSPARENT
-            ),
-            floatArrayOf(0f, 0.55f, 1f),
-            Shader.TileMode.CLAMP
+        drawSpotlightPedestal(canvas, prodCx, prodCy, prodSize, spec, t)
+        drawProductHero(canvas, prodCx, prodCy, prodSize, spec.productType, productBmp, t)
+
+        if (spec.showHighlightFx) {
+            AdOverlaysAndBadgesRenderer.drawSparklesRing(canvas, prodCx, prodCy, prodSize * 0.62f, t)
+            AdOverlaysAndBadgesRenderer.drawHighlightArrowAndCircle(canvas, prodCx, prodCy, prodSize * 0.46f, t)
+        }
+
+        // Presenter character (BIG articulated cinema actor!)
+        if (hasActor) {
+            val floorY = zone.bottom - 8f
+            val charH = (zh * 0.88f).coerceIn(112f, zh * 0.96f)
+            val charCy = floorY - charH * 0.46f
+            val actorSpec = FullBodyCharacterRig.findById(roleId)
+            canvas.save()
+            if (flipLayout) canvas.scale(-1f, 1f, charCx, charCy)
+            FullBodyCharacterRig.drawFullBody(
+                canvas = canvas,
+                spec = actorSpec,
+                cx = charCx,
+                cy = charCy,
+                totalHeight = charH,
+                t = t,
+                beat = beat,
+                expression = spec.characterPreset.defaultExpr,
+                isWalking = false,
+                isSpeaking = true,
+                raisedGreetingHand = true,
+                pose = if (spec.scenePreset == AdScenePreset.PRODUCT_IN_ACTION) CharacterPose.STANDING else CharacterPose.STANDING
+            )
+            canvas.restore()
+        }
+
+        // Discount Starburst Badge
+        val badgeR = (prodSize * 0.28f).coerceIn(24f, 48f)
+        val badgeCx = (prodCx + prodSize * 0.48f).coerceAtMost(zone.right - badgeR - 6f)
+        val badgeCy = (prodCy - prodSize * 0.36f).coerceAtLeast(zone.top + badgeR + 6f)
+        AdOverlaysAndBadgesRenderer.drawStarburstOfferBadge(canvas, badgeCx, badgeCy, badgeR, spec.offerType.badgeHex, spec.badgeTextBn, tf, t)
+
+        // Trust badges strip at top
+        AdOverlaysAndBadgesRenderer.drawTrustBadgesStrip(canvas, zone.left + 10f, zone.top + 8f, zw - 20f, spec.trustBadges, tf)
+
+        // Countdown timer pill above card
+        val cardW = (if (hasActor) zw * 0.58f else zw * 0.88f).coerceIn(160f, 340f)
+        val cardH = (zh * 0.25f).coerceIn(58f, 92f)
+        val cardLeft = (prodCx - cardW * 0.5f).coerceIn(zone.left + 6f, zone.right - cardW - 6f)
+        val cardRect = RectF(cardLeft, zone.bottom - cardH - 8f, cardLeft + cardW, zone.bottom - 8f)
+        if (spec.showCountdown) {
+            AdOverlaysAndBadgesRenderer.drawLiveCountdownPill(canvas, cardRect.centerX(), cardRect.top - 26f, tf, t)
+        }
+        AdOverlaysAndBadgesRenderer.drawPriceAndCtaCard(canvas, cardRect, spec, tf, progress, t)
+        if (spec.showPaymentLogos) {
+            AdOverlaysAndBadgesRenderer.drawPaymentLogosRow(canvas, cardRect.left + 4f, cardRect.top - (if (spec.showCountdown) 49f else 24f), tf)
+        }
+    }
+
+    private fun drawProblemSolutionScene(
+        canvas: Canvas,
+        zone: RectF,
+        spec: PromoShowcaseSpec,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        beat: Float,
+        productBmp: Bitmap?
+    ) {
+        val midX = zone.centerX()
+        // Left: Problem side (red/slate tint + Before worried customer)
+        p.color = 0x557F1D1D
+        canvas.drawRect(zone.left, zone.top, midX, zone.bottom, p)
+        // Right: Solution side (emerald/gold glow + After happy customer + product)
+        p.color = 0x44065F46
+        canvas.drawRect(midX, zone.top, zone.right, zone.bottom, p)
+        sp.color = 0xFFFACC15.toInt(); sp.strokeWidth = 3f
+        canvas.drawLine(midX, zone.top, midX, zone.bottom, sp)
+
+        val floorY = zone.bottom - 14f
+        val actorH = (zone.height() * 0.72f).coerceIn(96f, zone.height() * 0.82f)
+        val cy = floorY - actorH * 0.46f
+
+        FullBodyCharacterRig.drawFullBody(
+            canvas, FullBodyCharacterRig.findById("before_customer"),
+            zone.left + zone.width() * 0.25f, cy, actorH, t, beat * 0.3f,
+            CharacterExpression.SAD_CRYING, isWalking = false, isSpeaking = true
         )
-        canvas.drawCircle(productCx, productCy, prodSize * 1.15f, p)
+
+        val rightCx = zone.left + zone.width() * 0.76f
+        FullBodyCharacterRig.drawFullBody(
+            canvas, FullBodyCharacterRig.findById("after_customer"),
+            rightCx, cy, actorH, t + 0.5f, beat,
+            CharacterExpression.BUSINESS_VICTORY_TRIUMPH, isWalking = false, isSpeaking = true, raisedGreetingHand = true
+        )
+
+        val prodSize = min(zone.width() * 0.24f, zone.height() * 0.34f).coerceIn(48f, 96f)
+        drawProductHero(canvas, midX + zone.width() * 0.14f, zone.top + zone.height() * 0.42f, prodSize, spec.productType, productBmp, t)
+
+        // Header pills
+        drawPillLabel(canvas, zone.left + zone.width() * 0.25f, zone.top + 10f, "❌ আগে (সমস্যা)", 0xFFDC2626.toInt(), tf)
+        drawPillLabel(canvas, zone.left + zone.width() * 0.75f, zone.top + 10f, "✅ সমাধান: ${spec.badgeTextBn}", 0xFF059669.toInt(), tf)
+    }
+
+    private fun drawBeforeVsAfterScene(
+        canvas: Canvas,
+        zone: RectF,
+        spec: PromoShowcaseSpec,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        productBmp: Bitmap?
+    ) {
+        val gap = 12f
+        val boxW = (zone.width() - gap * 3f) * 0.5f
+        val boxTop = zone.top + 38f
+        val boxBot = zone.bottom - 58f
+        val leftBox = RectF(zone.left + gap, boxTop, zone.left + gap + boxW, boxBot)
+        val rightBox = RectF(leftBox.right + gap, boxTop, leftBox.right + gap + boxW, boxBot)
+
+        // Ordinary Product box
+        p.color = 0xD9334155.toInt()
+        canvas.drawRoundRect(leftBox, 16f, 16f, p)
+        sp.color = 0xFFEF4444.toInt(); sp.strokeWidth = 2.4f
+        canvas.drawRoundRect(leftBox, 16f, 16f, sp)
+        drawPillLabel(canvas, leftBox.centerX(), leftBox.top - 26f, "❌ সাধারণ পণ্য", 0xFFDC2626.toInt(), tf)
+        val miniS = min(boxW, boxBot - boxTop) * 0.56f
+        p.alpha = 140
+        drawProductIllustration(canvas, PromoProductType.PREMIUM_BOX, miniS, leftBox.centerX(), leftBox.centerY())
+        p.alpha = 255
+
+        // Our Product box (glowing gold/emerald)
+        p.color = 0xEE064E3B.toInt()
+        canvas.drawRoundRect(rightBox, 16f, 16f, p)
+        sp.color = 0xFFFACC15.toInt(); sp.strokeWidth = 2.8f
+        canvas.drawRoundRect(rightBox, 16f, 16f, sp)
+        drawPillLabel(canvas, rightBox.centerX(), rightBox.top - 26f, "✅ আমাদের পণ্য", 0xFF059669.toInt(), tf)
+        drawProductHero(canvas, rightBox.centerX(), rightBox.centerY(), miniS * 1.15f, spec.productType, productBmp, t)
+        if (spec.showHighlightFx) AdOverlaysAndBadgesRenderer.drawSparklesRing(canvas, rightBox.centerX(), rightBox.centerY(), miniS * 0.72f, t, 5)
+
+        // VS circle badge in center
+        p.color = 0xFFFACC15.toInt()
+        canvas.drawCircle(zone.centerX(), (boxTop + boxBot) * 0.5f, 19f, p)
+        p.typeface = tf; p.isFakeBoldText = true; p.color = 0xFF0F172A.toInt(); p.textSize = 13f; p.textAlign = Paint.Align.CENTER
+        canvas.drawText("VS", zone.centerX(), (boxTop + boxBot) * 0.5f + 5f, p)
+
+        // Bottom CTA strip
+        val cardRect = RectF(zone.left + 12f, zone.bottom - 52f, zone.right - 12f, zone.bottom - 6f)
+        AdOverlaysAndBadgesRenderer.drawPriceAndCtaCard(canvas, cardRect, spec, tf, progress, t)
+    }
+
+    private fun drawCustomerReviewScene(
+        canvas: Canvas,
+        zone: RectF,
+        spec: PromoShowcaseSpec,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        beat: Float
+    ) {
+        val zw = zone.width()
+        val floorY = zone.bottom - 14f
+        val actorH = (zone.height() * 0.68f).coerceIn(92f, zone.height() * 0.78f)
+        val cy = floorY - actorH * 0.46f
+
+        val reviewers = listOf("after_customer", "mother", "youth")
+        reviewers.forEachIndexed { idx, rId ->
+            val rx = zone.left + zw * (0.20f + idx * 0.30f)
+            val turn = ((t / 2.8f).toInt() % reviewers.size) == idx
+            FullBodyCharacterRig.drawFullBody(
+                canvas, FullBodyCharacterRig.findById(rId),
+                rx, cy, actorH, t + idx * 0.6f, if (turn) beat else beat * 0.15f,
+                CharacterExpression.HAPPY, isWalking = false, isSpeaking = turn, raisedGreetingHand = turn
+            )
+        }
+
+        // Top 5-Star review testimonial banner
+        val bRect = RectF(zone.left + 14f, zone.top + 8f, zone.right - 14f, zone.top + 60f)
+        p.color = 0xE60F172A.toInt()
+        canvas.drawRoundRect(bRect, 14f, 14f, p)
+        sp.color = 0xFFFACC15.toInt(); sp.strokeWidth = 2f
+        canvas.drawRoundRect(bRect, 14f, 14f, sp)
+        p.typeface = tf; p.isFakeBoldText = true; p.textAlign = Paint.Align.CENTER
+        p.color = 0xFFFACC15.toInt(); p.textSize = 15f
+        canvas.drawText("⭐⭐⭐⭐⭐  কাস্টমার রিভিউ", bRect.centerX(), bRect.top + 22f, p)
+        p.color = Color.WHITE; p.textSize = 12f
+        canvas.drawText("\"${spec.titleBn} — দারুণ মান, সবাই নিতে পারেন!\"", bRect.centerX(), bRect.top + 44f, p)
+    }
+
+    private fun drawOrderDeliveryScene(
+        canvas: Canvas,
+        zone: RectF,
+        spec: PromoShowcaseSpec,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        beat: Float
+    ) {
+        val zw = zone.width()
+        val floorY = zone.bottom - 14f
+        val actorH = (zone.height() * 0.72f).coerceIn(96f, zone.height() * 0.80f)
+        val cy = floorY - actorH * 0.46f
+
+        // Delivery man walking smoothly toward happy customer
+        val approach = (progress * 1.4f).coerceIn(0f, 1f)
+        val riderX = zone.left + zw * (0.18f + approach * 0.24f)
+        FullBodyCharacterRig.drawFullBody(
+            canvas, FullBodyCharacterRig.findById("delivery_rider"),
+            riderX, cy, actorH, t, beat,
+            CharacterExpression.HAPPY, isWalking = approach < 0.9f, isSpeaking = true
+        )
+
+        // Happy Customer receiving parcel
+        val custX = zone.left + zw * 0.74f
+        canvas.save()
+        canvas.scale(-1f, 1f, custX, cy)
+        FullBodyCharacterRig.drawFullBody(
+            canvas, FullBodyCharacterRig.findById("after_customer"),
+            custX, cy, actorH, t + 0.5f, beat * 0.4f,
+            CharacterExpression.BUSINESS_VICTORY_TRIUMPH, isWalking = false, isSpeaking = true, raisedGreetingHand = true
+        )
+        canvas.restore()
+
+        // Top Order & Payment badges
+        drawPillLabel(canvas, zone.centerX(), zone.top + 10f, "🚚 দ্রুত হোম ডেলিভারি ও COD", 0xFF0284C7.toInt(), tf)
+        if (spec.showPaymentLogos) {
+            AdOverlaysAndBadgesRenderer.drawPaymentLogosRow(canvas, zone.left + 12f, zone.top + 40f, tf)
+        }
+    }
+
+    private fun drawCenterHeroZoomSlide(
+        canvas: Canvas,
+        zone: RectF,
+        spec: PromoShowcaseSpec,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        productBmp: Bitmap?
+    ) {
+        // Soft blurred/darkened radial background spotlight focus
+        p.color = 0xAA020617.toInt()
+        canvas.drawRect(zone, p)
+        val zoom = 1.0f + sin(progress * PI.toFloat()).coerceAtLeast(0f) * 0.14f
+        val prodSize = (min(zone.width(), zone.height()) * 0.60f).coerceIn(90f, 240f) * zoom
+        val cx = zone.centerX()
+        val cy = zone.top + zone.height() * 0.44f
+        drawSpotlightPedestal(canvas, cx, cy, prodSize, spec, t)
+        drawProductHero(canvas, cx, cy, prodSize, spec.productType, productBmp, t)
+        if (spec.showHighlightFx) {
+            AdOverlaysAndBadgesRenderer.drawSparklesRing(canvas, cx, cy, prodSize * 0.66f, t, 8)
+            AdOverlaysAndBadgesRenderer.drawHighlightArrowAndCircle(canvas, cx, cy, prodSize * 0.48f, t)
+        }
+        AdOverlaysAndBadgesRenderer.drawStarburstOfferBadge(canvas, cx + prodSize * 0.48f, cy - prodSize * 0.34f, (prodSize * 0.24f).coerceIn(28f, 48f), spec.offerType.badgeHex, spec.badgeTextBn, tf, t)
+        AdOverlaysAndBadgesRenderer.drawPriceAndCtaCard(
+            canvas, RectF(zone.left + 14f, zone.bottom - 72f, zone.right - 14f, zone.bottom - 8f), spec, tf, progress, t
+        )
+    }
+
+    private fun drawSlideInFeaturesScene(
+        canvas: Canvas,
+        zone: RectF,
+        spec: PromoShowcaseSpec,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        beat: Float,
+        roleId: String,
+        showPresenter: Boolean,
+        productBmp: Bitmap?
+    ) {
+        val zw = zone.width()
+        val floorY = zone.bottom - 10f
+        if (showPresenter && zw >= 240f) {
+            val charH = (zone.height() * 0.84f).coerceIn(106f, zone.height() * 0.92f)
+            FullBodyCharacterRig.drawFullBody(
+                canvas, FullBodyCharacterRig.findById(roleId),
+                zone.left + zw * 0.22f, floorY - charH * 0.46f, charH, t, beat,
+                CharacterExpression.EXPLAINING, isWalking = false, isSpeaking = true, raisedGreetingHand = true
+            )
+        }
+        val featLeft = if (showPresenter && zw >= 240f) zone.left + zw * 0.44f else zone.left + 14f
+        val featW = (zone.right - featLeft - 12f).coerceAtLeast(120f)
+        drawPillLabel(canvas, featLeft + featW * 0.5f, zone.top + 8f, spec.titleBn, spec.productType.primaryHex, tf)
+        AdOverlaysAndBadgesRenderer.drawSlidingFeatureCards(canvas, featLeft, zone.top + 42f, featW, spec.features, spec.productType.accentHex, tf, progress)
+        if (productBmp != null) {
+            drawProductHero(canvas, featLeft + featW * 0.5f, zone.bottom - 52f, 64f, spec.productType, productBmp, t)
+        }
+    }
+
+    private fun drawPipPresenterSlide(
+        canvas: Canvas,
+        zone: RectF,
+        spec: PromoShowcaseSpec,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        beat: Float,
+        roleId: String,
+        productBmp: Bitmap?
+    ) {
+        // Full-frame product hero showcase
+        val prodSize = (min(zone.width(), zone.height()) * 0.62f).coerceIn(90f, 230f)
+        drawSpotlightPedestal(canvas, zone.centerX(), zone.top + zone.height() * 0.42f, prodSize, spec, t)
+        drawProductHero(canvas, zone.centerX(), zone.top + zone.height() * 0.42f, prodSize, spec.productType, productBmp, t)
+        AdOverlaysAndBadgesRenderer.drawStarburstOfferBadge(
+            canvas, zone.right - 46f, zone.top + 46f, 34f, spec.offerType.badgeHex, spec.badgeTextBn, tf, t
+        )
+
+        // Compact PiP presenter box anchored cleanly at bottom-left corner
+        val pipW = (zone.width() * 0.30f).coerceIn(72f, 118f)
+        val pipH = (zone.height() * 0.42f).coerceIn(82f, 128f)
+        val pipRect = RectF(zone.left + 10f, zone.bottom - pipH - 10f, zone.left + 10f + pipW, zone.bottom - 10f)
+        p.color = 0xEE0F172A.toInt()
+        canvas.drawRoundRect(pipRect, 14f, 14f, p)
+        sp.color = 0xFF38BDF8.toInt(); sp.strokeWidth = 2.4f
+        canvas.drawRoundRect(pipRect, 14f, 14f, sp)
+        canvas.save()
+        canvas.clipRect(pipRect)
+        val ch = pipH * 1.18f
+        FullBodyCharacterRig.drawFullBody(
+            canvas, FullBodyCharacterRig.findById(roleId),
+            pipRect.centerX(), pipRect.bottom - ch * 0.36f, ch, t, beat,
+            CharacterExpression.HAPPY, isWalking = false, isSpeaking = true
+        )
+        canvas.restore()
+    }
+
+    private fun drawCtaEndingSlide(
+        canvas: Canvas,
+        zone: RectF,
+        spec: PromoShowcaseSpec,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        productBmp: Bitmap?
+    ) {
+        p.shader = LinearGradient(
+            zone.left, zone.top, zone.right, zone.bottom,
+            intArrayOf(0xFF0F172A.toInt(), 0xFF1E293B.toInt(), 0xFF020617.toInt()), null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(zone, p)
         p.shader = null
 
-        // Rotating subtle golden sunburst rays
+        val cx = zone.centerX()
+        if (spec.showCountdown) {
+            AdOverlaysAndBadgesRenderer.drawLiveCountdownPill(canvas, cx, zone.top + 10f, tf, t)
+        }
+        AdOverlaysAndBadgesRenderer.drawStarburstOfferBadge(canvas, zone.right - 46f, zone.top + 52f, 34f, spec.offerType.badgeHex, spec.badgeTextBn, tf, t)
+        if (productBmp != null) {
+            drawProductHero(canvas, zone.left + 58f, zone.top + 74f, 64f, spec.productType, productBmp, t)
+        }
+
+        // Big Pulsing Order Now CTA button
+        val pulse = 1f + sin(t * 5f) * 0.045f
+        val btnW = (zone.width() * 0.78f).coerceIn(180f, 320f)
+        val btnH = 48f
+        val btnCy = zone.centerY() + 2f
         canvas.save()
-        canvas.translate(productCx, productCy)
+        canvas.scale(pulse, pulse, cx, btnCy)
+        val bRect = RectF(cx - btnW * 0.5f, btnCy - btnH * 0.5f, cx + btnW * 0.5f, btnCy + btnH * 0.5f)
+        p.shader = LinearGradient(bRect.left, bRect.top, bRect.right, bRect.bottom,
+            intArrayOf(0xFFF59E0B.toInt(), 0xFFEA580C.toInt()), null, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(bRect, btnH * 0.5f, btnH * 0.5f, p)
+        p.shader = null
+        p.typeface = tf; p.isFakeBoldText = true; p.color = 0xFF0F172A.toInt(); p.textAlign = Paint.Align.CENTER; p.textSize = 16f
+        canvas.drawText("এখনই অর্ডার করুন • ${spec.newPriceBn}", cx, btnCy + 6f, p)
+        canvas.restore()
+
+        // Website + WhatsApp contact footer card
+        val infoY = btnCy + 42f
+        p.color = 0xFFFDE047.toInt(); p.textSize = 13f
+        canvas.drawText("🌐 ${spec.website}", cx, infoY, p)
+        p.color = 0xFF4ADE80.toInt(); p.textSize = 13f
+        canvas.drawText("📱 WhatsApp: ${spec.whatsapp}", cx, infoY + 20f, p)
+
+        if (spec.showPaymentLogos) {
+            AdOverlaysAndBadgesRenderer.drawPaymentLogosRow(canvas, cx - 98f, zone.bottom - 26f, tf)
+        }
+    }
+
+    private fun drawSpotlightPedestal(canvas: Canvas, cx: Float, cy: Float, s: Float, spec: PromoShowcaseSpec, t: Float) {
+        p.shader = RadialGradient(
+            cx, cy, s * 1.15f,
+            intArrayOf(
+                Color.argb(145, Color.red(spec.productType.accentHex), Color.green(spec.productType.accentHex), Color.blue(spec.productType.accentHex)),
+                Color.argb(60, Color.red(spec.productType.primaryHex), Color.green(spec.productType.primaryHex), Color.blue(spec.productType.primaryHex)),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(cx, cy, s * 1.15f, p)
+        p.shader = null
+
+        canvas.save()
+        canvas.translate(cx, cy)
         canvas.rotate(t * 14f)
         p.color = 0x26FACC15
         for (r in 0 until 8) {
             val a = (r * 45f) * PI / 180.0
             path.reset()
             path.moveTo(0f, 0f)
-            path.lineTo((cos(a - 0.14) * prodSize * 1.05f).toFloat(), (sin(a - 0.14) * prodSize * 1.05f).toFloat())
-            path.lineTo((cos(a + 0.14) * prodSize * 1.05f).toFloat(), (sin(a + 0.14) * prodSize * 1.05f).toFloat())
+            path.lineTo((cos(a - 0.14) * s * 1.05f).toFloat(), (sin(a - 0.14) * s * 1.05f).toFloat())
+            path.lineTo((cos(a + 0.14) * s * 1.05f).toFloat(), (sin(a + 0.14) * s * 1.05f).toFloat())
             path.close()
             canvas.drawPath(path, p)
         }
         canvas.restore()
 
-        // 2. Floating 3D-feel Pedestal Base
-        val pedY = productCy + prodSize * 0.44f
-        p.shader = LinearGradient(
-            productCx - prodSize * 0.52f, pedY, productCx + prodSize * 0.52f, pedY + prodSize * 0.18f,
-            intArrayOf(0xFF1E293B.toInt(), 0xFF334155.toInt(), 0xFF0F172A.toInt()), null, Shader.TileMode.CLAMP
-        )
-        rect.set(productCx - prodSize * 0.50f, pedY, productCx + prodSize * 0.50f, pedY + prodSize * 0.18f)
+        val pedY = cy + s * 0.44f
+        p.shader = LinearGradient(cx - s * 0.5f, pedY, cx + s * 0.5f, pedY + s * 0.18f,
+            intArrayOf(0xFF1E293B.toInt(), 0xFF334155.toInt(), 0xFF0F172A.toInt()), null, Shader.TileMode.CLAMP)
+        rect.set(cx - s * 0.48f, pedY, cx + s * 0.48f, pedY + s * 0.17f)
         canvas.drawOval(rect, p)
         p.shader = null
-        sp.color = 0xFFFACC15.toInt(); sp.strokeWidth = 2.4f
+        sp.color = 0xFFFACC15.toInt(); sp.strokeWidth = 2.2f
         canvas.drawOval(rect, sp)
+    }
 
-        // Contact reflection shadow on pedestal
-        p.color = 0x55000000
-        rect.set(productCx - prodSize * 0.28f, pedY + prodSize * 0.02f, productCx + prodSize * 0.28f, pedY + prodSize * 0.11f)
-        canvas.drawOval(rect, p)
-
-        // 3. Floating 3D-feel Product Illustration
-        val hoverY = sin(t * 2.8f) * prodSize * 0.045f
-        val tiltDeg = sin(t * 1.8f) * 3.5f
+    private fun drawProductHero(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        size: Float,
+        type: PromoProductType,
+        customBmp: Bitmap?,
+        t: Float
+    ) {
+        val hoverY = sin(t * 2.8f) * size * 0.042f
+        val tilt = sin(t * 1.8f) * 3.0f
         canvas.save()
-        canvas.translate(productCx, productCy + hoverY)
-        canvas.rotate(tiltDeg)
-        drawProductIllustration(canvas, spec.productType, prodSize)
-        canvas.restore()
-
-        // Animated gold sparkles around product
-        for (i in 0 until 6) {
-            val ang = t * 1.2f + i * 1.047f
-            val rad = prodSize * (0.58f + 0.08f * sin(t * 3.5f + i))
-            val sx = productCx + (cos(ang) * rad).toFloat()
-            val sy = productCy + (sin(ang) * rad * 0.65f).toFloat()
-            val starR = (prodSize * (0.04f + 0.025f * sin(t * 5f + i * 2))).coerceAtLeast(3f)
-            drawSparkleStar(canvas, sx, sy, starR, if (i % 2 == 0) 0xFFFDE047.toInt() else Color.WHITE)
+        canvas.translate(cx, cy + hoverY)
+        canvas.rotate(tilt)
+        if (customBmp != null && !customBmp.isRecycled) {
+            // Render user's real uploaded product photo inside glossy framed card!
+            val half = size * 0.48f
+            val aspect = customBmp.width.toFloat() / customBmp.height.coerceAtLeast(1).toFloat()
+            val w = if (aspect >= 1f) half * 2f else half * 2f * aspect
+            val h = if (aspect >= 1f) half * 2f / aspect else half * 2f
+            rect.set(-w * 0.5f - 5f, -h * 0.5f - 5f, w * 0.5f + 5f, h * 0.5f + 5f)
+            p.color = Color.WHITE
+            canvas.drawRoundRect(rect, 14f, 14f, p)
+            sp.color = 0xFFFACC15.toInt(); sp.strokeWidth = 2.6f
+            canvas.drawRoundRect(rect, 14f, 14f, sp)
+            srcRect.set(0, 0, customBmp.width, customBmp.height)
+            rect.set(-w * 0.5f, -h * 0.5f, w * 0.5f, h * 0.5f)
+            canvas.drawBitmap(customBmp, srcRect, rect, p)
+        } else {
+            drawProductIllustration(canvas, type, size, 0f, 0f)
         }
-
-        // 4. Presenter Character (BIG scale, pointing excitedly at the product!)
-        if (showPresenter && zw >= 260f) {
-            val floorY = zone.bottom - 8f
-            val presenterH = (zh * 0.86f).coerceIn(110f, zh * 0.94f)
-            val presenterX = zone.left + zw * 0.23f
-            val presenterCy = floorY - presenterH * 0.46f
-            val presenterSpec = FullBodyCharacterRig.findById(presenterRoleId.ifBlank { "youth" })
-            FullBodyCharacterRig.drawFullBody(
-                canvas = canvas,
-                spec = presenterSpec,
-                cx = presenterX,
-                cy = presenterCy,
-                totalHeight = presenterH,
-                t = t,
-                beat = beat,
-                expression = CharacterExpression.HAPPY,
-                isWalking = false,
-                isSpeaking = true,
-                raisedGreetingHand = true,
-                pose = CharacterPose.STANDING
-            )
-        }
-
-        // 5. Animated Starburst Offer Badge (top-right of product!)
-        val badgePulse = 1f + sin(t * 5.2f) * 0.06f
-        val badgeR = (prodSize * 0.30f).coerceIn(26f, 52f)
-        val badgeCx = (productCx + prodSize * 0.46f).coerceAtMost(zone.right - badgeR - 6f)
-        val badgeCy = (productCy - prodSize * 0.38f).coerceAtLeast(zone.top + badgeR + 6f)
-        canvas.save()
-        canvas.translate(badgeCx, badgeCy)
-        canvas.scale(badgePulse, badgePulse)
-        canvas.rotate(sin(t * 2.6f) * 6f)
-        drawStarburst(canvas, badgeR, 12, spec.offerType.badgeHex, 0xFFFDE047.toInt())
-        p.typeface = tf; p.isFakeBoldText = true; p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER
-        p.textSize = (badgeR * 0.36f).coerceIn(9f, 15f)
-        canvas.drawText(spec.badgeTextBn, 0f, p.textSize * 0.34f, p)
-        canvas.restore()
-
-        // 6. Product Title + Price Drop Card + Urgency Bar + Pulsing "অর্ডার করুন" Button
-        val cardW = (if (showPresenter && zw >= 260f) zw * 0.56f else zw * 0.86f).coerceIn(160f, 340f)
-        val cardH = (zh * 0.25f).coerceIn(58f, 92f)
-        val cardLeft = (productCx - cardW * 0.5f).coerceIn(zone.left + 6f, zone.right - cardW - 6f)
-        val cardBottom = zone.bottom - 8f
-        val cardTop = cardBottom - cardH
-        rect.set(cardLeft, cardTop, cardLeft + cardW, cardBottom)
-        p.color = 0xE60F172A.toInt()
-        canvas.drawRoundRect(rect, 16f, 16f, p)
-        sp.color = spec.offerType.badgeHex; sp.strokeWidth = 2.2f
-        canvas.drawRoundRect(rect, 16f, 16f, sp)
-
-        // Product Title
-        p.typeface = tf; p.isFakeBoldText = true; p.color = 0xFFF8FAFC.toInt()
-        p.textAlign = Paint.Align.LEFT
-        p.textSize = (cardH * 0.23f).coerceIn(11f, 17f)
-        canvas.drawText(spec.titleBn, rect.left + 12f, rect.top + p.textSize + 6f, p)
-
-        // Old price (strikethrough red) → New price (glowing gold/emerald)
-        val priceY = rect.top + cardH * 0.66f
-        p.textSize = (cardH * 0.24f).coerceIn(11f, 16f)
-        p.color = 0xFFF87171.toInt()
-        val oldW = p.measureText(spec.oldPriceBn)
-        canvas.drawText(spec.oldPriceBn, rect.left + 12f, priceY, p)
-        sp.color = 0xFFEF4444.toInt(); sp.strokeWidth = 2.4f
-        canvas.drawLine(rect.left + 10f, priceY - p.textSize * 0.30f, rect.left + 14f + oldW, priceY - p.textSize * 0.30f, sp)
-
-        p.color = 0xFF4ADE80.toInt()
-        p.textSize = (cardH * 0.32f).coerceIn(14f, 22f)
-        canvas.drawText(spec.newPriceBn, rect.left + 22f + oldW, priceY + 2f, p)
-
-        // Pulsing "অর্ডার করুন" CTA Pill
-        val btnW = (cardW * 0.36f).coerceIn(68f, 118f)
-        val btnH = (cardH * 0.44f).coerceIn(26f, 38f)
-        val btnScale = 1f + sin(t * 4.5f) * 0.035f
-        val btnCx = rect.right - btnW * 0.5f - 10f
-        val btnCy = rect.centerY() - 2f
-        canvas.save()
-        canvas.scale(btnScale, btnScale, btnCx, btnCy)
-        val bRect = RectF(btnCx - btnW * 0.5f, btnCy - btnH * 0.5f, btnCx + btnW * 0.5f, btnCy + btnH * 0.5f)
-        p.shader = LinearGradient(bRect.left, bRect.top, bRect.right, bRect.bottom,
-            intArrayOf(0xFFF59E0B.toInt(), 0xFFEA580C.toInt()), null, Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(bRect, btnH * 0.5f, btnH * 0.5f, p)
-        p.shader = null
-        p.color = 0xFF0F172A.toInt(); p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true
-        p.textSize = (btnH * 0.40f).coerceIn(10f, 14f)
-        canvas.drawText("অর্ডার করুন", btnCx, btnCy + p.textSize * 0.35f, p)
-        canvas.restore()
-
-        // Countdown Urgency Bar along bottom edge of card
-        val barH = 4.5f
-        val barLeft = rect.left + 12f
-        val barW = rect.width() - 24f
-        val barTop = rect.bottom - 9f
-        p.color = 0x44FFFFFF
-        canvas.drawRoundRect(RectF(barLeft, barTop, barLeft + barW, barTop + barH), 3f, 3f, p)
-        val urgencyFrac = (1f - progress * 0.55f).coerceIn(0.28f, 0.96f)
-        p.color = 0xFFFACC15.toInt()
-        canvas.drawRoundRect(RectF(barLeft, barTop, barLeft + barW * urgencyFrac, barTop + barH), 3f, 3f, p)
-
         canvas.restore()
     }
 
-    private fun drawProductIllustration(canvas: Canvas, type: PromoProductType, s: Float) {
+    private fun drawPillLabel(canvas: Canvas, cx: Float, top: Float, label: String, hex: Int, tf: Typeface) {
+        p.typeface = tf; p.isFakeBoldText = true; p.textSize = 11.5f
+        val tw = p.measureText(label) + 20f
+        val th = 22f
+        rect.set(cx - tw * 0.5f, top, cx + tw * 0.5f, top + th)
+        p.color = hex
+        canvas.drawRoundRect(rect, th * 0.5f, th * 0.5f, p)
+        p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER
+        canvas.drawText(label, cx, rect.centerY() + 4f, p)
+    }
+
+    private fun drawProductIllustration(canvas: Canvas, type: PromoProductType, s: Float, ox: Float, oy: Float) {
+        canvas.save()
+        canvas.translate(ox, oy)
         ink.strokeWidth = (s * 0.025f).coerceIn(1.6f, 3.8f)
         when (type) {
             PromoProductType.SKINCARE_COSMETIC -> {
-                // Luxury Serum/Cream Bottle
                 drawBox(canvas, -s * 0.17f, -s * 0.18f, s * 0.17f, s * 0.36f, s * 0.06f, type.primaryHex)
                 drawBox(canvas, -s * 0.10f, -s * 0.34f, s * 0.10f, -s * 0.18f, s * 0.03f, 0xFFFACC15.toInt())
                 drawBox(canvas, -s * 0.13f, -s * 0.02f, s * 0.13f, s * 0.22f, s * 0.03f, Color.WHITE)
-                p.color = 0x55FFFFFF
-                canvas.drawRoundRect(RectF(-s * 0.13f, -s * 0.14f, -s * 0.07f, s * 0.32f), 8f, 8f, p)
             }
             PromoProductType.FASHION_APPAREL -> {
-                // Boutique Folded Panjabi / Gift Apparel Box
                 drawBox(canvas, -s * 0.30f, -s * 0.22f, s * 0.30f, s * 0.30f, s * 0.05f, type.primaryHex)
                 drawBox(canvas, -s * 0.32f, -s * 0.28f, s * 0.32f, -s * 0.12f, s * 0.04f, type.accentHex)
-                p.color = Color.WHITE
-                canvas.drawRect(-s * 0.06f, -s * 0.28f, s * 0.06f, s * 0.30f, p)
+                p.color = Color.WHITE; canvas.drawRect(-s * 0.06f, -s * 0.28f, s * 0.06f, s * 0.30f, p)
             }
             PromoProductType.TECH_GADGET -> {
-                // Sleek Smartphone + Floating Smartwatch duo
                 drawBox(canvas, -s * 0.20f, -s * 0.34f, s * 0.14f, s * 0.34f, s * 0.05f, 0xFF0F172A.toInt())
                 drawBox(canvas, -s * 0.16f, -s * 0.28f, s * 0.10f, s * 0.26f, s * 0.03f, 0xFF38BDF8.toInt())
                 drawBox(canvas, s * 0.06f, -s * 0.06f, s * 0.30f, s * 0.22f, s * 0.06f, 0xFF1E293B.toInt())
                 drawBox(canvas, s * 0.10f, -s * 0.02f, s * 0.26f, s * 0.18f, s * 0.04f, 0xFF10B981.toInt())
             }
             PromoProductType.FOOD_GROCERY -> {
-                // Golden Organic Honey / Ghee Jar
                 drawBox(canvas, -s * 0.22f, -s * 0.16f, s * 0.22f, s * 0.34f, s * 0.09f, 0xFFD97706.toInt())
                 drawBox(canvas, -s * 0.18f, -s * 0.28f, s * 0.18f, -s * 0.14f, s * 0.04f, 0xFF92400E.toInt())
                 drawBox(canvas, -s * 0.17f, 0f, s * 0.17f, s * 0.20f, s * 0.03f, 0xFFFEF3C7.toInt())
             }
             PromoProductType.HEALTH_CARE -> {
-                // Medical / Supplement Bottle with Green Cross
                 drawBox(canvas, -s * 0.19f, -s * 0.16f, s * 0.19f, s * 0.34f, s * 0.06f, Color.WHITE)
                 drawBox(canvas, -s * 0.14f, -s * 0.28f, s * 0.14f, -s * 0.14f, s * 0.04f, type.primaryHex)
                 p.color = type.primaryHex
@@ -270,7 +641,6 @@ object ProductPromoRenderer {
                 canvas.drawRect(-s * 0.11f, s * 0.05f, s * 0.11f, s * 0.13f, p)
             }
             PromoProductType.PREMIUM_BOX -> {
-                // Luxury Delivery / Combo Gift Box with Bow
                 drawBox(canvas, -s * 0.28f, -s * 0.16f, s * 0.28f, s * 0.32f, s * 0.05f, type.primaryHex)
                 drawBox(canvas, -s * 0.31f, -s * 0.24f, s * 0.31f, -s * 0.08f, s * 0.04f, type.accentHex)
                 p.color = 0xFFDC2626.toInt()
@@ -279,6 +649,7 @@ object ProductPromoRenderer {
                 canvas.drawOval(RectF(0f, -s * 0.34f, s * 0.20f, -s * 0.22f), p)
             }
         }
+        canvas.restore()
     }
 
     private fun drawBox(canvas: Canvas, l: Float, t: Float, r: Float, b: Float, cr: Float, color: Int) {
@@ -286,38 +657,5 @@ object ProductPromoRenderer {
         p.color = color
         canvas.drawRoundRect(rect, cr, cr, p)
         canvas.drawRoundRect(rect, cr, cr, ink)
-    }
-
-    private fun drawStarburst(canvas: Canvas, r: Float, points: Int, fillHex: Int, rimHex: Int) {
-        path.reset()
-        val inner = r * 0.78f
-        val total = points * 2
-        for (i in 0 until total) {
-            val ang = (i * 2.0 * PI / total) - PI / 2.0
-            val rad = if (i % 2 == 0) r else inner
-            val x = (cos(ang) * rad).toFloat()
-            val y = (sin(ang) * rad).toFloat()
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
-        p.color = fillHex
-        canvas.drawPath(path, p)
-        sp.color = rimHex; sp.strokeWidth = 2.6f
-        canvas.drawPath(path, sp)
-    }
-
-    private fun drawSparkleStar(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
-        path.reset()
-        path.moveTo(cx, cy - r * 1.4f)
-        path.lineTo(cx + r * 0.35f, cy - r * 0.35f)
-        path.lineTo(cx + r * 1.4f, cy)
-        path.lineTo(cx + r * 0.35f, cy + r * 0.35f)
-        path.lineTo(cx, cy + r * 1.4f)
-        path.lineTo(cx - r * 0.35f, cy + r * 0.35f)
-        path.lineTo(cx - r * 1.4f, cy)
-        path.lineTo(cx - r * 0.35f, cy - r * 0.35f)
-        path.close()
-        p.color = color
-        canvas.drawPath(path, p)
     }
 }

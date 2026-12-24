@@ -1,8 +1,8 @@
 package com.example.data
 
 /**
- * Cinema Camera Zoom & Shot Choreography Modes + Product Promotion & Offer System models.
- * Supports both automatic Bengali/English script detection and manual per-slide Studio overrides.
+ * Cinema Camera Zoom & Shot Choreography Modes + Complete Section 12
+ * Commercial Ad & Product Promotion System models.
  */
 enum class CinemaCameraMode(val key: String, val labelBn: String) {
     AUTO("auto", "অটো সিনেমা ক্যামেরা"),
@@ -17,6 +17,116 @@ enum class CinemaCameraMode(val key: String, val labelBn: String) {
         fun fromKey(key: String): CinemaCameraMode =
             entries.firstOrNull { it.key.equals(key, ignoreCase = true) || it.name.equals(key, ignoreCase = true) }
                 ?: AUTO
+    }
+}
+
+/**
+ * Section 12 (ক): Promotional Character Presets
+ */
+enum class PromoCharacterPreset(
+    val key: String,
+    val labelBn: String,
+    val roleId: String,
+    val defaultExpr: CharacterExpression
+) {
+    AMBASSADOR_MALE("ambassador_male", "প্রেজেন্টার (ছেলে)", "brand_ambassador_male", CharacterExpression.HAPPY),
+    AMBASSADOR_FEMALE("ambassador_female", "প্রেজেন্টার (মেয়ে)", "brand_ambassador_female", CharacterExpression.HAPPY),
+    BEFORE_WORRIED("before_customer", "সমস্যাগ্রস্ত কাস্টমার", "before_customer", CharacterExpression.SAD_CRYING),
+    AFTER_HAPPY("after_customer", "সন্তুষ্ট কাস্টমার (👍)", "after_customer", CharacterExpression.BUSINESS_VICTORY_TRIUMPH),
+    EXPERT_DOCTOR("expert_doctor", "বিশেষজ্ঞ / ডাক্তার", "doctor", CharacterExpression.EXPLAINING),
+    DELIVERY_SALESMAN("delivery_sales", "ডেলিভারি / সেলসম্যান", "delivery_rider", CharacterExpression.HAPPY);
+
+    companion object {
+        fun fromKey(key: String): PromoCharacterPreset =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) || it.name.equals(key, ignoreCase = true) }
+                ?: AMBASSADOR_MALE
+    }
+}
+
+/**
+ * Section 12 (খ): 6 Commercial Ad Scene Presets
+ */
+enum class AdScenePreset(val key: String, val labelBn: String, val keywords: List<String>) {
+    PRODUCT_SHOWCASE("showcase", "৩ডি পডিয়াম ও আনবক্সিং",
+        listOf("আনবক্স", "শোকেস", "পডিয়াম", "পডিয়াম", "showcase", "unboxing", "launch")),
+    PROBLEM_SOLUTION("problem_solution", "প্রবলেম ও সলিউশন",
+        listOf("সমস্যা", "সমাধান", "problem", "solution", "ভুগছেন")),
+    BEFORE_VS_AFTER("before_after", "তুলনামূলক (Before vs After)",
+        listOf("আগে", "পরে", "তুলনা", "সাধারণ", "পার্থক্য", "before", "after", "vs", "ordinary")),
+    PRODUCT_IN_ACTION("in_action", "লাইভ ব্যবহারের দৃশ্য",
+        listOf("ব্যবহার", "ইউজ", "লাইভ", "use", "action", "routine", "কিভাবে ব্যবহার")),
+    CUSTOMER_REVIEW("review", "কাস্টমার রিভিউ ও টেস্টিমোনিয়াল",
+        listOf("রিভিউ", "প্রশংসা", "মতামত", "গ্রাহক", "টেস্টিমোনিয়াল", "review", "testimonial", "feedback")),
+    ORDER_DELIVERY("order_delivery", "অর্ডার ও ডেলিভারি সিন",
+        listOf("ডেলিভারি", "পার্সেল", "অর্ডার", "কুরিয়ার", "কুরিয়ার", "হাতে পেয়ে", "delivery", "parcel", "order"));
+
+    companion object {
+        fun fromKey(key: String): AdScenePreset =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) || it.name.equals(key, ignoreCase = true) }
+                ?: PRODUCT_SHOWCASE
+
+        fun detectFromText(text: String): AdScenePreset {
+            val lower = text.lowercase()
+            return entries.firstOrNull { preset ->
+                preset.keywords.any { lower.contains(it.lowercase()) }
+            } ?: PRODUCT_SHOWCASE
+        }
+    }
+}
+
+/**
+ * Section 12 (গ): Slide Positions & Ad Camera Layouts
+ */
+enum class AdSlidePosition(val key: String, val labelBn: String) {
+    LEFT_CHAR_RIGHT_PROD("left_char", "বামে ক্যারেক্টার, ডানে প্রোডাক্ট"),
+    RIGHT_CHAR_LEFT_PROD("right_char", "ডানে ক্যারেক্টার, বামে প্রোডাক্ট"),
+    CENTER_HERO_FOCUS("center_hero", "সেন্টার জুম-ইন হিরো"),
+    SLIDE_IN_FEATURES("slide_features", "স্লাইডিং ফিচার কার্ড"),
+    PIP_PRESENTER("pip", "পিকচার-ইন-পিকচার (PiP)"),
+    CTA_ENDING("cta_ending", "CTA অর্ডার এন্ডিং স্লাইড");
+
+    companion object {
+        fun fromKey(key: String): AdSlidePosition =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) || it.name.equals(key, ignoreCase = true) }
+                ?: LEFT_CHAR_RIGHT_PROD
+    }
+}
+
+/**
+ * Section 12 (ঘ): Guarantee & Trust Badges
+ */
+enum class PromoTrustBadge(val key: String, val labelBn: String, val badgeHex: Int) {
+    ORIGINAL_100("original", "১০০% অরিজিনাল", 0xFF059669.toInt()),
+    COD_AVAILABLE("cod", "ক্যাশ অন ডেলিভারি", 0xFF0284C7.toInt()),
+    MONEY_BACK("money_back", "মানি ব্যাক গ্যারান্টি", 0xFF7C3AED.toInt()),
+    FIVE_STAR("five_star", "৫ স্টার রেটিং ★", 0xFFD97706.toInt());
+
+    companion object {
+        fun parseCsv(csv: String): Set<PromoTrustBadge> {
+            if (csv.isBlank()) return setOf(ORIGINAL_100, FIVE_STAR)
+            return csv.split(',')
+                .mapNotNull { token -> entries.firstOrNull { it.key.equals(token.trim(), ignoreCase = true) } }
+                .toSet()
+        }
+
+        fun toCsv(set: Set<PromoTrustBadge>): String = set.joinToString(",") { it.key }
+    }
+}
+
+/**
+ * Custom Logo / Image Overlay Anchor Position
+ */
+enum class OverlayAnchorPosition(val key: String, val labelBn: String) {
+    TOP_LEFT("top_left", "উপরে বামে"),
+    TOP_RIGHT("top_right", "উপরে ডানে"),
+    BOTTOM_LEFT("bottom_left", "নিচে বামে"),
+    BOTTOM_RIGHT("bottom_right", "নিচে ডানে"),
+    CENTER("center", "মাঝখানে");
+
+    companion object {
+        fun fromKey(key: String): OverlayAnchorPosition =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) || it.name.equals(key, ignoreCase = true) }
+                ?: TOP_LEFT
     }
 }
 
@@ -61,15 +171,17 @@ enum class PromoOfferType(
     val badgeHex: Int,
     val keywords: List<String>
 ) {
-    DISCOUNT_PERCENT("discount", "শতাংশ ছাড় (%)", "৫০% ছাড়!", 0xFFDC2626.toInt(),
+    DISCOUNT_PERCENT("discount", "৫০% ছাড় / ডিসকাউন্ট", "৫০% ছাড়!", 0xFFDC2626.toInt(),
         listOf("ছাড়", "ছাড়", "ডিসকাউন্ট", "%", "discount", "off")),
+    SPECIAL_OFFER("special", "স্পেশাল অফার", "স্পেশাল অফার", 0xFFD97706.toInt(),
+        listOf("স্পেশাল", "বিশেষ অফার", "special offer")),
     BUY_ONE_GET_ONE("bogo", "১টা কিনলে ১টা ফ্রি (BOGO)", "১+১ ফ্রি!", 0xFF7C3AED.toInt(),
         listOf("বাই ওয়ান", "বাই ওয়ান", "গেট ওয়ান", "১টা কিনলে", "1+1", "bogo", "buy one")),
     FREE_DELIVERY("free_delivery", "সারা দেশে ফ্রি ডেলিভারি", "ফ্রি ডেলিভারি", 0xFF059669.toInt(),
         listOf("ফ্রি ডেলিভারি", "ডেলিভারি ফ্রি", "free delivery", "free shipping")),
     CASH_ON_DELIVERY("cod", "ক্যাশ অন ডেলিভারি", "ক্যাশ অন ডেলিভারি", 0xFF0284C7.toInt(),
         listOf("ক্যাশ অন ডেলিভারি", "হাতে পেয়ে টাকা", "হাতে পেয়ে টাকা", "cod", "cash on delivery")),
-    FLASH_SALE("flash_sale", "ফ্ল্যাশ সেল — সীমিত সময়", "ফ্ল্যাশ সেল!", 0xFFEA580C.toInt(),
+    FLASH_SALE("flash_sale", "ফ্ল্যাশ সেল — সীমিত সময়", "সীমিত সময়ের জন্য", 0xFFEA580C.toInt(),
         listOf("ফ্ল্যাশ সেল", "সীমিত সময়", "সীমিত সময়", "আজকের অফার", "flash sale", "limited time")),
     COMBO_BUNDLE("combo", "বিশাল কম্বো অফার", "কম্বো প্যাক!", 0xFFDB2777.toInt(),
         listOf("কম্বো", "প্যাকেজ অফার", "বান্ডেল", "combo", "bundle")),
@@ -96,7 +208,19 @@ data class PromoShowcaseSpec(
     val titleBn: String,
     val oldPriceBn: String,
     val newPriceBn: String,
-    val badgeTextBn: String
+    val badgeTextBn: String,
+    val scenePreset: AdScenePreset = AdScenePreset.PRODUCT_SHOWCASE,
+    val slidePosition: AdSlidePosition = AdSlidePosition.LEFT_CHAR_RIGHT_PROD,
+    val characterPreset: PromoCharacterPreset = PromoCharacterPreset.AMBASSADOR_MALE,
+    val trustBadges: Set<PromoTrustBadge> = setOf(PromoTrustBadge.ORIGINAL_100, PromoTrustBadge.FIVE_STAR),
+    val features: List<String> = listOf("১০০% খাঁটি ও মানসম্মত", "দ্রুত হোম ডেলিভারি", "সহজ রিটার্ন সুবিধা"),
+    val website: String = "www.yourshop.com",
+    val whatsapp: String = "০১৭XX-XXXXXX",
+    val showHighlightFx: Boolean = true,
+    val showCountdown: Boolean = true,
+    val showPaymentLogos: Boolean = true,
+    val logoPosition: OverlayAnchorPosition = OverlayAnchorPosition.TOP_LEFT,
+    val useCustomImage: Boolean = true
 )
 
 object ProductPromoDetector {
@@ -104,7 +228,7 @@ object ProductPromoDetector {
     private val promoTriggerKeywords = listOf(
         "অফার", "ডিসকাউন্ট", "ছাড়", "ছাড়", "ফ্ল্যাশ সেল", "প্রমোশন", "প্রোডাক্ট", "পণ্য",
         "অর্ডার করুন", "এখনই অর্ডার", "ফ্রি ডেলিভারি", "ক্যাশ অন ডেলিভারি", "কম্বো", "বাই ওয়ান",
-        "বাই ওয়ান", "স্টক সীমিত", "মূল্য মাত্র", "দাম মাত্র", "বিক্রি", "সেল চলছে",
+        "বাই ওয়ান", "স্টক সীমিত", "মূল্য মাত্র", "দাম মাত্র", "বিক্রি", "সেল চলছে", "বিজ্ঞাপন",
         "promo", "offer", "discount", "flash sale", "order now", "free delivery", "bogo", "combo", "buy now"
     )
 
@@ -126,8 +250,22 @@ object ProductPromoDetector {
         } else {
             PromoOfferType.detectFromText(full)
         }
+        val scenePreset = if (slide.promoScenePresetKey.isNotBlank()) {
+            AdScenePreset.fromKey(slide.promoScenePresetKey)
+        } else {
+            AdScenePreset.detectFromText(full)
+        }
+        val slidePosition = if (slide.promoSlidePositionKey.isNotBlank()) {
+            AdSlidePosition.fromKey(slide.promoSlidePositionKey)
+        } else {
+            AdSlidePosition.LEFT_CHAR_RIGHT_PROD
+        }
+        val charPreset = if (slide.promoCharacterPresetKey.isNotBlank()) {
+            PromoCharacterPreset.fromKey(slide.promoCharacterPresetKey)
+        } else {
+            PromoCharacterPreset.AMBASSADOR_MALE
+        }
 
-        // Extract dynamic % discount if present in script
         val pctMatch = Regex("([0-9০-৯]{1,2})\\s*%").find(full)?.groupValues?.getOrNull(1)
         val badgeText = when {
             slide.promoDiscountLabel.isNotBlank() -> slide.promoDiscountLabel
@@ -152,6 +290,12 @@ object ProductPromoDetector {
             }
         }
         val title = slide.promoTitle.ifBlank { productType.labelBn }
+        val features = slide.promoFeaturesText
+            .split('|', '\n', ',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .take(4)
+            .ifEmpty { listOf("১০০% অরিজিনাল ও খাঁটি", "সারা দেশে দ্রুত ডেলিভারি", "হাতে পেয়ে মূল্য পরিশোধ") }
 
         return PromoShowcaseSpec(
             productType = productType,
@@ -159,7 +303,19 @@ object ProductPromoDetector {
             titleBn = title,
             oldPriceBn = oldPrice,
             newPriceBn = newPrice,
-            badgeTextBn = badgeText
+            badgeTextBn = badgeText,
+            scenePreset = scenePreset,
+            slidePosition = slidePosition,
+            characterPreset = charPreset,
+            trustBadges = PromoTrustBadge.parseCsv(slide.promoTrustBadgesCsv),
+            features = features,
+            website = slide.promoWebsite.ifBlank { "www.yourshop.com" },
+            whatsapp = slide.promoWhatsapp.ifBlank { "০১৭XX-XXXXXX" },
+            showHighlightFx = slide.promoShowHighlightFx,
+            showCountdown = slide.promoShowCountdown,
+            showPaymentLogos = slide.promoShowPaymentLogos,
+            logoPosition = OverlayAnchorPosition.fromKey(slide.promoLogoPositionKey),
+            useCustomImage = slide.promoUseCustomImage
         )
     }
 }

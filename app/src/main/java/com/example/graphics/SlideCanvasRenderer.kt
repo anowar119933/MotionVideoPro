@@ -591,7 +591,8 @@ class SlideCanvasRenderer(context: Context) {
                             t = globalTimeSec,
                             beat = beatLevel,
                             presenterRoleId = slide.characterRoleId.ifBlank { "youth" },
-                            showPresenter = true
+                            showPresenter = true,
+                            context = appContext
                         )
                     }
                     activeRoleplay != null && slide.castMode != CastMode.CROWD_RALLY -> {
@@ -1033,7 +1034,8 @@ class SlideCanvasRenderer(context: Context) {
                     t = t,
                     beat = beat,
                     presenterRoleId = slide.characterRoleId.ifBlank { "youth" },
-                    showPresenter = false
+                    showPresenter = false,
+                    context = appContext
                 )
             }
             detectedBankingApp != null -> {

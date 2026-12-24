@@ -624,7 +624,19 @@ data class MotionSlide(
     val promoTitle: String = "",
     val promoOldPrice: String = "",
     val promoNewPrice: String = "",
-    val promoDiscountLabel: String = ""
+    val promoDiscountLabel: String = "",
+    val promoScenePresetKey: String = "",
+    val promoSlidePositionKey: String = "",
+    val promoCharacterPresetKey: String = "",
+    val promoTrustBadgesCsv: String = "",
+    val promoFeaturesText: String = "",
+    val promoWebsite: String = "",
+    val promoWhatsapp: String = "",
+    val promoShowHighlightFx: Boolean = true,
+    val promoShowCountdown: Boolean = true,
+    val promoShowPaymentLogos: Boolean = true,
+    val promoLogoPositionKey: String = "top_left",
+    val promoUseCustomImage: Boolean = true
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -704,6 +716,18 @@ data class MotionSlide(
         put("promoOldPrice", promoOldPrice)
         put("promoNewPrice", promoNewPrice)
         put("promoDiscountLabel", promoDiscountLabel)
+        put("promoScenePresetKey", promoScenePresetKey)
+        put("promoSlidePositionKey", promoSlidePositionKey)
+        put("promoCharacterPresetKey", promoCharacterPresetKey)
+        put("promoTrustBadgesCsv", promoTrustBadgesCsv)
+        put("promoFeaturesText", promoFeaturesText)
+        put("promoWebsite", promoWebsite)
+        put("promoWhatsapp", promoWhatsapp)
+        put("promoShowHighlightFx", promoShowHighlightFx)
+        put("promoShowCountdown", promoShowCountdown)
+        put("promoShowPaymentLogos", promoShowPaymentLogos)
+        put("promoLogoPositionKey", promoLogoPositionKey)
+        put("promoUseCustomImage", promoUseCustomImage)
     }
 
     companion object {
@@ -818,7 +842,19 @@ data class MotionSlide(
                 promoTitle = obj.optString("promoTitle", ""),
                 promoOldPrice = obj.optString("promoOldPrice", ""),
                 promoNewPrice = obj.optString("promoNewPrice", ""),
-                promoDiscountLabel = obj.optString("promoDiscountLabel", "")
+                promoDiscountLabel = obj.optString("promoDiscountLabel", ""),
+                promoScenePresetKey = obj.optString("promoScenePresetKey", ""),
+                promoSlidePositionKey = obj.optString("promoSlidePositionKey", ""),
+                promoCharacterPresetKey = obj.optString("promoCharacterPresetKey", ""),
+                promoTrustBadgesCsv = obj.optString("promoTrustBadgesCsv", ""),
+                promoFeaturesText = obj.optString("promoFeaturesText", ""),
+                promoWebsite = obj.optString("promoWebsite", ""),
+                promoWhatsapp = obj.optString("promoWhatsapp", ""),
+                promoShowHighlightFx = obj.optBoolean("promoShowHighlightFx", true),
+                promoShowCountdown = obj.optBoolean("promoShowCountdown", true),
+                promoShowPaymentLogos = obj.optBoolean("promoShowPaymentLogos", true),
+                promoLogoPositionKey = obj.optString("promoLogoPositionKey", "top_left"),
+                promoUseCustomImage = obj.optBoolean("promoUseCustomImage", true)
             )
         }
     }
