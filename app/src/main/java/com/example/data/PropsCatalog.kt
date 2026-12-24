@@ -226,7 +226,29 @@ object PropsCatalog {
         PropItem("thief_sack", "চোরের কালো বস্তা", PropCategory.ACTION_POLICE, PropAnchor.BACK, 0xFF1E293B.toInt(), 0xFF94A3B8.toInt(),
             listOf("চোর", "চুরি", "ডাকাত", "কালো বস্তা", "thief", "robber", "loot")),
         PropItem("flashlight", "টর্চলাইট", PropCategory.ACTION_POLICE, PropAnchor.HAND_FRONT, 0xFF0F172A.toInt(), 0xFFFEF08A.toInt(),
-            listOf("টর্চলাইট", "টর্চ", "রাতের", "অন্ধকার", "flashlight", "torch"))
+            listOf("টর্চলাইট", "টর্চ", "রাতের", "অন্ধকার", "flashlight", "torch")),
+
+        // জ) কৃষি, মাছ ধরা, মাশরুম, প্যাকিং ও সাপ্লাই চেইন প্রপস (Section 14 & 15)
+        PropItem("mushroom_spawn_bag", "মাশরুম স্পন ব্যাগ", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFFF8FAFC.toInt(), 0xFFCBD5E1.toInt(),
+            listOf("স্পন ব্যাগ", "মাশরুম স্পন", "spawn bag")),
+        PropItem("mushroom_basket", "তাজা মাশরুমের ঝুড়ি", PropCategory.MARKET_HOME, PropAnchor.HAND_FRONT, 0xFFD97706.toInt(), 0xFFF8FAFC.toInt(),
+            listOf("মাশরুমের ঝুড়ি", "মাশরুমের ঝুড়ি", "তাজা মাশরুম", "mushroom basket")),
+        PropItem("food_grade_packet", "ফুড-গ্রেড প্যাকেট", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFF0F766E.toInt(), 0xFFFDE047.toInt(),
+            listOf("ফুড-গ্রেড", "প্যাকেট", "food packet")),
+        PropItem("sealed_carton_box", "সিল করা কার্টন বক্স", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFFB45309.toInt(), 0xFFFACC15.toInt(),
+            listOf("কার্টন বক্স", "কার্টন", "সিল করা কার্টন", "carton box")),
+        PropItem("digital_scale", "ডিজিটাল ওজন মেশিন", PropCategory.PROFESSIONAL, PropAnchor.GROUND_FRONT, 0xFF334155.toInt(), 0xFF22C55E.toInt(),
+            listOf("ওজন মেশিন", "ডিজিটাল স্কেল", "digital scale")),
+        PropItem("tape_dispenser", "কস্টেপ ডিসপেনসার", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFFEF4444.toInt(), 0xFFFDE047.toInt(),
+            listOf("কস্টেপ", "টেপ ডিসপেনসার", "tape dispenser")),
+        PropItem("invoice_ledger", "বুকিং স্লিপ ও ইনভয়েস", PropCategory.STUDY_OFFICE, PropAnchor.HAND_FRONT, 0xFFF8FAFC.toInt(), 0xFF0284C7.toInt(),
+            listOf("বুকিং স্লিপ", "ইনভয়েস", "ইনভয়েস", "রশিদ", "invoice", "receipt")),
+        PropItem("fishing_net", "মাছ ধরার জাল", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFF0284C7.toInt(), 0xFFBAE6FD.toInt(),
+            listOf("খেপলা জাল", "ধর্ম জাল", "মাছ ধরার জাল", "fishing net")),
+        PropItem("paddy_sheaf", "সোনালী ধানের আঁটি", PropCategory.PROFESSIONAL, PropAnchor.HEAD, 0xFFEAB308.toInt(), 0xFF92400E.toInt(),
+            listOf("ধানের আঁটি", "পাকা ধান", "paddy sheaf")),
+        PropItem("spray_machine", "স্প্রে মেশিন", PropCategory.PROFESSIONAL, PropAnchor.BACK, 0xFF059669.toInt(), 0xFF38BDF8.toInt(),
+            listOf("স্প্রে মেশিন", "স্প্রেয়ার", "spray machine"))
     )
 
     fun findByKey(key: String): PropItem? =

@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Edit
@@ -720,6 +721,41 @@ fun StudioPreviewScreen(
                 activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
                 onApplySlideUpdate = onUpdateActiveSlide,
                 onDismiss = { showCinemaPromoStudio = false }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        var showAgriSupplyStudio by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = { showAgriSupplyStudio = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .height(48.dp)
+                .testTag("open_agri_supply_studio_button"),
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF10B981).copy(alpha = 0.72f))
+        ) {
+            Icon(
+                imageVector = Icons.Default.Agriculture,
+                contentDescription = "কৃষি, খামার, উদ্যোক্তা ও সাপ্লাই চেইন স্টুডিও",
+                tint = androidx.compose.ui.graphics.Color(0xFF10B981),
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "কৃষি, খামার, উদ্যোক্তা ও সাপ্লাই স্টুডিও",
+                color = androidx.compose.ui.graphics.Color(0xFF10B981),
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+        }
+        if (showAgriSupplyStudio) {
+            AgriAndSupplyStudioDialog(
+                activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
+                onApplySlideUpdate = onUpdateActiveSlide,
+                onDismiss = { showAgriSupplyStudio = false }
             )
         }
 

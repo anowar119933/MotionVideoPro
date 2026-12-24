@@ -578,6 +578,70 @@ object PropsRenderer {
                 drawBox(canvas, -s * 0.34f, -s * 0.10f, s * 0.14f, s * 0.10f, 4f, 0xFF0F172A.toInt())
                 p.color = 0xFFFEF08A.toInt(); canvas.drawRect(s * 0.06f, -s * 0.12f, s * 0.16f, s * 0.12f, p)
             }
+            "mushroom_spawn_bag" -> {
+                drawBox(canvas, -s * 0.24f, -s * 0.30f, s * 0.24f, s * 0.34f, s * 0.14f, 0xFFF1F5F9.toInt())
+                p.color = 0xFF94A3B8.toInt(); canvas.drawCircle(0f, -s * 0.32f, s * 0.08f, p)
+                p.color = Color.WHITE
+                canvas.drawOval(RectF(-s * 0.20f, -s * 0.10f, s * 0.06f, s * 0.08f), p)
+                canvas.drawOval(RectF(-s * 0.04f, s * 0.04f, s * 0.22f, s * 0.20f), p)
+            }
+            "mushroom_basket" -> {
+                drawBox(canvas, -s * 0.36f, -s * 0.02f, s * 0.36f, s * 0.34f, s * 0.09f, 0xFFD97706.toInt())
+                for (i in -2..2) {
+                    val mx = i * s * 0.12f
+                    p.color = Color.WHITE
+                    canvas.drawOval(RectF(mx - s * 0.11f, -s * 0.20f, mx + s * 0.11f, 0f), p)
+                    canvas.drawOval(RectF(mx - s * 0.11f, -s * 0.20f, mx + s * 0.11f, 0f), ink)
+                }
+            }
+            "food_grade_packet" -> {
+                drawBox(canvas, -s * 0.24f, -s * 0.34f, s * 0.24f, s * 0.34f, s * 0.05f, 0xFF0F766E.toInt())
+                drawBox(canvas, -s * 0.17f, -s * 0.16f, s * 0.17f, s * 0.18f, s * 0.03f, 0xFFFDE047.toInt())
+                p.color = 0xFF059669.toInt(); canvas.drawCircle(0f, 0f, s * 0.08f, p)
+            }
+            "sealed_carton_box" -> {
+                drawBox(canvas, -s * 0.34f, -s * 0.24f, s * 0.34f, s * 0.32f, s * 0.05f, 0xFFB45309.toInt())
+                p.color = 0xFFFACC15.toInt()
+                canvas.drawRect(-s * 0.07f, -s * 0.24f, s * 0.07f, s * 0.32f, p)
+                canvas.drawRect(-s * 0.34f, -s * 0.06f, s * 0.34f, s * 0.04f, p)
+                drawBox(canvas, s * 0.09f, s * 0.08f, s * 0.28f, s * 0.24f, 3f, Color.WHITE)
+            }
+            "digital_scale" -> {
+                drawBox(canvas, -s * 0.38f, s * 0.08f, s * 0.38f, s * 0.32f, s * 0.05f, 0xFF475569.toInt())
+                drawBox(canvas, s * 0.16f, -s * 0.34f, s * 0.34f, s * 0.08f, 4f, 0xFF334155.toInt())
+                drawBox(canvas, s * 0.18f, -s * 0.28f, s * 0.32f, -s * 0.10f, 3f, 0xFF22C55E.toInt())
+            }
+            "tape_dispenser" -> {
+                p.color = 0xFFFACC15.toInt(); canvas.drawCircle(-s * 0.06f, 0f, s * 0.24f, p)
+                p.color = 0xFFEF4444.toInt(); canvas.drawCircle(-s * 0.06f, 0f, s * 0.10f, p)
+                drawBox(canvas, s * 0.10f, -s * 0.12f, s * 0.36f, s * 0.04f, 3f, 0xFF94A3B8.toInt())
+            }
+            "invoice_ledger" -> {
+                drawBox(canvas, -s * 0.24f, -s * 0.34f, s * 0.24f, s * 0.34f, 4f, Color.WHITE)
+                drawBox(canvas, -s * 0.24f, -s * 0.34f, s * 0.24f, -s * 0.20f, 4f, 0xFF0284C7.toInt())
+                sp.color = 0xFF94A3B8.toInt(); sp.strokeWidth = 2f
+                for (i in 0..3) canvas.drawLine(-s * 0.15f, -s * 0.08f + i * s * 0.10f, s * 0.15f, -s * 0.08f + i * s * 0.10f, sp)
+            }
+            "fishing_net" -> {
+                path.reset()
+                path.moveTo(-s * 0.38f, -s * 0.18f); path.lineTo(s * 0.38f, -s * 0.18f)
+                path.lineTo(s * 0.20f, s * 0.34f); path.lineTo(-s * 0.20f, s * 0.34f); path.close()
+                p.color = 0x8838BDF8.toInt(); canvas.drawPath(path, p); canvas.drawPath(path, ink)
+                sp.color = 0xFFE0F2FE.toInt(); sp.strokeWidth = 1.6f
+                for (i in -2..2) canvas.drawLine(i * s * 0.11f, -s * 0.18f, i * s * 0.06f, s * 0.34f, sp)
+            }
+            "paddy_sheaf" -> {
+                path.reset()
+                path.moveTo(-s * 0.38f, s * 0.04f); path.quadTo(0f, -s * 0.36f, s * 0.38f, s * 0.04f)
+                path.quadTo(0f, s * 0.26f, -s * 0.38f, s * 0.04f); path.close()
+                p.color = 0xFFEAB308.toInt(); canvas.drawPath(path, p); canvas.drawPath(path, ink)
+                p.color = 0xFF92400E.toInt(); canvas.drawRect(-s * 0.06f, -s * 0.18f, s * 0.06f, s * 0.20f, p)
+            }
+            "spray_machine" -> {
+                drawBox(canvas, -s * 0.24f, -s * 0.24f, s * 0.24f, s * 0.30f, s * 0.09f, 0xFF059669.toInt())
+                strokeDiag(canvas, s * 0.20f, -s * 0.06f, s * 0.48f, -s * 0.22f, 0xFF0F172A.toInt(), 3f)
+                p.color = 0x9938BDF8.toInt(); canvas.drawCircle(s * 0.50f, -s * 0.24f, s * 0.10f, p)
+            }
             else -> {
                 p.color = prop.primaryHex
                 canvas.drawCircle(0f, 0f, s * 0.30f, p); canvas.drawCircle(0f, 0f, s * 0.30f, ink)

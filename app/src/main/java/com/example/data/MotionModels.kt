@@ -637,7 +637,10 @@ data class MotionSlide(
     val promoShowPaymentLogos: Boolean = true,
     val promoLogoPositionKey: String = "top_left",
     val promoUseCustomImage: Boolean = true,
-    val onlinePromoCategoryKey: String = ""
+    val onlinePromoCategoryKey: String = "",
+    val agriSceneKey: String = "",
+    val agriActionKey: String = "",
+    val supplyChainSceneKey: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -730,6 +733,9 @@ data class MotionSlide(
         put("promoLogoPositionKey", promoLogoPositionKey)
         put("promoUseCustomImage", promoUseCustomImage)
         put("onlinePromoCategoryKey", onlinePromoCategoryKey)
+        put("agriSceneKey", agriSceneKey)
+        put("agriActionKey", agriActionKey)
+        put("supplyChainSceneKey", supplyChainSceneKey)
     }
 
     companion object {
@@ -857,7 +863,10 @@ data class MotionSlide(
                 promoShowPaymentLogos = obj.optBoolean("promoShowPaymentLogos", true),
                 promoLogoPositionKey = obj.optString("promoLogoPositionKey", "top_left"),
                 promoUseCustomImage = obj.optBoolean("promoUseCustomImage", true),
-                onlinePromoCategoryKey = obj.optString("onlinePromoCategoryKey", "")
+                onlinePromoCategoryKey = obj.optString("onlinePromoCategoryKey", ""),
+                agriSceneKey = obj.optString("agriSceneKey", ""),
+                agriActionKey = obj.optString("agriActionKey", ""),
+                supplyChainSceneKey = obj.optString("supplyChainSceneKey", "")
             )
         }
     }

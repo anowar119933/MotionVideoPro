@@ -463,6 +463,7 @@ class SlideCanvasRenderer(context: Context) {
                 .ifEmpty { AnimalsCatalog.matchAnimals(fullContext, maxResults = 2) }
             val hasExplicitProp = slide.propKey.isNotBlank() && PropsCatalog.findByKey(slide.propKey) != null
 
+            val activeAgriSupply = com.example.data.AgriSupplyDetector.resolveActiveScene(slide)
             val scriptGender = com.example.data.ScriptGenderGuard.detectGender("${slide.speakerLabel} $fullContext")
             val shouldShowCharacterActors = showCharacters &&
                 slide.characterScene != CharacterScene.NONE &&
@@ -474,7 +475,8 @@ class SlideCanvasRenderer(context: Context) {
                         scriptGender != com.example.data.ExplicitGender.NONE ||
                         isDramaticLine ||
                         slide.roleplayPresetKey.isNotBlank() ||
-                        activeRoleplay != null
+                        activeRoleplay != null ||
+                        activeAgriSupply != null
                     )
 
             // Detect if a live Mobile Banking Phone Frame or Taka Banknotes hero should float cleanly WITHOUT a heavy box
@@ -487,6 +489,7 @@ class SlideCanvasRenderer(context: Context) {
             val activePromo = ProductPromoDetector.resolvePromoIfActive(slide)
             val useOpenSceneBlending = shouldShowCharacterActors ||
                 activePromo != null ||
+                activeAgriSupply != null ||
                 detectedBankingAppHero != null ||
                 detectedTakaHeroCheck ||
                 slide.animalKey.isNotBlank() ||
@@ -596,6 +599,37 @@ class SlideCanvasRenderer(context: Context) {
                             context = appContext,
                             genderHint = scriptGender
                         )
+                    }
+                    activeAgriSupply != null && slide.castMode != CastMode.CROWD_RALLY -> {
+                        when (activeAgriSupply) {
+                            is com.example.data.ActiveAgriOrSupplyScene.SupplyChain -> {
+                                SupplyChainRenderer.drawSupplyChainScene(
+                                    canvas = canvas,
+                                    zone = stageContentRect,
+                                    preset = activeAgriSupply.preset,
+                                    tf = tf,
+                                    progress = clampedProgress,
+                                    t = globalTimeSec,
+                                    beat = beatLevel,
+                                    presenterRoleId = slide.characterRoleId,
+                                    genderHint = scriptGender
+                                )
+                            }
+                            is com.example.data.ActiveAgriOrSupplyScene.Agri -> {
+                                AgriFishLivestockRenderer.drawAgriScene(
+                                    canvas = canvas,
+                                    zone = stageContentRect,
+                                    preset = activeAgriSupply.preset,
+                                    action = activeAgriSupply.action,
+                                    tf = tf,
+                                    progress = clampedProgress,
+                                    t = globalTimeSec,
+                                    beat = beatLevel,
+                                    presenterRoleId = slide.characterRoleId,
+                                    genderHint = scriptGender
+                                )
+                            }
+                        }
                     }
                     activeRoleplay != null && slide.castMode != CastMode.CROWD_RALLY -> {
                         RoleplayInteractionRenderer.drawRoleplayScene(
