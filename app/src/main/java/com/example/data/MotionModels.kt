@@ -79,8 +79,7 @@ enum class TransitionStyle(val label: String) {
     WHIP_PAN("Whip Pan"),
     FLIP_3D("3D Flip"),
     ZOOM_BURST("Zoom Burst"),
-    FLYING_LAYERS("Flying Layers"),
-    DIAGONAL_WIPE("Diagonal Wipe")
+    FLYING_LAYERS("Flying Layers")
 }
 
 enum class CharacterExpression(val label: String) {
@@ -178,150 +177,7 @@ enum class CardBoxStyle(val label: String) {
     GLASSMORPHISM("Glass Card"),
     NEWSPAPER_HEADLINE("News Box"),
     SPLIT_COMPARISON("Split Check"),
-    PROGRESS_STAT("Progress Stat"),
-    DARK_CODE_WINDOW("Dark Code Card"),
-    PROMPT_TYPING_CARD("AI Prompt Box"),
-    WHITEBOARD_SKETCH("Whiteboard Sketch")
-}
-
-enum class VisualPresetTheme(
-    val key: String,
-    val label: String,
-    val shortLabel: String,
-    val subtitle: String,
-    val previewBgHex: Int,
-    val previewAccentHex: Int,
-    val previewInkHex: Int
-) {
-    LEGACY_AUTO(
-        key = "auto",
-        label = "Original Scene Auto",
-        shortLabel = "Auto",
-        subtitle = "আগের অটো সিন ও ব্যাকগ্রাউন্ড",
-        previewBgHex = 0xFF0F172A.toInt(),
-        previewAccentHex = 0xFF22D3EE.toInt(),
-        previewInkHex = 0xFFF8FAFC.toInt()
-    ),
-    SAAS_GLASSMORPHISM(
-        key = "saas_glass",
-        label = "Modern SaaS Glassmorphism",
-        shortLabel = "SaaS Glass",
-        subtitle = "অফ-হোয়াইট ডট গ্রিড • পার্পল-পিংক গ্লো",
-        previewBgHex = 0xFFF8F7FC.toInt(),
-        previewAccentHex = 0xFF8B5CF6.toInt(),
-        previewInkHex = 0xFF111827.toInt()
-    ),
-    CARTOON_EXPLAINER_2D(
-        key = "cartoon_2d",
-        label = "Clean 2D Cartoon Explainer",
-        shortLabel = "2D Cream",
-        subtitle = "ক্রিম বেজ • প্রম্পট বক্স • সবুজ রিং",
-        previewBgHex = 0xFFEFE6D5.toInt(),
-        previewAccentHex = 0xFF10B981.toInt(),
-        previewInkHex = 0xFF1F2937.toInt()
-    ),
-    DARK_TECH_GOLD(
-        key = "dark_gold",
-        label = "Dark Tech Gold",
-        shortLabel = "Tech Gold",
-        subtitle = "ডার্ক চারকোল • সোনালি প্রোগ্রেস বার",
-        previewBgHex = 0xFF0D0F14.toInt(),
-        previewAccentHex = 0xFFF5B82E.toInt(),
-        previewInkHex = 0xFFF8FAFC.toInt()
-    ),
-    WHITEBOARD_HAND_DRAW(
-        key = "whiteboard",
-        label = "Whiteboard Hand-Draw",
-        shortLabel = "Whiteboard",
-        subtitle = "সাদা ক্যানভাস • মার্কার হাত ড্রয়িং",
-        previewBgHex = 0xFFFFFFFF.toInt(),
-        previewAccentHex = 0xFFEC4899.toInt(),
-        previewInkHex = 0xFF111827.toInt()
-    ),
-    EDITORIAL_TERRACOTTA_DARK(
-        key = "editorial_dark",
-        label = "Editorial Terracotta Dark",
-        shortLabel = "Editorial Dark",
-        subtitle = "ডিপ এসপ্রেসো • কোরাল-লাল • ৮ স্মার্ট কার্ড",
-        previewBgHex = 0xFF140F0D.toInt(),
-        previewAccentHex = 0xFFE25B45.toInt(),
-        previewInkHex = 0xFFF2ECE1.toInt()
-    );
-
-    companion object {
-        fun fromKey(raw: String): VisualPresetTheme {
-            val k = raw.trim().lowercase()
-            return entries.firstOrNull {
-                it.key.equals(k, ignoreCase = true) || it.name.equals(k, ignoreCase = true)
-            } ?: LEGACY_AUTO
-        }
-    }
-}
-
-enum class CardTextAnimMode(val key: String, val label: String) {
-    WORD_POP_PILL("word_pop", "Word Pop & Pill"),
-    TYPEWRITER_SYNC("typewriter", "Typewriter Sync"),
-    SLOT_MACHINE_SWAP("slot_swap", "Slot-Machine Swap");
-
-    companion object {
-        fun fromKey(raw: String): CardTextAnimMode =
-            entries.firstOrNull {
-                it.key.equals(raw.trim(), ignoreCase = true) || it.name.equals(raw.trim(), ignoreCase = true)
-            } ?: WORD_POP_PILL
-    }
-}
-
-enum class ConnectorDiagramMode(val key: String, val label: String) {
-    NONE("none", "None"),
-    HORIZONTAL_TIMELINE("timeline", "Timeline Line"),
-    CURVED_ARROWS("arrows", "Curved Arrows"),
-    LOOP_BACK_GLOW("loop_glow", "Loop-Back Dots"),
-    CALLOUT_MARKERS("callout", "Callout Circle");
-
-    companion object {
-        fun fromKey(raw: String): ConnectorDiagramMode =
-            entries.firstOrNull {
-                it.key.equals(raw.trim(), ignoreCase = true) || it.name.equals(raw.trim(), ignoreCase = true)
-            } ?: NONE
-    }
-}
-
-enum class CardMorphMode(val key: String, val label: String) {
-    STAGGERED_REVEAL("stagger", "Stagger Reveal"),
-    CARD_TO_PILL_MORPH("pill_morph", "Card→Pill Morph"),
-    MERGE_SUMMARY("merge", "Merge Summary"),
-    CAMERA_PAN_ZOOM("cam_pan", "Camera Pan/Zoom"),
-    CIRCULAR_HOST_MORPH("host_circle", "Circular Host"),
-    DIAGONAL_WIPE("diag_wipe", "Diagonal Wipe");
-
-    companion object {
-        fun fromKey(raw: String): CardMorphMode =
-            entries.firstOrNull {
-                it.key.equals(raw.trim(), ignoreCase = true) || it.name.equals(raw.trim(), ignoreCase = true)
-            } ?: STAGGERED_REVEAL
-    }
-}
-
-enum class EditorialWidgetType(val key: String, val label: String, val emoji: String) {
-    AUTO("auto", "Auto Match", "✨"),
-    VS_BALANCE_SCALE("vs_scale", "VS / Scale", "⚖️"),
-    STAGGERED_STACK("stack", "Stack Glow", "🗂️"),
-    STAIRCASE_ORBIT("orbit", "Stairs / Orbit", "🪜"),
-    TIMELINE_CALENDAR_HABIT("timeline_habit", "Calendar / Habit", "📅"),
-    MONEY_COUNT_UP("count_up", "Count-Up Stats", "📊"),
-    AI_CHAT_TERMINAL("chat_terminal", "AI Chat Box", "💻"),
-    TAPED_POLAROID_PHOTO("polaroid", "Taped Photo", "📸"),
-    WARNING_STAMP_BAN("warning_stamp", "Stamp / Ban", "🚫"),
-    EQUATION_CONNECTOR("equation", "A + B = Result", "➕");
-
-    companion object {
-        fun fromKey(raw: String): EditorialWidgetType {
-            val k = raw.trim().lowercase()
-            return entries.firstOrNull {
-                it.key.equals(k, ignoreCase = true) || it.name.equals(k, ignoreCase = true)
-            } ?: AUTO
-        }
-    }
+    PROGRESS_STAT("Progress Stat")
 }
 
 enum class CastMode(val label: String) {
@@ -507,10 +363,7 @@ enum class Animation3DStyle(val label: String) {
 enum class TextRevealStyle(val label: String) {
     PEN_WRITE("Pen Write"),
     SLIDE_UP("Slide Up"),
-    ZOOM_IN("Zoom In"),
-    TYPEWRITER_CURSOR("Typewriter |"),
-    WORD_POP_PILL("Word Pop Pill"),
-    SLOT_MACHINE_SWAP("Slot Swap")
+    ZOOM_IN("Zoom In")
 }
 
 enum class SlideFontStyle(val label: String) {
@@ -690,76 +543,6 @@ enum class NewspaperTheme(
         mastheadBgHex = 0xFF0F172A.toInt(),
         isDark = false,
         isSpeechBubble = true
-    ),
-    SAAS_GLASSMORPHISM(
-        label = "SaaS Glass",
-        bgTopHex = 0xFFF8F7FC.toInt(),
-        bgBottomHex = 0xFFEDE9FE.toInt(),
-        cardBgHex = 0xE6FFFFFF.toInt(),
-        inkColorHex = 0xFF111827.toInt(),
-        subInkHex = 0xFF6B7280.toInt(),
-        accentPrimaryHex = 0xFF8B5CF6.toInt(),
-        accentSecondaryHex = 0xFFEC4899.toInt(),
-        highlightWordHex = 0xFFEC4899.toInt(),
-        mastheadBgHex = 0xFF1E1B4B.toInt(),
-        isDark = false,
-        isSpeechBubble = false
-    ),
-    CARTOON_EXPLAINER_CREAM(
-        label = "2D Cream",
-        bgTopHex = 0xFFEFE6D5.toInt(),
-        bgBottomHex = 0xFFE4D6BC.toInt(),
-        cardBgHex = 0xFF1F242D.toInt(),
-        inkColorHex = 0xFFF9FAFB.toInt(),
-        subInkHex = 0xFF9CA3AF.toInt(),
-        accentPrimaryHex = 0xFF10B981.toInt(),
-        accentSecondaryHex = 0xFFF59E0B.toInt(),
-        highlightWordHex = 0xFF34D399.toInt(),
-        mastheadBgHex = 0xFF111827.toInt(),
-        isDark = true,
-        isSpeechBubble = false
-    ),
-    DARK_TECH_GOLD(
-        label = "Tech Gold",
-        bgTopHex = 0xFF12151C.toInt(),
-        bgBottomHex = 0xFF06070A.toInt(),
-        cardBgHex = 0xCC111318.toInt(),
-        inkColorHex = 0xFFF8FAFC.toInt(),
-        subInkHex = 0xFF9CA3AF.toInt(),
-        accentPrimaryHex = 0xFFF5B82E.toInt(),
-        accentSecondaryHex = 0xFF38BDF8.toInt(),
-        highlightWordHex = 0xFFF5B82E.toInt(),
-        mastheadBgHex = 0xFF1E222A.toInt(),
-        isDark = true,
-        isSpeechBubble = false
-    ),
-    WHITEBOARD_PURE(
-        label = "Whiteboard",
-        bgTopHex = 0xFFFFFFFF.toInt(),
-        bgBottomHex = 0xFFF8FAFC.toInt(),
-        cardBgHex = 0xFFFFFFFF.toInt(),
-        inkColorHex = 0xFF111827.toInt(),
-        subInkHex = 0xFF6B7280.toInt(),
-        accentPrimaryHex = 0xFF2563EB.toInt(),
-        accentSecondaryHex = 0xFFEC4899.toInt(),
-        highlightWordHex = 0xFFEC4899.toInt(),
-        mastheadBgHex = 0xFF111827.toInt(),
-        isDark = false,
-        isSpeechBubble = true
-    ),
-    EDITORIAL_TERRACOTTA_DARK(
-        label = "Editorial Dark",
-        bgTopHex = 0xFF1C1411.toInt(),
-        bgBottomHex = 0xFF140F0D.toInt(),
-        cardBgHex = 0xFFF2ECE1.toInt(),
-        inkColorHex = 0xFFF2ECE1.toInt(),
-        subInkHex = 0xFFC5B8A8.toInt(),
-        accentPrimaryHex = 0xFFE25B45.toInt(),
-        accentSecondaryHex = 0xFFD95D39.toInt(),
-        highlightWordHex = 0xFFE25B45.toInt(),
-        mastheadBgHex = 0xFF221815.toInt(),
-        isDark = true,
-        isSpeechBubble = false
     );
 
     val previewColor: Color get() = Color(cardBgHex)
@@ -864,21 +647,7 @@ data class MotionSlide(
     val motionText: String = "",
     val sfxHint: String = "",
     val bgmMoodKey: String = "",
-    val secondarySfxKey: String = "",
-    val visualPreset: VisualPresetTheme = VisualPresetTheme.LEGACY_AUTO,
-    val cardTextAnimMode: CardTextAnimMode = CardTextAnimMode.WORD_POP_PILL,
-    val connectorMode: ConnectorDiagramMode = ConnectorDiagramMode.NONE,
-    val cardMorphMode: CardMorphMode = CardMorphMode.STAGGERED_REVEAL,
-    val enableStrikethroughEffect: Boolean = false,
-    val enableCalloutCircle: Boolean = false,
-    val slotSwapTargetText: String = "",
-    val sectionCounterLabel: String = "",
-    val pillBadgeText: String = "",
-    val cartoonNameTag: String = "",
-    val editorialWidgetType: EditorialWidgetType = EditorialWidgetType.AUTO,
-    val editorialSubHeader: String = "",
-    val editorialHighlightWord: String = "",
-    val editorialStampLabel: String = ""
+    val secondarySfxKey: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -981,20 +750,6 @@ data class MotionSlide(
         put("sfxHint", sfxHint)
         put("bgmMoodKey", bgmMoodKey)
         put("secondarySfxKey", secondarySfxKey)
-        put("visualPreset", visualPreset.key)
-        put("cardTextAnimMode", cardTextAnimMode.key)
-        put("connectorMode", connectorMode.key)
-        put("cardMorphMode", cardMorphMode.key)
-        put("enableStrikethroughEffect", enableStrikethroughEffect)
-        put("enableCalloutCircle", enableCalloutCircle)
-        put("slotSwapTargetText", slotSwapTargetText)
-        put("sectionCounterLabel", sectionCounterLabel)
-        put("pillBadgeText", pillBadgeText)
-        put("cartoonNameTag", cartoonNameTag)
-        put("editorialWidgetType", editorialWidgetType.key)
-        put("editorialSubHeader", editorialSubHeader)
-        put("editorialHighlightWord", editorialHighlightWord)
-        put("editorialStampLabel", editorialStampLabel)
     }
 
     companion object {
@@ -1132,21 +887,7 @@ data class MotionSlide(
                 motionText = obj.optString("motionText", obj.optString("motion_text", "")),
                 sfxHint = obj.optString("sfxHint", obj.optString("sfx", "")),
                 bgmMoodKey = obj.optString("bgmMoodKey", obj.optString("bgm_mood", "")),
-                secondarySfxKey = obj.optString("secondarySfxKey", ""),
-                visualPreset = VisualPresetTheme.fromKey(obj.optString("visualPreset", "auto")),
-                cardTextAnimMode = CardTextAnimMode.fromKey(obj.optString("cardTextAnimMode", "word_pop")),
-                connectorMode = ConnectorDiagramMode.fromKey(obj.optString("connectorMode", "none")),
-                cardMorphMode = CardMorphMode.fromKey(obj.optString("cardMorphMode", "stagger")),
-                enableStrikethroughEffect = obj.optBoolean("enableStrikethroughEffect", false),
-                enableCalloutCircle = obj.optBoolean("enableCalloutCircle", false),
-                slotSwapTargetText = obj.optString("slotSwapTargetText", ""),
-                sectionCounterLabel = obj.optString("sectionCounterLabel", ""),
-                pillBadgeText = obj.optString("pillBadgeText", ""),
-                cartoonNameTag = obj.optString("cartoonNameTag", ""),
-                editorialWidgetType = EditorialWidgetType.fromKey(obj.optString("editorialWidgetType", "auto")),
-                editorialSubHeader = obj.optString("editorialSubHeader", ""),
-                editorialHighlightWord = obj.optString("editorialHighlightWord", ""),
-                editorialStampLabel = obj.optString("editorialStampLabel", "")
+                secondarySfxKey = obj.optString("secondarySfxKey", "")
             )
         }
     }

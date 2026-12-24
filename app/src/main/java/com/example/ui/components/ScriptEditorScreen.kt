@@ -81,8 +81,6 @@ fun ScriptEditorScreen(
     onPromptCopied: () -> Unit,
     onShowMessage: (String) -> Unit = {},
     onLoadDemoScript: () -> Unit,
-    onLoadMotionDemo: () -> Unit = onLoadDemoScript,
-    onLoadEditorialDemo: () -> Unit = onLoadDemoScript,
     onGenerateSlides: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -448,67 +446,6 @@ fun ScriptEditorScreen(
                             color = CyanPrimary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Button(
-                        onClick = onLoadMotionDemo,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("load_motion_demo_script_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = androidx.compose.ui.graphics.Color(0xFF8B5CF6).copy(alpha = 0.22f),
-                            contentColor = androidx.compose.ui.graphics.Color(0xFFC4B5FD)
-                        ),
-                        border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF8B5CF6).copy(alpha = 0.78f))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "✨ 4-Theme Motion Demo (Glass / 2D / Gold / Whiteboard)",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Button(
-                        onClick = onLoadEditorialDemo,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("load_editorial_demo_script_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = androidx.compose.ui.graphics.Color(0xFFE25B45).copy(alpha = 0.24f),
-                            contentColor = androidx.compose.ui.graphics.Color(0xFFF2ECE1)
-                        ),
-                        border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFFE25B45).copy(alpha = 0.85f))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = androidx.compose.ui.graphics.Color(0xFFE25B45)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "🎬 Editorial Terracotta Dark Demo (8 Smart Cards)",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
