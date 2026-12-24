@@ -36,6 +36,7 @@ import com.example.data.FactCheckEngine
 import com.example.data.InteractionMode
 import com.example.data.MotionSlide
 import com.example.data.PipeScriptParser
+import com.example.data.ProductPromoDetector
 import com.example.data.ScenePositioning
 import com.example.data.SlideFontStyle
 import com.example.data.SlideLayoutType
@@ -208,6 +209,8 @@ class SlideCanvasRenderer(context: Context) {
         } else {
             WorldSceneCatalog.detectLighting(currentSceneMatchText)
         }
+        // Apply Film-Grade Cinema Camera Zoom & Pan across world backdrop + vehicles + chickens
+        CinematicCameraEngine.applyCameraTransform(canvas, w, h, slide, clampedProgress, globalTimeSec)
         val drewMatchedScene = if (!hasCustomBg) {
             if (isSunburstExplainer) {
                 SceneActingEffectsRenderer.drawSunburstExplainerBackdrop(canvas, w, h, slide, globalTimeSec, beatLevel, tf)
@@ -284,6 +287,7 @@ class SlideCanvasRenderer(context: Context) {
                 t = globalTimeSec
             )
         }
+        canvas.restore() // End cinema camera transform for world backdrop layer
 
         // Apply Energetic Twist Scene Transition on entry
         canvas.save()
@@ -358,8 +362,13 @@ class SlideCanvasRenderer(context: Context) {
             val splitGap = if (isPortrait) 14f else 20f
             val charRect: RectF
             val dialogueRect: RectF
+            val activePromoForLayout = ProductPromoDetector.resolvePromoIfActive(slide)
             if (isPortrait) {
-                val charH = if (hostBounds != null && charFirst) stageH * 0.42f else stageH * 0.45f
+                val charH = when {
+                    activePromoForLayout != null -> stageH * 0.56f
+                    hostBounds != null && charFirst -> stageH * 0.51f
+                    else -> stageH * 0.55f
+                }
                 if (charFirst) {
                     charRect = RectF(stageLeft, stageTop, stageRight, stageTop + charH)
                     dialogueRect = RectF(portraitBottomLeft, charRect.bottom + splitGap, stageRight, stageBottom)
@@ -369,7 +378,7 @@ class SlideCanvasRenderer(context: Context) {
                     charRect = RectF(portraitBottomLeft, dialogueRect.bottom + splitGap, stageRight, stageBottom)
                 }
             } else {
-                val charW = stageW * 0.48f
+                val charW = if (activePromoForLayout != null) stageW * 0.57f else stageW * 0.55f
                 if (charFirst) {
                     charRect = RectF(stageLeft, stageTop, stageLeft + charW, stageBottom)
                     dialogueRect = RectF(charRect.right + splitGap, stageTop, stageRight, stageBottom)
@@ -474,7 +483,9 @@ class SlideCanvasRenderer(context: Context) {
             )
             val detectedTakaHeroCheck = BangladeshTakaNotesRenderer.matchNote(fullContext) != null ||
                 BangladeshTakaNotesRenderer.hasGenericMoneyKeyword(fullContext)
+            val activePromo = ProductPromoDetector.resolvePromoIfActive(slide)
             val useOpenSceneBlending = shouldShowCharacterActors ||
+                activePromo != null ||
                 detectedBankingAppHero != null ||
                 detectedTakaHeroCheck ||
                 slide.animalKey.isNotBlank() ||
@@ -494,9 +505,15 @@ class SlideCanvasRenderer(context: Context) {
                 addRoundRect(charRect, cardCorner, cardCorner, Path.Direction.CW)
             }
 
-            canvas.save() // #A: Scene entrance transform
+            canvas.save() // #A: Scene entrance + subtle cinema camera breathing transform
             canvas.translate(boxSlideOffsetX, boxSlideOffsetY)
             canvas.scale(boxScale, boxScale, charRect.centerX(), charRect.centerY())
+            if (useOpenSceneBlending) {
+                val xf = CinematicCameraEngine.computeTransform(w, h, slide, clampedProgress, globalTimeSec)
+                val actorZoom = 1f + (xf.scale - 1f) * 0.55f
+                canvas.translate(xf.panX * 0.45f, xf.panY * 0.45f)
+                canvas.scale(actorZoom, actorZoom, charRect.centerX(), charRect.bottom - 12f)
+            }
 
             if (!useOpenSceneBlending) {
                 // Keep subtle glass card styling ONLY for pure non-character infographics/cards (docs, maps, fee charts)
@@ -564,6 +581,19 @@ class SlideCanvasRenderer(context: Context) {
 
                 val hasMultiList = slide.charactersList.size >= 2 || slide.targetListenersList.isNotEmpty()
                 when {
+                    activePromo != null && slide.castMode != CastMode.CROWD_RALLY -> {
+                        ProductPromoRenderer.drawPromoScene(
+                            canvas = canvas,
+                            zone = stageContentRect,
+                            spec = activePromo,
+                            tf = tf,
+                            progress = clampedProgress,
+                            t = globalTimeSec,
+                            beat = beatLevel,
+                            presenterRoleId = slide.characterRoleId.ifBlank { "youth" },
+                            showPresenter = true
+                        )
+                    }
                     activeRoleplay != null && slide.castMode != CastMode.CROWD_RALLY -> {
                         RoleplayInteractionRenderer.drawRoleplayScene(
                             canvas = canvas,
@@ -781,6 +811,15 @@ class SlideCanvasRenderer(context: Context) {
             progress = clampedProgress
         )
 
+        // Film-Grade Cinema Vignette & Optional 2.39:1 Anamorphic Letterbox Bars
+        CinematicCameraEngine.drawCinemaOverlay(
+            canvas = canvas,
+            w = w,
+            h = h,
+            letterboxEnabled = slide.cinemaLetterbox,
+            dramaIntensity = if (slide.cinemaLetterbox) 0.36f else 0.22f
+        )
+
         // Larger Tech-Creator Desk Host (user's real photo cutout, original mouth untouched!)
         // anchored flush at the very bottom-left corner with natural eye blinks, head/body sway,
         // laptop on desk, waving/pointing hands, and front nameplate.
@@ -981,8 +1020,22 @@ class SlideCanvasRenderer(context: Context) {
 
         val manualPropHero = PropsCatalog.findByKey(slide.propKey)
         val manualAnimalHero = AnimalsCatalog.findByKey(slide.animalKey)
+        val activePromoHero = ProductPromoDetector.resolvePromoIfActive(slide)
 
         when {
+            activePromoHero != null -> {
+                ProductPromoRenderer.drawPromoScene(
+                    canvas = canvas,
+                    zone = zone,
+                    spec = activePromoHero,
+                    tf = tf,
+                    progress = progress,
+                    t = t,
+                    beat = beat,
+                    presenterRoleId = slide.characterRoleId.ifBlank { "youth" },
+                    showPresenter = false
+                )
+            }
             detectedBankingApp != null -> {
                 MobileBankingPhoneRenderer.drawLivePhoneFrame(
                     canvas = canvas,
@@ -1339,10 +1392,10 @@ class SlideCanvasRenderer(context: Context) {
             zone.centerX()
         }
         val charCx = baseCx + walkOffsetX
-        val charHLimit = (zone.height() * 0.86f * framingScale).coerceAtMost(zone.height() * 0.92f)
-        val charWLimit = zone.width() * 1.05f * framingScale
-        val charSize = min(charWLimit, charHLimit).coerceAtLeast(94f)
-        val floorY = zone.bottom - 10f
+        val charHLimit = (zone.height() * 0.94f * framingScale).coerceAtMost(zone.height() * 0.98f)
+        val charWLimit = zone.width() * 1.15f * framingScale
+        val charSize = min(charWLimit, charHLimit).coerceAtLeast(116f)
+        val floorY = zone.bottom - 8f
         val charCy = if (slide.cameraFraming == CameraFraming.CLOSE_UP) {
             floorY - charSize * 0.40f
         } else {

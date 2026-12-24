@@ -147,18 +147,19 @@ object ScenePositioningRenderer {
         onPhoneCall: Boolean = false
     ) {
         val listener = FullBodyCharacterRig.findById(listenerIds.firstOrNull() ?: "customer")
-        val charH = (min(zone.width() * 0.48f, zone.height() * 0.80f) * framingScale).coerceIn(104f, zone.height() * 0.88f)
-        val leftX = zone.left + zone.width() * 0.27f
-        val rightX = zone.right - zone.width() * 0.27f
+        val charH = (min(zone.width() * 0.58f, zone.height() * 0.94f) * framingScale).coerceIn(118f, zone.height() * 0.98f)
+        val leftX = zone.left + zone.width() * 0.26f
+        val rightX = zone.right - zone.width() * 0.26f
         val charCy = floorY - charH * 0.46f
 
         val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
         val hasActionPose = CharacterActionDetector.isExplicitStoryAction(effectivePose)
         val walkOffset = if (CharacterActionDetector.isWalkingOrMoving(effectivePose)) {
-            sin(t * if (effectivePose == CharacterPose.RUNNING) 3.4f else 1.7f) * zone.width() * 0.10f
+            sin(t * if (effectivePose == CharacterPose.RUNNING) 3.4f else 1.7f) * zone.width() * 0.12f
         } else 0f
 
-        val leftSpeaking = progress < 0.75f
+        // Natural turn-taking conversation (alternates smoothly between speaker and listener!)
+        val leftSpeaking = ((t / 3.4f).toInt() % 2 == 0) || progress < 0.15f
         val leftDrawX = leftX + if (leftSpeaking) walkOffset else 0f
         val rightDrawX = rightX - if (!leftSpeaking) walkOffset else 0f
         // Ground contact shadows
@@ -235,7 +236,7 @@ object ScenePositioningRenderer {
     ) {
         val rightRole = FullBodyCharacterRig.findById(listenerIds.getOrNull(0) ?: "farmer")
         val centerRole = listenerIds.getOrNull(1)?.let { FullBodyCharacterRig.findById(it) }
-        val charH = (min(zone.width() * 0.40f, zone.height() * 0.78f) * framingScale).coerceIn(98f, zone.height() * 0.85f)
+        val charH = (min(zone.width() * 0.50f, zone.height() * 0.90f) * framingScale).coerceIn(112f, zone.height() * 0.96f)
         val charCy = floorY - charH * 0.46f
 
         val positions = if (centerRole != null) {
@@ -253,9 +254,10 @@ object ScenePositioningRenderer {
 
         val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
         val hasActionPose = CharacterActionDetector.isExplicitStoryAction(effectivePose)
+        val activeTurnIdx = ((t / 3.4f).toInt() % positions.size)
 
         positions.forEachIndexed { idx, (role, x, facingLeft) ->
-            val isActive = idx == 0 && progress < 0.82f
+            val isActive = idx == activeTurnIdx
             val reaction = if (isActive) null else resolveListenerReaction(slide, role)
             drawGroundShadow(canvas, x, floorY, charH * 0.26f)
             drawActor(
@@ -329,7 +331,7 @@ object ScenePositioningRenderer {
             }
         }
 
-        val charH = (min(zone.width() * 0.44f, zone.height() * 0.66f) * framingScale).coerceIn(100f, zone.height() * 0.78f)
+        val charH = (min(zone.width() * 0.56f, zone.height() * 0.84f) * framingScale).coerceIn(114f, zone.height() * 0.92f)
         val charCy = floorY - charH * 0.46f
 
         val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
@@ -383,7 +385,7 @@ object ScenePositioningRenderer {
         }
 
         // Active speaker stands left/center facing the attentive listening group
-        val speakerH = (min(zone.width() * 0.36f, zone.height() * 0.72f) * framingScale).coerceIn(100f, zone.height() * 0.82f)
+        val speakerH = (min(zone.width() * 0.46f, zone.height() * 0.86f) * framingScale).coerceIn(112f, zone.height() * 0.92f)
         val speakerX = zone.left + zone.width() * 0.22f
         val speakerCy = floorY - speakerH * 0.46f
         val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)

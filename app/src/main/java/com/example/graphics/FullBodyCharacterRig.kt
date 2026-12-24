@@ -229,24 +229,42 @@ object FullBodyCharacterRig {
             else -> 0f
         }
 
+        // Subtle real-human chest breathing & idle weight-shift sway (never frozen/robotic!)
+        val breathPhase = sin(t * 2.15f)
+        val breathScaleY = if (effectivePose == CharacterPose.SLEEPING) 1f + sin(t * 1.4f) * 0.018f else 1f + breathPhase * 0.012f
+        val weightShiftX = if (!walking && !sitting && !fallenDown) sin(t * 0.95f) * h * 0.010f else 0f
+
         canvas.save()
-        canvas.translate(cx + walkShiftX, cy + bobY + sitDropY)
+        canvas.translate(cx + walkShiftX + weightShiftX, cy + bobY + sitDropY)
         if (emphasisLean != 0f) {
             canvas.rotate(emphasisLean, 0f, h * 0.25f)
         }
 
         // Clean grounded oval contact shadow under feet
         val groundY = h * 0.46f
-        paint.color = 0x3A1A1410
-        canvas.drawOval(RectF(-h * 0.22f, groundY - h * 0.022f, h * 0.22f, groundY + h * 0.036f), paint)
+        paint.color = 0x3E1A1410
+        canvas.drawOval(RectF(-h * 0.24f, groundY - h * 0.022f, h * 0.24f, groundY + h * 0.038f), paint)
+
+        // Animated rural/street dust puffs under feet while walking or running
+        if (walking && !fallenDown) {
+            val puffSpeed = if (effectivePose == CharacterPose.RUNNING) 6.5f else 3.8f
+            for (d in 0..1) {
+                val dp = ((t * puffSpeed + d * 0.5f) % 1f)
+                val puffX = (if (d == 0) -1f else 1f) * h * (0.08f + dp * 0.16f)
+                val puffY = groundY + h * 0.004f - dp * h * 0.045f
+                val puffR = h * (0.018f + dp * 0.028f)
+                paint.color = Color.argb(((1f - dp) * 95).toInt(), 226, 212, 188)
+                canvas.drawCircle(puffX, puffY, puffR, paint)
+            }
+        }
 
         // Subtle warm speaking aura only for actively speaking lead character
         if (isSpeaking && beat > 0.16f) {
             paint.shader = RadialGradient(
-                0f, -h * 0.04f, h * 0.46f,
+                0f, -h * 0.04f, h * 0.48f,
                 intArrayOf(0x38FFE600, Color.TRANSPARENT), null, Shader.TileMode.CLAMP
             )
-            canvas.drawCircle(0f, -h * 0.04f, h * 0.46f, paint)
+            canvas.drawCircle(0f, -h * 0.04f, h * 0.48f, paint)
             paint.shader = null
         }
 
@@ -319,14 +337,36 @@ object FullBodyCharacterRig {
             }
         }
 
-        fun drawLeg(offsetX: Float, angleDeg: Float) {
+        fun drawLeg(offsetX: Float, angleDeg: Float, phaseShift: Float) {
+            // 2-segment human-like articulated leg: Thigh -> Dynamic Knee Bend -> Shin -> Foot Tilt
+            val thighLen = legLen * 0.50f
+            val shinLen = legLen * 0.50f
+            val walkCycle = sin(t * walkSpeed + phaseShift)
+            val kneeBendDeg = when {
+                effectivePose == CharacterPose.RUNNING -> (kotlin.math.max(0f, -walkCycle) * 52f) + 12f
+                walking -> (kotlin.math.max(0f, -walkCycle) * 34f) + 4f
+                else -> 0f
+            }
+            val footTiltDeg = if (walking) walkCycle * 12f else 0f
+
             canvas.save()
             canvas.translate(offsetX, hipY)
             canvas.rotate(angleDeg)
             val legColor = if (spec.outfit == OutfitType.SAREE || spec.outfit == OutfitType.ROYAL_ROBE) spec.topHex else spec.bottomHex
-            rect.set(-legW / 2f, -h * 0.01f, legW / 2f, legLen - h * 0.028f)
-            drawOutlinedRoundRect(canvas, rect, legW * 0.28f, legW * 0.28f, legColor, paint, ink)
-            drawShoe(-legW * 0.62f, legLen - h * 0.044f, legW * 0.88f, legLen + h * 0.010f)
+            // Upper thigh segment
+            rect.set(-legW / 2f, -h * 0.01f, legW / 2f, thighLen + legW * 0.22f)
+            drawOutlinedRoundRect(canvas, rect, legW * 0.34f, legW * 0.34f, legColor, paint, ink)
+
+            // Knee pivot & lower shin segment
+            canvas.translate(0f, thighLen)
+            canvas.rotate(kneeBendDeg)
+            rect.set(-legW * 0.46f, -legW * 0.20f, legW * 0.46f, shinLen - h * 0.022f)
+            drawOutlinedRoundRect(canvas, rect, legW * 0.30f, legW * 0.30f, legColor, paint, ink)
+
+            // Ankle pivot with heel-to-toe roll
+            canvas.translate(0f, shinLen - h * 0.015f)
+            canvas.rotate(footTiltDeg - kneeBendDeg * 0.45f)
+            drawShoe(-legW * 0.62f, -h * 0.028f, legW * 0.90f, h * 0.024f)
             canvas.restore()
         }
 
@@ -341,17 +381,19 @@ object FullBodyCharacterRig {
             drawShoe(kneeX - legW * 0.92f, floorFootY - h * 0.04f, kneeX - legW * 0.02f + h * 0.042f, floorFootY + h * 0.012f)
             drawShoe(kneeX - legW * 0.04f, floorFootY - h * 0.04f, kneeX + legW * 0.86f + h * 0.042f, floorFootY + h * 0.012f)
         } else if (spec.outfit != OutfitType.SAREE && spec.outfit != OutfitType.LUNGI_GAMCHA && spec.outfit != OutfitType.ROYAL_ROBE) {
-            drawLeg(-torsoW * 0.24f, leftLegAngle)
-            drawLeg(torsoW * 0.24f, rightLegAngle)
+            drawLeg(-torsoW * 0.24f, leftLegAngle, 0f)
+            drawLeg(torsoW * 0.24f, rightLegAngle, Math.PI.toFloat())
         } else {
-            // Bare ankles peek cleanly below lungi / saree hem (refs #5, #8, #13!)
+            // Bare ankles peek cleanly below lungi / saree hem with dynamic stride lift
             val ankleColor = if (spec.outfit == OutfitType.LUNGI_GAMCHA) skinColor else spec.bottomHex
+            val leftLift = if (walking) kotlin.math.max(0f, stride) * h * 0.022f else 0f
+            val rightLift = if (walking) kotlin.math.max(0f, -stride) * h * 0.022f else 0f
             if (spec.outfit == OutfitType.LUNGI_GAMCHA) {
-                drawOutlinedRoundRect(canvas, RectF(-torsoW * 0.30f, groundY - h * 0.09f, -torsoW * 0.14f, groundY - h * 0.02f), 4f, 4f, ankleColor, paint, ink)
-                drawOutlinedRoundRect(canvas, RectF(torsoW * 0.14f, groundY - h * 0.09f, torsoW * 0.30f, groundY - h * 0.02f), 4f, 4f, ankleColor, paint, ink)
+                drawOutlinedRoundRect(canvas, RectF(-torsoW * 0.30f, groundY - h * 0.09f - leftLift, -torsoW * 0.14f, groundY - h * 0.02f - leftLift), 4f, 4f, ankleColor, paint, ink)
+                drawOutlinedRoundRect(canvas, RectF(torsoW * 0.14f, groundY - h * 0.09f - rightLift, torsoW * 0.30f, groundY - h * 0.02f - rightLift), 4f, 4f, ankleColor, paint, ink)
             }
-            drawShoe(-torsoW * 0.38f + stride * 5f, groundY - h * 0.040f, -torsoW * 0.05f + stride * 5f, groundY + h * 0.010f)
-            drawShoe(torsoW * 0.05f - stride * 5f, groundY - h * 0.040f, torsoW * 0.38f - stride * 5f, groundY + h * 0.010f)
+            drawShoe(-torsoW * 0.38f + stride * h * 0.045f, groundY - h * 0.040f - leftLift, -torsoW * 0.04f + stride * h * 0.045f, groundY + h * 0.010f - leftLift)
+            drawShoe(torsoW * 0.04f - stride * h * 0.045f, groundY - h * 0.040f - rightLift, torsoW * 0.38f - stride * h * 0.045f, groundY + h * 0.010f - rightLift)
         }
 
         // Helper for iconic rounded-capsule articulated cartoon arms (signature look in ALL 14 refs!)
@@ -361,39 +403,56 @@ object FullBodyCharacterRig {
             (spec.outfit == OutfitType.LUNGI_GAMCHA && !spec.id.contains("elder"))
 
         fun drawCartoonArm(pivotX: Float, angleDeg: Float, isRightArm: Boolean) {
+            // 2-segment human-like articulated arm: Upper Arm -> Dynamic Elbow Bend -> Forearm -> Expressive Hand
+            val upperLen = armLen * 0.48f
+            val foreLen = armLen * 0.48f
+            val elbowSign = if (isRightArm) -1f else 1f
+            val elbowBendDeg = when {
+                phonePose && isRightArm -> elbowSign * 44f
+                effectivePose == CharacterPose.EATING_RICE -> elbowSign * (36f + sin(t * 5.2f) * 24f)
+                effectivePose == CharacterPose.DRINKING_TEA && isRightArm -> elbowSign * (42f + sin(t * 2.8f) * 18f)
+                effectivePose == CharacterPose.FOLDED_HANDS || effectivePose == CharacterPose.PRAYING -> elbowSign * 40f
+                effectivePose == CharacterPose.READING -> elbowSign * 38f
+                effectivePose == CharacterPose.COUNTING_MONEY -> elbowSign * (28f + sin(t * 5.6f) * 10f)
+                effectivePose == CharacterPose.COOKING -> elbowSign * (26f + sin(t * 4.5f) * 16f)
+                effectivePose == CharacterPose.RUNNING -> elbowSign * (46f + sin(t * walkSpeed) * 14f)
+                walking -> elbowSign * (18f + abs(stride) * 14f)
+                raisedGreetingHand && !isRightArm -> elbowSign * (22f + sin(t * 5.5f) * 16f)
+                expression == CharacterExpression.SPEECH_RALLY || expression == CharacterExpression.ANGRY_WARNING ->
+                    elbowSign * (24f + sin(t * 6.5f) * 12f)
+                isSpeaking -> elbowSign * (20f + sin(t * 4.2f + if (isRightArm) 1.1f else 0f) * 14f)
+                else -> elbowSign * (10f + sin(t * 1.9f) * 4f)
+            }
+
             canvas.save()
-            canvas.translate(pivotX, shoulderY + h * 0.022f)
+            canvas.translate(pivotX, shoulderY + h * 0.022f - breathPhase * h * 0.008f)
             canvas.rotate(angleDeg)
             val sleeveC = spec.topHex
 
-            if (isShortSleeve) {
-                // Bare forearm + rounded puffy short-sleeve cap on top (exact match to refs #3, #4, #6, #7, #8, #11!)
-                drawOutlinedRoundRect(
-                    canvas,
-                    RectF(-armW * 0.42f, armLen * 0.30f, armW * 0.42f, armLen * 0.88f),
-                    armW * 0.42f, armW * 0.42f, skinColor, paint, ink
-                )
-                drawOutlinedRoundRect(
-                    canvas,
-                    RectF(-armW * 0.54f, -armW * 0.36f, armW * 0.54f, armLen * 0.46f),
-                    armW * 0.54f, armW * 0.52f, sleeveC, paint, ink
-                )
-            } else {
-                // Full rounded-capsule sleeve (exact match to refs #1, #2, #9, #10, #12, #14!)
-                drawOutlinedRoundRect(
-                    canvas,
-                    RectF(-armW * 0.50f, -armW * 0.34f, armW * 0.50f, armLen * 0.86f),
-                    armW * 0.50f, armW * 0.48f, sleeveC, paint, ink
-                )
-            }
+            // Upper arm capsule
+            drawOutlinedRoundRect(
+                canvas,
+                RectF(-armW * 0.52f, -armW * 0.36f, armW * 0.52f, upperLen + armW * 0.24f),
+                armW * 0.52f, armW * 0.50f, sleeveC, paint, ink
+            )
+
+            // Elbow pivot & forearm capsule
+            canvas.translate(0f, upperLen)
+            canvas.rotate(elbowBendDeg)
+            val forearmColor = if (isShortSleeve) skinColor else sleeveC
+            drawOutlinedRoundRect(
+                canvas,
+                RectF(-armW * 0.43f, -armW * 0.22f, armW * 0.43f, foreLen),
+                armW * 0.43f, armW * 0.42f, forearmColor, paint, ink
+            )
 
             if (spec.hasBangles) {
-                drawOutlinedRoundRect(canvas, RectF(-armW * 0.50f, armLen * 0.72f, armW * 0.50f, armLen * 0.81f), 4f, 4f, 0xFFFACC15.toInt(), paint, ink)
+                drawOutlinedRoundRect(canvas, RectF(-armW * 0.48f, foreLen * 0.72f, armW * 0.48f, foreLen * 0.84f), 4f, 4f, 0xFFFACC15.toInt(), paint, ink)
             }
 
-            val handY = armLen * 0.90f
+            val handY = foreLen + armW * 0.06f
             // Cute round mitten cartoon hand with bold ink outline
-            drawOutlinedCircle(canvas, 0f, handY, armW * 0.54f, skinColor, paint, ink)
+            drawOutlinedCircle(canvas, 0f, handY, armW * 0.55f, skinColor, paint, ink)
 
             if (!isRightArm && expression == CharacterExpression.HAPPY && isSpeaking) {
                 // Happy Victory V-sign fingers
@@ -528,8 +587,11 @@ object FullBodyCharacterRig {
             PropsRenderer.drawProp(canvas, attachedProp, -torsoW * 0.28f, shoulderY + h * 0.14f, h * 0.28f, t)
         }
 
-        // 3. TORSO / FULL AUTHENTIC OUTLINED COSTUME
+        // 3. TORSO / FULL AUTHENTIC OUTLINED COSTUME (with natural breathing chest lift)
+        canvas.save()
+        canvas.scale(1f + breathPhase * 0.006f, breathScaleY, 0f, hipY)
         drawOutlinedTorso(canvas, spec, torsoW, shoulderY, hipY, groundY, h, outlineW, paint, ink, stroke, rect, path)
+        canvas.restore()
 
         // Optional SHOULDER / WAIST / NECK_CHEST anchored props
         when (attachedProp?.anchor) {

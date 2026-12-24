@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -684,6 +685,41 @@ fun StudioPreviewScreen(
                 onPreviewSfx = onPreviewSfx,
                 onApplySlideUpdate = onUpdateActiveSlide,
                 onDismiss = { showSfxStudio = false }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        var showCinemaPromoStudio by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = { showCinemaPromoStudio = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .height(48.dp)
+                .testTag("open_cinema_promo_studio_button"),
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.7f))
+        ) {
+            Icon(
+                imageVector = Icons.Default.Videocam,
+                contentDescription = "সিনেমা ক্যামেরা ও প্রোডাক্ট অফার স্টুডিও",
+                tint = CyanPrimary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "সিনেমা ক্যামেরা ও প্রোডাক্ট অফার স্টুডিও",
+                color = CyanPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+        }
+        if (showCinemaPromoStudio) {
+            CinemaAndPromoStudioDialog(
+                activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
+                onApplySlideUpdate = onUpdateActiveSlide,
+                onDismiss = { showCinemaPromoStudio = false }
             )
         }
 

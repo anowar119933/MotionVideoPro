@@ -615,7 +615,16 @@ data class MotionSlide(
     val propKey: String = "",
     val animalKey: String = "",
     val roleplayPresetKey: String = "",
-    val bgmCueKey: String = ""
+    val bgmCueKey: String = "",
+    val cinemaModeKey: String = "",
+    val cinemaLetterbox: Boolean = false,
+    val promoEnabled: Boolean = false,
+    val promoProductKey: String = "",
+    val promoOfferKey: String = "",
+    val promoTitle: String = "",
+    val promoOldPrice: String = "",
+    val promoNewPrice: String = "",
+    val promoDiscountLabel: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -686,6 +695,15 @@ data class MotionSlide(
         put("animalKey", animalKey)
         put("roleplayPresetKey", roleplayPresetKey)
         put("bgmCueKey", bgmCueKey)
+        put("cinemaModeKey", cinemaModeKey)
+        put("cinemaLetterbox", cinemaLetterbox)
+        put("promoEnabled", promoEnabled)
+        put("promoProductKey", promoProductKey)
+        put("promoOfferKey", promoOfferKey)
+        put("promoTitle", promoTitle)
+        put("promoOldPrice", promoOldPrice)
+        put("promoNewPrice", promoNewPrice)
+        put("promoDiscountLabel", promoDiscountLabel)
     }
 
     companion object {
@@ -791,7 +809,16 @@ data class MotionSlide(
                 propKey = obj.optString("propKey", ""),
                 animalKey = obj.optString("animalKey", ""),
                 roleplayPresetKey = obj.optString("roleplayPresetKey", ""),
-                bgmCueKey = obj.optString("bgmCueKey", "")
+                bgmCueKey = obj.optString("bgmCueKey", ""),
+                cinemaModeKey = obj.optString("cinemaModeKey", ""),
+                cinemaLetterbox = obj.optBoolean("cinemaLetterbox", false),
+                promoEnabled = obj.optBoolean("promoEnabled", false),
+                promoProductKey = obj.optString("promoProductKey", ""),
+                promoOfferKey = obj.optString("promoOfferKey", ""),
+                promoTitle = obj.optString("promoTitle", ""),
+                promoOldPrice = obj.optString("promoOldPrice", ""),
+                promoNewPrice = obj.optString("promoNewPrice", ""),
+                promoDiscountLabel = obj.optString("promoDiscountLabel", "")
             )
         }
     }

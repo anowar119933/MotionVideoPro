@@ -48,19 +48,23 @@ object RoleplayInteractionRenderer {
         val leftSpec = FullBodyCharacterRig.findById(leftRoleId)
         val rightSpec = FullBodyCharacterRig.findById(rightRoleId)
 
-        val floorY = stageZone.bottom - 12f
-        val charH = min(stageZone.width() * 0.44f, stageZone.height() * 0.80f).coerceIn(96f, stageZone.height() * 0.88f)
+        val floorY = stageZone.bottom - 10f
+        // BIG bold cinema-scale actors on the open background scene!
+        val charH = min(stageZone.width() * 0.58f, stageZone.height() * 0.94f).coerceIn(116f, stageZone.height() * 0.98f)
         val cy = floorY - charH * 0.46f
+
+        // Realistic turn-taking dialogue: actors naturally alternate speaking every ~3.4s!
+        val leftTurn = ((t / 3.4f).toInt() % 2 == 0)
 
         // Dynamic actor separation matching physical interaction closeness!
         val pulse = 0.5f + 0.5f * sin(t * 2.4f)
         val baseGapRatio = when (preset) {
-            RoleplayPresetId.KOLAKULI, RoleplayPresetId.EMOTIONAL_HUG -> 0.14f + (1f - pulse) * 0.04f
-            RoleplayPresetId.WHISPERING, RoleplayPresetId.EAR_PULL, RoleplayPresetId.COLLAR_GRAB -> 0.21f
+            RoleplayPresetId.KOLAKULI, RoleplayPresetId.EMOTIONAL_HUG -> 0.16f + (1f - pulse) * 0.04f
+            RoleplayPresetId.WHISPERING, RoleplayPresetId.EAR_PULL, RoleplayPresetId.COLLAR_GRAB -> 0.24f
             RoleplayPresetId.HANDSHAKE, RoleplayPresetId.HOLD_HAND_STOP, RoleplayPresetId.COMFORTING_PAT,
-            RoleplayPresetId.BLESSING_HEAD, RoleplayPresetId.HELP_ELDER_WALK, RoleplayPresetId.HELP_FALLEN_UP -> 0.24f
-            RoleplayPresetId.SULKING_TURN -> 0.36f + pulse * 0.06f
-            else -> 0.31f
+            RoleplayPresetId.BLESSING_HEAD, RoleplayPresetId.HELP_ELDER_WALK, RoleplayPresetId.HELP_FALLEN_UP -> 0.28f
+            RoleplayPresetId.SULKING_TURN -> 0.40f + pulse * 0.06f
+            else -> 0.36f
         }
         val midX = stageZone.centerX()
         val halfGap = stageZone.width() * baseGapRatio * 0.5f
@@ -71,13 +75,20 @@ object RoleplayInteractionRenderer {
         val (leftPose, rightPose, leftExpr, rightExpr, leftLean, rightLean, rightFacingLeft) = resolveActing(preset, t)
 
         // Ground contact shadows blending directly onto the open scene floor
-        p.color = 0x50000000
+        p.color = 0x52000000
         rect.set(leftX - charH * 0.28f, floorY - 8f, leftX + charH * 0.28f, floorY + 8f); canvas.drawOval(rect, p)
         rect.set(rightX - charH * 0.28f, floorY - 8f, rightX + charH * 0.28f, floorY + 8f); canvas.drawOval(rect, p)
 
+        // Active speaker spotlight focus beneath whoever is speaking right now
+        SceneActingEffectsRenderer.drawActiveSpeakerSpotlight(
+            canvas, if (leftTurn) leftX else rightX, floorY, charH, beat, t
+        )
+
         // Draw LEFT actor
+        val leftScale = if (leftTurn) 1.055f + (beat * 0.018f).coerceAtMost(0.03f) else 0.965f
         canvas.save()
-        if (leftLean != 0f) canvas.rotate(leftLean, leftX, floorY)
+        canvas.scale(leftScale, leftScale, leftX, floorY)
+        if (leftLean != 0f) canvas.rotate(leftLean + if (leftTurn) 2.5f else -1f, leftX, floorY)
         FullBodyCharacterRig.drawFullBody(
             canvas = canvas,
             spec = leftSpec,
@@ -85,18 +96,20 @@ object RoleplayInteractionRenderer {
             cy = cy,
             totalHeight = charH,
             t = t,
-            beat = beat,
+            beat = if (leftTurn) beat else beat * 0.16f,
             expression = leftExpr,
             isWalking = leftPose == CharacterPose.WALKING,
-            isSpeaking = true,
+            isSpeaking = leftTurn,
             pose = leftPose,
             heldPropKey = preset.leftPropKey.ifBlank { slide.propKey }
         )
         canvas.restore()
 
         // Draw RIGHT actor
+        val rightScale = if (!leftTurn) 1.055f + (beat * 0.018f).coerceAtMost(0.03f) else 0.965f
         canvas.save()
-        if (rightLean != 0f) canvas.rotate(rightLean, rightX, floorY)
+        canvas.scale(rightScale, rightScale, rightX, floorY)
+        if (rightLean != 0f) canvas.rotate(rightLean + if (!leftTurn) -2.5f else 1f, rightX, floorY)
         if (rightFacingLeft) canvas.scale(-1f, 1f, rightX, cy)
         FullBodyCharacterRig.drawFullBody(
             canvas = canvas,
@@ -105,10 +118,10 @@ object RoleplayInteractionRenderer {
             cy = cy,
             totalHeight = charH,
             t = t + 0.7f,
-            beat = beat * 0.22f,
+            beat = if (!leftTurn) beat else beat * 0.16f,
             expression = rightExpr,
             isWalking = rightPose == CharacterPose.WALKING,
-            isSpeaking = false,
+            isSpeaking = !leftTurn,
             pose = rightPose,
             heldPropKey = preset.rightPropKey
         )
