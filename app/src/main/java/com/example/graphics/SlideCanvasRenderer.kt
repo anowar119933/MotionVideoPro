@@ -464,6 +464,7 @@ class SlideCanvasRenderer(context: Context) {
             val hasExplicitProp = slide.propKey.isNotBlank() && PropsCatalog.findByKey(slide.propKey) != null
 
             val activeAgriSupply = com.example.data.AgriSupplyDetector.resolveActiveScene(slide)
+            val activeDailyLife = com.example.data.DailyLifeDetector.resolveActiveScene(slide)
             val scriptGender = com.example.data.ScriptGenderGuard.detectGender("${slide.speakerLabel} $fullContext")
             val shouldShowCharacterActors = showCharacters &&
                 slide.characterScene != CharacterScene.NONE &&
@@ -476,7 +477,8 @@ class SlideCanvasRenderer(context: Context) {
                         isDramaticLine ||
                         slide.roleplayPresetKey.isNotBlank() ||
                         activeRoleplay != null ||
-                        activeAgriSupply != null
+                        activeAgriSupply != null ||
+                        activeDailyLife != null
                     )
 
             // Detect if a live Mobile Banking Phone Frame or Taka Banknotes hero should float cleanly WITHOUT a heavy box
@@ -490,6 +492,7 @@ class SlideCanvasRenderer(context: Context) {
             val useOpenSceneBlending = shouldShowCharacterActors ||
                 activePromo != null ||
                 activeAgriSupply != null ||
+                activeDailyLife != null ||
                 detectedBankingAppHero != null ||
                 detectedTakaHeroCheck ||
                 slide.animalKey.isNotBlank() ||
@@ -630,6 +633,19 @@ class SlideCanvasRenderer(context: Context) {
                                 )
                             }
                         }
+                    }
+                    activeDailyLife != null && slide.castMode != CastMode.CROWD_RALLY -> {
+                        DailyHomeAndVillageRenderer.drawDailyScene(
+                            canvas = canvas,
+                            zone = stageContentRect,
+                            preset = activeDailyLife,
+                            tf = tf,
+                            progress = clampedProgress,
+                            t = globalTimeSec,
+                            beat = beatLevel,
+                            presenterRoleId = slide.characterRoleId,
+                            genderHint = scriptGender
+                        )
                     }
                     activeRoleplay != null && slide.castMode != CastMode.CROWD_RALLY -> {
                         RoleplayInteractionRenderer.drawRoleplayScene(

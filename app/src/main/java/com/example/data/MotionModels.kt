@@ -640,7 +640,8 @@ data class MotionSlide(
     val onlinePromoCategoryKey: String = "",
     val agriSceneKey: String = "",
     val agriActionKey: String = "",
-    val supplyChainSceneKey: String = ""
+    val supplyChainSceneKey: String = "",
+    val dailyLifeSceneKey: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -736,6 +737,7 @@ data class MotionSlide(
         put("agriSceneKey", agriSceneKey)
         put("agriActionKey", agriActionKey)
         put("supplyChainSceneKey", supplyChainSceneKey)
+        put("dailyLifeSceneKey", dailyLifeSceneKey)
     }
 
     companion object {
@@ -866,7 +868,8 @@ data class MotionSlide(
                 onlinePromoCategoryKey = obj.optString("onlinePromoCategoryKey", ""),
                 agriSceneKey = obj.optString("agriSceneKey", ""),
                 agriActionKey = obj.optString("agriActionKey", ""),
-                supplyChainSceneKey = obj.optString("supplyChainSceneKey", "")
+                supplyChainSceneKey = obj.optString("supplyChainSceneKey", ""),
+                dailyLifeSceneKey = obj.optString("dailyLifeSceneKey", "")
             )
         }
     }

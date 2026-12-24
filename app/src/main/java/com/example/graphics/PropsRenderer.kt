@@ -705,6 +705,79 @@ object PropsRenderer {
                 drawBox(canvas, -s * 0.14f, -s * 0.28f, s * 0.14f, -s * 0.12f, 4f, 0xFF9A3412.toInt())
                 p.color = 0xFFFEF3C7.toInt(); canvas.drawOval(RectF(-s * 0.18f, -s * 0.32f, s * 0.18f, -s * 0.22f), p)
             }
+            "mop_bucket" -> {
+                drawBox(canvas, -s * 0.34f, -s * 0.02f, s * 0.14f, s * 0.34f, 6f, 0xFF0284C7.toInt())
+                strokeDiag(canvas, s * 0.16f, -s * 0.42f, s * 0.28f, s * 0.28f, 0xFF92400E.toInt(), s * 0.06f)
+                p.color = 0xFFF1F5F9.toInt(); canvas.drawOval(RectF(s * 0.10f, s * 0.20f, s * 0.44f, s * 0.38f), p)
+            }
+            "clothes_iron" -> {
+                path.reset()
+                path.moveTo(-s * 0.36f, s * 0.22f); path.lineTo(s * 0.38f, s * 0.22f)
+                path.quadTo(s * 0.26f, -s * 0.12f, -s * 0.28f, -s * 0.06f); path.close()
+                p.color = 0xFF475569.toInt(); canvas.drawPath(path, p); canvas.drawPath(path, ink)
+                drawBox(canvas, -s * 0.24f, -s * 0.22f, s * 0.12f, -s * 0.06f, 4f, 0xFF38BDF8.toInt())
+                drawSteam(canvas, s * 0.16f, s * 0.16f, s * 0.7f, t)
+            }
+            "shil_pata" -> {
+                drawBox(canvas, -s * 0.42f, -s * 0.06f, s * 0.42f, s * 0.26f, 8f, 0xFF64748B.toInt())
+                drawBox(canvas, -s * 0.24f, -s * 0.22f, s * 0.24f, -s * 0.02f, 8f, 0xFF475569.toInt())
+                p.color = 0xFFEF4444.toInt(); canvas.drawCircle(s * 0.10f, -s * 0.06f, s * 0.09f, p)
+            }
+            "spatula_khunti" -> {
+                p.color = 0xFF334155.toInt()
+                canvas.drawArc(RectF(-s * 0.38f, -s * 0.06f, s * 0.38f, s * 0.36f), 0f, 180f, true, p)
+                strokeDiag(canvas, s * 0.04f, s * 0.12f, s * 0.34f, -s * 0.36f, 0xFF94A3B8.toInt(), s * 0.06f)
+                drawSteam(canvas, -s * 0.06f, -s * 0.08f, s * 0.8f, t)
+            }
+            "alarm_clock" -> {
+                p.color = 0xFFEF4444.toInt()
+                canvas.drawCircle(0f, s * 0.04f, s * 0.30f, p); canvas.drawCircle(0f, s * 0.04f, s * 0.30f, ink)
+                p.color = Color.WHITE; canvas.drawCircle(0f, s * 0.04f, s * 0.22f, p)
+                p.color = 0xFFFACC15.toInt()
+                canvas.drawCircle(-s * 0.20f, -s * 0.24f, s * 0.10f, p)
+                canvas.drawCircle(s * 0.20f, -s * 0.24f, s * 0.10f, p)
+                strokeDiag(canvas, 0f, s * 0.04f, 0f, -s * 0.12f, 0xFF0F172A.toInt(), 2.5f)
+                strokeDiag(canvas, 0f, s * 0.04f, s * 0.12f, s * 0.08f, 0xFF0F172A.toInt(), 2.5f)
+            }
+            "wooden_piri" -> {
+                drawBox(canvas, -s * 0.40f, -s * 0.02f, s * 0.40f, s * 0.16f, 5f, 0xFF92400E.toInt())
+                drawBox(canvas, -s * 0.30f, s * 0.16f, -s * 0.18f, s * 0.32f, 3f, 0xFF78350F.toInt())
+                drawBox(canvas, s * 0.18f, s * 0.16f, s * 0.30f, s * 0.32f, 3f, 0xFF78350F.toInt())
+            }
+            "curry_bowl" -> {
+                p.color = 0xFFF8FAFC.toInt()
+                canvas.drawArc(RectF(-s * 0.38f, -s * 0.10f, s * 0.38f, s * 0.34f), 0f, 180f, true, p)
+                p.color = 0xFFEA580C.toInt(); canvas.drawOval(RectF(-s * 0.32f, -s * 0.16f, s * 0.32f, s * 0.02f), p)
+                drawSteam(canvas, 0f, -s * 0.18f, s * 0.7f, t)
+            }
+            "bird_cage" -> {
+                sp.color = 0xFFFACC15.toInt(); sp.strokeWidth = 2.6f
+                canvas.drawRoundRect(RectF(-s * 0.28f, -s * 0.26f, s * 0.28f, s * 0.32f), s * 0.20f, s * 0.20f, sp)
+                for (i in -1..1) canvas.drawLine(i * s * 0.12f, -s * 0.24f, i * s * 0.12f, s * 0.32f, sp)
+                p.color = 0xFF22C55E.toInt(); canvas.drawCircle(0f, s * 0.06f, s * 0.11f, p)
+            }
+            "cattle_manger" -> {
+                drawBox(canvas, -s * 0.42f, s * 0.02f, s * 0.42f, s * 0.32f, 6f, 0xFF78350F.toInt())
+                p.color = 0xFF84CC16.toInt(); canvas.drawOval(RectF(-s * 0.34f, -s * 0.10f, s * 0.34f, s * 0.08f), p)
+            }
+            "clothesline_clip" -> {
+                sp.color = 0xFF94A3B8.toInt(); sp.strokeWidth = 2.5f
+                canvas.drawLine(-s * 0.46f, -s * 0.22f, s * 0.46f, -s * 0.22f, sp)
+                drawBox(canvas, -s * 0.34f, -s * 0.20f, -s * 0.06f, s * 0.24f, 4f, 0xFFEC4899.toInt())
+                drawBox(canvas, s * 0.06f, -s * 0.20f, s * 0.34f, s * 0.20f, 4f, 0xFF38BDF8.toInt())
+            }
+            "tea_cup_saucer" -> {
+                p.color = Color.WHITE
+                canvas.drawOval(RectF(-s * 0.36f, s * 0.14f, s * 0.36f, s * 0.28f), p)
+                drawBox(canvas, -s * 0.22f, -s * 0.16f, s * 0.22f, s * 0.20f, 6f, Color.WHITE)
+                p.color = 0xFF92400E.toInt(); canvas.drawOval(RectF(-s * 0.18f, -s * 0.18f, s * 0.18f, -s * 0.06f), p)
+                drawSteam(canvas, 0f, -s * 0.22f, s * 0.7f, t)
+            }
+            "hand_fan_bata" -> {
+                strokeDiag(canvas, -s * 0.22f, s * 0.42f, 0f, s * 0.04f, 0xFF78350F.toInt(), s * 0.06f)
+                p.color = 0xFFEAB308.toInt(); canvas.drawCircle(s * 0.04f, -s * 0.10f, s * 0.28f, p)
+                p.color = 0xFFDC2626.toInt(); canvas.drawCircle(s * 0.04f, -s * 0.10f, s * 0.12f, p)
+            }
             else -> {
                 p.color = prop.primaryHex
                 canvas.drawCircle(0f, 0f, s * 0.30f, p); canvas.drawCircle(0f, 0f, s * 0.30f, ink)

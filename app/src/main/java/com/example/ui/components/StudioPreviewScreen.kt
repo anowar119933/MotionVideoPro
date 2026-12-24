@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PlayArrow
@@ -756,6 +757,41 @@ fun StudioPreviewScreen(
                 activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
                 onApplySlideUpdate = onUpdateActiveSlide,
                 onDismiss = { showAgriSupplyStudio = false }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        var showDailyLifeStudio by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = { showDailyLifeStudio = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .height(48.dp)
+                .testTag("open_daily_life_studio_button"),
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFFF59E0B).copy(alpha = 0.72f))
+        ) {
+            Icon(
+                imageVector = Icons.Default.Home,
+                contentDescription = "ঘরোয়া কাজ, ঘুম, খাওয়া ও আড্ডা স্টুডিও",
+                tint = androidx.compose.ui.graphics.Color(0xFFF59E0B),
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "ঘরোয়া কাজ, ঘুম, খাওয়া ও আড্ডা স্টুডিও",
+                color = androidx.compose.ui.graphics.Color(0xFFF59E0B),
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+        }
+        if (showDailyLifeStudio) {
+            DailyLifeStudioDialog(
+                activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
+                onApplySlideUpdate = onUpdateActiveSlide,
+                onDismiss = { showDailyLifeStudio = false }
             )
         }
 

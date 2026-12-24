@@ -269,7 +269,32 @@ object PropsCatalog {
         PropItem("plastic_crate", "প্লাস্টিক ক্যারেট", PropCategory.PROFESSIONAL, PropAnchor.HAND_FRONT, 0xFF0284C7.toInt(), 0xFFFACC15.toInt(),
             listOf("প্লাস্টিক ক্যারেট", "ক্যারেট", "plastic crate")),
         PropItem("date_juice_pot", "খেজুর রসের হাঁড়ি", PropCategory.MARKET_HOME, PropAnchor.HAND_FRONT, 0xFFC2410C.toInt(), 0xFFFEF3C7.toInt(),
-            listOf("রসের হাঁড়ি", "রসের হাঁড়ি", "খেজুরের রস", "date juice pot"))
+            listOf("রসের হাঁড়ি", "রসের হাঁড়ি", "খেজুরের রস", "date juice pot")),
+        // ঞ) ঘরের কাজকর্ম, রান্না, ঘুম, খাওয়া ও পশুপাখি প্রপস (Section 17)
+        PropItem("mop_bucket", "মব ও বালতি", PropCategory.MARKET_HOME, PropAnchor.HAND_FRONT, 0xFF0D9488.toInt(), 0xFFBAE6FD.toInt(),
+            listOf("বালতি-মব", "মব দিয়ে", "মব দিয়ে", "ঘর মোছা", "mop bucket")),
+        PropItem("clothes_iron", "কাপড় ইস্ত্রি (আয়রন)", PropCategory.MARKET_HOME, PropAnchor.HAND_FRONT, 0xFF475569.toInt(), 0xFF38BDF8.toInt(),
+            listOf("ইস্ত্রি", "আয়রন", "আয়রন", "clothes iron")),
+        PropItem("shil_pata", "শিল-পাটা", PropCategory.MARKET_HOME, PropAnchor.GROUND_FRONT, 0xFF64748B.toInt(), 0xFFEF4444.toInt(),
+            listOf("শিল-পাটা", "মসলা বাটা", "shil pata")),
+        PropItem("spatula_khunti", "কড়াই ও খুন্তি", PropCategory.MARKET_HOME, PropAnchor.HAND_FRONT, 0xFF334155.toInt(), 0xFFF97316.toInt(),
+            listOf("খুন্তি", "কড়াই", "কড়াই", "spatula")),
+        PropItem("alarm_clock", "বেডসাইড অ্যালার্ম ঘড়ি", PropCategory.STUDY_OFFICE, PropAnchor.GROUND_FRONT, 0xFFEF4444.toInt(), 0xFFFDE047.toInt(),
+            listOf("অ্যালার্ম ঘড়ি", "অ্যালার্ম ঘড়ি", "অ্যালার্ম", "alarm clock")),
+        PropItem("wooden_piri", "কাঠের পিঁড়ি", PropCategory.MARKET_HOME, PropAnchor.GROUND_FRONT, 0xFF92400E.toInt(), 0xFFD97706.toInt(),
+            listOf("পিঁড়ি", "পিঁড়ি", "wooden stool")),
+        PropItem("curry_bowl", "তরকারির বাটি", PropCategory.MARKET_HOME, PropAnchor.HAND_FRONT, 0xFFEA580C.toInt(), 0xFFFDE68A.toInt(),
+            listOf("তরকারির বাটি", "ডালের বাটি", "curry bowl")),
+        PropItem("bird_cage", "টিয়া-ময়নার খাঁচা", PropCategory.MARKET_HOME, PropAnchor.HAND_FRONT, 0xFFFACC15.toInt(), 0xFF22C55E.toInt(),
+            listOf("পাখির খাঁচা", "টিয়া পাখি", "টিয়া পাখি", "ময়না পাখি", "ময়না পাখি", "bird cage")),
+        PropItem("cattle_manger", "গরুর খাবারের চাড়ি", PropCategory.PROFESSIONAL, PropAnchor.GROUND_FRONT, 0xFF78350F.toInt(), 0xFF84CC16.toInt(),
+            listOf("খাবারের চাড়ি", "খাবারের চাড়ি", "ভুসি খাওয়া", "ভুসি খাওয়া", "manger")),
+        PropItem("clothesline_clip", "তারে শুকানো কাপড়", PropCategory.MARKET_HOME, PropAnchor.GROUND_FRONT, 0xFFEC4899.toInt(), 0xFF38BDF8.toInt(),
+            listOf("কাপড় শুকানো", "কাপড় শুকানো", "তারে কাপড়", "তারে কাপড়", "clothesline")),
+        PropItem("tea_cup_saucer", "চায়ের কাপ ও পিরিচ", PropCategory.DAILY, PropAnchor.HAND_FRONT, 0xFFF8FAFC.toInt(), 0xFF92400E.toInt(),
+            listOf("চায়ের কাপ", "চায়ের কাপ", "চা খাওয়া", "চা খাওয়া", "tea cup")),
+        PropItem("hand_fan_bata", "তালপাতার হাতপাখা", PropCategory.DAILY, PropAnchor.HAND_FRONT, 0xFFEAB308.toInt(), 0xFFDC2626.toInt(),
+            listOf("হাতপাখা", "বাতাস করা", "hand fan"))
     )
 
     fun findByKey(key: String): PropItem? =
