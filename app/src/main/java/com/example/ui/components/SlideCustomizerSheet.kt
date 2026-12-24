@@ -808,8 +808,8 @@ fun SlideCustomizerSheet(
                 }
             }
 
-            // 11-Category Contextual SFX Picker
-            SectionLabel("${SfxCategory.entries.size}-Category Slide SFX & BGM (${SfxCueType.entries.size} Sounds)")
+            // 5-Category 100 Short Studio SFX Picker
+            SectionLabel("${SfxCategory.entries.size}-Category Studio SFX (${SfxCueType.entries.size} Short 0.5s/1.0s Sounds)")
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -837,7 +837,7 @@ fun SlideCustomizerSheet(
                     FilterChip(
                         selected = selected,
                         onClick = { draft = draft.copy(sfxCue = sfx) },
-                        label = { Text(sfx.label, fontSize = 12.sp) },
+                        label = { Text("${sfx.label} (${sfx.durationLabel})", fontSize = 12.sp) },
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = GoldPrimary.copy(alpha = 0.22f),

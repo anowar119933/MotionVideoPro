@@ -135,7 +135,7 @@ fun SfxLibraryStudioDialog(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${SfxCueType.entries.size}টি অফলাইন সাউন্ড • স্লাইড #${(activeSlide?.index ?: 0) + 1}",
+                            text = "${SfxCueType.entries.size}টি শর্ট স্টুডিও SFX (0.5s / 1.0s) • স্লাইড #${(activeSlide?.index ?: 0) + 1}",
                             color = TextSecondary,
                             fontSize = 12.sp
                         )
@@ -355,7 +355,7 @@ fun SfxLibraryStudioDialog(
                                 val updated = if (selectedCue.isBgm) {
                                     activeSlide.copy(bgmCueKey = "")
                                 } else {
-                                    activeSlide.copy(sfxCue = SfxCueType.WHOOSH)
+                                    activeSlide.copy(sfxCue = SfxCueType.FAST_AIR_WHOOSH)
                                 }
                                 onApplySlideUpdate(updated)
                             }

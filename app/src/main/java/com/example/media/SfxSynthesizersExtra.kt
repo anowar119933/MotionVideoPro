@@ -4,657 +4,622 @@ import com.example.data.SfxCueType
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Modular offline procedural PCM synthesizer for all Section 11 (ক–জ) expanded sound effects
- * and 5 musical Background Music (BGM) mood loops.
- * Runs 100% locally in RAM at 22,050 Hz mono 16-bit PCM.
+ * High-precision offline procedural DSP synthesizer for Categories 4 & 5:
+ * - Sci-Fi, Glitch & Digital FX (61–80)
+ * - Gaming Impacts, Power & Alerts (81–100)
+ * Every cue strictly matches its 0.5s or 1.0s studio duration.
  */
 internal object SfxSynthesizersExtra {
 
     fun synthesize(type: SfxCueType, sr: Int): ShortArray = when (type) {
-        // ক) Transitions & UI
-        SfxCueType.CAMERA_FLASH -> flashPop(sr)
+        // === 4. Sci-Fi, Glitch & Digital FX (61–80) ===
+        SfxCueType.CYBER_GLITCH_TEAR -> cyberGlitchTear(sr, 0.5f, 161)
+        SfxCueType.SHORT_STATIC_BURST -> shortStaticBurst(sr, 0.5f, 162)
+        SfxCueType.BITCRUSH_ZAP -> bitcrushZap(sr, 0.5f, 163)
+        SfxCueType.TAPE_STOP -> tapeStop(sr, 1.0f, 164)
+        SfxCueType.CRT_POWER_OFF -> crtPowerOff(sr, 1.0f, 165)
+        SfxCueType.CRT_POWER_ON -> crtPowerOn(sr, 1.0f, 166)
+        SfxCueType.LASER_SCAN_SWEEP -> laserScanSweep(sr, 1.0f)
+        SfxCueType.HOLOGRAM_FLICKER -> hologramFlicker(sr, 0.5f, 168)
+        SfxCueType.ELECTRIC_SPARK -> electricSpark(sr, 0.5f, 169)
+        SfxCueType.PLASMA_ZAP -> plasmaZap(sr, 0.5f)
+        SfxCueType.EMP_PULSE -> empPulse(sr, 1.0f, 171)
+        SfxCueType.SIGNAL_DROP -> signalDrop(sr, 0.5f)
+        SfxCueType.BINARY_BEEP -> binaryBeep(sr, 0.5f, 173)
+        SfxCueType.MODEM_CHIRP_SHORT -> modemChirp(sr, 0.5f)
+        SfxCueType.RADAR_PING -> radarPing(sr, 1.0f)
+        SfxCueType.SERVO_WHIR -> servoWhir(sr, 0.5f, 176)
+        SfxCueType.HYDRAULIC_HISS -> SfxSynthesizers.svfNoiseSweep(sr, 0.5f, 2200f, 4800f, 0.28f, 1.5f, 0.08f, 0.72f, 177)
+        SfxCueType.BASS_GLITCH_DROP -> bassGlitchDrop(sr, 0.5f, 178)
+        SfxCueType.DIAL_TONE_BLIP -> dialToneBlip(sr, 0.5f)
+        SfxCueType.MATRIX_DECODE -> matrixDecode(sr, 1.0f, 180)
 
-        // খ) Human Emotions & Vocal SFX
-        SfxCueType.LAUGH_LOUD -> multiBurstVocal(sr, 0.85f, 340.0, 0.13f, 0.22f, 16500f, 201)
-        SfxCueType.CHUCKLE_SOFT -> multiBurstVocal(sr, 0.50f, 430.0, 0.09f, 0.12f, 11500f, 202)
-        SfxCueType.SARCASTIC_LAUGH -> multiBurstVocal(sr, 0.72f, 280.0, 0.16f, 0.18f, 14500f, 203, descending = true)
-        SfxCueType.WAIL_CRY -> wailTone(sr, 0.95f, 520.0, 340.0, 14500f)
-        SfxCueType.PANTING -> breathCycles(sr, 0.90f, 4, 204, 11500f)
-        SfxCueType.THROAT_CLEAR -> throatClear(sr, 205)
-        SfxCueType.SNEEZE -> sneeze(sr, 206)
-        SfxCueType.WHISPER_VOICE -> noiseEnvelope(sr, 0.75f, 0.32f, 6.5f, 9200f, 207)
-        SfxCueType.CROWD_MURMUR -> noiseEnvelope(sr, 1.05f, 0.10f, 2.8f, 9800f, 208)
-        SfxCueType.WHISTLE_CHEER -> sweepHarmonic(sr, 0.55f, 1180.0, 2120.0, 13000f, 1.4)
+        // === 5. Gaming Impacts, Power & Alerts (81–100) ===
+        SfxCueType.ARMOR_IMPACT -> armorImpact(sr, 0.5f, 181)
+        SfxCueType.SWORD_CLASH -> swordClash(sr, 1.0f, 182)
+        SfxCueType.PUNCH_THUD -> SfxSynthesizers.punchHit(sr, 0.5f, 180.0, 40.0, 14.0, 0.36f, 183)
+        SfxCueType.LEVEL_UP_CHIME -> levelUpChime(sr, 1.0f)
+        SfxCueType.POWER_UP_SWEEP -> powerSweep(sr, 1.0f, rising = true)
+        SfxCueType.POWER_DOWN_DROP -> powerSweep(sr, 1.0f, rising = false)
+        SfxCueType.COIN_COLLECT -> coinCollect(sr, 0.5f)
+        SfxCueType.LOOT_DROP_SPARKLE -> lootDropSparkle(sr, 1.0f, 188)
+        SfxCueType.SHIELD_RECHARGE -> shieldRecharge(sr, 1.0f)
+        SfxCueType.CRITICAL_HIT -> criticalHit(sr, 0.5f, 190)
+        SfxCueType.HEADSHOT_DING -> SfxSynthesizers.fmBell(sr, 0.5f, 2637.0, 2.52, 8.5, shimmer = false)
+        SfxCueType.MENU_SCROLL_TICK -> SfxSynthesizers.softTick(sr, 0.5f, 920.0, 192)
+        SfxCueType.ERROR_BUZZER -> errorBuzzer(sr, 0.5f)
+        SfxCueType.WARNING_SIREN -> warningSiren(sr, 1.0f)
+        SfxCueType.COUNTDOWN_BEEP -> SfxSynthesizers.pureToneSequence(sr, 0.5f, listOf(Triple(0.0f, 0.16f, 880.0)), 9.5, 0.9f)
+        SfxCueType.GO_START_CHIME -> goStartChime(sr, 1.0f)
+        SfxCueType.RELOAD_CLICK -> reloadClick(sr, 0.5f, 197)
+        SfxCueType.EXPLOSION_PUNCH -> explosionPunch(sr, 1.0f, 198)
+        SfxCueType.RADIO_SQUELCH -> radioSquelch(sr, 0.5f, 199)
+        SfxCueType.CINEMATIC_BRAAM_SHORT -> SfxSynthesizers.dramaticBraamHit(sr, 1.0f, 65.41, bright = false, seed = 200)
 
-        // গ) Action, Fight & Movement
-        SfxCueType.FOOTSTEPS_DIRT -> rhythmicNoiseSteps(sr, listOf(0.0f, 0.28f, 0.56f, 0.84f), 0.16f, 12800f, 209)
-        SfxCueType.RUNNING_STEPS -> rhythmicNoiseSteps(sr, listOf(0.0f, 0.14f, 0.28f, 0.42f, 0.56f, 0.70f, 0.84f), 0.22f, 14800f, 210)
-        SfxCueType.BODY_FALL_THUD -> thudBurst(sr, 0.42f, 130.0, 34.0, 22000f, 0.45f, 211)
-        SfxCueType.DISH_BREAK -> ceramicBreak(sr, 0.58f, 212)
-        SfxCueType.CHAIR_FALL -> clatterHits(sr, listOf(0.0f to 1.0f, 0.16f to 0.72f, 0.30f to 0.45f), 260.0, 19000f, 213)
-        SfxCueType.DOOR_CREAK -> creakSweep(sr, 0.72f, 190.0, 340.0, 13500f, 214)
-        SfxCueType.DOOR_SLAM -> thudBurst(sr, 0.38f, 145.0, 42.0, 23000f, 0.62f, 215)
-        SfxCueType.DOOR_KNOCK -> clatterHits(sr, listOf(0.0f to 1.0f, 0.17f to 0.92f, 0.34f to 1.0f), 220.0, 18500f, 216)
-
-        // ঘ) Village & Nature Ambience
-        SfxCueType.FOX_HOWL -> foxCall(sr, 0.95f)
-        SfxCueType.THUNDER_RUMBLE -> thunderRumble(sr, 1.35f, 217)
-        SfxCueType.BOAT_PADDLE -> rhythmicNoiseSteps(sr, listOf(0.0f, 0.48f), 0.14f, 11800f, 218, softSplash = true)
-        SfxCueType.WATER_SPLASH -> splashNoise(sr, 0.58f, 219)
-        SfxCueType.TUBEWELL_PUMP -> tubewellPump(sr, 220)
-        SfxCueType.DHEKI_POUND -> clatterHits(sr, listOf(0.0f to 1.0f, 0.48f to 0.95f, 0.96f to 1.0f), 118.0, 19500f, 221)
-
-        // ঙ) City, Market & Vehicle SFX
-        SfxCueType.BUS_HORN -> chordHorn(sr, 0.68f, listOf(293.7, 369.9, 440.0), 15500f)
-        SfxCueType.TRUCK_HORN -> chordHorn(sr, 0.76f, listOf(185.0, 233.1, 277.2), 16500f)
-        SfxCueType.MOTORCYCLE_REV -> motorRev(sr, 0.85f, 222)
-        SfxCueType.RICKSHAW_BELL -> bellDouble(sr, 0.52f, listOf(1960.0, 2940.0, 3920.0), 13500f)
-        SfxCueType.TRAIN_CHUG -> trainChug(sr, 1.15f, 223)
-        SfxCueType.BAZAAR_CROWD -> noiseEnvelope(sr, 1.15f, 0.14f, 4.2f, 11200f, 224)
-        SfxCueType.TEA_SPOON_STIR -> metalTinks(sr, listOf(0.0f, 0.14f, 0.28f, 0.42f, 0.58f), 2680.0, 11800f)
-        SfxCueType.MONEY_COUNTING -> paperRiffle(sr, 0.68f, 7, 225)
-
-        // চ) Political, Office & Official SFX
-        SfxCueType.MIC_TEST_ECHO -> micTestEcho(sr)
-        SfxCueType.FIRE_TRUCK_BELL -> bellDouble(sr, 0.78f, listOf(1240.0, 2480.0, 3120.0), 15000f, rapid = true)
-        SfxCueType.HANDCUFF_CLICK -> metalTinks(sr, listOf(0.0f, 0.08f, 0.16f), 1920.0, 15500f)
-        SfxCueType.COURT_GAVEL -> clatterHits(sr, listOf(0.0f to 1.0f, 0.34f to 0.96f), 320.0, 21500f, 226)
-        SfxCueType.SCHOOL_BELL -> schoolBell(sr, 0.92f)
-        SfxCueType.PHONE_RINGTONE -> phoneRingtone(sr, 0.88f)
-        SfxCueType.AZAN_AMBIENCE -> azanSoftCall(sr, 1.35f)
-        SfxCueType.TEMPLE_BELL -> resonantBell(sr, 1.15f, listOf(528.0, 1056.0, 1584.0), 13500f)
-
-        // ছ) Animals, Birds & Insects
-        SfxCueType.GOAT_BLEAT -> goatBleat(sr, 0.62f)
-        SfxCueType.SNAKE_HISS -> noiseEnvelope(sr, 0.68f, 0.72f, 2.0f, 13000f, 227)
-        SfxCueType.BAT_WINGS -> rhythmicNoiseSteps(sr, listOf(0.0f, 0.11f, 0.22f, 0.33f, 0.44f), 0.30f, 11800f, 228)
-        SfxCueType.CUCKOO_KOOHU -> cuckooCall(sr, 0.82f)
-        SfxCueType.DUCK_QUACK -> duckQuack(sr, 0.56f)
-        SfxCueType.MOSQUITO_BUZZ -> mosquitoBuzz(sr, 0.82f)
-
-        // জ) Background Music / Moods (BGM) — Musical 2.4s to 2.8s seamless loops!
-        SfxCueType.BGM_SAD_FLUTE_PIANO -> bgmSadFlutePiano(sr, 2.6f)
-        SfxCueType.BGM_SUSPENSE_THRILLER -> bgmSuspenseThriller(sr, 2.4f)
-        SfxCueType.BGM_HORROR_SCARY -> bgmHorrorScary(sr, 2.6f)
-        SfxCueType.BGM_FUNNY_COMEDY -> bgmFunnyComedy(sr, 2.2f)
-        SfxCueType.BGM_ACTION_CHASE -> bgmActionChase(sr, 2.2f)
-
-        else -> ShortArray(0)
+        else -> SfxSynthesizers.synthesize(SfxCueType.FAST_AIR_WHOOSH, sr)
     }
 
-    private fun clampShort(v: Double): Short =
-        v.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+    private fun cyberGlitchTear(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val rng = Random(seed)
+        var hold = 0f
+        for (i in 0 until n) {
+            val u = i.toFloat() / n
+            val slice = (u * 14f).toInt()
+            val env = if (u < 0.78f && slice % 3 != 1) 1f else 0.15f
+            if (i % (4 + (slice % 5) * 3) == 0) {
+                hold = if (slice % 2 == 0) rng.nextFloat() * 2f - 1f else sin(2.0 * PI * (180 + slice * 140) * i / sr).toFloat()
+            }
+            buf[i] = hold * env * (1f - u * 0.55f)
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.80f)
+    }
 
-    private fun flashPop(sr: Int): ShortArray {
-        val len = (sr * 0.32f).toInt()
-        val rng = Random(301)
-        var ph = 0.0
-        return ShortArray(len) { i ->
+    private fun shortStaticBurst(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val rng = Random(seed)
+        for (i in 0 until n) {
             val t = i.toFloat() / sr
-            val shutter = if (t < 0.04f) (rng.nextFloat() * 2f - 1f) * exp(-t * 95.0).toFloat() * 0.9f else 0f
-            ph += 2.0 * PI * (1200.0 + t * 2400.0) / sr
-            val whine = if (t > 0.03f) sin(ph) * exp(-(t - 0.03f) * 9.0) * 0.32 else 0.0
-            clampShort((shutter + whine) * 16500.0)
+            val env = if (t < 0.24f) (t / 0.004f).coerceIn(0f, 1f) * (1f - ((t - 0.18f) / 0.06f).coerceIn(0f, 1f)) else 0f
+            buf[i] = (rng.nextFloat() * 2f - 1f) * env
         }
+        return SfxSynthesizers.toShortPcm(buf, 0.72f)
     }
 
-    private fun multiBurstVocal(
-        sr: Int, dur: Float, baseF: Double, seg: Float, grit: Float, amp: Float, seed: Int, descending: Boolean = false
-    ): ShortArray {
-        val len = (sr * dur).toInt()
+    private fun bitcrushZap(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val t = i.toFloat() / sr
-            val p = t / dur
-            val burstIdx = (t / seg).toInt()
-            val lt = (t % seg) / seg
-            val shift = if (descending) -burstIdx * 22.0 else (burstIdx % 3) * 42.0
-            val f = (baseF + shift + sin(lt * PI) * 90.0).coerceAtLeast(110.0)
-            ph += 2.0 * PI * f / sr
-            val env = sin(lt * PI).toFloat() * (1f - p * 0.45f)
-            val v = sin(ph) * 0.65 + sin(ph * 2.0) * 0.2 + (rng.nextFloat() * 2f - 1f) * grit
-            clampShort(v * env * amp)
+        var phase = 0.0
+        var held = 0f
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val f = 180.0 + 1850.0 * exp(-t * 14.0)
+            phase += 2.0 * PI * f / sr
+            if (i % 6 == 0) {
+                val raw = sin(phase).toFloat() + (rng.nextFloat() * 2f - 1f) * 0.22f
+                held = (raw * 4f).roundToInt() / 4f
+            }
+            buf[i] = held * exp(-t * 8.5).toFloat()
         }
+        return SfxSynthesizers.toShortPcm(buf, 0.80f)
     }
 
-    private fun wailTone(sr: Int, dur: Float, fStart: Double, fEnd: Double, amp: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val t = i.toFloat() / sr
-            val wave = abs(sin(t * 7.5))
-            val f = fStart + (fEnd - fStart) * p + sin(t * 24.0) * 28.0
-            ph += 2.0 * PI * f / sr
-            val env = sin(p * PI).toFloat() * (0.45f + 0.55f * wave.toFloat())
-            clampShort((sin(ph) * 0.78 + sin(ph * 2.0) * 0.22) * env * amp)
-        }
-    }
-
-    private fun breathCycles(sr: Int, dur: Float, cycles: Int, seed: Int, amp: Float): ShortArray {
-        val len = (sr * dur).toInt()
+    private fun tapeStop(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        var last = 0f
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val c = (p * cycles) % 1f
-            val env = sin(c * PI).toFloat()
-            last += ((rng.nextFloat() * 2f - 1f) - last) * 0.28f
-            clampShort((last * env * amp * 1.6f).toDouble())
+        var phase = 0.0
+        for (i in 0 until n) {
+            val u = i.toFloat() / n
+            val speed = (1f - u).pow(1.65f).coerceAtLeast(0.02f)
+            val freq = 392.0 * speed
+            phase += 2.0 * PI * freq / sr
+            val tone = sin(phase) * 0.65 + sin(phase * 1.5) * 0.30 + sin(phase * 2.0) * 0.22
+            val grit = (rng.nextFloat() * 2f - 1f) * 0.06f
+            val env = (1f - (u - 0.82f).coerceAtLeast(0f) / 0.18f).coerceIn(0f, 1f)
+            buf[i] = (tone.toFloat() + grit) * env
         }
+        return SfxSynthesizers.toShortPcm(buf, 0.86f)
     }
 
-    private fun throatClear(sr: Int, seed: Int): ShortArray {
-        val len = (sr * 0.36f).toInt()
+    private fun crtPowerOff(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val active = if (p < 0.40f) sin((p / 0.40f) * PI).toFloat() else if (p > 0.52f) sin(((p - 0.52f) / 0.48f) * PI).toFloat() else 0f
-            ph += 2.0 * PI * 145.0 / sr
-            val grit = (rng.nextFloat() * 2f - 1f) * 0.55 + sin(ph) * 0.45
-            clampShort(grit * active * 15000.0)
-        }
-    }
-
-    private fun sneeze(sr: Int, seed: Int): ShortArray {
-        val len = (sr * 0.48f).toInt()
-        val rng = Random(seed)
-        var last = 0f
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val n = rng.nextFloat() * 2f - 1f
-            if (p < 0.36f) {
-                last += (n - last) * 0.16f
-                clampShort(last * sin((p / 0.36f) * PI) * 8500.0)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val u = i.toFloat() / n
+            if (u < 0.72f) {
+                val k = u / 0.72f
+                val f = 5600.0 * (220.0 / 5600.0).pow(k.toDouble())
+                phase += 2.0 * PI * f / sr
+                val env = (1f - k * 0.65f) * (t / 0.01).coerceIn(0.0, 1.0).toFloat()
+                buf[i] = sin(phase).toFloat() * env * 0.65f
             } else {
-                val ep = (p - 0.36f) / 0.64f
-                last += (n - last) * 0.72f
-                clampShort(last * exp(-ep * 5.0) * 19500.0)
+                val dt = (u - 0.72f) * durationSec
+                buf[i] = ((rng.nextFloat() * 2f - 1f) * 0.7f + sin(2.0 * PI * 140.0 * dt).toFloat()) * exp(-dt * 85f)
             }
         }
+        return SfxSynthesizers.toShortPcm(buf, 0.82f)
     }
 
-    private fun noiseEnvelope(sr: Int, dur: Float, cut: Float, modHz: Float, amp: Float, seed: Int): ShortArray {
-        val len = (sr * dur).toInt()
+    private fun crtPowerOn(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        var last = 0f
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val u = i.toFloat() / n
+            val f = 60.0 + 4800.0 * u.pow(2.2f)
+            phase += 2.0 * PI * f / sr
+            val hum = sin(2.0 * PI * 120.0 * t).toFloat() * (1f - u) * 0.48f
+            val whine = sin(phase).toFloat() * u.pow(1.4f) * (1f - (u - 0.82f).coerceAtLeast(0f) / 0.18f) * 0.42f
+            val snap = if (u in 0.78f..0.85f) (rng.nextFloat() * 2f - 1f) * exp(-(u - 0.78f) * 55f) * 0.85f else 0f
+            buf[i] = hum + whine + snap
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.82f)
+    }
+
+    private fun laserScanSweep(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val u = i.toFloat() / n
+            val tri = 1f - abs(u * 2f - 1f)
+            val freq = 420.0 + 2800.0 * tri.pow(1.3f)
+            phase += 2.0 * PI * freq / sr
+            val env = sin(u * PI).toFloat().pow(0.7f)
+            buf[i] = (sin(phase) * 0.78 + sin(phase * 2.0) * 0.25).toFloat() * env
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.80f)
+    }
+
+    private fun hologramFlicker(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val rng = Random(seed)
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val u = i.toFloat() / n
+            val mod = 0.55f + 0.45f * sin(2.0 * PI * 32.0 * t).toFloat()
+            val shimmer = (sin(2.0 * PI * 660.0 * t) + sin(2.0 * PI * 1320.0 * t) * 0.5 +
+                sin(2.0 * PI * 2240.0 * t) * 0.3).toFloat()
+            val buzz = (rng.nextFloat() * 2f - 1f) * 0.14f
+            val env = sin(u * PI).toFloat()
+            buf[i] = (shimmer * 0.36f + buzz) * mod * env
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.78f)
+    }
+
+    private fun electricSpark(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val rng = Random(seed)
+        val crackles = floatArrayOf(0.0f, 0.04f, 0.09f, 0.15f, 0.23f)
+        for (i in 0 until n) {
             val t = i.toFloat() / sr
-            val env = sin(p * PI).toFloat() * (0.55f + 0.45f * abs(sin(t * modHz)).toFloat())
-            last += ((rng.nextFloat() * 2f - 1f) - last) * cut
-            clampShort((last * env * amp).toDouble())
+            var env = 0f
+            for (c in crackles) {
+                val dt = t - c
+                if (dt >= 0f && dt < 0.045f) env += exp(-dt * 125f)
+            }
+            val buzz = sin(2.0 * PI * 120.0 * t).toFloat() * 0.28f
+            val snap = rng.nextFloat() * 2f - 1f
+            buf[i] = (snap * 0.85f + buzz) * env
         }
+        return SfxSynthesizers.toShortPcm(buf, 0.80f)
     }
 
-    private fun sweepHarmonic(sr: Int, dur: Float, f0: Double, f1: Double, amp: Float, decay: Double): ShortArray {
-        val len = (sr * dur).toInt()
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val f = f0 + (f1 - f0) * sin(p * PI * 0.85)
-            ph += 2.0 * PI * f / sr
-            val env = sin(p * PI).toFloat() * exp(-p * decay * 0.35).toFloat()
-            clampShort((sin(ph) * 0.85 + sin(ph * 2.0) * 0.15) * env * amp)
+    private fun plasmaZap(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val f = 140.0 + 2900.0 * exp(-t * 18.0)
+            phase += 2.0 * PI * f / sr
+            val env = (t / 0.002).coerceIn(0.0, 1.0) * exp(-t * 9.5)
+            buf[i] = ((sin(phase) + 0.4 * sin(phase * 3.0)) * env).toFloat()
         }
+        return SfxSynthesizers.toShortPcm(buf, 0.84f)
     }
 
-    private fun rhythmicNoiseSteps(sr: Int, times: List<Float>, cut: Float, amp: Float, seed: Int, softSplash: Boolean = false): ShortArray {
-        val dur = (times.maxOrNull() ?: 0f) + 0.32f
-        val len = (sr * dur).toInt()
-        val out = FloatArray(len)
+    private fun empPulse(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        times.forEach { stSec ->
-            val st = (stSec * sr).toInt()
-            val hLen = (sr * if (softSplash) 0.28f else 0.12f).toInt()
-            var last = 0f
-            for (j in 0 until hLen) {
-                val idx = st + j
-                if (idx >= len) break
-                val lt = j.toFloat() / hLen
-                last += ((rng.nextFloat() * 2f - 1f) - last) * cut
-                val env = if (softSplash) sin(lt * PI).toFloat() else exp(-lt * 9.0).toFloat()
-                out[idx] += last * env
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val f = 32.0 + 360.0 * exp(-t * 4.5)
+            phase += 2.0 * PI * f / sr
+            val sub = sin(phase) * exp(-t * 2.7)
+            val wobble = 0.72 + 0.28 * sin(2.0 * PI * 18.0 * t)
+            val air = (rng.nextFloat() * 2f - 1f) * exp(-t * 10.0).toFloat() * 0.25f
+            buf[i] = (sub * wobble).toFloat() + air
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.90f)
+    }
+
+    private fun signalDrop(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val u = i.toFloat() / n
+            val wob = sin(2.0 * PI * 28.0 * t) * 70.0
+            val f = (1280.0 * (160.0 / 1280.0).pow(u.toDouble()) + wob).coerceAtLeast(60.0)
+            phase += 2.0 * PI * f / sr
+            val env = (1f - u.pow(1.6f)) * (t / 0.004).coerceIn(0.0, 1.0).toFloat()
+            buf[i] = sin(phase).toFloat() * env
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.80f)
+    }
+
+    private fun binaryBeep(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val rng = Random(seed)
+        val freqs = doubleArrayOf(980.0, 1320.0, 1760.0, 2093.0, 2637.0)
+        val step = (sr * 0.042f).toInt()
+        var pos = 0
+        while (pos < n - step) {
+            val f = freqs[rng.nextInt(freqs.size)]
+            val len = (step * 0.72f).toInt()
+            for (j in 0 until len) {
+                val t = j.toDouble() / sr
+                buf[pos + j] = (sin(2.0 * PI * f * t) * exp(-t * 45.0) * 0.85).toFloat()
+            }
+            pos += step
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.78f)
+    }
+
+    private fun modemChirp(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val seq = listOf(1200.0, 2400.0, 1600.0, 2800.0, 1900.0, 3100.0)
+        val step = (n * 0.78f / seq.size).toInt().coerceAtLeast(1)
+        seq.forEachIndexed { idx, f ->
+            val start = idx * step
+            for (j in 0 until step) {
+                if (start + j >= n) break
+                val t = j.toDouble() / sr
+                val env = (j / 30.0).coerceIn(0.0, 1.0) * ((step - j) / 40.0).coerceIn(0.0, 1.0)
+                buf[start + j] = (sin(2.0 * PI * f * t) * env).toFloat()
             }
         }
-        return ShortArray(len) { clampShort((out[it].coerceIn(-1f, 1f) * amp).toDouble()) }
+        return SfxSynthesizers.toShortPcm(buf, 0.78f)
     }
 
-    private fun thudBurst(sr: Int, dur: Float, f0: Double, f1: Double, amp: Float, grit: Float, seed: Int): ShortArray {
-        val len = (sr * dur).toInt()
-        val rng = Random(seed)
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            ph += 2.0 * PI * (f0 + (f1 - f0) * p) / sr
-            val env = exp(-p * 6.5).toFloat()
-            val n = (rng.nextFloat() * 2f - 1f) * grit * exp(-p * 12.0).toFloat()
-            clampShort((sin(ph) * 0.78 + n).coerceIn(-1.0, 1.0) * env * amp)
+    private fun radarPing(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val env = (t / 0.004).coerceIn(0.0, 1.0) * exp(-t * 3.1)
+            buf[i] = ((sin(2.0 * PI * 1420.0 * t) + 0.18 * sin(2.0 * PI * 2840.0 * t)) * env).toFloat()
         }
+        SfxSynthesizers.addEarlyReflection(buf, sr, 95f, 0.24f)
+        return SfxSynthesizers.toShortPcm(buf, 0.84f)
     }
 
-    private fun ceramicBreak(sr: Int, dur: Float, seed: Int): ShortArray {
-        val len = (sr * dur).toInt()
+    private fun servoWhir(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val env = exp(-p * 4.8).toFloat()
-            val clink = sin(i * 0.85) * 0.35 + sin(i * 1.42) * 0.30
-            clampShort(((rng.nextFloat() * 2f - 1f) * 0.45 + clink).coerceIn(-1.0, 1.0) * env * 16500.0)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val u = i.toFloat() / n
+            val f = 220.0 + 480.0 * sin(u * PI)
+            phase += 2.0 * PI * f / sr
+            val env = sin(u * PI).toFloat().pow(0.8f)
+            val nz = (rng.nextFloat() * 2f - 1f) * 0.12f
+            buf[i] = ((sin(phase) * 0.6 + sin(phase * 3.0) * 0.22).toFloat() + nz) * env
         }
+        return SfxSynthesizers.toShortPcm(buf, 0.80f)
     }
 
-    private fun clatterHits(sr: Int, hits: List<Pair<Float, Float>>, freq: Double, amp: Float, seed: Int): ShortArray {
-        val dur = (hits.maxOfOrNull { it.first } ?: 0f) + 0.22f
-        val len = (sr * dur).toInt()
-        val out = FloatArray(len)
+    private fun bassGlitchDrop(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        for ((sec, g) in hits) {
-            val st = (sec * sr).toInt()
-            val hLen = (sr * 0.14f).toInt()
-            var ph = 0.0
-            for (j in 0 until hLen) {
-                val idx = st + j
-                if (idx >= len) break
-                val lt = j.toFloat() / hLen
-                ph += 2.0 * PI * (freq * (1.0 - lt * 0.35)) / sr
-                val env = exp(-lt * 12.0).toFloat() * g
-                out[idx] += (sin(ph) * 0.65 + (rng.nextFloat() * 2f - 1f) * 0.35).toFloat() * env
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val u = i.toFloat() / n
+            val f = 38.0 + 180.0 * exp(-t * 11.0)
+            phase += 2.0 * PI * f / sr
+            val chop = if (((u * 12f).toInt() % 3) == 1 && u < 0.55f) 0.18f else 1f
+            val sub = sin(phase).toFloat() * chop * exp(-t * 5.0).toFloat()
+            val grit = (rng.nextFloat() * 2f - 1f) * exp(-t * 24.0).toFloat() * 0.25f * chop
+            buf[i] = sub + grit
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.88f)
+    }
+
+    private fun dialToneBlip(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            if (t <= 0.26) {
+                val env = (t / 0.005).coerceIn(0.0, 1.0) * (1.0 - ((t - 0.22) / 0.04).coerceIn(0.0, 1.0))
+                buf[i] = ((sin(2.0 * PI * 350.0 * t) + sin(2.0 * PI * 440.0 * t)) * 0.5 * env).toFloat()
             }
         }
-        return ShortArray(len) { clampShort((out[it].coerceIn(-1f, 1f) * amp).toDouble()) }
+        return SfxSynthesizers.toShortPcm(buf, 0.78f)
     }
 
-    private fun creakSweep(sr: Int, dur: Float, f0: Double, f1: Double, amp: Float, seed: Int): ShortArray {
-        val len = (sr * dur).toInt()
+    private fun matrixDecode(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val t = i.toFloat() / sr
-            val pulse = 0.35 + 0.65 * abs(sin(t * 28.0))
-            ph += 2.0 * PI * (f0 + (f1 - f0) * p + sin(t * 16.0) * 35.0) / sr
-            val v = sin(ph) * 0.6 + sin(ph * 3.0) * 0.25 + (rng.nextFloat() * 2f - 1f) * 0.15
-            clampShort(v * pulse * sin(p * PI) * amp)
-        }
-    }
-
-    private fun foxCall(sr: Int, dur: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        val notes = listOf(0.18f to 580.0, 0.20f to 820.0, 0.24f to 700.0, 0.32f to 980.0)
-        val out = ShortArray(len)
-        var cur = 0
-        var ph = 0.0
-        for ((d, f) in notes) {
-            val nLen = (sr * d).toInt()
-            for (j in 0 until nLen) {
-                val idx = cur + j
-                if (idx >= len) break
-                val lt = j.toFloat() / nLen
-                ph += 2.0 * PI * (f + sin(lt * PI) * 160.0) / sr
-                out[idx] = clampShort(sin(ph) * sin(lt * PI) * 13500.0)
+        var tPos = 0.0f
+        var idx = 0
+        while (tPos < durationSec - 0.06f) {
+            val start = (tPos * sr).toInt()
+            val freq = 900.0 + (idx % 7) * 320.0 + rng.nextDouble(0.0, 260.0)
+            val tickLen = (sr * 0.036f).toInt()
+            for (j in 0 until tickLen) {
+                if (start + j >= n) break
+                val t = j.toDouble() / sr
+                val env = exp(-t * 72.0)
+                buf[start + j] += ((sin(2.0 * PI * freq * t) + 0.35 * sin(2.0 * PI * freq * 2.4 * t)) * env * 0.45).toFloat()
             }
-            cur += nLen
+            tPos += 0.038f
+            idx++
         }
-        return out
+        SfxSynthesizers.addEarlyReflection(buf, sr, 34f, 0.16f)
+        return SfxSynthesizers.toShortPcm(buf, 0.80f)
     }
 
-    private fun thunderRumble(sr: Int, dur: Float, seed: Int): ShortArray {
-        val len = (sr * dur).toInt()
+    private fun armorImpact(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        var last = 0f
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val env = sin(p * PI).toFloat() * (0.65f + 0.35f * sin(p * 18.0).toFloat())
-            last += ((rng.nextFloat() * 2f - 1f) - last) * 0.055f
-            clampShort(last * env * 24000.0)
+        val freqs = doubleArrayOf(310.0, 588.0, 940.0, 1460.0)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val subF = 55.0 + 130.0 * exp(-t * 28.0)
+            phase += 2.0 * PI * subF / sr
+            var metal = 0.0
+            freqs.forEachIndexed { idx, f ->
+                metal += sin(2.0 * PI * f * t) * exp(-t * (9.0 + idx * 3.5)) * 0.28
+            }
+            val clang = (rng.nextFloat() * 2f - 1f) * exp(-t * 58.0).toFloat() * 0.55f
+            buf[i] = (sin(phase) * exp(-t * 12.0) * 0.72 + metal).toFloat() + clang
         }
+        return SfxSynthesizers.toShortPcm(buf, 0.90f)
     }
 
-    private fun splashNoise(sr: Int, dur: Float, seed: Int): ShortArray {
-        val len = (sr * dur).toInt()
+    private fun swordClash(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        var last = 0f
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val cut = (0.48f - p * 0.28f).coerceAtLeast(0.12f)
-            last += ((rng.nextFloat() * 2f - 1f) - last) * cut
-            val env = sin((p.coerceAtMost(0.25f) / 0.25f) * PI * 0.5).toFloat() * exp(-p * 3.8).toFloat()
-            clampShort(last * env * 18500.0)
+        val steel = doubleArrayOf(1840.0, 2760.0, 4120.0, 5680.0)
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val strike = (rng.nextFloat() * 2f - 1f) * exp(-t * 55.0).toFloat() * 0.65f
+            var ring = 0.0
+            steel.forEachIndexed { idx, f ->
+                ring += sin(2.0 * PI * f * t) * exp(-t * (3.2 + idx * 1.4)) * (0.42 / (idx * 0.6 + 1))
+            }
+            buf[i] = strike + ring.toFloat()
         }
+        SfxSynthesizers.addEarlyReflection(buf, sr, 42f, 0.20f)
+        return SfxSynthesizers.toShortPcm(buf, 0.86f)
     }
 
-    private fun tubewellPump(sr: Int, seed: Int): ShortArray {
-        val len = (sr * 0.96f).toInt()
+    private fun levelUpChime(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val notes = listOf(0.0f to 523.25, 0.09f to 659.25, 0.18f to 783.99, 0.27f to 1046.5)
+        for ((onset, freq) in notes) {
+            val start = (sr * onset).toInt()
+            for (i in start until n) {
+                val t = (i - start).toDouble() / sr
+                val env = (t / 0.004).coerceIn(0.0, 1.0) * exp(-t * 3.8)
+                buf[i] += ((sin(2.0 * PI * freq * t) + 0.28 * sin(4.0 * PI * freq * t)) * env * 0.36).toFloat()
+            }
+        }
+        SfxSynthesizers.addEarlyReflection(buf, sr, 44f, 0.18f)
+        return SfxSynthesizers.toShortPcm(buf, 0.84f)
+    }
+
+    private fun powerSweep(sr: Int, durationSec: Float, rising: Boolean): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val u = i.toFloat() / n
+            val f = if (rising) 140.0 * (1280.0 / 140.0).pow(u.toDouble()) else 1280.0 * (105.0 / 1280.0).pow(u.toDouble())
+            phase += 2.0 * PI * f / sr
+            val env = sin(u * PI).toFloat().pow(0.8f)
+            val tone = sin(phase) * 0.65 + sin(phase * 1.5) * 0.30 + sin(phase * 2.0) * 0.22
+            buf[i] = tone.toFloat() * env
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.84f)
+    }
+
+    private fun coinCollect(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val notes = listOf(0.0f to 987.77, 0.075f to 1318.51)
+        for ((onset, freq) in notes) {
+            val start = (sr * onset).toInt()
+            for (i in start until n) {
+                val t = (i - start).toDouble() / sr
+                val env = (t / 0.002).coerceIn(0.0, 1.0) * exp(-t * 10.0)
+                buf[i] += ((sin(2.0 * PI * freq * t) + 0.18 * sin(4.0 * PI * freq * t)) * env * 0.56).toFloat()
+            }
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.84f)
+    }
+
+    private fun lootDropSparkle(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        var ph = 0.0
-        var last = 0f
-        return ShortArray(len) { i ->
-            val t = i.toFloat() / sr
-            val c = (t / 0.32f) % 1f
-            ph += 2.0 * PI * (180.0 + c * 95.0) / sr
-            val sq = if (c < 0.38f) sin(ph) * 0.45 * sin((c / 0.38f) * PI) else 0.0
-            last += ((rng.nextFloat() * 2f - 1f) - last) * 0.28f
-            val water = if (c > 0.35f) last * 0.65 * sin(((c - 0.35f) / 0.65f) * PI) else 0.0
-            clampShort((sq + water) * 16500.0)
+        val chord = doubleArrayOf(1174.66, 1567.98, 2093.0, 2637.02, 3135.96)
+        for (k in 0 until 8) {
+            val start = (k * sr * 0.052f).toInt()
+            val f = chord[rng.nextInt(chord.size)]
+            for (i in start until n) {
+                val t = (i - start).toDouble() / sr
+                buf[i] += (sin(2.0 * PI * f * t) * exp(-t * 6.5) * 0.28).toFloat()
+            }
         }
+        SfxSynthesizers.addEarlyReflection(buf, sr, 42f, 0.20f)
+        return SfxSynthesizers.toShortPcm(buf, 0.84f)
     }
 
-    private fun chordHorn(sr: Int, dur: Float, freqs: List<Double>, amp: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        val ph = DoubleArray(freqs.size)
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val env = if (p < 0.08f) p / 0.08f else if (p > 0.85f) (1f - p) / 0.15f else 1f
+    private fun shieldRecharge(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        var p1 = 0.0
+        var p2 = 0.0
+        for (i in 0 until n) {
+            val u = i.toFloat() / n
+            val f1 = 180.0 + 520.0 * u.pow(1.2f)
+            val f2 = f1 * 1.498
+            p1 += 2.0 * PI * f1 / sr
+            p2 += 2.0 * PI * f2 / sr
+            val shimmer = 0.82f + 0.18f * sin(2.0 * PI * 24.0 * i / sr).toFloat()
+            val env = sin(u * PI).toFloat().pow(0.75f)
+            buf[i] = (sin(p1).toFloat() * 0.55f + sin(p2).toFloat() * 0.40f) * shimmer * env
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.82f)
+    }
+
+    private fun criticalHit(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val rng = Random(seed)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val f = 52.0 + 240.0 * exp(-t * 36.0)
+            phase += 2.0 * PI * f / sr
+            val sub = sin(phase) * exp(-t * 14.0) * 0.78
+            val ping = sin(2.0 * PI * 2240.0 * t) * exp(-t * 18.0) * 0.44
+            val snap = (rng.nextFloat() * 2f - 1f) * exp(-t * 68.0).toFloat() * 0.52f
+            buf[i] = (sub + ping).toFloat() + snap
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.90f)
+    }
+
+    private fun errorBuzzer(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            if (t <= 0.28) {
+                val sq = if (sin(2.0 * PI * 148.0 * t) >= 0.0) 1.0 else -1.0
+                val sq2 = if (sin(2.0 * PI * 155.0 * t) >= 0.0) 1.0 else -1.0
+                val env = (t / 0.004).coerceIn(0.0, 1.0) * (1.0 - ((t - 0.22) / 0.06).coerceIn(0.0, 1.0))
+                buf[i] = ((sq + sq2) * 0.35 * env).toFloat()
+            }
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.78f)
+    }
+
+    private fun warningSiren(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val u = i.toFloat() / n
+            val pulse = 0.5f + 0.5f * sin(2.0 * PI * 4.0 * u).toFloat()
+            val f = 580.0 + 460.0 * pulse
+            phase += 2.0 * PI * f / sr
+            val env = sin(u * PI).toFloat().pow(0.55f) * (0.45f + 0.55f * pulse)
+            buf[i] = (sin(phase) * 0.78 + sin(phase * 2.0) * 0.22).toFloat() * env
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.80f)
+    }
+
+    private fun goStartChime(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val chord = doubleArrayOf(880.0, 1108.73, 1318.51, 1760.0)
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val env = (t / 0.004).coerceIn(0.0, 1.0) * exp(-t * 3.0)
             var s = 0.0
-            for (k in freqs.indices) {
-                ph[k] += 2.0 * PI * freqs[k] / sr
-                s += (sin(ph[k]) * 0.7 + sin(ph[k] * 2.0) * 0.3) / freqs.size
-            }
-            clampShort(s * env * amp)
+            for (f in chord) s += sin(2.0 * PI * f * t)
+            buf[i] = ((s / chord.size) * env).toFloat()
         }
+        SfxSynthesizers.addEarlyReflection(buf, sr, 42f, 0.20f)
+        return SfxSynthesizers.toShortPcm(buf, 0.86f)
     }
 
-    private fun motorRev(sr: Int, dur: Float, seed: Int): ShortArray {
-        val len = (sr * dur).toInt()
+    private fun reloadClick(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val f = 58.0 + sin(p * PI) * 175.0
-            ph += 2.0 * PI * f / sr
-            val buzz = (sin(ph) * 0.55 + sin(ph * 2.0) * 0.30 + (rng.nextFloat() * 2f - 1f) * 0.15)
-            clampShort(buzz * sin(p * PI) * 16500.0)
-        }
-    }
-
-    private fun bellDouble(sr: Int, dur: Float, freqs: List<Double>, amp: Float, rapid: Boolean = false): ShortArray {
-        val len = (sr * dur).toInt()
-        val ph = DoubleArray(freqs.size)
-        val hz = if (rapid) 11.0 else 4.2
-        return ShortArray(len) { i ->
+        val taps = listOf(0.0f to 1.0f, 0.075f to 0.78f, 0.17f to 0.92f)
+        for (i in 0 until n) {
             val t = i.toFloat() / sr
-            val pulse = exp(-((t % (1.0 / hz)) * 8.0))
-            var s = 0.0
-            for (k in freqs.indices) {
-                ph[k] += 2.0 * PI * freqs[k] / sr
-                s += sin(ph[k]) / freqs.size
+            var sum = 0f
+            for ((o, amp) in taps) {
+                val dt = t - o
+                if (dt >= 0f && dt < 0.055f) {
+                    val metal = sin(2.0 * PI * (1350.0 + o * 2400.0) * dt).toFloat() * 0.45f
+                    val nz = (rng.nextFloat() * 2f - 1f) * 0.65f
+                    sum += (metal + nz) * exp(-dt * 125f) * amp
+                }
             }
-            clampShort(s * pulse * amp)
+            buf[i] = sum
         }
+        return SfxSynthesizers.toShortPcm(buf, 0.84f)
     }
 
-    private fun trainChug(sr: Int, dur: Float, seed: Int): ShortArray {
-        val len = (sr * dur).toInt()
+    private fun explosionPunch(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        var last = 0f
-        return ShortArray(len) { i ->
-            val t = i.toFloat() / sr
-            val c = (t / 0.24f) % 1f
-            val hit = if (c < 0.22f || (c > 0.30f && c < 0.46f)) 1.0 else 0.22
-            last += ((rng.nextFloat() * 2f - 1f) - last) * 0.19f
-            clampShort(last * hit * sin((t / dur) * PI) * 18500.0)
+        var phase = 0.0
+        var lp = 0f
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val f = 34.0 + 145.0 * exp(-t * 14.0)
+            phase += 2.0 * PI * f / sr
+            val boom = sin(phase) * exp(-t * 3.8) * 0.82
+            val noise = (rng.nextFloat() * 2f - 1f) * exp(-t * 5.2).toFloat()
+            lp += 0.22f * (noise - lp)
+            buf[i] = boom.toFloat() + lp * 0.78f
         }
+        return SfxSynthesizers.toShortPcm(buf, 0.92f)
     }
 
-    private fun metalTinks(sr: Int, times: List<Float>, freq: Double, amp: Float): ShortArray {
-        val dur = (times.maxOrNull() ?: 0f) + 0.20f
-        val len = (sr * dur).toInt()
-        val out = FloatArray(len)
-        times.forEachIndexed { idx, sec ->
-            val st = (sec * sr).toInt()
-            val tLen = (sr * 0.14f).toInt()
-            var ph = 0.0
-            val f = freq + (idx % 3) * 210.0
-            for (j in 0 until tLen) {
-                val id = st + j
-                if (id >= len) break
-                val lt = j.toFloat() / sr
-                ph += 2.0 * PI * f / sr
-                out[id] += ((sin(ph) * 0.7 + sin(ph * 2.4) * 0.3) * exp(-lt * 22.0)).toFloat()
-            }
-        }
-        return ShortArray(len) { clampShort((out[it].coerceIn(-1f, 1f) * amp).toDouble()) }
-    }
-
-    private fun paperRiffle(sr: Int, dur: Float, flicks: Int, seed: Int): ShortArray {
-        val len = (sr * dur).toInt()
+    private fun radioSquelch(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
         val rng = Random(seed)
-        var last = 0f
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val c = (p * flicks) % 1f
-            val env = sin(c * PI).toFloat()
-            last += ((rng.nextFloat() * 2f - 1f) - last) * 0.56f
-            clampShort(last * env * 13500.0)
-        }
-    }
-
-    private fun micTestEcho(sr: Int): ShortArray {
-        val len = (sr * 0.88f).toInt()
-        val rng = Random(229)
-        var ph = 0.0
-        return ShortArray(len) { i ->
+        for (i in 0 until n) {
             val t = i.toFloat() / sr
-            val tap = if (t < 0.08f) exp(-t * 38.0) * 0.85 else 0.0
-            ph += 2.0 * PI * (1280.0 + sin(t * 9.0) * 40.0) / sr
-            val ring = if (t > 0.14f) sin(ph) * exp(-(t - 0.14f) * 3.4) * 0.38 else 0.0
-            val breath = (rng.nextFloat() * 2f - 1f) * tap * 0.65
-            clampShort((tap * sin(ph * 0.14) + ring + breath) * 16500.0)
-        }
-    }
-
-    private fun schoolBell(sr: Int, dur: Float): ShortArray =
-        bellDouble(sr, dur, listOf(980.0, 1960.0, 2940.0, 3420.0), 14500f, rapid = true)
-
-    private fun phoneRingtone(sr: Int, dur: Float): ShortArray {
-        val notes = listOf(0.11f to 659.25, 0.11f to 783.99, 0.11f to 987.77, 0.11f to 783.99, 0.20f to 1046.5, 0.22f to 987.77)
-        val len = (sr * dur).toInt()
-        val out = ShortArray(len)
-        var cur = 0
-        var ph = 0.0
-        for ((d, f) in notes) {
-            val nLen = (sr * d).toInt()
-            for (j in 0 until nLen) {
-                val id = cur + j
-                if (id >= len) break
-                val lt = j.toFloat() / sr
-                ph += 2.0 * PI * f / sr
-                out[id] = clampShort((sin(ph) * 0.8 + sin(ph * 2.0) * 0.2) * exp(-lt * 6.5) * 14500.0)
-            }
-            cur += nLen
-        }
-        return out
-    }
-
-    private fun azanSoftCall(sr: Int, dur: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val t = i.toFloat() / sr
-            val freq = when {
-                p < 0.35f -> 293.66
-                p < 0.68f -> 329.63
-                else -> 261.63
-            } + sin(t * 5.2) * 5.0
-            ph += 2.0 * PI * freq / sr
-            val env = sin(p * PI).toFloat()
-            val warm = sin(ph) * 0.68 + sin(ph * 2.0) * 0.20 + sin(ph * 3.0) * 0.08
-            clampShort(warm * env * 9800.0)
-        }
-    }
-
-    private fun resonantBell(sr: Int, dur: Float, freqs: List<Double>, amp: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        val ph = DoubleArray(freqs.size)
-        return ShortArray(len) { i ->
-            val t = i.toFloat() / sr
-            val env = exp(-t * 2.6).toFloat()
-            var s = 0.0
-            for (k in freqs.indices) {
-                ph[k] += 2.0 * PI * freqs[k] / sr
-                s += sin(ph[k]) / freqs.size
-            }
-            clampShort(s * env * amp)
-        }
-    }
-
-    private fun goatBleat(sr: Int, dur: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val t = i.toFloat() / sr
-            val trem = 0.45 + 0.55 * abs(sin(t * 26.0))
-            ph += 2.0 * PI * (310.0 + sin(t * 14.0) * 28.0) / sr
-            clampShort((sin(ph) * 0.6 + sin(ph * 2.0) * 0.3) * trem * sin(p * PI) * 14500.0)
-        }
-    }
-
-    private fun cuckooCall(sr: Int, dur: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        val out = ShortArray(len)
-        val notes = listOf(0.0f to 698.46, 0.22f to 554.37, 0.46f to 698.46, 0.66f to 554.37)
-        notes.forEach { (sec, f) ->
-            val st = (sec * sr).toInt()
-            val nLen = (sr * 0.16f).toInt()
-            var ph = 0.0
-            for (j in 0 until nLen) {
-                val id = st + j
-                if (id >= len) break
-                val lt = j.toFloat() / nLen
-                ph += 2.0 * PI * f / sr
-                out[id] = clampShort(sin(ph) * sin(lt * PI) * 12500.0)
+            if (t < 0.075f) {
+                buf[i] = sin(2.0 * PI * 1820.0 * t).toFloat() * 0.62f * exp(-t * 12f)
+            } else if (t < 0.19f) {
+                val dt = t - 0.075f
+                buf[i] = (rng.nextFloat() * 2f - 1f) * exp(-dt * 28f) * 0.75f
             }
         }
-        return out
-    }
-
-    private fun duckQuack(sr: Int, dur: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val t = i.toFloat() / sr
-            val c = (t / 0.28f) % 1f
-            ph += 2.0 * PI * (480.0 - c * 150.0) / sr
-            val env = sin(c * PI).toFloat()
-            clampShort((sin(ph) * 0.55 + sin(ph * 2.0) * 0.35 + sin(ph * 3.0) * 0.15) * env * 13500.0)
-        }
-    }
-
-    private fun mosquitoBuzz(sr: Int, dur: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val t = i.toFloat() / sr
-            val f = 540.0 + sin(t * 7.0) * 90.0
-            ph += 2.0 * PI * f / sr
-            val v = sin(ph) * 0.55 + sin(ph * 2.0) * 0.28
-            clampShort(v * sin(p * PI) * (0.45 + 0.55 * sin(t * 4.5)) * 10500.0)
-        }
-    }
-
-    // === জ) Musical Background Music (BGM) Mood Synthesizers ===
-    private fun bgmSadFlutePiano(sr: Int, dur: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        val melody = listOf(440.0, 392.0, 349.23, 329.63, 293.66, 329.63, 349.23, 261.63)
-        val seg = dur / melody.size
-        var phFlute = 0.0
-        val bassPh = DoubleArray(2)
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val t = i.toFloat() / sr
-            val idx = (t / seg).toInt().coerceIn(0, melody.lastIndex)
-            val lt = (t % seg) / seg
-            val f = melody[idx] + sin(t * 5.2) * 3.0
-            phFlute += 2.0 * PI * f / sr
-            bassPh[0] += 2.0 * PI * 110.0 / sr
-            bassPh[1] += 2.0 * PI * 164.81 / sr
-            val flute = sin(phFlute) * sin(lt * PI) * 0.45
-            val pad = (sin(bassPh[0]) + sin(bassPh[1]) * 0.7) * 0.16
-            val fade = if (p < 0.08f) p / 0.08f else if (p > 0.90f) (1f - p) / 0.10f else 1f
-            clampShort((flute + pad) * fade * 12500.0)
-        }
-    }
-
-    private fun bgmSuspenseThriller(sr: Int, dur: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        var ph1 = 0.0
-        var ph2 = 0.0
-        var phTick = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val t = i.toFloat() / sr
-            ph1 += 2.0 * PI * 65.41 / sr
-            ph2 += 2.0 * PI * 69.30 / sr
-            phTick += 2.0 * PI * 220.0 / sr
-            val pulse = 0.5 + 0.5 * sin(t * 6.0)
-            val hit = exp(-((t % 0.40f) * 18.0))
-            val fade = if (p < 0.06f) p / 0.06f else if (p > 0.90f) (1f - p) / 0.10f else 1f
-            val v = (sin(ph1) * 0.4 + sin(ph2) * 0.35) * pulse + sin(phTick) * hit * 0.25
-            clampShort(v * fade * 13000.0)
-        }
-    }
-
-    private fun bgmHorrorScary(sr: Int, dur: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        var phLow = 0.0
-        var phHigh = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val t = i.toFloat() / sr
-            phLow += 2.0 * PI * (55.0 + sin(t * 1.4) * 4.0) / sr
-            phHigh += 2.0 * PI * (622.25 + sin(t * 2.8) * 18.0) / sr
-            val swell = 0.45 + 0.55 * abs(sin(t * 1.2))
-            val fade = if (p < 0.08f) p / 0.08f else if (p > 0.88f) (1f - p) / 0.12f else 1f
-            val v = sin(phLow) * 0.55 + sin(phHigh) * 0.18 * swell
-            clampShort(v * fade * 12500.0)
-        }
-    }
-
-    private fun bgmFunnyComedy(sr: Int, dur: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        val notes = listOf(261.63, 329.63, 392.0, 329.63, 293.66, 349.23, 440.0, 392.0)
-        val seg = dur / notes.size
-        var ph = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val t = i.toFloat() / sr
-            val idx = (t / seg).toInt().coerceIn(0, notes.lastIndex)
-            val lt = (t % seg) / seg
-            val bounceF = notes[idx] * (1.0 + if (lt < 0.12f) (0.12f - lt) * 1.8 else 0.0)
-            ph += 2.0 * PI * bounceF / sr
-            val env = exp(-lt * 5.2).toFloat()
-            val fade = if (p < 0.04f) p / 0.04f else if (p > 0.90f) (1f - p) / 0.10f else 1f
-            clampShort((sin(ph) * 0.72 + sin(ph * 2.0) * 0.25) * env * fade * 13500.0)
-        }
-    }
-
-    private fun bgmActionChase(sr: Int, dur: Float): ShortArray {
-        val len = (sr * dur).toInt()
-        val bassSeq = listOf(110.0, 110.0, 130.81, 146.83, 110.0, 164.81, 146.83, 130.81)
-        val seg = dur / bassSeq.size
-        var ph = 0.0
-        var phDrum = 0.0
-        return ShortArray(len) { i ->
-            val p = i.toFloat() / len
-            val t = i.toFloat() / sr
-            val idx = (t / seg).toInt().coerceIn(0, bassSeq.lastIndex)
-            val lt = (t % seg) / seg
-            ph += 2.0 * PI * bassSeq[idx] / sr
-            phDrum += 2.0 * PI * (115.0 - lt * 70.0) / sr
-            val env = exp(-lt * 4.0).toFloat()
-            val drum = if (idx % 2 == 0) sin(phDrum) * exp(-lt * 10.0) * 0.55 else 0.0
-            val fade = if (p < 0.04f) p / 0.04f else if (p > 0.90f) (1f - p) / 0.10f else 1f
-            clampShort((sin(ph) * 0.65 * env + drum) * fade * 15000.0)
-        }
+        return SfxSynthesizers.toShortPcm(buf, 0.78f)
     }
 }

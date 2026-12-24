@@ -519,11 +519,11 @@ object PipeScriptParser {
         }
 
         val ruleDefaultSfx = when (actingMood) {
-            ActingMood.SUCCESS -> SfxCueType.VICTORY
-            ActingMood.SAD_FAILURE -> SfxCueType.SAD_TROMBONE
-            ActingMood.WARNING_SCAM -> SfxCueType.WRONG_BUZZ
-            ActingMood.DREAM_PLAN -> SfxCueType.SOFT_ECHO_CHIME
-            ActingMood.NEUTRAL -> SfxCueType.POP
+            ActingMood.SUCCESS -> SfxCueType.LEVEL_UP_CHIME
+            ActingMood.SAD_FAILURE -> SfxCueType.POWER_DOWN_DROP
+            ActingMood.WARNING_SCAM -> SfxCueType.ERROR_BUZZER
+            ActingMood.DREAM_PLAN -> SfxCueType.GLASS_CHIME
+            ActingMood.NEUTRAL -> SfxCueType.BUBBLE_POP
         }
         val matchedBrand = BangladeshiPaymentBadges.matchBrand(combinedLower)
         val matchedSocial = SocialPlatform.detectFromText(combinedLower)

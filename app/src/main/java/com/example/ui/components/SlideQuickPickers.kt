@@ -349,13 +349,13 @@ fun QuickSfxPickerSheet(
         ) {
             Column {
                 Text(
-                    text = "11-Category SFX Picker • Slide #${slide.index + 1}",
+                    text = "100 Studio SFX (0.5s/1.0s) • Slide #${slide.index + 1}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
                 Text(
-                    text = "Tap any cue to audition & assign • Current: ${slide.sfxCue.label}",
+                    text = "Tap any cue to audition & assign • Current: ${slide.sfxCue.label} (${slide.sfxCue.durationLabel})",
                     style = MaterialTheme.typography.labelSmall,
                     color = GoldPrimary
                 )

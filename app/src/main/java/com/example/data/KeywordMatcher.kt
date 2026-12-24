@@ -40,7 +40,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.WARM_CREAM,
             theme = NewspaperTheme.ROYAL_NAVY_HEADLINE,
             animation3D = Animation3DStyle.SPIN_3D_SPARKLE,
-            sfxCue = SfxCueType.COIN_CHIME,
+            sfxCue = SfxCueType.CASH_REGISTER_DING,
             floatingCoins = true,
             confetti = false,
             keywords = listOf(
@@ -62,7 +62,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.MODERN_OFFICE,
             theme = NewspaperTheme.SPEECH_WHITE,
             animation3D = Animation3DStyle.FLOATING_BOUNCE,
-            sfxCue = SfxCueType.POP,
+            sfxCue = SfxCueType.BUBBLE_POP,
             floatingCoins = false,
             confetti = false,
             keywords = listOf(
@@ -83,7 +83,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.WARM_CREAM,
             theme = NewspaperTheme.ROYAL_NAVY_HEADLINE,
             animation3D = Animation3DStyle.PERSPECTIVE_WOBBLE,
-            sfxCue = SfxCueType.WHOOSH,
+            sfxCue = SfxCueType.FAST_AIR_WHOOSH,
             floatingCoins = false,
             confetti = false,
             keywords = listOf(
@@ -104,7 +104,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.STUDIO_DARK,
             theme = NewspaperTheme.BREAKING_CRIMSON,
             animation3D = Animation3DStyle.PULSE_THROB,
-            sfxCue = SfxCueType.WARNING_THUD,
+            sfxCue = SfxCueType.DRAMATIC_HIT_SHORT,
             floatingCoins = false,
             confetti = false,
             keywords = listOf(
@@ -125,7 +125,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.BANGLA_VILLAGE,
             theme = NewspaperTheme.EDITORIAL_CREAM,
             animation3D = Animation3DStyle.FLOATING_BOUNCE,
-            sfxCue = SfxCueType.COIN_CHIME,
+            sfxCue = SfxCueType.CASH_REGISTER_DING,
             floatingCoins = false,
             confetti = false,
             keywords = listOf(
@@ -146,7 +146,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.STUDIO_DARK,
             theme = NewspaperTheme.DARK_PURPLE_CARD,
             animation3D = Animation3DStyle.FLOATING_BOUNCE,
-            sfxCue = SfxCueType.POP,
+            sfxCue = SfxCueType.BUBBLE_POP,
             floatingCoins = false,
             confetti = false,
             keywords = listOf(
@@ -167,7 +167,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.WARM_CREAM,
             theme = NewspaperTheme.ROYAL_NAVY_HEADLINE,
             animation3D = Animation3DStyle.PERSPECTIVE_WOBBLE,
-            sfxCue = SfxCueType.POP,
+            sfxCue = SfxCueType.BUBBLE_POP,
             floatingCoins = false,
             confetti = false,
             keywords = listOf(
@@ -187,7 +187,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.BANGLA_VILLAGE,
             theme = NewspaperTheme.SPEECH_WHITE,
             animation3D = Animation3DStyle.PULSE_THROB,
-            sfxCue = SfxCueType.POP,
+            sfxCue = SfxCueType.BUBBLE_POP,
             floatingCoins = false,
             confetti = false,
             keywords = listOf(
@@ -207,7 +207,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.STREET_BAZAAR,
             theme = NewspaperTheme.DARK_PURPLE_CARD,
             animation3D = Animation3DStyle.GLIDE_FORWARD,
-            sfxCue = SfxCueType.WHOOSH,
+            sfxCue = SfxCueType.FAST_AIR_WHOOSH,
             floatingCoins = false,
             confetti = false,
             keywords = listOf(
@@ -227,7 +227,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.STUDIO_DARK,
             theme = NewspaperTheme.ROYAL_GOLD,
             animation3D = Animation3DStyle.RING_SHAKE,
-            sfxCue = SfxCueType.COIN_CHIME,
+            sfxCue = SfxCueType.CASH_REGISTER_DING,
             floatingCoins = false,
             confetti = false,
             keywords = listOf(
@@ -247,7 +247,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.STREET_BAZAAR,
             theme = NewspaperTheme.EDITORIAL_CREAM,
             animation3D = Animation3DStyle.PERSPECTIVE_WOBBLE,
-            sfxCue = SfxCueType.WHOOSH,
+            sfxCue = SfxCueType.FAST_AIR_WHOOSH,
             floatingCoins = false,
             confetti = false,
             keywords = listOf(
@@ -267,7 +267,7 @@ object KeywordMatcher {
             backdrop = SceneBackdrop.WARM_CREAM,
             theme = NewspaperTheme.ROYAL_NAVY_HEADLINE,
             animation3D = Animation3DStyle.SPIN_3D_SPARKLE,
-            sfxCue = SfxCueType.COIN_CHIME,
+            sfxCue = SfxCueType.CASH_REGISTER_DING,
             floatingCoins = true,
             confetti = true,
             keywords = listOf(
@@ -991,7 +991,7 @@ object KeywordMatcher {
             fontStyle = if (hasBengali) SlideFontStyle.HIND_SILIGURI else SlideFontStyle.MERRIWEATHER,
             sfxCue = moodSfx,
             showFloatingCoins = bestRule?.floatingCoins ?: numberMatches.any { it.contains("টাকা") || it.contains("৳") },
-            showConfetti = bestRule?.confetti ?: (moodSfx == SfxCueType.VICTORY),
+            showConfetti = bestRule?.confetti ?: (moodSfx == SfxCueType.LEVEL_UP_CHIME || moodSfx == SfxCueType.SUCCESS_CHIME),
             targetPercent = parsedPercent,
             counterValue = counterVal,
             counterSuffix = counterSuffix,

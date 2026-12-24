@@ -81,11 +81,11 @@ object BgmAutoMatcher {
         // Map legacy BGM_* keys stored in bgmCueKey
         if (existingBgmCueKey.isNotBlank()) {
             when (existingBgmCueKey) {
-                SfxCueType.BGM_SAD_FLUTE_PIANO.name -> return BgmMood.SAD_STRINGS
-                SfxCueType.BGM_SUSPENSE_THRILLER.name -> return BgmMood.SUSPENSE_THRILLER
-                SfxCueType.BGM_HORROR_SCARY.name -> return BgmMood.HORROR_DARK
-                SfxCueType.BGM_FUNNY_COMEDY.name -> return BgmMood.COMEDY_LIGHT
-                SfxCueType.BGM_ACTION_CHASE.name -> return BgmMood.DRAMATIC_ACTION
+                "BGM_SAD_FLUTE_PIANO" -> return BgmMood.SAD_STRINGS
+                "BGM_SUSPENSE_THRILLER" -> return BgmMood.SUSPENSE_THRILLER
+                "BGM_HORROR_SCARY" -> return BgmMood.HORROR_DARK
+                "BGM_FUNNY_COMEDY" -> return BgmMood.COMEDY_LIGHT
+                "BGM_ACTION_CHASE" -> return BgmMood.DRAMATIC_ACTION
             }
         }
 

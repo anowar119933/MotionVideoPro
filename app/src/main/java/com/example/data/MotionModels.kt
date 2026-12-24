@@ -579,7 +579,7 @@ data class MotionSlide(
     val textReveal: TextRevealStyle = TextRevealStyle.PEN_WRITE,
     val theme: NewspaperTheme = NewspaperTheme.ROYAL_NAVY_HEADLINE,
     val fontStyle: SlideFontStyle = SlideFontStyle.HIND_SILIGURI,
-    val sfxCue: SfxCueType = SfxCueType.POP,
+    val sfxCue: SfxCueType = SfxCueType.FAST_AIR_WHOOSH,
     val showFloatingCoins: Boolean = false,
     val showConfetti: Boolean = false,
     val targetPercent: Int = 0,

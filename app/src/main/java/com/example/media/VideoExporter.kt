@@ -1561,7 +1561,7 @@ class VideoExporter(private val context: Context) {
 
                 // Subtle secondary mid-scene ambience / action SFX on longer slides
                 val secondaryCue = slide.secondarySfxKey.takeIf { it.isNotBlank() }?.let { key ->
-                    runCatching { SfxCueType.valueOf(key) }.getOrNull()
+                    SfxCatalog.resolveFromJson(key)
                 }
                 if (secondaryCue != null && !secondaryCue.isBgm && secondaryCue != cue && slide.durationMs >= 3200L) {
                     val midOffsetMs = slide.startMs + (slide.durationMs * 0.45f).toLong()

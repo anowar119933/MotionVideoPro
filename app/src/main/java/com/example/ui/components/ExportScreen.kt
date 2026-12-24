@@ -151,7 +151,7 @@ fun ExportScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var selectedSfxCat by remember { mutableStateOf(SfxCategory.TRANSITIONS) }
+    var selectedSfxCat by remember { mutableStateOf(SfxCategory.PROMO_WHOOSH) }
 
     Column(
         modifier = modifier
@@ -1242,8 +1242,8 @@ fun ExportScreen(
                     ToggleOptionRow(
                         icon = Icons.AutoMirrored.Outlined.VolumeUp,
                         tint = GoldPrimary,
-                        title = "Auto-Ducking 11-Category SFX",
-                        subtitle = "সিন ও ক্রিয়ার সাথে অটো সাউন্ড ইফেক্ট • Smart Anti-Repeat",
+                        title = "5-Category Studio SFX (100 Short Cues)",
+                        subtitle = "সকল ০.৫s ও ১.০s আধুনিক সাউন্ড • Promo, UI, Sci-Fi ও Gaming • Smart Anti-Repeat",
                         checked = uiState.sfxEnabled,
                         onCheckedChange = onToggleSfx,
                         tag = "toggle_sfx"
@@ -1285,7 +1285,7 @@ fun ExportScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Audition ${SfxCueType.entries.size} offline SFX & BGM across ${SfxCategory.entries.size} categories:",
+                        text = "Audition ${SfxCueType.entries.size} crisp offline SFX (0.5s / 1.0s) across ${SfxCategory.entries.size} categories:",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextMuted
                     )
@@ -1332,7 +1332,7 @@ fun ExportScreen(
                                 onClick = { onPreviewSfx(cue) },
                                 label = {
                                     Text(
-                                        text = cue.label,
+                                        text = "${cue.label} (${cue.durationLabel})",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )

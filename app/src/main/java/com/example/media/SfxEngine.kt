@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 /**
- * 100% Offline 11-Category Procedural Sound Effects (SFX) Engine running in device RAM.
+ * 100% Offline 5-Category Modern Studio SFX Engine (100 crisp 0.5s / 1.0s cues) in device RAM.
  * Features:
  * - Lazy in-memory caching with studio DSP mastering (DC removal, smooth fades, de-harshing, peak normalization)
  * - Auto-Ducking Mixer: keeps SFX crisp and balanced underneath active voiceover speech
@@ -36,7 +36,7 @@ class SfxEngine {
         val v = userVolume.coerceIn(0f, 1.5f)
         if (v <= 0.01f) return 0f
         return if (hasVoiceover) {
-            (0.26f + 0.34f * v).coerceIn(0f, 0.82f)
+            (0.24f + 0.32f * v).coerceIn(0f, 0.78f)
         } else {
             (v * 0.82f).coerceIn(0f, 1.15f)
         }
@@ -51,9 +51,9 @@ class SfxEngine {
     /**
      * Studio DSP mastering pass applied once per cue in RAM:
      * 1. Removes DC offset
-     * 2. Gentle 1-pole de-harshing low-pass filter on overly bright synthetic cues
-     * 3. Smooth 8ms fade-in & 24ms fade-out (eliminates clicks/pops)
-     * 4. Consistent peak normalization (-1.5 dBFS) with soft-knee limiting
+     * 2. Gentle 1-pole de-harshing low-pass filter on sharp digital/glitch/static/buzzer cues
+     * 3. Snappy 3ms fade-in & smooth 18ms fade-out (preserves crisp punch, eliminates clicks)
+     * 4. Consistent peak normalization with soft-knee limiting
      */
     private fun polishSfxPcm(raw: ShortArray, type: SfxCueType, sr: Int): ShortArray {
         if (raw.size < 32) return raw
@@ -63,23 +63,18 @@ class SfxEngine {
         for (i in 0 until n) sum += raw[i]
         val dc = (sum / n).toFloat()
 
-        // Determine gentle de-harshing alpha for bright/sharp cues
+        // Gentle de-harshing only on sharp digital/static/electric/buzzer cues
         val isBrightHarsh = when (type) {
-            SfxCueType.TYPEWRITER,
-            SfxCueType.KEYBOARD_TYPING,
-            SfxCueType.PEN_WRITING,
-            SfxCueType.PENCIL_SCRIBBLE,
-            SfxCueType.CHALK_WRITING,
-            SfxCueType.DATA_TELEMETRY,
-            SfxCueType.DIGITAL_GLITCH,
-            SfxCueType.SCIFI_BEEP,
-            SfxCueType.WRONG_BUZZ,
-            SfxCueType.ERROR_BEEP,
-            SfxCueType.MEGAPHONE_FEEDBACK,
-            SfxCueType.LIGHTNING_CRACK -> true
+            SfxCueType.STATIC_WHOOSH,
+            SfxCueType.CYBER_GLITCH_TEAR,
+            SfxCueType.SHORT_STATIC_BURST,
+            SfxCueType.BITCRUSH_ZAP,
+            SfxCueType.ELECTRIC_SPARK,
+            SfxCueType.ERROR_BUZZER,
+            SfxCueType.RADIO_SQUELCH -> true
             else -> false
         }
-        val lpAlpha = if (isBrightHarsh) 0.34f else 0.72f
+        val lpAlpha = if (isBrightHarsh) 0.42f else 0.82f
         var prev = 0f
         var peak = 0f
         for (i in 0 until n) {
@@ -91,12 +86,12 @@ class SfxEngine {
             if (a > peak) peak = a
         }
 
-        // Smooth edge fades (8ms in, 24ms out)
-        val fadeInLen = ((sr * 8) / 1000).coerceIn(1, n / 4)
-        val fadeOutLen = ((sr * 24) / 1000).coerceIn(1, n / 3)
+        // Snappy edge fades (3ms in to preserve crisp transients, 18ms out)
+        val fadeInLen = ((sr * 3) / 1000).coerceIn(1, n / 8)
+        val fadeOutLen = ((sr * 18) / 1000).coerceIn(1, n / 4)
         for (i in 0 until fadeInLen) {
             val g = i.toFloat() / fadeInLen
-            work[i] *= g * g
+            work[i] *= g
         }
         for (i in 0 until fadeOutLen) {
             val g = i.toFloat() / fadeOutLen

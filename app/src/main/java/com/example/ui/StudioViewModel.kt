@@ -220,7 +220,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             store.saveScript(demo)
             store.saveSlides(generated)
         }
-        previewSfx(SfxCueType.COIN_CHIME)
+        previewSfx(SfxCueType.CASH_REGISTER_DING)
         startPlayback()
     }
 
@@ -243,7 +243,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             store.saveScript(rawScript)
             store.saveSlides(parsed)
         }
-        previewSfx(SfxCueType.WHOOSH)
+        previewSfx(SfxCueType.FAST_AIR_WHOOSH)
         AppAnalyticsTracker.logSlidesGenerated(parsed.size)
         startPlayback()
         return parsed.size
@@ -286,7 +286,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 store.saveScript(rawScript)
                 store.saveSlides(parsed)
             }
-            previewSfx(SfxCueType.WHOOSH)
+            previewSfx(SfxCueType.FAST_AIR_WHOOSH)
             AppAnalyticsTracker.logSlidesGenerated(parsed.size)
             startPlayback()
             onResult(parsed.size)
@@ -351,7 +351,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             store.saveSlides(parsed)
             store.saveLiveBdMapEnabled(true)
         }
-        previewSfx(SfxCueType.WHOOSH)
+        previewSfx(SfxCueType.FAST_AIR_WHOOSH)
     }
 
     fun updateCustomHostPhoto(uri: Uri) {
@@ -375,7 +375,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
                 store.saveCreatorDeskHostEnabled(true)
-                previewSfx(SfxCueType.COIN_CHIME)
+                previewSfx(SfxCueType.CASH_REGISTER_DING)
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(
@@ -400,7 +400,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val loadedVer = HostPhotoProcessor.preloadActiveHostBitmap(getApplication())
             _uiState.update { it.copy(hostPhotoVersion = loadedVer) }
         }
-        previewSfx(SfxCueType.POP)
+        previewSfx(SfxCueType.BUBBLE_POP)
     }
 
     fun updateCustomStudioBg(uri: Uri) {
@@ -422,7 +422,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         statusBanner = "নতুন স্টুডিও ব্যাকগ্রাউন্ড সেট হয়েছে (লাইট আগের মতোই চালু আছে) ✓"
                     )
                 }
-                previewSfx(SfxCueType.COIN_CHIME)
+                previewSfx(SfxCueType.CASH_REGISTER_DING)
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(
@@ -443,7 +443,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 statusBanner = "ডিফল্ট ৪কে স্টুডিও ব্যাকগ্রাউন্ড ফিরিয়ে আনা হয়েছে ✓"
             )
         }
-        previewSfx(SfxCueType.POP)
+        previewSfx(SfxCueType.BUBBLE_POP)
     }
 
     fun updateBrandName(newName: String) {
@@ -482,14 +482,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         store.saveBrandName(defaultName)
         store.saveBrandPhone(defaultPhone)
-        previewSfx(SfxCueType.POP)
+        previewSfx(SfxCueType.BUBBLE_POP)
     }
 
     fun setSfxEnabled(enabled: Boolean) {
         sfxEngine.isEnabled = enabled
         _uiState.update { it.copy(sfxEnabled = enabled) }
         store.saveSfxEnabled(enabled)
-        if (enabled) previewSfx(SfxCueType.POP)
+        if (enabled) previewSfx(SfxCueType.BUBBLE_POP)
     }
 
     fun setSfxVolume(vol: Float) {
@@ -577,7 +577,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         viewModelScope.launch(Dispatchers.IO) { store.saveSlides(rematched) }
-        previewSfx(SfxCueType.AGREE_RIGHT)
+        previewSfx(SfxCueType.SUCCESS_CHIME)
     }
 
     fun setExportFps(fps: Int) {
@@ -623,7 +623,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
                 applyLiveVoiceGain(_uiState.value)
-                previewSfx(SfxCueType.POP)
+                previewSfx(SfxCueType.BUBBLE_POP)
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(
@@ -745,7 +745,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         if (slide.durationMs >= 3200L && slideProg >= 0.45f && secKey !in triggeredSlideVerdictKeys) {
                             triggeredSlideVerdictKeys.add(secKey)
                             val secCue = slide.secondarySfxKey.takeIf { it.isNotBlank() }?.let { key ->
-                                runCatching { SfxCueType.valueOf(key) }.getOrNull()
+                                SfxCatalog.resolveFromJson(key)
                             }
                             if (secCue != null && !secCue.isBgm && secCue != slide.sfxCue) {
                                 launch { sfxEngine.play(secCue, duckForVoiceover = hasVoice, gainScale = 0.52f) }
@@ -800,7 +800,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (slides.isEmpty()) return
         val nextIdx = (_uiState.value.activeSlideIndex + delta).coerceIn(0, slides.lastIndex)
         seekTo(slides[nextIdx].startMs + 80L)
-        previewSfx(SfxCueType.WHOOSH)
+        previewSfx(SfxCueType.FAST_AIR_WHOOSH)
     }
 
     fun openSlideEditor(slide: MotionSlide) {
@@ -819,7 +819,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(slides = list, editingSlide = null, statusBanner = "Slide #${updated.index + 1} updated!")
         }
         store.saveSlides(list)
-        previewSfx(SfxCueType.POP)
+        previewSfx(SfxCueType.BUBBLE_POP)
     }
 
     fun updateSlideQuick(updated: MotionSlide) {
@@ -926,7 +926,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         store.saveSlides(synced)
-        previewSfx(SfxCueType.COIN_CHIME)
+        previewSfx(SfxCueType.CASH_REGISTER_DING)
     }
 
     fun setAppInfoVisible(visible: Boolean) {
@@ -1049,7 +1049,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     codec = res.codecLabel,
                     includesAudio = res.includesAudio
                 )
-                previewSfx(SfxCueType.COIN_CHIME)
+                previewSfx(SfxCueType.CASH_REGISTER_DING)
             }.onFailure { err ->
                 if (err is kotlinx.coroutines.CancellationException) {
                     _uiState.update { it.copy(exportState = ExportState.Idle, statusBanner = "Export cancelled.") }

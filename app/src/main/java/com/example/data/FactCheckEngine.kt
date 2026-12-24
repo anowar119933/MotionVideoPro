@@ -275,10 +275,10 @@ object FactCheckEngine {
         val count = phrases.size.coerceAtLeast(1)
 
         if (slide.factCheckOverride == FactCheckOverride.WRONG) {
-            return listOf(SfxCueType.WRONG_BUZZ to 0.08f)
+            return listOf(SfxCueType.ERROR_BUZZER to 0.08f)
         }
         if (slide.factCheckOverride == FactCheckOverride.RIGHT) {
-            return listOf(SfxCueType.AGREE_RIGHT to 0.08f)
+            return listOf(SfxCueType.SUCCESS_CHIME to 0.08f)
         }
 
         val cues = mutableListOf<Pair<SfxCueType, Float>>()
@@ -288,17 +288,17 @@ object FactCheckEngine {
             val delayFrac = (idx * 0.16f + 0.05f).coerceIn(0f, 0.72f)
             if (v == VerdictType.WRONG && !seenWrong) {
                 seenWrong = true
-                cues.add(SfxCueType.WRONG_BUZZ to delayFrac)
+                cues.add(SfxCueType.ERROR_BUZZER to delayFrac)
             } else if (v == VerdictType.RIGHT && !seenRight) {
                 seenRight = true
                 val spacedDelay = if (seenWrong && delayFrac < 0.34f) 0.38f else delayFrac
-                cues.add(SfxCueType.AGREE_RIGHT to spacedDelay.coerceIn(0f, 0.78f))
+                cues.add(SfxCueType.SUCCESS_CHIME to spacedDelay.coerceIn(0f, 0.78f))
             }
         }
         val lower = slide.text.lowercase()
         val isPortalError = listOf("server busy", "nid mismatch", "payment pending", "সার্ভার ব্যস্ত", "মিসম্যাচ", "পেমেন্ট পেন্ডিং", "upload error", "ছবি আপলোড").any { lower.contains(it) }
         if (isPortalError) {
-            cues.add(SfxCueType.ERROR_BEEP to 0.18f)
+            cues.add(SfxCueType.ACCESS_DENIED to 0.18f)
         }
         return cues
     }

@@ -222,9 +222,9 @@ fun SlidesGalleryScreen(
                 onSelectFactCheck = { mode ->
                     onQuickUpdateSlide(slide.copy(factCheckOverride = mode))
                     when (mode) {
-                        FactCheckOverride.RIGHT -> onPreviewSfx(SfxCueType.AGREE_RIGHT)
-                        FactCheckOverride.WRONG -> onPreviewSfx(SfxCueType.WRONG_BUZZ)
-                        FactCheckOverride.AUTO -> onPreviewSfx(SfxCueType.POP)
+                        FactCheckOverride.RIGHT -> onPreviewSfx(SfxCueType.SUCCESS_CHIME)
+                        FactCheckOverride.WRONG -> onPreviewSfx(SfxCueType.ERROR_BUZZER)
+                        FactCheckOverride.AUTO -> onPreviewSfx(SfxCueType.BUBBLE_POP)
                     }
                 },
                 onDelete = { onDeleteSlide(slide.id) }

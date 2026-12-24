@@ -146,10 +146,10 @@ enum class SocialActionStep(
     val sfxCue: SfxCueType,
     val platform: SocialPlatform?
 ) {
-    FOLLOW("ফলো করুন", 0xFF1877F2.toInt(), 0xFF0D59C9.toInt(), 0xFF93C5FD.toInt(), SfxCueType.LIKE_POP, SocialPlatform.FACEBOOK),
-    COMMENT("কমেন্ট করুন", 0xFF059669.toInt(), 0xFF047857.toInt(), 0xFF6EE7B7.toInt(), SfxCueType.NOTIFICATION_DING, null),
-    SHARE("শেয়ার করুন", 0xFF7C3AED.toInt(), 0xFF5B21B6.toInt(), 0xFFC4B5FD.toInt(), SfxCueType.WHOOSH, null),
-    SUBSCRIBE("সাবস্ক্রাইব করুন", 0xFFFF0000.toInt(), 0xFFB91C1C.toInt(), 0xFFFCA5A5.toInt(), SfxCueType.SUBSCRIBE_BELL, SocialPlatform.YOUTUBE);
+    FOLLOW("ফলো করুন", 0xFF1877F2.toInt(), 0xFF0D59C9.toInt(), 0xFF93C5FD.toInt(), SfxCueType.APP_OPEN_POP, SocialPlatform.FACEBOOK),
+    COMMENT("কমেন্ট করুন", 0xFF059669.toInt(), 0xFF047857.toInt(), 0xFF6EE7B7.toInt(), SfxCueType.NOTIFICATION_PING, null),
+    SHARE("শেয়ার করুন", 0xFF7C3AED.toInt(), 0xFF5B21B6.toInt(), 0xFFC4B5FD.toInt(), SfxCueType.FAST_AIR_WHOOSH, null),
+    SUBSCRIBE("সাবস্ক্রাইব করুন", 0xFFFF0000.toInt(), 0xFFB91C1C.toInt(), 0xFFFCA5A5.toInt(), SfxCueType.SPARKLE_DING, SocialPlatform.YOUTUBE);
 
     companion object {
         fun detectOrRotate(lowerText: String, slideIndex: Int): SocialActionStep {
