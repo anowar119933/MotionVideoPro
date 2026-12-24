@@ -220,7 +220,8 @@ data class PromoShowcaseSpec(
     val showCountdown: Boolean = true,
     val showPaymentLogos: Boolean = true,
     val logoPosition: OverlayAnchorPosition = OverlayAnchorPosition.TOP_LEFT,
-    val useCustomImage: Boolean = true
+    val useCustomImage: Boolean = true,
+    val onlineCategory: OnlinePromoCategory? = null
 )
 
 object ProductPromoDetector {
@@ -235,7 +236,11 @@ object ProductPromoDetector {
     fun resolvePromoIfActive(slide: MotionSlide): PromoShowcaseSpec? {
         val full = "${slide.settingDetails} ${slide.text}"
         val lower = full.lowercase()
+        val scriptMatch = OnlinePromoScriptMatcher.analyzeAudioScriptSlide(slide.text, slide.settingDetails)
+        val explicitCategory = OnlinePromoCategory.fromKey(slide.onlinePromoCategoryKey)
+        val resolvedCategory = explicitCategory ?: scriptMatch.category
         val autoDetected = promoTriggerKeywords.any { lower.contains(it) } ||
+            resolvedCategory != null ||
             Regex("\\d+%\\s*(ছাড়|ছাড়|off|discount)", RegexOption.IGNORE_CASE).containsMatchIn(lower)
 
         if (!slide.promoEnabled && !autoDetected) return null
@@ -253,17 +258,17 @@ object ProductPromoDetector {
         val scenePreset = if (slide.promoScenePresetKey.isNotBlank()) {
             AdScenePreset.fromKey(slide.promoScenePresetKey)
         } else {
-            AdScenePreset.detectFromText(full)
+            scriptMatch.suggestedScenePreset
         }
         val slidePosition = if (slide.promoSlidePositionKey.isNotBlank()) {
             AdSlidePosition.fromKey(slide.promoSlidePositionKey)
         } else {
-            AdSlidePosition.LEFT_CHAR_RIGHT_PROD
+            scriptMatch.suggestedSlidePosition
         }
         val charPreset = if (slide.promoCharacterPresetKey.isNotBlank()) {
             PromoCharacterPreset.fromKey(slide.promoCharacterPresetKey)
         } else {
-            PromoCharacterPreset.AMBASSADOR_MALE
+            scriptMatch.suggestedCharPreset
         }
 
         val pctMatch = Regex("([0-9০-৯]{1,2})\\s*%").find(full)?.groupValues?.getOrNull(1)
@@ -315,7 +320,8 @@ object ProductPromoDetector {
             showCountdown = slide.promoShowCountdown,
             showPaymentLogos = slide.promoShowPaymentLogos,
             logoPosition = OverlayAnchorPosition.fromKey(slide.promoLogoPositionKey),
-            useCustomImage = slide.promoUseCustomImage
+            useCustomImage = slide.promoUseCustomImage,
+            onlineCategory = resolvedCategory
         )
     }
 }

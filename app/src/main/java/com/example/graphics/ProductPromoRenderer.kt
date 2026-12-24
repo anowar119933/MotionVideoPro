@@ -16,6 +16,7 @@ import com.example.data.AdScenePreset
 import com.example.data.AdSlidePosition
 import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
+import com.example.data.OnlinePromoCategory
 import com.example.data.PromoAssetManager
 import com.example.data.PromoProductType
 import com.example.data.PromoShowcaseSpec
@@ -148,7 +149,7 @@ object ProductPromoRenderer {
         val prodSize = (min(if (hasActor) zw * 0.46f else zw * 0.62f, zh * 0.56f)).coerceIn(70f, 210f)
 
         drawSpotlightPedestal(canvas, prodCx, prodCy, prodSize, spec, t)
-        drawProductHero(canvas, prodCx, prodCy, prodSize, spec.productType, productBmp, t)
+        drawProductHero(canvas, prodCx, prodCy, prodSize, spec.productType, productBmp, t, spec.onlineCategory, tf)
 
         if (spec.showHighlightFx) {
             AdOverlaysAndBadgesRenderer.drawSparklesRing(canvas, prodCx, prodCy, prodSize * 0.62f, t)
@@ -241,7 +242,7 @@ object ProductPromoRenderer {
         )
 
         val prodSize = min(zone.width() * 0.24f, zone.height() * 0.34f).coerceIn(48f, 96f)
-        drawProductHero(canvas, midX + zone.width() * 0.14f, zone.top + zone.height() * 0.42f, prodSize, spec.productType, productBmp, t)
+        drawProductHero(canvas, midX + zone.width() * 0.14f, zone.top + zone.height() * 0.42f, prodSize, spec.productType, productBmp, t, spec.onlineCategory, tf)
 
         // Header pills
         drawPillLabel(canvas, zone.left + zone.width() * 0.25f, zone.top + 10f, "❌ আগে (সমস্যা)", 0xFFDC2626.toInt(), tf)
@@ -281,7 +282,7 @@ object ProductPromoRenderer {
         sp.color = 0xFFFACC15.toInt(); sp.strokeWidth = 2.8f
         canvas.drawRoundRect(rightBox, 16f, 16f, sp)
         drawPillLabel(canvas, rightBox.centerX(), rightBox.top - 26f, "✅ আমাদের পণ্য", 0xFF059669.toInt(), tf)
-        drawProductHero(canvas, rightBox.centerX(), rightBox.centerY(), miniS * 1.15f, spec.productType, productBmp, t)
+        drawProductHero(canvas, rightBox.centerX(), rightBox.centerY(), miniS * 1.15f, spec.productType, productBmp, t, spec.onlineCategory, tf)
         if (spec.showHighlightFx) AdOverlaysAndBadgesRenderer.drawSparklesRing(canvas, rightBox.centerX(), rightBox.centerY(), miniS * 0.72f, t, 5)
 
         // VS circle badge in center
@@ -391,7 +392,7 @@ object ProductPromoRenderer {
         val cx = zone.centerX()
         val cy = zone.top + zone.height() * 0.44f
         drawSpotlightPedestal(canvas, cx, cy, prodSize, spec, t)
-        drawProductHero(canvas, cx, cy, prodSize, spec.productType, productBmp, t)
+        drawProductHero(canvas, cx, cy, prodSize, spec.productType, productBmp, t, spec.onlineCategory, tf)
         if (spec.showHighlightFx) {
             AdOverlaysAndBadgesRenderer.drawSparklesRing(canvas, cx, cy, prodSize * 0.66f, t, 8)
             AdOverlaysAndBadgesRenderer.drawHighlightArrowAndCircle(canvas, cx, cy, prodSize * 0.48f, t)
@@ -429,7 +430,7 @@ object ProductPromoRenderer {
         drawPillLabel(canvas, featLeft + featW * 0.5f, zone.top + 8f, spec.titleBn, spec.productType.primaryHex, tf)
         AdOverlaysAndBadgesRenderer.drawSlidingFeatureCards(canvas, featLeft, zone.top + 42f, featW, spec.features, spec.productType.accentHex, tf, progress)
         if (productBmp != null) {
-            drawProductHero(canvas, featLeft + featW * 0.5f, zone.bottom - 52f, 64f, spec.productType, productBmp, t)
+            drawProductHero(canvas, featLeft + featW * 0.5f, zone.bottom - 52f, 64f, spec.productType, productBmp, t, spec.onlineCategory, tf)
         }
     }
 
@@ -447,7 +448,7 @@ object ProductPromoRenderer {
         // Full-frame product hero showcase
         val prodSize = (min(zone.width(), zone.height()) * 0.62f).coerceIn(90f, 230f)
         drawSpotlightPedestal(canvas, zone.centerX(), zone.top + zone.height() * 0.42f, prodSize, spec, t)
-        drawProductHero(canvas, zone.centerX(), zone.top + zone.height() * 0.42f, prodSize, spec.productType, productBmp, t)
+        drawProductHero(canvas, zone.centerX(), zone.top + zone.height() * 0.42f, prodSize, spec.productType, productBmp, t, spec.onlineCategory, tf)
         AdOverlaysAndBadgesRenderer.drawStarburstOfferBadge(
             canvas, zone.right - 46f, zone.top + 46f, 34f, spec.offerType.badgeHex, spec.badgeTextBn, tf, t
         )
@@ -493,7 +494,7 @@ object ProductPromoRenderer {
         }
         AdOverlaysAndBadgesRenderer.drawStarburstOfferBadge(canvas, zone.right - 46f, zone.top + 52f, 34f, spec.offerType.badgeHex, spec.badgeTextBn, tf, t)
         if (productBmp != null) {
-            drawProductHero(canvas, zone.left + 58f, zone.top + 74f, 64f, spec.productType, productBmp, t)
+            drawProductHero(canvas, zone.left + 58f, zone.top + 74f, 64f, spec.productType, productBmp, t, spec.onlineCategory, tf)
         }
 
         // Big Pulsing Order Now CTA button
@@ -569,8 +570,24 @@ object ProductPromoRenderer {
         size: Float,
         type: PromoProductType,
         customBmp: Bitmap?,
-        t: Float
+        t: Float,
+        onlineCategory: OnlinePromoCategory? = null,
+        tf: Typeface = Typeface.DEFAULT_BOLD
     ) {
+        if (onlineCategory != null) {
+            OnlinePromo3DPackagingRenderer.drawCategoryMockup(
+                canvas = canvas,
+                category = onlineCategory,
+                cx = cx,
+                cy = cy,
+                s = size,
+                tf = tf,
+                t = t,
+                customProductBmp = customBmp,
+                customLogoBmp = PromoAssetManager.getLogoBitmap()
+            )
+            return
+        }
         val hoverY = sin(t * 2.8f) * size * 0.042f
         val tilt = sin(t * 1.8f) * 3.0f
         canvas.save()

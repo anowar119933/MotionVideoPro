@@ -80,6 +80,8 @@ import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
 import com.example.data.CinemaCameraMode
 import com.example.data.MotionSlide
+import com.example.data.OnlinePromoCategory
+import com.example.data.OnlinePromoScriptMatcher
 import com.example.data.OverlayAnchorPosition
 import com.example.data.PromoAssetManager
 import com.example.data.PromoCharacterPreset
@@ -130,6 +132,7 @@ fun CinemaAndPromoStudioDialog(
     var selectedScene by remember { mutableStateOf(AdScenePreset.fromKey(activeSlide?.promoScenePresetKey.orEmpty())) }
     var selectedPosition by remember { mutableStateOf(AdSlidePosition.fromKey(activeSlide?.promoSlidePositionKey.orEmpty())) }
     var selectedChar by remember { mutableStateOf(PromoCharacterPreset.fromKey(activeSlide?.promoCharacterPresetKey.orEmpty())) }
+    var selectedOnlineCategory by remember { mutableStateOf(OnlinePromoCategory.fromKey(activeSlide?.onlinePromoCategoryKey.orEmpty())) }
     var selectedLogoAnchor by remember { mutableStateOf(OverlayAnchorPosition.fromKey(activeSlide?.promoLogoPositionKey.orEmpty())) }
     var selectedTrustBadges by remember { mutableStateOf(PromoTrustBadge.parseCsv(activeSlide?.promoTrustBadgesCsv.orEmpty())) }
 
@@ -203,7 +206,8 @@ fun CinemaAndPromoStudioDialog(
         showCountdown = showCountdown,
         showPaymentLogos = showPaymentLogos,
         logoPosition = selectedLogoAnchor,
-        useCustomImage = true
+        useCustomImage = true,
+        onlineCategory = selectedOnlineCategory
     )
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -356,6 +360,37 @@ fun CinemaAndPromoStudioDialog(
                         1 -> {
                             ToggleCardRow("বিজ্ঞাপন প্রমোশন দৃশ্য চালু করুন", "এই স্লাইডে অ্যাড সিন ও অফার দেখাবে", promoEnabled, { promoEnabled = it }, "promo_enable_switch")
 
+                            // Section 13 (খ): One-Tap Audio Script-to-Scene & Product Auto-Match
+                            Button(
+                                onClick = {
+                                    val srcText = activeSlide?.text.orEmpty()
+                                    val srcSetting = activeSlide?.settingDetails.orEmpty()
+                                    val matched = OnlinePromoScriptMatcher.analyzeAudioScriptSlide(srcText, srcSetting)
+                                    selectedOnlineCategory = matched.category ?: OnlinePromoCategory.HERBAL_HEALTH
+                                    selectedScene = matched.suggestedScenePreset
+                                    selectedChar = matched.suggestedCharPreset
+                                    selectedCameraMode = matched.suggestedCameraMode
+                                    selectedPosition = matched.suggestedSlidePosition
+                                    promoEnabled = true
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("auto_match_script_btn"),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = InkDark)
+                            ) {
+                                Text("✨ অডিও / স্ক্রিপ্ট অটো-ম্যাচ করুন", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            }
+
+                            Text("অনলাইন প্রোডাক্ট ক্যাটাগরি (১৪টি ৩ডি প্যাকেট)", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OnlinePromoCategory.entries.forEach { cat ->
+                                    ChipChoice(cat.labelBn, selectedOnlineCategory == cat, Color(cat.primaryHex), Modifier, "online_cat_${cat.key}") {
+                                        selectedOnlineCategory = cat
+                                        selectedScene = cat.defaultAdScene
+                                        promoEnabled = true
+                                    }
+                                }
+                            }
+
                             Text("প্রমোশনাল ক্যারেক্টার", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 PromoCharacterPreset.entries.forEach { cp ->
@@ -501,7 +536,8 @@ fun CinemaAndPromoStudioDialog(
                                         promoProductKey = "", promoOfferKey = "",
                                         promoTitle = "", promoOldPrice = "", promoNewPrice = "", promoDiscountLabel = "",
                                         promoScenePresetKey = "", promoSlidePositionKey = "", promoCharacterPresetKey = "",
-                                        promoTrustBadgesCsv = "", promoFeaturesText = "", promoWebsite = "", promoWhatsapp = ""
+                                        promoTrustBadgesCsv = "", promoFeaturesText = "", promoWebsite = "", promoWhatsapp = "",
+                                        onlinePromoCategoryKey = ""
                                     )
                                 )
                             }
@@ -537,7 +573,8 @@ fun CinemaAndPromoStudioDialog(
                                         promoShowCountdown = showCountdown,
                                         promoShowPaymentLogos = showPaymentLogos,
                                         promoLogoPositionKey = selectedLogoAnchor.key,
-                                        promoUseCustomImage = true
+                                        promoUseCustomImage = true,
+                                        onlinePromoCategoryKey = if (promoEnabled) selectedOnlineCategory?.key.orEmpty() else ""
                                     )
                                 )
                             }

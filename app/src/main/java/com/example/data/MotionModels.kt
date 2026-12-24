@@ -636,7 +636,8 @@ data class MotionSlide(
     val promoShowCountdown: Boolean = true,
     val promoShowPaymentLogos: Boolean = true,
     val promoLogoPositionKey: String = "top_left",
-    val promoUseCustomImage: Boolean = true
+    val promoUseCustomImage: Boolean = true,
+    val onlinePromoCategoryKey: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -728,6 +729,7 @@ data class MotionSlide(
         put("promoShowPaymentLogos", promoShowPaymentLogos)
         put("promoLogoPositionKey", promoLogoPositionKey)
         put("promoUseCustomImage", promoUseCustomImage)
+        put("onlinePromoCategoryKey", onlinePromoCategoryKey)
     }
 
     companion object {
@@ -854,7 +856,8 @@ data class MotionSlide(
                 promoShowCountdown = obj.optBoolean("promoShowCountdown", true),
                 promoShowPaymentLogos = obj.optBoolean("promoShowPaymentLogos", true),
                 promoLogoPositionKey = obj.optString("promoLogoPositionKey", "top_left"),
-                promoUseCustomImage = obj.optBoolean("promoUseCustomImage", true)
+                promoUseCustomImage = obj.optBoolean("promoUseCustomImage", true),
+                onlinePromoCategoryKey = obj.optString("onlinePromoCategoryKey", "")
             )
         }
     }
