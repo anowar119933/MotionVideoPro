@@ -40,9 +40,11 @@ import com.example.data.ProductPromoDetector
 import com.example.data.ScenePositioning
 import com.example.data.SlideFontStyle
 import com.example.data.SlideLayoutType
+import com.example.data.CardMorphMode
 import com.example.data.TextRevealStyle
 import com.example.data.TransitionStyle
 import com.example.data.VerdictType
+import com.example.data.VisualPresetTheme
 import com.example.data.toBengaliDigits
 import kotlin.math.abs
 import kotlin.math.cos
@@ -211,7 +213,22 @@ class SlideCanvasRenderer(context: Context) {
         }
         // Apply Film-Grade Cinema Camera Zoom & Pan across world backdrop + vehicles + chickens
         CinematicCameraEngine.applyCameraTransform(canvas, w, h, slide, clampedProgress, globalTimeSec)
-        val drewMatchedScene = if (!hasCustomBg) {
+        val drewPresetBackdrop = if (slide.visualPreset != VisualPresetTheme.LEGACY_AUTO) {
+            MotionThemeBackdropEngine.drawPresetBackdrop(
+                canvas = canvas,
+                w = w,
+                h = h,
+                preset = slide.visualPreset,
+                slide = slide,
+                totalSlides = totalSlides,
+                slideProgress = clampedProgress,
+                t = globalTimeSec,
+                tf = tf
+            )
+        } else false
+        val drewMatchedScene = if (drewPresetBackdrop) {
+            true
+        } else if (!hasCustomBg) {
             if (isSunburstExplainer) {
                 SceneActingEffectsRenderer.drawSunburstExplainerBackdrop(canvas, w, h, slide, globalTimeSec, beatLevel, tf)
                 AutoSceneBackdropRenderer.drawLightingOverlay(canvas, w, h, effectiveLighting, globalTimeSec)
@@ -257,7 +274,7 @@ class SlideCanvasRenderer(context: Context) {
         }
 
         // LAYER 1.5: Animated Vehicles & Transport Traffic + Rural Yard Chickens
-        val allowTrafficOverlay = when (matchedWorldScene?.category) {
+        val allowTrafficOverlay = !drewPresetBackdrop && when (matchedWorldScene?.category) {
             com.example.graphics.scenes.SceneCategory.ROADS_BRIDGES,
             com.example.graphics.scenes.SceneCategory.TERMINALS_PORTS,
             com.example.graphics.scenes.SceneCategory.RIVERS_SEA_HAOR,
@@ -886,24 +903,28 @@ class SlideCanvasRenderer(context: Context) {
         }
 
         // Mood Lighting & Alert Border synchronization (Success glow / Sad dim cool wash / Warning red border)
-        SceneActingEffectsRenderer.drawMoodLightingAndFrame(
-            canvas = canvas,
-            w = w,
-            h = h,
-            slide = slide,
-            tf = tf,
-            t = globalTimeSec,
-            progress = clampedProgress
-        )
+        if (!drewPresetBackdrop) {
+            SceneActingEffectsRenderer.drawMoodLightingAndFrame(
+                canvas = canvas,
+                w = w,
+                h = h,
+                slide = slide,
+                tf = tf,
+                t = globalTimeSec,
+                progress = clampedProgress
+            )
+        }
 
         // Film-Grade Cinema Vignette & Optional 2.39:1 Anamorphic Letterbox Bars
-        CinematicCameraEngine.drawCinemaOverlay(
-            canvas = canvas,
-            w = w,
-            h = h,
-            letterboxEnabled = slide.cinemaLetterbox,
-            dramaIntensity = if (slide.cinemaLetterbox) 0.36f else 0.22f
-        )
+        if (!drewPresetBackdrop || slide.cinemaLetterbox) {
+            CinematicCameraEngine.drawCinemaOverlay(
+                canvas = canvas,
+                w = w,
+                h = h,
+                letterboxEnabled = slide.cinemaLetterbox,
+                dramaIntensity = if (slide.cinemaLetterbox) 0.36f else 0.22f
+            )
+        }
 
         // Larger Tech-Creator Desk Host (user's real photo cutout, original mouth untouched!)
         // anchored flush at the very bottom-left corner with natural eye blinks, head/body sway,
@@ -921,6 +942,61 @@ class SlideCanvasRenderer(context: Context) {
                 brandName = brandName,
                 brandPhone = brandPhone,
                 isPreview = isPreview
+            )
+            // Optional Circular Host Portrait Morph glowing halo frame
+            if (slide.cardMorphMode == CardMorphMode.CIRCULAR_HOST_MORPH && hostBounds != null) {
+                val r = (min(hostBounds.width(), hostBounds.height()) * 0.44f).coerceIn(36f, 84f)
+                val accent = when (slide.visualPreset) {
+                    VisualPresetTheme.DARK_TECH_GOLD -> 0xFFF5B82E.toInt()
+                    VisualPresetTheme.CARTOON_EXPLAINER_2D -> 0xFF10B981.toInt()
+                    else -> 0xFF8B5CF6.toInt()
+                }
+                val secondary = if (slide.visualPreset == VisualPresetTheme.DARK_TECH_GOLD) 0xFF38BDF8.toInt() else 0xFFEC4899.toInt()
+                CardConnectorAndMorphEngine.drawCircularHostBadgeFrame(
+                    canvas = canvas,
+                    cx = hostBounds.centerX(),
+                    cy = hostBounds.top + r + 8f,
+                    radius = r,
+                    accentColor = accent,
+                    secondaryColor = secondary,
+                    t = globalTimeSec,
+                    beat = beatLevel,
+                    label = slide.cartoonNameTag.ifBlank { slide.speakerLabel },
+                    tf = tf
+                )
+            }
+        }
+
+        // Signature Lower-Third Glass Pill Badge (e.g., "2X EFFORT", "FORWARD THINKING")
+        val lowerPill = slide.pillBadgeText.ifBlank {
+            if (slide.visualPreset == VisualPresetTheme.SAAS_GLASSMORPHISM) slide.motionText else ""
+        }
+        if (lowerPill.isNotBlank() && slide.visualPreset == VisualPresetTheme.SAAS_GLASSMORPHISM) {
+            val pillBottomY = if (showDualSocialCta) seqPromptCenterY - seqPromptH * 0.5f - 62f else stageBottom - 54f
+            val pillCx = if (hostBounds != null) ((hostBounds.right + w) * 0.5f).coerceIn(w * 0.52f, w * 0.72f) else w * 0.5f
+            MotionThemeBackdropEngine.drawGlassLowerThirdPill(
+                canvas = canvas,
+                cx = pillCx,
+                bottomY = pillBottomY,
+                maxWidth = w * 0.62f,
+                label = lowerPill,
+                progress = clampedProgress,
+                tf = tf
+            )
+        }
+
+        // Bengali Kinetic Karaoke Subtitle Bar for the 4 new visual theme presets
+        if (drewPresetBackdrop) {
+            val subBottomY = if (showDualSocialCta) seqPromptCenterY - seqPromptH * 0.5f - 10f else h - 22f
+            MotionTextAndSubtitleEngine.drawKaraokeSubtitleBar(
+                canvas = canvas,
+                w = w,
+                bottomY = subBottomY,
+                preset = slide.visualPreset,
+                text = slide.text,
+                slideProgress = clampedProgress,
+                tf = tf,
+                isPortrait = isPortrait
             )
         }
 
@@ -953,6 +1029,19 @@ class SlideCanvasRenderer(context: Context) {
                 typeface = tf,
                 progress = clampedProgress,
                 t = globalTimeSec
+            )
+        }
+
+        // Diagonal Wipe section transition sweep overlay
+        if (slide.transitionStyle == TransitionStyle.DIAGONAL_WIPE ||
+            slide.cardMorphMode == CardMorphMode.DIAGONAL_WIPE
+        ) {
+            CardConnectorAndMorphEngine.drawDiagonalWipeOverlay(
+                canvas = canvas,
+                w = w,
+                h = h,
+                preset = slide.visualPreset,
+                progress = clampedProgress
             )
         }
     }
@@ -1622,6 +1711,9 @@ class SlideCanvasRenderer(context: Context) {
                 canvas.translate(0f, (1f - u) * h * 0.22f)
                 canvas.rotate((1f - u) * -4.5f, w * 0.5f, h * 0.5f)
             }
+            TransitionStyle.DIAGONAL_WIPE -> {
+                canvas.translate((1f - u) * w * 0.14f, (1f - u) * h * 0.06f)
+            }
             TransitionStyle.NONE -> {}
         }
     }
@@ -1884,6 +1976,22 @@ class SlideCanvasRenderer(context: Context) {
         hasCharacter: Boolean, slide: MotionSlide, progress: Float, t: Float = 0f,
         tailPointLeft: Boolean = true, beat: Float = 0f
     ) {
+        if (slide.visualPreset != VisualPresetTheme.LEGACY_AUTO) {
+            MotionPresetCardRenderer.drawPresetCardsInZone(
+                canvas = canvas,
+                cardRect = cardRect,
+                slide = slide,
+                preset = slide.visualPreset,
+                isPortrait = isPortrait,
+                hasCharacter = hasCharacter,
+                tailPointLeft = tailPointLeft,
+                progress = progress,
+                t = t,
+                beat = beat,
+                tf = typefaceFor(slide.fontStyle)
+            )
+            return
+        }
         val phrases = FactCheckEngine.splitPhrasesForVerdict(slide.text)
         val phraseVerdicts = FactCheckEngine.detectPhraseVerdicts(phrases, slide.factCheckOverride)
         val count = phrases.size.coerceAtLeast(1)

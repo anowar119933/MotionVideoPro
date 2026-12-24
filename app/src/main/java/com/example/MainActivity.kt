@@ -227,7 +227,9 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onToggleCreatorDeskHost = viewModel::setCreatorDeskHostEnabled,
                             onUpdateActiveSlide = viewModel::updateSlideQuick,
                             onPreviewSfx = viewModel::previewSfx,
-                            onAutoRematchAll = viewModel::autoRematchAllSlides
+                            onAutoRematchAll = viewModel::autoRematchAllSlides,
+                            onLoadMotionDemo = viewModel::loadPremiumMotionDemoScript,
+                            onApplyVisualPresetAll = viewModel::applyVisualPresetToAll
                         )
 
                         StudioTab.SCRIPT -> ScriptEditorScreen(
@@ -242,6 +244,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             },
                             onShowMessage = viewModel::showMessage,
                             onLoadDemoScript = viewModel::loadDemoScript,
+                            onLoadMotionDemo = viewModel::loadPremiumMotionDemoScript,
                             onGenerateSlides = {
                                 viewModel.generateSlidesFromScriptAsync {}
                             }

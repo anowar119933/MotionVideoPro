@@ -119,6 +119,8 @@ fun StudioPreviewScreen(
     onUpdateActiveSlide: (MotionSlide) -> Unit = {},
     onPreviewSfx: (SfxCueType) -> Unit = {},
     onAutoRematchAll: () -> Unit = {},
+    onLoadMotionDemo: () -> Unit = onLoadDemo,
+    onApplyVisualPresetAll: (com.example.data.VisualPresetTheme) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -281,6 +283,63 @@ fun StudioPreviewScreen(
                             color = if (enabled) CyanPrimary else TextMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // 4 Premium Motion Theme Presets Quick Switcher (1-tap apply to active slide or all slides)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            com.example.data.VisualPresetTheme.entries.forEach { preset ->
+                val isSelected = activeSlide.visualPreset == preset
+                val accentColor = Color(preset.previewAccentHex)
+                Surface(
+                    onClick = {
+                        if (uiState.slides.isNotEmpty()) {
+                            onApplyVisualPresetAll(preset)
+                        } else {
+                            onLoadMotionDemo()
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) accentColor.copy(alpha = 0.22f) else StudioSurface,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .border(
+                            width = if (isSelected) 1.8.dp else 1.dp,
+                            color = if (isSelected) accentColor else StudioBorder,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        .testTag("preset_theme_${preset.key}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(Color(preset.previewBgHex))
+                                .border(2.dp, accentColor, CircleShape)
+                        )
+                        Text(
+                            text = preset.shortLabel,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) accentColor else TextPrimary,
+                            maxLines = 1
                         )
                     }
                 }
@@ -514,6 +573,21 @@ fun StudioPreviewScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Demo Script", fontWeight = FontWeight.Bold)
                 }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = onLoadMotionDemo,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .height(48.dp)
+                    .testTag("empty_load_motion_demo_button"),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6), contentColor = Color.White)
+            ) {
+                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("✨ 4-Theme Motion Demo (Arrows & Typing)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
 

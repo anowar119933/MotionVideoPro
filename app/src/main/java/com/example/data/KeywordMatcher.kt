@@ -285,7 +285,7 @@ object KeywordMatcher {
         """^\s*\[?\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*\]?\s*[:|\-–—]?\s*(.+)$"""
     )
     private val visualDirectiveTagRegex = Regex(
-        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|scene|bg|background|location|place|vehicle|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm)\s*[:：\-–—]\s*([^\[\]]+?)\s*\]""",
+        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|scene|bg|background|location|place|vehicle|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm|থিম|প্রিসেট|theme|preset|তীর|কানেক্টর|লাইন|arrow|connector|timeline|অ্যানিমেশন|টাইপিং|anim|typing|মর্ফ|morph|পিল|ব্যাজ|pill|badge|নাম|কাটুন|রোল|name|cartoon|সোয়াপ|সোয়াপ|swap|স্ট্রাইক|strike|সার্কেল|circle)\s*[:：\-–—]\s*([^\[\]]+?)\s*\]""",
         RegexOption.IGNORE_CASE
     )
 
@@ -420,11 +420,38 @@ object KeywordMatcher {
         val motionTextHints = mutableListOf<String>()
         val sfxHints = mutableListOf<String>()
         val bgmHints = mutableListOf<String>()
+        var explicitThemeHint = ""
+        var explicitArrowHint = ""
+        var explicitAnimHint = ""
+        var explicitMorphHint = ""
+        var explicitPillHint = ""
+        var explicitCartoonName = ""
+        var explicitSwapTarget = ""
+        var explicitStrike = false
+        var explicitCircle = false
         visualDirectiveTagRegex.findAll(parsedDialogue.dialogueText).forEach { match ->
             val key = match.groupValues[1].trim().lowercase().replace(Regex("""\s+"""), " ")
             val value = match.groupValues[2].trim()
             if (value.isNotEmpty()) {
                 when {
+                    key in setOf("থিম", "প্রিসেট", "theme", "preset") ->
+                        explicitThemeHint = value.lowercase()
+                    key in setOf("তীর", "কানেক্টর", "লাইন", "arrow", "connector", "timeline") ->
+                        explicitArrowHint = value.lowercase()
+                    key in setOf("অ্যানিমেশন", "টাইপিং", "anim", "typing") ->
+                        explicitAnimHint = value.lowercase()
+                    key in setOf("মর্ফ", "morph") ->
+                        explicitMorphHint = value.lowercase()
+                    key in setOf("পিল", "ব্যাজ", "pill", "badge") ->
+                        explicitPillHint = value
+                    key in setOf("নাম", "কাটুন", "রোল", "name", "cartoon") ->
+                        explicitCartoonName = value
+                    key in setOf("সোয়াপ", "সোয়াপ", "swap") ->
+                        explicitSwapTarget = value
+                    key in setOf("স্ট্রাইক", "strike") ->
+                        explicitStrike = value.lowercase() in setOf("yes", "true", "on", "হ্যাঁ", "1")
+                    key in setOf("সার্কেল", "circle") ->
+                        explicitCircle = value.lowercase() in setOf("yes", "true", "on", "হ্যাঁ", "1")
                     key in setOf("কাজ", "কাজের ধরন", "অ্যাক্টিভিটি", "work", "activity", "task") ->
                         actionWorkHints.add(value)
                     key in setOf("ডিরেকশন", "ক্যামেরা", "অবস্থান", "নির্দেশনা", "direction", "camera", "blocking") ->
@@ -950,6 +977,60 @@ object KeywordMatcher {
         val resolvedCharacters = listOfNotNull(resolvedRoleId, secondaryRoleId.takeIf { it.isNotBlank() }, tertiaryRoleId.takeIf { it.isNotBlank() }).distinct()
         val resolvedListeners = listOfNotNull(secondaryRoleId.takeIf { it.isNotBlank() }, tertiaryRoleId.takeIf { it.isNotBlank() }).distinct()
 
+        // Smart Cartoon & Story Character Name/Callout Recognition
+        val charCallout = CharacterKeywordMatcher.matchCharacterCallout(
+            text = cleanText,
+            speakerHint = speakerLabel,
+            explicitNameTag = explicitCartoonName
+        )
+        val finalRoleId = if ((resolvedRoleId.isBlank() || resolvedRoleId == "narrator") && !charCallout?.roleId.isNullOrBlank()) {
+            charCallout!!.roleId
+        } else {
+            resolvedRoleId
+        }
+        val resolvedVisualPreset = when {
+            listOf("saas", "glass", "গ্লাস", "পার্পল", "purple").any { explicitThemeHint.contains(it) } ->
+                VisualPresetTheme.SAAS_GLASSMORPHISM
+            listOf("cartoon", "2d", "cream", "ক্রিম", "বেজ", "explainer").any { explicitThemeHint.contains(it) } ->
+                VisualPresetTheme.CARTOON_EXPLAINER_2D
+            listOf("gold", "dark", "সোনালি", "টেক গোল্ড").any { explicitThemeHint.contains(it) } ->
+                VisualPresetTheme.DARK_TECH_GOLD
+            listOf("whiteboard", "sketch", "হোয়াইটবোর্ড", "হোয়াইটবোর্ড", "স্কেচ", "ড্র").any { explicitThemeHint.contains(it) } ->
+                VisualPresetTheme.WHITEBOARD_HAND_DRAW
+            else -> VisualPresetTheme.LEGACY_AUTO
+        }
+        val resolvedTextAnimMode = when {
+            listOf("type", "টাইপ", "cursor", "কার্সার").any { explicitAnimHint.contains(it) } ->
+                CardTextAnimMode.TYPEWRITER_SYNC
+            listOf("slot", "swap", "সোয়াপ", "সোয়াপ").any { explicitAnimHint.contains(it) } || explicitSwapTarget.isNotBlank() ->
+                CardTextAnimMode.SLOT_MACHINE_SWAP
+            else -> CardTextAnimMode.WORD_POP_PILL
+        }
+        val resolvedConnectorMode = when {
+            listOf("loop", "লুপ", "dot", "ডট", "রিটার্ন").any { explicitArrowHint.contains(it) } ->
+                ConnectorDiagramMode.LOOP_BACK_GLOW
+            listOf("timeline", "টাইমলাইন").any { explicitArrowHint.contains(it) } ->
+                ConnectorDiagramMode.HORIZONTAL_TIMELINE
+            listOf("arrow", "curve", "তীর", "বাঁকা").any { explicitArrowHint.contains(it) } ->
+                ConnectorDiagramMode.CURVED_ARROWS
+            listOf("callout", "circle", "গোল", "ফিঙ্গার").any { explicitArrowHint.contains(it) } ->
+                ConnectorDiagramMode.CALLOUT_MARKERS
+            else -> ConnectorDiagramMode.NONE
+        }
+        val resolvedMorphMode = when {
+            listOf("pill", "পিল").any { explicitMorphHint.contains(it) } -> CardMorphMode.CARD_TO_PILL_MORPH
+            listOf("merge", "মার্জ", "সামারি").any { explicitMorphHint.contains(it) } -> CardMorphMode.MERGE_SUMMARY
+            listOf("pan", "zoom", "প্যান", "জুম").any { explicitMorphHint.contains(it) } -> CardMorphMode.CAMERA_PAN_ZOOM
+            listOf("circle", "host", "গোল হোস্ট").any { explicitMorphHint.contains(it) } -> CardMorphMode.CIRCULAR_HOST_MORPH
+            listOf("wipe", "diagonal", "ওয়াইপ", "ওয়াইপ").any { explicitMorphHint.contains(it) } -> CardMorphMode.DIAGONAL_WIPE
+            else -> CardMorphMode.STAGGERED_REVEAL
+        }
+        val resolvedTransition = if (resolvedMorphMode == CardMorphMode.DIAGONAL_WIPE) {
+            TransitionStyle.DIAGONAL_WIPE
+        } else {
+            transition
+        }
+
         return MotionSlide(
             index = index,
             startMs = startMs,
@@ -966,9 +1047,9 @@ object KeywordMatcher {
             icon3DKey = iconKey,
             layoutType = chosenLayout,
             entranceStyle = entrance,
-            transitionStyle = transition,
+            transitionStyle = resolvedTransition,
             characterScene = matchedRole?.fallbackScene ?: boundCharacter,
-            characterRoleId = resolvedRoleId,
+            characterRoleId = finalRoleId,
             paymentBrandKey = resolvedBrandKey,
             isDialogue = castMode != CastMode.SOLO || parsedDialogue.isDialogueLabeled,
             secondaryCharacterRoleId = secondaryRoleId,
@@ -1000,7 +1081,7 @@ object KeywordMatcher {
             sceneId = "scene_${index + 1}",
             locationKey = resolvedPlaceType.key,
             pose = detectedPose,
-            activeSpeaker = speakerLabel.ifBlank { resolvedRoleId },
+            activeSpeaker = speakerLabel.ifBlank { finalRoleId },
             targetListener = secondaryRoleId,
             cameraFraming = detectedFraming,
             brandLogoKey = resolvedLogoKey,
@@ -1017,7 +1098,16 @@ object KeywordMatcher {
             motionText = resolvedMotionText,
             sfxHint = explicitSfxHint,
             bgmMoodKey = resolvedBgmMood.key,
-            secondarySfxKey = secondarySfx?.name.orEmpty()
+            secondarySfxKey = secondarySfx?.name.orEmpty(),
+            visualPreset = resolvedVisualPreset,
+            cardTextAnimMode = resolvedTextAnimMode,
+            connectorMode = resolvedConnectorMode,
+            cardMorphMode = resolvedMorphMode,
+            enableStrikethroughEffect = explicitStrike,
+            enableCalloutCircle = explicitCircle,
+            slotSwapTargetText = explicitSwapTarget,
+            pillBadgeText = explicitPillHint,
+            cartoonNameTag = charCallout?.matchedCalloutTag ?: explicitCartoonName
         )
     }
 
@@ -1185,5 +1275,18 @@ object KeywordMatcher {
 [00:08 - 00:12] [পুলিশ]: গুজবে কান দেবেন না, বরং অফিসিয়াল এনআইডি ও সরকারি তথ্য যাচাই করুন!
 [00:12 - 00:16] [কৃষক]: ফেসবুক পেজ ও ইউটিউব চ্যানেল ফলো করে নিরাপদ ও সঠিক সমাধান জানুন।
 [00:16 - 00:20] [Narrator]: সফল হলে অভিনন্দন! এখনই কমেন্ট করুন এবং সবার সাথে শেয়ার করুন!
+""".trimIndent()
+
+    /**
+     * 1-Click Premium Motion-Graphics Showcase Demo Script:
+     * Demonstrates all 4 new visual themes, card typing, slot-machine swap, curved arrows,
+     * loop-back glowing dots, horizontal timeline, strikethrough, circle callout, diagonal wipe,
+     * circular host morph, whiteboard hand-draw + eraser wipe, and cartoon character name matching.
+     */
+    val PREMIUM_MOTION_DEMO_SCRIPT = """
+[00:00 - 00:05] [রহিম ভাই]: পুরনো নিয়ম বাদ দিয়ে স্মার্ট SaaS অটোমেশনে কাজ দ্বিগুণ করুন! [থিম: saas_glass] [তীর: loop_glow] [অ্যানিমেশন: word_pop] [মর্ফ: host_circle] [পিল: 2X EFFORT] [নাম: রহিম ভাই] [টেক্সট: FORWARD THINKING] [স্ট্রাইক: yes] [সাউন্ড: Fast Air Whoosh] [মিউজিক: নিউজ ও টেক]
+[00:05 - 00:10] [মিনা আপু]: এখন চ্যাটজিপিটি স্টাইল প্রম্পট বক্সে অটোমেটিক স্ক্রিপ্ট ও আইডিয়া তৈরি করুন। [থিম: cartoon_2d] [তীর: timeline] [অ্যানিমেশন: typewriter] [মর্ফ: stagger] [নাম: মিনা আপু] [টেক্সট: Prompt Magic] [সাউন্ড: Keyboard Tap] [মিউজিক: ব্যবসায়িক অনুপ্রেরণা]
+[00:10 - 00:15] [বস]: আগে ছিল ম্যানুয়াল কাজ, এখন অটো এআই সিস্টেমে সব হচ্ছে! [থিম: dark_gold] [তীর: arrows] [অ্যানিমেশন: slot_swap] [সোয়াপ: Tech A -> Tech B] [মর্ফ: diag_wipe] [নাম: বস ওস্তাদ] [টেক্সট: #01/27 Upgrade] [সার্কেল: yes] [সাউন্ড: Cyber Glitch Tear] [মিউজিক: সাসপেন্স থ্রিলার]
+[00:15 - 00:20] [ডাক্তার সাহেব]: হোয়াইটবোর্ডে ধাপে ধাপে রেখা টেনে সহজ ব্যাখ্যা দেখে নিন। [থিম: whiteboard] [তীর: callout] [অ্যানিমেশন: typewriter] [মর্ফ: merge] [নাম: ডাক্তার সাহেব] [পিল: Whiteboard Lesson] [সাউন্ড: Paper Flick] [মিউজিক: ইমোশনাল পিয়ানো]
 """.trimIndent()
 }

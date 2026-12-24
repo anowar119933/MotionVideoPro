@@ -948,6 +948,137 @@ fun SlideCustomizerSheet(
                 }
             }
 
+            // 4 Premium Motion Theme Presets & Animated Diagrams
+            SectionLabel("✨ Premium Motion Theme Preset (4 New Styles)")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                com.example.data.VisualPresetTheme.entries.forEach { preset ->
+                    val selected = draft.visualPreset == preset
+                    val accent = Color(preset.previewAccentHex)
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            val mapped = when (preset) {
+                                com.example.data.VisualPresetTheme.SAAS_GLASSMORPHISM -> NewspaperTheme.SAAS_GLASSMORPHISM
+                                com.example.data.VisualPresetTheme.CARTOON_EXPLAINER_2D -> NewspaperTheme.CARTOON_EXPLAINER_CREAM
+                                com.example.data.VisualPresetTheme.DARK_TECH_GOLD -> NewspaperTheme.DARK_TECH_GOLD
+                                com.example.data.VisualPresetTheme.WHITEBOARD_HAND_DRAW -> NewspaperTheme.WHITEBOARD_PURE
+                                com.example.data.VisualPresetTheme.LEGACY_AUTO -> draft.theme
+                            }
+                            draft = draft.copy(visualPreset = preset, theme = mapped)
+                        },
+                        label = { Text(preset.shortLabel, fontSize = 12.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("customizer_preset_${preset.key}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = accent.copy(alpha = 0.25f),
+                            selectedLabelColor = accent
+                        )
+                    )
+                }
+            }
+
+            SectionLabel("Card Text Animation Mode")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                com.example.data.CardTextAnimMode.entries.forEach { anim ->
+                    FilterChip(
+                        selected = draft.cardTextAnimMode == anim,
+                        onClick = { draft = draft.copy(cardTextAnimMode = anim) },
+                        label = { Text(anim.label, fontSize = 11.5.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("customizer_text_anim_${anim.key}")
+                    )
+                }
+            }
+
+            SectionLabel("Animated Lines, Arrows & Loop-Back Connectors")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                com.example.data.ConnectorDiagramMode.entries.forEach { conn ->
+                    FilterChip(
+                        selected = draft.connectorMode == conn,
+                        onClick = { draft = draft.copy(connectorMode = conn) },
+                        label = { Text(conn.label, fontSize = 11.5.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("customizer_conn_${conn.key}")
+                    )
+                }
+            }
+
+            SectionLabel("Card Morph, Camera Pan & Host Circle")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                com.example.data.CardMorphMode.entries.forEach { morph ->
+                    FilterChip(
+                        selected = draft.cardMorphMode == morph,
+                        onClick = { draft = draft.copy(cardMorphMode = morph) },
+                        label = { Text(morph.label, fontSize = 11.5.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("customizer_morph_${morph.key}")
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Strikethrough", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.width(6.dp))
+                    Switch(
+                        checked = draft.enableStrikethroughEffect,
+                        onCheckedChange = { draft = draft.copy(enableStrikethroughEffect = it) }
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Circle Callout", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.width(6.dp))
+                    Switch(
+                        checked = draft.enableCalloutCircle,
+                        onCheckedChange = { draft = draft.copy(enableCalloutCircle = it) }
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = draft.pillBadgeText,
+                    onValueChange = { draft = draft.copy(pillBadgeText = it) },
+                    label = { Text("Pill (2X EFFORT)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("customizer_pill_badge")
+                )
+                OutlinedTextField(
+                    value = draft.cartoonNameTag,
+                    onValueChange = { draft = draft.copy(cartoonNameTag = it) },
+                    label = { Text("নাম/Role Callout") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("customizer_cartoon_name")
+                )
+            }
+            if (draft.cardTextAnimMode == com.example.data.CardTextAnimMode.SLOT_MACHINE_SWAP) {
+                OutlinedTextField(
+                    value = draft.slotSwapTargetText,
+                    onValueChange = { draft = draft.copy(slotSwapTargetText = it) },
+                    label = { Text("Slot Swap (e.g. Tech A -> Tech B)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("customizer_slot_swap")
+                )
+            }
+
             // Theme Swatches
             SectionLabel("Card & Headline Theme")
             Row(

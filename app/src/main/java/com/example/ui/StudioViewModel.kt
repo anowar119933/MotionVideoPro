@@ -224,6 +224,69 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         startPlayback()
     }
 
+    fun loadPremiumMotionDemoScript() {
+        val demo = KeywordMatcher.PREMIUM_MOTION_DEMO_SCRIPT
+        val generated = KeywordMatcher.parseScript(demo)
+        _uiState.update {
+            it.copy(
+                scriptText = demo,
+                slides = generated,
+                playbackPositionMs = 0L,
+                activeTab = StudioTab.STUDIO,
+                statusBanner = "✨ Loaded 4-Theme Motion Demo (${generated.size} slides)!"
+            )
+        }
+        scriptSaveJob?.cancel()
+        viewModelScope.launch(Dispatchers.IO) {
+            store.saveScript(demo)
+            store.saveSlides(generated)
+        }
+        previewSfx(SfxCueType.SPARKLE_DING)
+        startPlayback()
+    }
+
+    fun applyVisualPresetToAll(preset: com.example.data.VisualPresetTheme) {
+        val current = _uiState.value.slides
+        if (current.isEmpty()) return
+        val updated = current.map { slide ->
+            val mappedTheme = when (preset) {
+                com.example.data.VisualPresetTheme.SAAS_GLASSMORPHISM -> com.example.data.NewspaperTheme.SAAS_GLASSMORPHISM
+                com.example.data.VisualPresetTheme.CARTOON_EXPLAINER_2D -> com.example.data.NewspaperTheme.CARTOON_EXPLAINER_CREAM
+                com.example.data.VisualPresetTheme.DARK_TECH_GOLD -> com.example.data.NewspaperTheme.DARK_TECH_GOLD
+                com.example.data.VisualPresetTheme.WHITEBOARD_HAND_DRAW -> com.example.data.NewspaperTheme.WHITEBOARD_PURE
+                com.example.data.VisualPresetTheme.LEGACY_AUTO -> slide.theme
+            }
+            val defaultConnector = when (preset) {
+                com.example.data.VisualPresetTheme.SAAS_GLASSMORPHISM -> com.example.data.ConnectorDiagramMode.LOOP_BACK_GLOW
+                com.example.data.VisualPresetTheme.CARTOON_EXPLAINER_2D -> com.example.data.ConnectorDiagramMode.HORIZONTAL_TIMELINE
+                com.example.data.VisualPresetTheme.DARK_TECH_GOLD -> com.example.data.ConnectorDiagramMode.CURVED_ARROWS
+                com.example.data.VisualPresetTheme.WHITEBOARD_HAND_DRAW -> com.example.data.ConnectorDiagramMode.CALLOUT_MARKERS
+                com.example.data.VisualPresetTheme.LEGACY_AUTO -> com.example.data.ConnectorDiagramMode.NONE
+            }
+            val defaultAnim = when (preset) {
+                com.example.data.VisualPresetTheme.CARTOON_EXPLAINER_2D,
+                com.example.data.VisualPresetTheme.WHITEBOARD_HAND_DRAW -> com.example.data.CardTextAnimMode.TYPEWRITER_SYNC
+                else -> com.example.data.CardTextAnimMode.WORD_POP_PILL
+            }
+            slide.copy(
+                visualPreset = preset,
+                theme = mappedTheme,
+                connectorMode = defaultConnector,
+                cardTextAnimMode = defaultAnim
+            )
+        }
+        _uiState.update {
+            it.copy(
+                slides = updated,
+                statusBanner = "✓ সব স্লাইডে '${preset.shortLabel}' থিম প্রয়োগ হয়েছে!"
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            store.saveSlides(updated)
+        }
+        previewSfx(SfxCueType.FAST_AIR_WHOOSH)
+    }
+
     fun generateSlidesFromScript(): Int {
         val rawScript = _uiState.value.scriptText
         val parsed = KeywordMatcher.parseScript(rawScript)
