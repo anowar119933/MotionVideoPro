@@ -245,6 +245,27 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         startPlayback()
     }
 
+    fun loadEditorialStoryDemoScript() {
+        val demo = KeywordMatcher.EDITORIAL_STORY_DEMO_SCRIPT
+        val generated = KeywordMatcher.parseScript(demo)
+        _uiState.update {
+            it.copy(
+                scriptText = demo,
+                slides = generated,
+                playbackPositionMs = 0L,
+                activeTab = StudioTab.STUDIO,
+                statusBanner = "🎬 Loaded Editorial Terracotta Dark (${generated.size} smart cards)!"
+            )
+        }
+        scriptSaveJob?.cancel()
+        viewModelScope.launch(Dispatchers.IO) {
+            store.saveScript(demo)
+            store.saveSlides(generated)
+        }
+        previewSfx(SfxCueType.CASH_REGISTER_DING)
+        startPlayback()
+    }
+
     fun applyVisualPresetToAll(preset: com.example.data.VisualPresetTheme) {
         val current = _uiState.value.slides
         if (current.isEmpty()) return
@@ -254,6 +275,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 com.example.data.VisualPresetTheme.CARTOON_EXPLAINER_2D -> com.example.data.NewspaperTheme.CARTOON_EXPLAINER_CREAM
                 com.example.data.VisualPresetTheme.DARK_TECH_GOLD -> com.example.data.NewspaperTheme.DARK_TECH_GOLD
                 com.example.data.VisualPresetTheme.WHITEBOARD_HAND_DRAW -> com.example.data.NewspaperTheme.WHITEBOARD_PURE
+                com.example.data.VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK -> com.example.data.NewspaperTheme.EDITORIAL_TERRACOTTA_DARK
                 com.example.data.VisualPresetTheme.LEGACY_AUTO -> slide.theme
             }
             val defaultConnector = when (preset) {
@@ -261,6 +283,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 com.example.data.VisualPresetTheme.CARTOON_EXPLAINER_2D -> com.example.data.ConnectorDiagramMode.HORIZONTAL_TIMELINE
                 com.example.data.VisualPresetTheme.DARK_TECH_GOLD -> com.example.data.ConnectorDiagramMode.CURVED_ARROWS
                 com.example.data.VisualPresetTheme.WHITEBOARD_HAND_DRAW -> com.example.data.ConnectorDiagramMode.CALLOUT_MARKERS
+                com.example.data.VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK -> com.example.data.ConnectorDiagramMode.CURVED_ARROWS
                 com.example.data.VisualPresetTheme.LEGACY_AUTO -> com.example.data.ConnectorDiagramMode.NONE
             }
             val defaultAnim = when (preset) {
@@ -268,11 +291,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 com.example.data.VisualPresetTheme.WHITEBOARD_HAND_DRAW -> com.example.data.CardTextAnimMode.TYPEWRITER_SYNC
                 else -> com.example.data.CardTextAnimMode.WORD_POP_PILL
             }
+            val autoEditorial = if (preset == com.example.data.VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK) {
+                com.example.data.EditorialVisualAutoDetector.analyzeForEditorial(slide, slide.index)
+            } else null
             slide.copy(
                 visualPreset = preset,
                 theme = mappedTheme,
                 connectorMode = defaultConnector,
-                cardTextAnimMode = defaultAnim
+                cardTextAnimMode = defaultAnim,
+                editorialWidgetType = autoEditorial?.widgetType ?: slide.editorialWidgetType,
+                editorialSubHeader = autoEditorial?.subHeader ?: slide.editorialSubHeader,
+                editorialHighlightWord = autoEditorial?.highlightWord ?: slide.editorialHighlightWord,
+                editorialStampLabel = autoEditorial?.stampLabel ?: slide.editorialStampLabel
             )
         }
         _uiState.update {
@@ -944,8 +974,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             slides.maxOfOrNull { it.endMs }?.coerceAtLeast(slides.size * 1500L) ?: (slides.size * 3000L)
         }
 
-        // Compute exact boundaries spanning 0..targetTotalMs so script length == audio length!
+        // Compute exact silence-aware boundaries spanning 0..targetTotalMs (snaps to real voice pauses!)
         val synced = if (audioDur > 500L) {
+            val pauseBounds = audioEngine.detectSlideBoundariesMs(slides.size, targetTotalMs)
             val weights = slides.map { s -> s.text.trim().length.coerceAtLeast(8).toDouble() }
             val weightSum = weights.sum().coerceAtLeast(1.0)
             val minSlideMs = minOf(500L, targetTotalMs / slides.size.coerceAtLeast(1))
@@ -956,9 +987,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     targetTotalMs
                 } else {
                     val share = ((weights[i] / weightSum) * targetTotalMs).toLong()
+                    val textTarget = st + share
+                    val pauseTarget = pauseBounds.getOrElse(i + 1) { textTarget }
+                    // Blend real silence valley detection (60%) + spoken text weight (40%)
+                    val blended = (pauseTarget * 0.60 + textTarget * 0.40).toLong()
                     val remainingSlides = slides.size - 1 - i
                     val maxAllowed = (targetTotalMs - remainingSlides * minSlideMs).coerceAtLeast(st + minSlideMs)
-                    (st + share).coerceIn(st + minSlideMs, maxAllowed)
+                    blended.coerceIn(st + minSlideMs, maxAllowed)
                 }
                 cursorMs = en
                 s.copy(startMs = st, endMs = en, index = i)

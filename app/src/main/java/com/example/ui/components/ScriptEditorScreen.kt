@@ -82,6 +82,7 @@ fun ScriptEditorScreen(
     onShowMessage: (String) -> Unit = {},
     onLoadDemoScript: () -> Unit,
     onLoadMotionDemo: () -> Unit = onLoadDemoScript,
+    onLoadEditorialDemo: () -> Unit = onLoadDemoScript,
     onGenerateSlides: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -473,6 +474,37 @@ fun ScriptEditorScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "✨ 4-Theme Motion Demo (Glass / 2D / Gold / Whiteboard)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Button(
+                        onClick = onLoadEditorialDemo,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("load_editorial_demo_script_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = androidx.compose.ui.graphics.Color(0xFFE25B45).copy(alpha = 0.24f),
+                            contentColor = androidx.compose.ui.graphics.Color(0xFFF2ECE1)
+                        ),
+                        border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFFE25B45).copy(alpha = 0.85f))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = androidx.compose.ui.graphics.Color(0xFFE25B45)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "🎬 Editorial Terracotta Dark Demo (8 Smart Cards)",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
                             maxLines = 1,

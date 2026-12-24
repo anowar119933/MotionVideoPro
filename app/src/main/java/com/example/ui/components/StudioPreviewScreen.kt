@@ -120,6 +120,7 @@ fun StudioPreviewScreen(
     onPreviewSfx: (SfxCueType) -> Unit = {},
     onAutoRematchAll: () -> Unit = {},
     onLoadMotionDemo: () -> Unit = onLoadDemo,
+    onLoadEditorialDemo: () -> Unit = onLoadDemo,
     onApplyVisualPresetAll: (com.example.data.VisualPresetTheme) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -588,6 +589,21 @@ fun StudioPreviewScreen(
                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("✨ 4-Theme Motion Demo (Arrows & Typing)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = onLoadEditorialDemo,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .height(48.dp)
+                    .testTag("empty_load_editorial_demo_button"),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE25B45), contentColor = Color(0xFFF2ECE1))
+            ) {
+                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("🎬 Editorial Terracotta Dark (8 Smart Cards)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
 

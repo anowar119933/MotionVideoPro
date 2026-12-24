@@ -53,6 +53,7 @@ import com.example.data.FactCheckOverride
 import com.example.data.MotionSlide
 import com.example.data.VerdictType
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.GraphicEq
@@ -101,6 +102,7 @@ fun SlidesGalleryScreen(
     var bgPickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
     var emojiPickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
     var sfxPickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
+    var widgetPickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
     if (slides.isEmpty()) {
         Box(
             modifier = modifier
@@ -219,6 +221,7 @@ fun SlidesGalleryScreen(
                 onTapBackdropBadge = { bgPickerSlide = slide },
                 onTapEmojiBadge = { emojiPickerSlide = slide },
                 onTapSfxBadge = { sfxPickerSlide = slide },
+                onTapWidgetBadge = { widgetPickerSlide = slide },
                 onSelectFactCheck = { mode ->
                     onQuickUpdateSlide(slide.copy(factCheckOverride = mode))
                     when (mode) {
@@ -270,6 +273,64 @@ fun SlidesGalleryScreen(
             onSelect = { onQuickUpdateSlide(it) }
         )
     }
+    widgetPickerSlide?.let { s ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { widgetPickerSlide = null },
+            containerColor = StudioSurface,
+            title = {
+                Text(
+                    text = "Swap Smart Visual Card (#${s.index + 1})",
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    com.example.data.EditorialWidgetType.entries.forEach { wType ->
+                        val isCur = s.editorialWidgetType == wType
+                        Surface(
+                            onClick = {
+                                onQuickUpdateSlide(
+                                    s.copy(
+                                        editorialWidgetType = wType,
+                                        visualPreset = com.example.data.VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK,
+                                        theme = com.example.data.NewspaperTheme.EDITORIAL_TERRACOTTA_DARK
+                                    )
+                                )
+                                widgetPickerSlide = null
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isCur) Color(0xFFE25B45).copy(alpha = 0.24f) else StudioSurfaceElevated,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(
+                                    1.dp,
+                                    if (isCur) Color(0xFFE25B45) else StudioBorder,
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .testTag("widget_swap_option_${wType.key}")
+                        ) {
+                            Text(
+                                text = "${wType.emoji}  ${wType.label}",
+                                color = if (isCur) Color(0xFFFFB4A2) else TextPrimary,
+                                fontWeight = if (isCur) FontWeight.Bold else FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { widgetPickerSlide = null }) {
+                    Text("Close", color = CyanPrimary)
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -287,6 +348,7 @@ private fun SlideItemCard(
     onTapBackdropBadge: () -> Unit,
     onTapEmojiBadge: () -> Unit,
     onTapSfxBadge: () -> Unit,
+    onTapWidgetBadge: () -> Unit,
     onSelectFactCheck: (FactCheckOverride) -> Unit,
     onDelete: () -> Unit
 ) {
@@ -493,6 +555,13 @@ private fun SlideItemCard(
                 tint = Color(0xFF10B981),
                 testTag = "badge_sfx_${slide.index}",
                 onClick = onTapSfxBadge
+            )
+            OverrideBadgeChip(
+                icon = null,
+                text = "${slide.editorialWidgetType.emoji} ${slide.editorialWidgetType.label}",
+                tint = Color(0xFFE25B45),
+                testTag = "badge_widget_${slide.index}",
+                onClick = onTapWidgetBadge
             )
         }
 

@@ -965,6 +965,7 @@ fun SlideCustomizerSheet(
                                 com.example.data.VisualPresetTheme.CARTOON_EXPLAINER_2D -> NewspaperTheme.CARTOON_EXPLAINER_CREAM
                                 com.example.data.VisualPresetTheme.DARK_TECH_GOLD -> NewspaperTheme.DARK_TECH_GOLD
                                 com.example.data.VisualPresetTheme.WHITEBOARD_HAND_DRAW -> NewspaperTheme.WHITEBOARD_PURE
+                                com.example.data.VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK -> NewspaperTheme.EDITORIAL_TERRACOTTA_DARK
                                 com.example.data.VisualPresetTheme.LEGACY_AUTO -> draft.theme
                             }
                             draft = draft.copy(visualPreset = preset, theme = mapped)
@@ -1045,6 +1046,57 @@ fun SlideCustomizerSheet(
                         onCheckedChange = { draft = draft.copy(enableCalloutCircle = it) }
                     )
                 }
+            }
+
+            SectionLabel("🎬 Editorial Smart Visual Widget (8 Types)")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                com.example.data.EditorialWidgetType.entries.forEach { wType ->
+                    val selected = draft.editorialWidgetType == wType
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            draft = draft.copy(
+                                editorialWidgetType = wType,
+                                visualPreset = if (wType != com.example.data.EditorialWidgetType.AUTO) {
+                                    com.example.data.VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK
+                                } else draft.visualPreset,
+                                theme = if (wType != com.example.data.EditorialWidgetType.AUTO) {
+                                    NewspaperTheme.EDITORIAL_TERRACOTTA_DARK
+                                } else draft.theme
+                            )
+                        },
+                        label = { Text("${wType.emoji} ${wType.label}", fontSize = 11.5.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("customizer_editorial_widget_${wType.key}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFFE25B45).copy(alpha = 0.25f),
+                            selectedLabelColor = Color(0xFFE25B45)
+                        )
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = draft.editorialSubHeader,
+                    onValueChange = { draft = draft.copy(editorialSubHeader = it) },
+                    label = { Text("Sub-Header (— ... —)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("customizer_editorial_subheader")
+                )
+                OutlinedTextField(
+                    value = draft.editorialStampLabel,
+                    onValueChange = { draft = draft.copy(editorialStampLabel = it) },
+                    label = { Text("Stamp / Label") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("customizer_editorial_stamp")
+                )
             }
 
             Row(

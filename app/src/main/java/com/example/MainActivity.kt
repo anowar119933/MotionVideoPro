@@ -229,6 +229,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onPreviewSfx = viewModel::previewSfx,
                             onAutoRematchAll = viewModel::autoRematchAllSlides,
                             onLoadMotionDemo = viewModel::loadPremiumMotionDemoScript,
+                            onLoadEditorialDemo = viewModel::loadEditorialStoryDemoScript,
                             onApplyVisualPresetAll = viewModel::applyVisualPresetToAll
                         )
 
@@ -245,6 +246,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onShowMessage = viewModel::showMessage,
                             onLoadDemoScript = viewModel::loadDemoScript,
                             onLoadMotionDemo = viewModel::loadPremiumMotionDemoScript,
+                            onLoadEditorialDemo = viewModel::loadEditorialStoryDemoScript,
                             onGenerateSlides = {
                                 viewModel.generateSlidesFromScriptAsync {}
                             }

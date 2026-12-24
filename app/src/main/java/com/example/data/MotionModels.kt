@@ -237,6 +237,15 @@ enum class VisualPresetTheme(
         previewBgHex = 0xFFFFFFFF.toInt(),
         previewAccentHex = 0xFFEC4899.toInt(),
         previewInkHex = 0xFF111827.toInt()
+    ),
+    EDITORIAL_TERRACOTTA_DARK(
+        key = "editorial_dark",
+        label = "Editorial Terracotta Dark",
+        shortLabel = "Editorial Dark",
+        subtitle = "ডিপ এসপ্রেসো • কোরাল-লাল • ৮ স্মার্ট কার্ড",
+        previewBgHex = 0xFF140F0D.toInt(),
+        previewAccentHex = 0xFFE25B45.toInt(),
+        previewInkHex = 0xFFF2ECE1.toInt()
     );
 
     companion object {
@@ -290,6 +299,28 @@ enum class CardMorphMode(val key: String, val label: String) {
             entries.firstOrNull {
                 it.key.equals(raw.trim(), ignoreCase = true) || it.name.equals(raw.trim(), ignoreCase = true)
             } ?: STAGGERED_REVEAL
+    }
+}
+
+enum class EditorialWidgetType(val key: String, val label: String, val emoji: String) {
+    AUTO("auto", "Auto Match", "✨"),
+    VS_BALANCE_SCALE("vs_scale", "VS / Scale", "⚖️"),
+    STAGGERED_STACK("stack", "Stack Glow", "🗂️"),
+    STAIRCASE_ORBIT("orbit", "Stairs / Orbit", "🪜"),
+    TIMELINE_CALENDAR_HABIT("timeline_habit", "Calendar / Habit", "📅"),
+    MONEY_COUNT_UP("count_up", "Count-Up Stats", "📊"),
+    AI_CHAT_TERMINAL("chat_terminal", "AI Chat Box", "💻"),
+    TAPED_POLAROID_PHOTO("polaroid", "Taped Photo", "📸"),
+    WARNING_STAMP_BAN("warning_stamp", "Stamp / Ban", "🚫"),
+    EQUATION_CONNECTOR("equation", "A + B = Result", "➕");
+
+    companion object {
+        fun fromKey(raw: String): EditorialWidgetType {
+            val k = raw.trim().lowercase()
+            return entries.firstOrNull {
+                it.key.equals(k, ignoreCase = true) || it.name.equals(k, ignoreCase = true)
+            } ?: AUTO
+        }
     }
 }
 
@@ -715,6 +746,20 @@ enum class NewspaperTheme(
         mastheadBgHex = 0xFF111827.toInt(),
         isDark = false,
         isSpeechBubble = true
+    ),
+    EDITORIAL_TERRACOTTA_DARK(
+        label = "Editorial Dark",
+        bgTopHex = 0xFF1C1411.toInt(),
+        bgBottomHex = 0xFF140F0D.toInt(),
+        cardBgHex = 0xFFF2ECE1.toInt(),
+        inkColorHex = 0xFFF2ECE1.toInt(),
+        subInkHex = 0xFFC5B8A8.toInt(),
+        accentPrimaryHex = 0xFFE25B45.toInt(),
+        accentSecondaryHex = 0xFFD95D39.toInt(),
+        highlightWordHex = 0xFFE25B45.toInt(),
+        mastheadBgHex = 0xFF221815.toInt(),
+        isDark = true,
+        isSpeechBubble = false
     );
 
     val previewColor: Color get() = Color(cardBgHex)
@@ -829,7 +874,11 @@ data class MotionSlide(
     val slotSwapTargetText: String = "",
     val sectionCounterLabel: String = "",
     val pillBadgeText: String = "",
-    val cartoonNameTag: String = ""
+    val cartoonNameTag: String = "",
+    val editorialWidgetType: EditorialWidgetType = EditorialWidgetType.AUTO,
+    val editorialSubHeader: String = "",
+    val editorialHighlightWord: String = "",
+    val editorialStampLabel: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -942,6 +991,10 @@ data class MotionSlide(
         put("sectionCounterLabel", sectionCounterLabel)
         put("pillBadgeText", pillBadgeText)
         put("cartoonNameTag", cartoonNameTag)
+        put("editorialWidgetType", editorialWidgetType.key)
+        put("editorialSubHeader", editorialSubHeader)
+        put("editorialHighlightWord", editorialHighlightWord)
+        put("editorialStampLabel", editorialStampLabel)
     }
 
     companion object {
@@ -1089,7 +1142,11 @@ data class MotionSlide(
                 slotSwapTargetText = obj.optString("slotSwapTargetText", ""),
                 sectionCounterLabel = obj.optString("sectionCounterLabel", ""),
                 pillBadgeText = obj.optString("pillBadgeText", ""),
-                cartoonNameTag = obj.optString("cartoonNameTag", "")
+                cartoonNameTag = obj.optString("cartoonNameTag", ""),
+                editorialWidgetType = EditorialWidgetType.fromKey(obj.optString("editorialWidgetType", "auto")),
+                editorialSubHeader = obj.optString("editorialSubHeader", ""),
+                editorialHighlightWord = obj.optString("editorialHighlightWord", ""),
+                editorialStampLabel = obj.optString("editorialStampLabel", "")
             )
         }
     }

@@ -45,6 +45,19 @@ object MotionPresetCardRenderer {
         beat: Float,
         tf: Typeface
     ) {
+        if (preset == VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK) {
+            EditorialWidgetsRenderer.renderEditorialWidget(
+                canvas = canvas,
+                area = cardRect,
+                slide = slide,
+                progress = progress,
+                t = t,
+                beat = beat,
+                tf = tf
+            )
+            return
+        }
+
         val phrases = FactCheckEngine.splitPhrasesForVerdict(slide.text).ifEmpty { listOf(slide.text.ifBlank { "মোশন প্রিভিউ" }) }
         val count = phrases.size.coerceIn(1, 3)
         val shownPhrases = phrases.take(count)
@@ -54,6 +67,7 @@ object MotionPresetCardRenderer {
             VisualPresetTheme.CARTOON_EXPLAINER_2D -> ThemeColors(0xFF10B981.toInt(), 0xFFF59E0B.toInt(), true, 0xFFF9FAFB.toInt(), 0xFF9CA3AF.toInt())
             VisualPresetTheme.DARK_TECH_GOLD -> ThemeColors(0xFFF5B82E.toInt(), 0xFF38BDF8.toInt(), true, 0xFFF8FAFC.toInt(), 0xFF9CA3AF.toInt())
             VisualPresetTheme.WHITEBOARD_HAND_DRAW -> ThemeColors(0xFF2563EB.toInt(), 0xFFEC4899.toInt(), false, 0xFF111827.toInt(), 0xFF6B7280.toInt())
+            VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK -> ThemeColors(0xFFE25B45.toInt(), 0xFFD95D39.toInt(), true, 0xFFF2ECE1.toInt(), 0xFFC5B8A8.toInt())
             VisualPresetTheme.LEGACY_AUTO -> ThemeColors(0xFF8B5CF6.toInt(), 0xFFEC4899.toInt(), false, 0xFF111827.toInt(), 0xFF6B7280.toInt())
         }
 
@@ -167,6 +181,7 @@ object MotionPresetCardRenderer {
                         )
                     }
                 }
+                VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK,
                 VisualPresetTheme.LEGACY_AUTO -> {}
             }
 

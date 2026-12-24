@@ -312,6 +312,19 @@ object MotionTextAndSubtitleEngine {
         tf: Typeface,
         isPortrait: Boolean
     ) {
+        if (preset == VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK) {
+            EditorialTerracottaBackdropEngine.drawBottomFrostedSubtitleBar(
+                canvas = canvas,
+                w = w,
+                bottomY = bottomY,
+                text = text,
+                slideProgress = slideProgress,
+                tf = tf,
+                isPortrait = isPortrait
+            )
+            return
+        }
+
         val clean = text.trim()
         if (clean.isEmpty()) return
         val words = clean.split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -344,6 +357,7 @@ object MotionTextAndSubtitleEngine {
             VisualPresetTheme.SAAS_GLASSMORPHISM -> 0xEB1E1B4B.toInt()
             VisualPresetTheme.DARK_TECH_GOLD -> 0xEE0F1117.toInt()
             VisualPresetTheme.WHITEBOARD_HAND_DRAW -> 0xEA111827.toInt()
+            VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK -> 0xE61E1614.toInt()
             VisualPresetTheme.LEGACY_AUTO -> 0xD90F172A.toInt()
         }
         val activeColor = when (preset) {
@@ -351,6 +365,7 @@ object MotionTextAndSubtitleEngine {
             VisualPresetTheme.DARK_TECH_GOLD -> 0xFFF5B82E.toInt()
             VisualPresetTheme.CARTOON_EXPLAINER_2D -> 0xFF34D399.toInt()
             VisualPresetTheme.WHITEBOARD_HAND_DRAW -> 0xFFF5B82E.toInt()
+            VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK -> 0xFFE25B45.toInt()
             VisualPresetTheme.LEGACY_AUTO -> 0xFFFDE047.toInt()
         }
 

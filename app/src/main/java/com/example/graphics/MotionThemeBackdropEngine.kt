@@ -58,6 +58,10 @@ object MotionThemeBackdropEngine {
                 drawWhiteboardBackdrop(canvas, w, h, slide, slideProgress, t, tf)
                 true
             }
+            VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK -> {
+                EditorialTerracottaBackdropEngine.drawBackdrop(canvas, w, h, slide, totalSlides, slideProgress, t, tf)
+                true
+            }
         }
     }
 

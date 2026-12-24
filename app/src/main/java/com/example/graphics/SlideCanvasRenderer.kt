@@ -868,7 +868,9 @@ class SlideCanvasRenderer(context: Context) {
                 tf = tf,
                 progress = clampedProgress
             )
-            if (!drewBizBadge && slide.motionText.isNotBlank()) {
+            if (!drewBizBadge && slide.motionText.isNotBlank() &&
+                slide.visualPreset != VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK
+            ) {
                 val mt = slide.motionText.trim().take(28)
                 val pop = DynamicMotionWidgets.easeOutBack((clampedProgress / 0.28f).coerceIn(0f, 1f))
                 val floatY = sin(globalTimeSec * 2.6f) * 3.5f
@@ -949,9 +951,14 @@ class SlideCanvasRenderer(context: Context) {
                 val accent = when (slide.visualPreset) {
                     VisualPresetTheme.DARK_TECH_GOLD -> 0xFFF5B82E.toInt()
                     VisualPresetTheme.CARTOON_EXPLAINER_2D -> 0xFF10B981.toInt()
+                    VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK -> 0xFFE25B45.toInt()
                     else -> 0xFF8B5CF6.toInt()
                 }
-                val secondary = if (slide.visualPreset == VisualPresetTheme.DARK_TECH_GOLD) 0xFF38BDF8.toInt() else 0xFFEC4899.toInt()
+                val secondary = when (slide.visualPreset) {
+                    VisualPresetTheme.DARK_TECH_GOLD -> 0xFF38BDF8.toInt()
+                    VisualPresetTheme.EDITORIAL_TERRACOTTA_DARK -> 0xFFD95D39.toInt()
+                    else -> 0xFFEC4899.toInt()
+                }
                 CardConnectorAndMorphEngine.drawCircularHostBadgeFrame(
                     canvas = canvas,
                     cx = hostBounds.centerX(),
