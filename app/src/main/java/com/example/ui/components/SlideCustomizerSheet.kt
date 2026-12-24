@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.Animation3DStyle
 import com.example.data.AssetCategory
+import com.example.data.BgmMood
 import com.example.data.CameraFraming
 import com.example.data.CardBoxStyle
 import com.example.data.CardEntranceStyle
@@ -1234,6 +1235,81 @@ fun SlideCustomizerSheet(
                         onClick = { draft = draft.copy(fontStyle = font) },
                         label = { Text(font.label, fontSize = 12.sp) },
                         modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+            }
+
+            // Action / Work, Camera Direction, Motion Text & Auto BGM Mood
+            SectionLabel("কাজের ধরন, ডিরেকশন, মোশন টেক্সট ও মিউজিক")
+            OutlinedTextField(
+                value = draft.actionWork,
+                onValueChange = { draft = draft.copy(actionWork = it) },
+                label = { Text("কাজ / কাজের ধরন (Action / Work)") },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = HindSiliguriFamily),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CyanPrimary,
+                    unfocusedBorderColor = StudioBorder,
+                    focusedContainerColor = StudioSurfaceElevated,
+                    unfocusedContainerColor = StudioSurfaceElevated
+                ),
+                modifier = Modifier.fillMaxWidth().testTag("customizer_action_work_field")
+            )
+            OutlinedTextField(
+                value = draft.directionHint,
+                onValueChange = { draft = draft.copy(directionHint = it) },
+                label = { Text("ডিরেকশন / ক্যামেরা নির্দেশনা (Direction)") },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = HindSiliguriFamily),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = GoldPrimary,
+                    unfocusedBorderColor = StudioBorder,
+                    focusedContainerColor = StudioSurfaceElevated,
+                    unfocusedContainerColor = StudioSurfaceElevated
+                ),
+                modifier = Modifier.fillMaxWidth().testTag("customizer_direction_hint_field")
+            )
+            OutlinedTextField(
+                value = draft.motionText,
+                onValueChange = { draft = draft.copy(motionText = it) },
+                label = { Text("মোশন টেক্সট / হাইলাইট ব্যাজ (Motion Text)") },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = HindSiliguriFamily),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CyanPrimary,
+                    unfocusedBorderColor = StudioBorder,
+                    focusedContainerColor = StudioSurfaceElevated,
+                    unfocusedContainerColor = StudioSurfaceElevated
+                ),
+                modifier = Modifier.fillMaxWidth().testTag("customizer_motion_text_field")
+            )
+            Text(
+                text = "ব্যাকগ্রাউন্ড মিউজিক মুড (BGM)",
+                style = MaterialTheme.typography.labelMedium,
+                color = TextSecondary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                BgmMood.entries.forEach { mood ->
+                    val selected = if (draft.bgmMoodKey.isBlank()) {
+                        mood == BgmMood.NONE
+                    } else {
+                        draft.bgmMoodKey.equals(mood.key, ignoreCase = true)
+                    }
+                    FilterChip(
+                        selected = selected,
+                        onClick = { draft = draft.copy(bgmMoodKey = if (mood == BgmMood.NONE) "none" else mood.key) },
+                        label = { Text("${mood.emoji} ${mood.labelBn}", fontSize = 11.sp, maxLines = 1) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("customizer_bgm_${mood.key}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.24f),
+                            selectedLabelColor = GoldPrimary
+                        )
                     )
                 }
             }

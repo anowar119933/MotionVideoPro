@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.AspectRatioMode
+import com.example.data.BgmAutoMatcher
 import com.example.data.MotionSlide
 import com.example.data.SfxCueType
 import com.example.data.formatSlideRange
@@ -116,6 +118,7 @@ fun StudioPreviewScreen(
     onToggleCreatorDeskHost: (Boolean) -> Unit = {},
     onUpdateActiveSlide: (MotionSlide) -> Unit = {},
     onPreviewSfx: (SfxCueType) -> Unit = {},
+    onAutoRematchAll: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -401,6 +404,34 @@ fun StudioPreviewScreen(
                     }
                 }
             }
+            // Auto-matched work, direction, motion text, SFX & BGM badges
+            val resolvedBgm = remember(activeSlide.id, activeSlide.bgmMoodKey, activeSlide.backdrop, activeSlide.characterExpression, activeSlide.text) {
+                BgmAutoMatcher.resolveForSlide(activeSlide)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (activeSlide.actionWork.isNotBlank()) {
+                    StudioMetaPill(label = "কাজ: ${activeSlide.actionWork}", tint = CyanPrimary)
+                }
+                if (activeSlide.directionHint.isNotBlank()) {
+                    StudioMetaPill(label = "ডিরেকশন: ${activeSlide.directionHint}", tint = GoldPrimary)
+                }
+                if (activeSlide.motionText.isNotBlank()) {
+                    StudioMetaPill(label = "টেক্সট: ${activeSlide.motionText}", tint = CyanPrimary)
+                }
+                StudioMetaPill(label = "SFX: ${activeSlide.sfxCue.label}", tint = GoldPrimary)
+                StudioMetaPill(label = "${resolvedBgm.emoji} ${resolvedBgm.labelBn}", tint = CyanPrimary)
+                if (uiState.audioTrack?.isQuiet == true) {
+                    StudioMetaPill(label = "ভয়েস কম • Auto-Boost চালু", tint = GoldPrimary)
+                }
+            }
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier
@@ -413,27 +444,39 @@ fun StudioPreviewScreen(
                     onClick = { onNudgeActiveSlide(-500L, -500L) },
                     modifier = Modifier.height(48.dp).testTag("studio_shift_early_btn"),
                     shape = RoundedCornerShape(12.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.55f))
                 ) {
-                    Text("-0.5s", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("-0.5s", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = { onNudgeActiveSlide(500L, 500L) },
                     modifier = Modifier.height(48.dp).testTag("studio_shift_late_btn"),
                     shape = RoundedCornerShape(12.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.55f))
                 ) {
-                    Text("+0.5s", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("+0.5s", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onAutoRematchAll,
+                    modifier = Modifier.height(48.dp).testTag("studio_auto_rematch_btn"),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
+                ) {
+                    Text("অটো ম্যাচ", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
                 }
                 Button(
                     onClick = onAutoSyncAudio,
                     modifier = Modifier.weight(1f).height(48.dp).testTag("studio_auto_sync_btn"),
                     shape = RoundedCornerShape(12.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = InkDark)
                 ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Auto-Sync", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Auto-Sync", fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
                 }
             }
         } else {
@@ -834,3 +877,28 @@ fun WaveformStrip(
         }
     }
 }
+
+@Composable
+private fun StudioMetaPill(
+    label: String,
+    tint: Color
+) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = tint.copy(alpha = 0.14f),
+        modifier = Modifier.border(1.dp, tint.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+    ) {
+        Text(
+            text = label,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .widthIn(max = 220.dp)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+

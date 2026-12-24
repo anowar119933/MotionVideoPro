@@ -242,6 +242,380 @@ object SemanticSfxMatcher {
     }
 
     /**
+     * Explicit `[সাউন্ড: ...]` tag parser supporting Bengali & English cues.
+     */
+    fun matchExplicitSfx(rawHint: String): SfxCueType? {
+        val h = rawHint.trim().lowercase()
+        if (h.isBlank()) return null
+        // Direct enum name match
+        SfxCueType.entries.firstOrNull {
+            it.name.equals(h.replace(" ", "_").replace("-", "_"), ignoreCase = true)
+        }?.let { return it }
+        // Fuzzy Bengali / English alias match
+        val map: List<Pair<List<String>, SfxCueType>> = listOf(
+            listOf("থাপ্পড়", "থাপ্পড়", "চড়", "চড়", "slap") to SfxCueType.SLAP,
+            listOf("ঘুষি", "কিল", "punch") to SfxCueType.PUNCH,
+            listOf("পড়ে", "পড়ে", "ধপাস", "body fall", "thud") to SfxCueType.BODY_FALL_THUD,
+            listOf("দৌড়", "দৌড়", "running", "chase step") to SfxCueType.RUNNING_STEPS,
+            listOf("মাটির রাস্তা", "মেঠোপথ", "dirt step") to SfxCueType.FOOTSTEPS_DIRT,
+            listOf("হাঁট", "পা ফেলা", "footstep") to SfxCueType.FOOTSTEPS,
+            listOf("থালা", "বাসন", "প্লেট", "dish") to SfxCueType.DISH_BREAK,
+            listOf("চেয়ার", "চেয়ার", "chair") to SfxCueType.CHAIR_FALL,
+            listOf("দরজা ক্যাঁচ", "door creak") to SfxCueType.DOOR_CREAK,
+            listOf("দরজা লাগ", "door slam", "ধাম করে দরজা") to SfxCueType.DOOR_SLAM,
+            listOf("কড়া", "কড়া", "নক", "knock") to SfxCueType.DOOR_KNOCK,
+            listOf("কাঁচ", "গ্লাস", "glass", "shatter") to SfxCueType.GLASS_SHATTER,
+            listOf("কান্না চিৎকার", "হাউমাউ", "wail") to SfxCueType.WAIL_CRY,
+            listOf("কান্না", "ফুঁপি", "cry", "sob") to SfxCueType.CRY_SAD,
+            listOf("দীর্ঘশ্বাস", "sigh") to SfxCueType.SIGH,
+            listOf("অট্টহাসি", "জোরে হাসি", "loud laugh") to SfxCueType.LAUGH_LOUD,
+            listOf("মুচকি", "মৃদু হাসি", "chuckle") to SfxCueType.CHUCKLE_SOFT,
+            listOf("বিদ্রূপ", "টিটকারি", "sarcastic") to SfxCueType.SARCASTIC_LAUGH,
+            listOf("ভিলেন", "evil laugh") to SfxCueType.EVIL_LAUGH,
+            listOf("হাসি", "laugh", "comedy", "মজার") to SfxCueType.LAUGH,
+            listOf("শিশু", "বাচ্চা", "baby") to SfxCueType.BABY_LAUGH,
+            listOf("ফিসফিস", "কানে কানে", "whisper") to SfxCueType.WHISPER_VOICE,
+            listOf("হাঁপা", "panting", "শ্বাস") to SfxCueType.PANTING,
+            listOf("হাঁচি", "sneeze") to SfxCueType.SNEEZE,
+            listOf("গলা খাঁক", "cough", "throat") to SfxCueType.COUGH,
+            listOf("চিৎকার", "ভয়", "ভয়", "scream") to SfxCueType.SCREAM,
+            listOf("নাক ডাকা", "ঘুম", "snore") to SfxCueType.SNORING,
+            listOf("করতালি", "হাততালি", "applause", "clap") to SfxCueType.APPLAUSE,
+            listOf("উল্লাস", "চিয়ার", "cheer") to SfxCueType.CROWD_CHEER,
+            listOf("গুঞ্জন", "ভিড়", "ভিড়", "murmur") to SfxCueType.CROWD_MURMUR,
+            listOf("শিস", "whistle") to SfxCueType.REFEREE_WHISTLE,
+            listOf("বজ্র", "মেঘের গর্জন", "thunder") to SfxCueType.THUNDERSTORM,
+            listOf("বিদ্যুৎ", "lightning") to SfxCueType.LIGHTNING_CRACK,
+            listOf("বৃষ্টি", "বর্ষা", "rain") to SfxCueType.RAIN_FALLING,
+            listOf("নদী", "river") to SfxCueType.RIVER_FLOW,
+            listOf("সমুদ্র", "সাগর", "সৈকত", "ocean", "sea") to SfxCueType.OCEAN_WAVES,
+            listOf("বৈঠা", "paddle", "oar") to SfxCueType.BOAT_PADDLE,
+            listOf("ঝাঁপ", "splash") to SfxCueType.WATER_SPLASH,
+            listOf("টিউবওয়েল", "টিউবওয়েল", "নলকূপ", "tubewell") to SfxCueType.TUBEWELL_PUMP,
+            listOf("ঢেঁকি", "dheki") to SfxCueType.DHEKI_POUND,
+            listOf("বাতাস", "wind") to SfxCueType.WIND_BLOW,
+            listOf("আগুন", "fire") to SfxCueType.FIRE_CRACKLE,
+            listOf("বিস্ফোরণ", "বোমা", "explosion", "blast") to SfxCueType.EXPLOSION,
+            listOf("গ্রামের সকাল", "সকাল", "morning", "village") to SfxCueType.VILLAGE_MORNING,
+            listOf("রাত", "ঝিঁঝিঁ", "cricket", "night") to SfxCueType.NIGHT_CRICKETS,
+            listOf("শেয়াল", "শেয়াল", "fox") to SfxCueType.FOX_HOWL,
+            listOf("গরু", "গাভী", "cow") to SfxCueType.COW_MOO,
+            listOf("ছাগল", "goat") to SfxCueType.GOAT_BLEAT,
+            listOf("মোরগ", "মুরগি", "rooster") to SfxCueType.ROOSTER_CROW,
+            listOf("কাক", "crow") to SfxCueType.CROW_CAW,
+            listOf("পেঁচা", "owl") to SfxCueType.OWL_HOOT,
+            listOf("কোকিল", "cuckoo") to SfxCueType.CUCKOO_KOOHU,
+            listOf("হাঁস", "duck") to SfxCueType.DUCK_QUACK,
+            listOf("কুকুর", "dog") to SfxCueType.DOG_BARK,
+            listOf("বিড়াল", "বিড়াল", "cat") to SfxCueType.CAT_MEOW,
+            listOf("পাখি", "bird") to SfxCueType.BIRDS_CHIRP,
+            listOf("সাপ", "snake") to SfxCueType.SNAKE_HISS,
+            listOf("বাদুড়", "বাদুড়", "bat") to SfxCueType.BAT_WINGS,
+            listOf("মশা", "mosquito") to SfxCueType.MOSQUITO_BUZZ,
+            listOf("পুলিশ", "সাইরেন", "police siren", "siren") to SfxCueType.POLICE_SIREN,
+            listOf("অ্যাম্বুলেন্স", "ambulance") to SfxCueType.AMBULANCE_SIREN,
+            listOf("ফায়ার সার্ভিস", "ফায়ার সার্ভিস", "fire truck") to SfxCueType.FIRE_TRUCK_BELL,
+            listOf("হ্যান্ডকাপ", "হাতকড়া", "হাতকড়া", "handcuff") to SfxCueType.HANDCUFF_CLICK,
+            listOf("হাতুড়ি", "হাতুড়ি", "আদালত", "gavel", "court") to SfxCueType.COURT_GAVEL,
+            listOf("রিকশা", "রিক্সা", "rickshaw") to SfxCueType.RICKSHAW_BELL,
+            listOf("মোটরসাইকেল", "বাইক", "motorcycle", "bike") to SfxCueType.MOTORCYCLE_REV,
+            listOf("বাস", "bus horn") to SfxCueType.BUS_HORN,
+            listOf("ট্রাক", "truck horn") to SfxCueType.TRUCK_HORN,
+            listOf("হর্ন", "horn") to SfxCueType.CAR_HORN,
+            listOf("ট্রাফিক", "জ্যাম", "traffic") to SfxCueType.TRAFFIC_JAM,
+            listOf("ট্রেন", "রেল", "train") to SfxCueType.TRAIN_HORN,
+            listOf("বিমান", "প্লেন", "airplane") to SfxCueType.AIRPLANE_FLYBY,
+            listOf("হেলিকপ্টার", "helicopter") to SfxCueType.HELICOPTER_BLADES,
+            listOf("লঞ্চ", "নৌকা", "boat", "launch") to SfxCueType.BOAT_HORN,
+            listOf("সাইকেল", "bicycle") to SfxCueType.BICYCLE_BELL,
+            listOf("দুর্ঘটনা", "এক্সিডেন্ট", "crash") to SfxCueType.CAR_CRASH,
+            listOf("ব্রেক", "screech") to SfxCueType.TIRE_SCREECH,
+            listOf("হাট", "বাজার", "bazaar", "market") to SfxCueType.BAZAAR_CROWD,
+            listOf("চায়ের কাপ", "চায়ের কাপ", "চা", "tea") to SfxCueType.TEA_SPOON_STIR,
+            listOf("টাকা গুন", "টাকা গোনা", "cash count", "money count") to SfxCueType.MONEY_COUNTING,
+            listOf("টাকা", "কয়েন", "কয়েন", "coin", "cash", "বিকাশ", "নগদ") to SfxCueType.COIN_CHIME,
+            listOf("মাইক টেস্ট", "mic test") to SfxCueType.MIC_TEST_ECHO,
+            listOf("মাইক", "মেগাফোন", "megaphone") to SfxCueType.MEGAPHONE_FEEDBACK,
+            listOf("মিছিল", "স্লোগান", "rally", "chant") to SfxCueType.RALLY_CHANT,
+            listOf("ঢোল", "ড্রাম", "drum") to SfxCueType.DRUM_BEAT,
+            listOf("আজান", "আযান", "azan", "adhan") to SfxCueType.AZAN_AMBIENCE,
+            listOf("মসজিদ", "mosque") to SfxCueType.MOSQUE_AMBIENCE,
+            listOf("নাশিদ", "nasheed") to SfxCueType.NASHEED_HUM,
+            listOf("মন্দির", "ঘণ্টা", "temple bell") to SfxCueType.TEMPLE_BELL,
+            listOf("স্কুলের ঘণ্টা", "school bell") to SfxCueType.SCHOOL_BELL,
+            listOf("রিংটোন", "phone ring", "ফোন বাজ") to SfxCueType.PHONE_RINGTONE,
+            listOf("নোটিফিকেশন", "মেসেজ", "notification", "ding") to SfxCueType.NOTIFICATION_DING,
+            listOf("চ্যাট", "হোয়াটসঅ্যাপ", "chat", "whatsapp") to SfxCueType.CHAT_TONE,
+            listOf("সাবস্ক্রাইব", "বেল", "subscribe", "bell") to SfxCueType.SUBSCRIBE_BELL,
+            listOf("লাইক", "like") to SfxCueType.LIKE_POP,
+            listOf("ক্যামেরা", "ফ্ল্যাশ", "flash", "shutter") to SfxCueType.CAMERA_FLASH,
+            listOf("স্ট্যাম্প", "সিল", "stamp") to SfxCueType.STAMP_IMPACT,
+            listOf("টাইপ", "কীবোর্ড", "typewriter", "keyboard") to SfxCueType.KEYBOARD_TYPING,
+            listOf("পাতা উল্ট", "বই", "page flip") to SfxCueType.PAGE_FLIP,
+            listOf("ঘড়ি", "ঘড়ি", "টিকটিক", "clock") to SfxCueType.CLOCK_TICK,
+            listOf("অ্যালার্ম", "alarm") to SfxCueType.ALARM_CLOCK,
+            listOf("হৃদস্পন্দন", "হার্টবিট", "heartbeat") to SfxCueType.HEARTBEAT,
+            listOf("ভৌতিক", "হরর", "horror", "scary") to SfxCueType.HORROR_STINGER,
+            listOf("সাসপেন্স", "রহস্য", "suspense", "tension") to SfxCueType.TENSION_BUILD,
+            listOf("বুম", "boom", "ধামাকা", "vine boom") to SfxCueType.CINEMATIC_BOOM,
+            listOf("ড্রপ", "bass drop") to SfxCueType.BASS_DROP,
+            listOf("রাইজার", "riser") to SfxCueType.CINEMATIC_RISER,
+            listOf("সঠিক", "agree", "correct") to SfxCueType.AGREE_RIGHT,
+            listOf("ভুল", "বাজ", "wrong", "error") to SfxCueType.WRONG_BUZZ,
+            listOf("বিজয়", "বিজয়", "victory", "win") to SfxCueType.VICTORY,
+            listOf("হুশ", "whoosh", "swoosh") to SfxCueType.WHOOSH,
+            listOf("পপ", "pop") to SfxCueType.POP,
+            listOf("হুইপ", "whip") to SfxCueType.WHIP_PAN,
+            listOf("ক্রিকেট", "cricket") to SfxCueType.CRICKET_HIT,
+            listOf("ফুটবল", "গোল", "football") to SfxCueType.FOOTBALL_KICK,
+            listOf("গুলি", "বন্দুক", "gun") to SfxCueType.GUN_SHOT,
+            listOf("তলোয়ার", "sword") to SfxCueType.SWORD_CLASH,
+            listOf("লেজার", "সাই-ফাই", "laser") to SfxCueType.LASER_GUN,
+            listOf("গ্লিচ", "glitch") to SfxCueType.DIGITAL_GLITCH,
+            listOf("ক্লিক", "click") to SfxCueType.MOUSE_CLICK,
+            listOf("কমিডি", "রিমশট", "boing", "rimshot") to SfxCueType.RIMSHOT,
+            listOf("ফেইল", "sad trombone", "ব্যর্থ") to SfxCueType.SAD_TROMBONE
+        )
+        for ((keys, cue) in map) {
+            if (keys.any { h.contains(it) }) return cue
+        }
+        return null
+    }
+
+    /**
+     * Full-context Scene SFX Auto-Matcher:
+     * Priority order:
+     * 1. Strict Islamic Guard (never mixes loud/comedy/political sounds into religious scenes)
+     * 2. Explicit `[সাউন্ড: ...]` cue from Gemini script
+     * 3. Dialogue + Action/Work + Mood + Scene Title semantic triggers
+     * 4. Character Pose & Expression action sounds (slapping, tea, money count, crying, prayer, etc.)
+     * 5. Moving Vehicle / Prop sounds
+     * 6. Backdrop Ambience (ALL 48 backdrops mapped cleanly!)
+     * 7. Role-aware default + anti-repeat rotation
+     */
+    fun selectSfxForScene(
+        explicitHint: String = "",
+        textLower: String,
+        moodLower: String = "",
+        actionWorkLower: String = "",
+        backdrop: SceneBackdrop,
+        sceneTitleLower: String = "",
+        pose: CharacterPose = CharacterPose.STANDING,
+        expression: CharacterExpression = CharacterExpression.EXPLAINING,
+        movingProp: MovingPropType = MovingPropType.NONE,
+        roleId: String = "",
+        hasPaymentBrand: Boolean = false,
+        hasMoneyNumber: Boolean = false,
+        hasPhoneOverlay: Boolean = false,
+        hasForm: Boolean = false,
+        isTwist: Boolean = false,
+        ruleDefault: SfxCueType? = null,
+        previousCue: SfxCueType? = null,
+        slideIndex: Int = 0
+    ): SfxCueType {
+        val combined = "$textLower $moodLower $actionWorkLower $sceneTitleLower".lowercase()
+
+        // 1. Strict Islamic Guard
+        if (isIslamicText(combined)) {
+            val explicit = matchExplicitSfx(explicitHint)?.takeIf { it.isIslamicSafe }
+            if (explicit != null) return explicit
+            val islamicCandidates = when {
+                listOf("আজান", "আযান", "azan", "adhan").any { combined.contains(it) } ->
+                    listOf(SfxCueType.AZAN_AMBIENCE, SfxCueType.MOSQUE_AMBIENCE, SfxCueType.NASHEED_HUM)
+                listOf("কোরআন", "কুরআন", "হাদিস", "বই", "পৃষ্ঠা", "quran", "hadith", "book").any { combined.contains(it) } ->
+                    listOf(SfxCueType.PAGE_FLIP, SfxCueType.SOFT_ECHO_CHIME, SfxCueType.NASHEED_HUM)
+                listOf("মসজিদ", "নামাজ", "ঈদ", "mosque", "prayer", "eid").any { combined.contains(it) } ->
+                    listOf(SfxCueType.MOSQUE_AMBIENCE, SfxCueType.NASHEED_HUM, SfxCueType.WIND_CHIME)
+                else -> SfxCatalog.ISLAMIC_POOL
+            }
+            return SfxCatalog.pickNonRepeating(islamicCandidates, previousCue, isIslamicContext = true)
+        }
+
+        // 2. Explicit [সাউন্ড: ...] hint from Gemini script gets top priority
+        matchExplicitSfx(explicitHint)?.let { exp ->
+            if (exp != previousCue || explicitHint.isNotBlank()) return exp
+        }
+
+        val candidates = mutableListOf<SfxCueType>()
+
+        // 3. Action / Pose exact sound matches
+        when (pose) {
+            CharacterPose.SLAPPING -> candidates.addAll(listOf(SfxCueType.SLAP, SfxCueType.BODY_FALL_THUD))
+            CharacterPose.PUNCHING -> candidates.addAll(listOf(SfxCueType.PUNCH, SfxCueType.ANGRY_BOOM))
+            CharacterPose.PUSHING -> candidates.addAll(listOf(SfxCueType.BODY_FALL_THUD, SfxCueType.DOOR_SLAM))
+            CharacterPose.CHASING_STICK -> candidates.addAll(listOf(SfxCueType.RUNNING_STEPS, SfxCueType.WHIP_PAN))
+            CharacterPose.FALLEN_DOWN -> candidates.addAll(listOf(SfxCueType.BODY_FALL_THUD, SfxCueType.SIGH))
+            CharacterPose.RUNNING -> candidates.addAll(listOf(SfxCueType.RUNNING_STEPS, SfxCueType.PANTING))
+            CharacterPose.WALKING -> candidates.add(
+                if (backdrop == SceneBackdrop.BANGLA_VILLAGE || backdrop == SceneBackdrop.GOLDEN_PADDY_FIELD || backdrop == SceneBackdrop.LUSH_VILLAGE)
+                    SfxCueType.FOOTSTEPS_DIRT else SfxCueType.FOOTSTEPS
+            )
+            CharacterPose.LIMPING -> candidates.addAll(listOf(SfxCueType.FOOTSTEPS_DIRT, SfxCueType.SIGH))
+            CharacterPose.STORMING_OFF -> candidates.addAll(listOf(SfxCueType.DOOR_SLAM, SfxCueType.RUNNING_STEPS))
+            CharacterPose.DRINKING_TEA -> candidates.addAll(listOf(SfxCueType.TEA_SPOON_STIR, SfxCueType.CROWD_MURMUR))
+            CharacterPose.EATING_RICE -> candidates.addAll(listOf(SfxCueType.TEA_SPOON_STIR, SfxCueType.SOFT_POP))
+            CharacterPose.PHONE_CALL -> candidates.addAll(listOf(SfxCueType.PHONE_RINGTONE, SfxCueType.CHAT_TONE, SfxCueType.NOTIFICATION_DING))
+            CharacterPose.COOKING -> candidates.addAll(listOf(SfxCueType.FIRE_CRACKLE, SfxCueType.TUBEWELL_PUMP))
+            CharacterPose.SLEEPING -> candidates.addAll(listOf(SfxCueType.NIGHT_CRICKETS, SfxCueType.SNORING))
+            CharacterPose.READING -> candidates.addAll(listOf(SfxCueType.PAGE_FLIP, SfxCueType.KEYBOARD_TYPING))
+            CharacterPose.PRAYING -> candidates.addAll(listOf(SfxCueType.SOFT_ECHO_CHIME, SfxCueType.WIND_CHIME))
+            CharacterPose.WORKING_FARM -> candidates.addAll(listOf(SfxCueType.VILLAGE_MORNING, SfxCueType.BIRDS_CHIRP, SfxCueType.COW_MOO))
+            CharacterPose.COUNTING_MONEY -> candidates.addAll(listOf(SfxCueType.MONEY_COUNTING, SfxCueType.COIN_CHIME))
+            CharacterPose.STANDING_ANGRY -> candidates.addAll(listOf(SfxCueType.ANGRY_BOOM, SfxCueType.VINE_BOOM))
+            else -> {}
+        }
+
+        // 4. Semantic text + actionWork + mood matching (uses full existing keyword rules!)
+        val keywordCue = selectSfx(
+            lower = combined,
+            movingProp = movingProp,
+            hasPaymentBrand = hasPaymentBrand,
+            hasMoneyNumber = hasMoneyNumber,
+            hasPhoneOverlay = hasPhoneOverlay,
+            hasForm = hasForm,
+            isTwist = isTwist,
+            ruleDefault = null,
+            previousCue = previousCue,
+            slideIndex = slideIndex
+        )
+        // Keep keyword cue if it's more specific than generic transition rotation
+        val isGenericRotation = keywordCue in listOf(
+            SfxCueType.WHOOSH, SfxCueType.POP, SfxCueType.SLIDE_IN, SfxCueType.CARD_FLIP,
+            SfxCueType.SWOOSH, SfxCueType.BUBBLE_POP, SfxCueType.TEXT_POP,
+            SfxCueType.ZOOM_IN, SfxCueType.AIR_SWISH
+        )
+        if (!isGenericRotation) {
+            candidates.add(0, keywordCue) // prioritize strong semantic text match
+        }
+
+        // 5. Expression reaction accents
+        when (expression) {
+            CharacterExpression.SAD_CRYING, CharacterExpression.WIPING_TEARS ->
+                candidates.addAll(listOf(SfxCueType.CRY_SAD, SfxCueType.SIGH))
+            CharacterExpression.SILENT_SUFFERING, CharacterExpression.BUSINESS_LOSS_DESPAIR ->
+                candidates.addAll(listOf(SfxCueType.SIGH, SfxCueType.SAD_TROMBONE))
+            CharacterExpression.ANGRY_WARNING ->
+                candidates.addAll(listOf(SfxCueType.ANGRY_BOOM, SfxCueType.WARNING_THUD))
+            CharacterExpression.SHOCKED ->
+                candidates.addAll(listOf(SfxCueType.VINE_BOOM, SfxCueType.CROWD_GASP, SfxCueType.CINEMATIC_BOOM))
+            CharacterExpression.HAPPY, CharacterExpression.BUSINESS_VICTORY_TRIUMPH ->
+                candidates.addAll(listOf(SfxCueType.VICTORY, SfxCueType.APPLAUSE, SfxCueType.COIN_CHIME))
+            CharacterExpression.BUSINESS_COMEBACK_IDEA ->
+                candidates.addAll(listOf(SfxCueType.NOTIFICATION_DING, SfxCueType.LEVEL_UP, SfxCueType.CHIME))
+            CharacterExpression.SPEECH_RALLY ->
+                candidates.addAll(listOf(SfxCueType.MEGAPHONE_FEEDBACK, SfxCueType.RALLY_CHANT, SfxCueType.CROWD_CHEER))
+            CharacterExpression.WHISPERING_PLOT ->
+                candidates.addAll(listOf(SfxCueType.WHISPER_VOICE, SfxCueType.SUSPENSE_DRONE))
+            CharacterExpression.DUA_PRAYER ->
+                candidates.addAll(listOf(SfxCueType.WIND_CHIME, SfxCueType.SOFT_ECHO_CHIME))
+            CharacterExpression.THINKING_CONFUSED ->
+                candidates.addAll(listOf(SfxCueType.CLOCK_TICK, SfxCueType.BUBBLE_POP))
+            else -> {}
+        }
+
+        // 6. Backdrop ambience mapping for ALL 48 scenes!
+        candidates.addAll(backdropDefaultSfx(backdrop))
+
+        if (ruleDefault != null) candidates.add(ruleDefault)
+
+        // Ensure fresh non-repeating pick
+        return SfxCatalog.pickNonRepeating(candidates.distinct(), previousCue, isIslamicContext = false)
+    }
+
+    private fun backdropDefaultSfx(backdrop: SceneBackdrop): List<SfxCueType> = when (backdrop) {
+        SceneBackdrop.BANGLA_VILLAGE, SceneBackdrop.LUSH_VILLAGE, SceneBackdrop.GOLDEN_PADDY_FIELD ->
+            listOf(SfxCueType.VILLAGE_MORNING, SfxCueType.BIRDS_CHIRP, SfxCueType.CUCKOO_KOOHU)
+        SceneBackdrop.STREET_BAZAAR, SceneBackdrop.FISH_VEG_MARKET ->
+            listOf(SfxCueType.BAZAAR_CROWD, SfxCueType.RICKSHAW_BELL, SfxCueType.CROWD_MURMUR)
+        SceneBackdrop.MARKET_SHOP, SceneBackdrop.SHOPPING_MALL ->
+            listOf(SfxCueType.COIN_CHIME, SfxCueType.BAZAAR_CROWD, SfxCueType.SOFT_TAP)
+        SceneBackdrop.TEA_STALL ->
+            listOf(SfxCueType.TEA_SPOON_STIR, SfxCueType.CROWD_MURMUR, SfxCueType.RICKSHAW_BELL)
+        SceneBackdrop.BANGLA_RIVER, SceneBackdrop.RIVER_SAILBOAT, SceneBackdrop.POND_GHAT ->
+            listOf(SfxCueType.RIVER_FLOW, SfxCueType.BOAT_PADDLE, SfxCueType.WATER_SPLASH)
+        SceneBackdrop.LAUNCH_TERMINAL ->
+            listOf(SfxCueType.BOAT_HORN, SfxCueType.RIVER_FLOW, SfxCueType.CROWD_MURMUR)
+        SceneBackdrop.SEA_BEACH ->
+            listOf(SfxCueType.OCEAN_WAVES, SfxCueType.WIND_BLOW)
+        SceneBackdrop.MONSOON_RAIN ->
+            listOf(SfxCueType.RAIN_FALLING, SfxCueType.THUNDER_RUMBLE, SfxCueType.FROG_CROAK)
+        SceneBackdrop.STARRY_NIGHT_FIREFLIES ->
+            listOf(SfxCueType.NIGHT_CRICKETS, SfxCueType.OWL_HOOT, SfxCueType.FOX_HOWL)
+        SceneBackdrop.MISTY_HILLS_WATERFALL ->
+            listOf(SfxCueType.RIVER_FLOW, SfxCueType.BIRDS_CHIRP, SfxCueType.WIND_CHIME)
+        SceneBackdrop.FLOWER_GARDEN ->
+            listOf(SfxCueType.BIRDS_CHIRP, SfxCueType.CUCKOO_KOOHU, SfxCueType.WIND_CHIME)
+        SceneBackdrop.SUNSET_HORIZON ->
+            listOf(SfxCueType.WIND_BLOW, SfxCueType.BIRDS_CHIRP, SfxCueType.SOFT_ECHO_CHIME)
+        SceneBackdrop.POLITICAL_RALLY, SceneBackdrop.ELECTION_POLLING_CENTER ->
+            listOf(SfxCueType.RALLY_CHANT, SfxCueType.MEGAPHONE_FEEDBACK, SfxCueType.DRUM_BEAT)
+        SceneBackdrop.COURTROOM ->
+            listOf(SfxCueType.COURT_GAVEL, SfxCueType.STAMP_IMPACT, SfxCueType.CROWD_MURMUR)
+        SceneBackdrop.POLICE_STATION ->
+            listOf(SfxCueType.POLICE_SIREN, SfxCueType.HANDCUFF_CLICK, SfxCueType.WARNING_THUD)
+        SceneBackdrop.JAIL_PRISON ->
+            listOf(SfxCueType.DOOR_SLAM, SfxCueType.HANDCUFF_CLICK, SfxCueType.SUSPENSE_DRONE)
+        SceneBackdrop.HOSPITAL_WARD ->
+            listOf(SfxCueType.AMBULANCE_SIREN, SfxCueType.HEARTBEAT, SfxCueType.NOTIFICATION_DING)
+        SceneBackdrop.BANK_MFS_SHOP ->
+            listOf(SfxCueType.MONEY_COUNTING, SfxCueType.COIN_CHIME, SfxCueType.NOTIFICATION_DING)
+        SceneBackdrop.SCHOOL_COLLEGE ->
+            listOf(SfxCueType.SCHOOL_BELL, SfxCueType.PAGE_FLIP, SfxCueType.CHALK_WRITING)
+        SceneBackdrop.MADRASA_CLASS ->
+            listOf(SfxCueType.PAGE_FLIP, SfxCueType.SOFT_ECHO_CHIME, SfxCueType.MOSQUE_AMBIENCE)
+        SceneBackdrop.MOSQUE_GROUNDS ->
+            listOf(SfxCueType.MOSQUE_AMBIENCE, SfxCueType.AZAN_AMBIENCE, SfxCueType.NASHEED_HUM)
+        SceneBackdrop.TEMPLE_CHURCH ->
+            listOf(SfxCueType.TEMPLE_BELL, SfxCueType.WIND_CHIME, SfxCueType.SOFT_ECHO_CHIME)
+        SceneBackdrop.HIGHWAY_BRIDGE, SceneBackdrop.CITY_SKYLINE ->
+            listOf(SfxCueType.TRAFFIC_JAM, SfxCueType.BUS_HORN, SfxCueType.CAR_HORN)
+        SceneBackdrop.RAILWAY_STATION ->
+            listOf(SfxCueType.TRAIN_HORN, SfxCueType.TRAIN_CHUG, SfxCueType.CROWD_MURMUR)
+        SceneBackdrop.AIRPORT ->
+            listOf(SfxCueType.AIRPLANE_FLYBY, SfxCueType.NOTIFICATION_DING, SfxCueType.WHOOSH)
+        SceneBackdrop.INSIDE_BUS_TRAIN ->
+            listOf(SfxCueType.TRAIN_CHUG, SfxCueType.BUS_HORN, SfxCueType.ENGINE_START)
+        SceneBackdrop.STADIUM ->
+            listOf(SfxCueType.STADIUM_ROAR, SfxCueType.REFEREE_WHISTLE, SfxCueType.CROWD_CHEER)
+        SceneBackdrop.FACTORY_GARMENTS ->
+            listOf(SfxCueType.CLOCK_TICK, SfxCueType.DATA_TELEMETRY, SfxCueType.BELL_RING)
+        SceneBackdrop.TV_NEWS_STUDIO ->
+            listOf(SfxCueType.CINEMATIC_BOOM, SfxCueType.CAMERA_SHUTTER, SfxCueType.NOTIFICATION_DING)
+        SceneBackdrop.UNION_PARISHAD ->
+            listOf(SfxCueType.STAMP_IMPACT, SfxCueType.CROWD_MURMUR, SfxCueType.PAPER_SLIDE)
+        SceneBackdrop.MODERN_OFFICE ->
+            listOf(SfxCueType.KEYBOARD_TYPING, SfxCueType.NOTIFICATION_DING, SfxCueType.CARD_FLIP)
+        SceneBackdrop.VILLAGE_FAIR_MELA ->
+            listOf(SfxCueType.DRUM_BEAT, SfxCueType.CROWD_CHEER, SfxCueType.BAZAAR_CROWD)
+        SceneBackdrop.WEDDING_HALL ->
+            listOf(SfxCueType.APPLAUSE, SfxCueType.DRUM_BEAT, SfxCueType.CROWD_CHEER)
+        SceneBackdrop.ROYAL_PALACE ->
+            listOf(SfxCueType.DRAMATIC_REVEAL, SfxCueType.CHIME, SfxCueType.WIND_CHIME)
+        SceneBackdrop.ROOFTOP_TERRACE ->
+            listOf(SfxCueType.WIND_BLOW, SfxCueType.BIRDS_CHIRP, SfxCueType.TRAFFIC_JAM)
+        SceneBackdrop.SLUM_AREA ->
+            listOf(SfxCueType.CROWD_MURMUR, SfxCueType.DOG_BARK, SfxCueType.RICKSHAW_BELL)
+        SceneBackdrop.STUDIO_DARK ->
+            listOf(SfxCueType.CINEMATIC_RISER, SfxCueType.WHOOSH, SfxCueType.ZOOM_IN)
+        SceneBackdrop.WARM_CREAM, SceneBackdrop.SKY_CYAN_GRADIENT, SceneBackdrop.CALM_MINT_GRADIENT ->
+            listOf(SfxCueType.SOFT_POP, SfxCueType.SLIDE_IN, SfxCueType.CHIME)
+    }
+
+    /**
+     * Picks an optional subtle secondary ambience/reaction SFX to trigger mid-scene
+     * on longer slides (>= 3.2s) so scenes feel richly alive & cinematic!
+     */
+    fun selectSecondarySfx(slide: MotionSlide, primaryCue: SfxCueType): SfxCueType? {
+        if (slide.durationMs < 3200L) return null
+        val combined = "${slide.text} ${slide.actionWork} ${slide.settingDetails}".lowercase()
+        val isIslamic = isIslamicText(combined)
+        val pool = backdropDefaultSfx(slide.backdrop).filter {
+            it != primaryCue && !it.isBgm && (!isIslamic || it.isIslamicSafe)
+        }
+        return pool.firstOrNull()
+    }
+
+    /**
      * Detects an appropriate mood BGM track from Section 11 (জ) when a scene matches a strong story mood.
      */
     fun detectBgmMood(lower: String): SfxCueType? {

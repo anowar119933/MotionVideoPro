@@ -226,7 +226,8 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onToggleDesignGraphics = viewModel::setDesignGraphicsEnabled,
                             onToggleCreatorDeskHost = viewModel::setCreatorDeskHostEnabled,
                             onUpdateActiveSlide = viewModel::updateSlideQuick,
-                            onPreviewSfx = viewModel::previewSfx
+                            onPreviewSfx = viewModel::previewSfx,
+                            onAutoRematchAll = viewModel::autoRematchAllSlides
                         )
 
                         StudioTab.SCRIPT -> ScriptEditorScreen(
@@ -292,6 +293,14 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onToggleSfx = viewModel::setSfxEnabled,
                             onSfxVolumeChange = viewModel::setSfxVolume,
                             onPreviewSfx = viewModel::previewSfx,
+                            onVoiceVolumeChange = viewModel::setVoiceVolume,
+                            onToggleAutoBoostVoice = viewModel::setAutoBoostVoice,
+                            onApplyRecommendedBoost = viewModel::applyRecommendedVoiceBoost,
+                            onToggleBgm = viewModel::setBgmEnabled,
+                            onBgmVolumeChange = viewModel::setBgmVolume,
+                            onToggleAutoDucking = viewModel::setAutoDuckingEnabled,
+                            onDuckDepthChange = viewModel::setDuckDepth,
+                            onPreviewBgmMood = viewModel::previewBgmMood,
                             onSelectExportFps = viewModel::setExportFps,
                             onSelectExportQuality = viewModel::setExportQuality,
                             onSelectExportCodec = viewModel::setExportCodec,

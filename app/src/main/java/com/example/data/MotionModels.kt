@@ -641,7 +641,13 @@ data class MotionSlide(
     val agriSceneKey: String = "",
     val agriActionKey: String = "",
     val supplyChainSceneKey: String = "",
-    val dailyLifeSceneKey: String = ""
+    val dailyLifeSceneKey: String = "",
+    val actionWork: String = "",
+    val directionHint: String = "",
+    val motionText: String = "",
+    val sfxHint: String = "",
+    val bgmMoodKey: String = "",
+    val secondarySfxKey: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -738,6 +744,12 @@ data class MotionSlide(
         put("agriActionKey", agriActionKey)
         put("supplyChainSceneKey", supplyChainSceneKey)
         put("dailyLifeSceneKey", dailyLifeSceneKey)
+        put("actionWork", actionWork)
+        put("directionHint", directionHint)
+        put("motionText", motionText)
+        put("sfxHint", sfxHint)
+        put("bgmMoodKey", bgmMoodKey)
+        put("secondarySfxKey", secondarySfxKey)
     }
 
     companion object {
@@ -869,7 +881,13 @@ data class MotionSlide(
                 agriSceneKey = obj.optString("agriSceneKey", ""),
                 agriActionKey = obj.optString("agriActionKey", ""),
                 supplyChainSceneKey = obj.optString("supplyChainSceneKey", ""),
-                dailyLifeSceneKey = obj.optString("dailyLifeSceneKey", "")
+                dailyLifeSceneKey = obj.optString("dailyLifeSceneKey", ""),
+                actionWork = obj.optString("actionWork", obj.optString("action_work", "")),
+                directionHint = obj.optString("directionHint", obj.optString("direction", "")),
+                motionText = obj.optString("motionText", obj.optString("motion_text", "")),
+                sfxHint = obj.optString("sfxHint", obj.optString("sfx", "")),
+                bgmMoodKey = obj.optString("bgmMoodKey", obj.optString("bgm_mood", "")),
+                secondarySfxKey = obj.optString("secondarySfxKey", "")
             )
         }
     }
@@ -879,7 +897,10 @@ data class AudioTrackInfo(
     val uri: Uri,
     val fileName: String,
     val durationMs: Long,
-    val waveform: FloatArray
+    val waveform: FloatArray,
+    val loudnessDb: Float = -14.5f,
+    val recommendedBoostGain: Float = 1.0f,
+    val isQuiet: Boolean = false
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true

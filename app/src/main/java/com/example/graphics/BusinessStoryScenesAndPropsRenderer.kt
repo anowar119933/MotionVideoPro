@@ -346,7 +346,7 @@ internal object BusinessStoryScenesAndPropsRenderer {
         text: String,
         tf: Typeface,
         progress: Float
-    ) {
+    ): Boolean {
         val lower = text.lowercase()
         val (label, bgColor) = when {
             listOf("ব্যর্থতা ও লোকসান", "ব্যবসায় লোকসান", "ব্যবসায় লোকসান", "বন্ধ দোকান", "দেউলিয়া", "দেউলিয়া").any { lower.contains(it) } ->
@@ -359,7 +359,7 @@ internal object BusinessStoryScenesAndPropsRenderer {
                 "সাফল্যের সূত্র" to 0xFFB45309.toInt()
             listOf("ব্যবসার স্বপ্ন", "স্টার্টআপ পরিকল্পনা", "নতুন ব্যবসা শুরু").any { lower.contains(it) } ->
                 "স্বপ্ন ও পরিকল্পনা" to 0xFF4C1D95.toInt()
-            else -> return
+            else -> return false
         }
 
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -386,5 +386,6 @@ internal object BusinessStoryScenesAndPropsRenderer {
         p.color = Color.argb(alpha, 255, 255, 255)
         val fm = p.fontMetrics
         canvas.drawText(label, rect.centerX(), rect.centerY() - (fm.ascent + fm.descent) * 0.5f, p)
+        return true
     }
 }

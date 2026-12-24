@@ -843,7 +843,7 @@ class SlideCanvasRenderer(context: Context) {
             progress = clampedProgress
         )
         if (!drewTimelineBadge) {
-            BusinessStoryScenesAndPropsRenderer.drawBusinessStageBadge(
+            val drewBizBadge = BusinessStoryScenesAndPropsRenderer.drawBusinessStageBadge(
                 canvas = canvas,
                 w = w,
                 h = h,
@@ -851,6 +851,38 @@ class SlideCanvasRenderer(context: Context) {
                 tf = tf,
                 progress = clampedProgress
             )
+            if (!drewBizBadge && slide.motionText.isNotBlank()) {
+                val mt = slide.motionText.trim().take(28)
+                val pop = DynamicMotionWidgets.easeOutBack((clampedProgress / 0.28f).coerceIn(0f, 1f))
+                val floatY = sin(globalTimeSec * 2.6f) * 3.5f
+                val baseTop = if (slide.cinemaLetterbox) h * 0.088f else h * (if (isPortrait) 0.056f else 0.045f)
+                paint.typeface = hindSiliguri ?: tf
+                paint.isFakeBoldText = true
+                paint.textSize = (min(w, h) * 0.030f).coerceIn(18f, 34f)
+                val tw = paint.measureText(mt)
+                val padX = paint.textSize * 0.95f
+                val pillW = (tw + padX * 2f).coerceAtMost(w * 0.78f)
+                val pillH = paint.textSize * 1.95f
+                val cx = w * 0.5f
+                val cy = baseTop + pillH * 0.5f + floatY
+                canvas.save()
+                canvas.scale(pop, pop, cx, cy)
+                val pRect = RectF(cx - pillW * 0.5f, cy - pillH * 0.5f, cx + pillW * 0.5f, cy + pillH * 0.5f)
+                paint.color = 0x55000000
+                canvas.drawRoundRect(
+                    RectF(pRect.left, pRect.top + 4f, pRect.right, pRect.bottom + 4f),
+                    pillH * 0.5f, pillH * 0.5f, paint
+                )
+                paint.color = withAlpha(0xFF0F172A.toInt(), 216)
+                canvas.drawRoundRect(pRect, pillH * 0.5f, pillH * 0.5f, paint)
+                strokePaint.color = withAlpha(slide.theme.accentPrimaryHex, 230)
+                strokePaint.strokeWidth = 3f
+                canvas.drawRoundRect(pRect, pillH * 0.5f, pillH * 0.5f, strokePaint)
+                paint.color = 0xFFFDE047.toInt()
+                paint.textAlign = Paint.Align.CENTER
+                canvas.drawText(mt, cx, cy + paint.textSize * 0.34f, paint)
+                canvas.restore()
+            }
         }
 
         // Mood Lighting & Alert Border synchronization (Success glow / Sad dim cool wash / Warning red border)

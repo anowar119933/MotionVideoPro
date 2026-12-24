@@ -107,10 +107,46 @@ class LocalDraftStore(context: Context) {
     fun loadSfxEnabled(): Boolean = prefs.getBoolean(KEY_SFX_ENABLED, true)
 
     fun saveSfxVolume(vol: Float) {
-        prefs.edit().putFloat(KEY_SFX_VOLUME, vol.coerceIn(0f, 1f)).apply()
+        prefs.edit().putFloat(KEY_SFX_VOLUME, vol.coerceIn(0f, 1.5f)).apply()
     }
 
-    fun loadSfxVolume(): Float = prefs.getFloat(KEY_SFX_VOLUME, 0.75f).coerceIn(0f, 1f)
+    fun loadSfxVolume(): Float = prefs.getFloat(KEY_SFX_VOLUME, 0.80f).coerceIn(0f, 1.5f)
+
+    fun saveVoiceVolume(vol: Float) {
+        prefs.edit().putFloat(KEY_VOICE_VOLUME, vol.coerceIn(0f, 3.0f)).apply()
+    }
+
+    fun loadVoiceVolume(): Float = prefs.getFloat(KEY_VOICE_VOLUME, 1.0f).coerceIn(0f, 3.0f)
+
+    fun saveAutoBoostVoice(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_BOOST_VOICE, enabled).apply()
+    }
+
+    fun loadAutoBoostVoice(): Boolean = prefs.getBoolean(KEY_AUTO_BOOST_VOICE, true)
+
+    fun saveBgmEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_BGM_ENABLED, enabled).apply()
+    }
+
+    fun loadBgmEnabled(): Boolean = prefs.getBoolean(KEY_BGM_ENABLED, true)
+
+    fun saveBgmVolume(vol: Float) {
+        prefs.edit().putFloat(KEY_BGM_VOLUME, vol.coerceIn(0f, 1.5f)).apply()
+    }
+
+    fun loadBgmVolume(): Float = prefs.getFloat(KEY_BGM_VOLUME, 0.55f).coerceIn(0f, 1.5f)
+
+    fun saveAutoDuckingEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_DUCKING, enabled).apply()
+    }
+
+    fun loadAutoDuckingEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_DUCKING, true)
+
+    fun saveDuckDepth(depth: Float) {
+        prefs.edit().putFloat(KEY_DUCK_DEPTH, depth.coerceIn(0.08f, 0.60f)).apply()
+    }
+
+    fun loadDuckDepth(): Float = prefs.getFloat(KEY_DUCK_DEPTH, 0.24f).coerceIn(0.08f, 0.60f)
 
     fun saveExportFps(fps: Int) {
         prefs.edit().putInt(KEY_EXPORT_FPS, if (fps >= 60) 60 else 30).apply()
@@ -190,6 +226,12 @@ class LocalDraftStore(context: Context) {
         private const val KEY_LIVE_BD_MAP = "live_bd_map_enabled_v1"
         private const val KEY_SFX_ENABLED = "sfx_enabled"
         private const val KEY_SFX_VOLUME = "sfx_volume"
+        private const val KEY_VOICE_VOLUME = "voice_volume_v1"
+        private const val KEY_AUTO_BOOST_VOICE = "auto_boost_voice_v1"
+        private const val KEY_BGM_ENABLED = "bgm_enabled_v1"
+        private const val KEY_BGM_VOLUME = "bgm_volume_v1"
+        private const val KEY_AUTO_DUCKING = "auto_ducking_v1"
+        private const val KEY_DUCK_DEPTH = "duck_depth_v1"
         private const val KEY_EXPORT_FPS = "export_fps"
         private const val KEY_EXPORT_INCLUDE_AUDIO = "export_include_audio_v1"
         private const val KEY_EXPORT_QUALITY = "export_quality_v1"

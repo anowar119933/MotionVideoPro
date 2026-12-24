@@ -27,6 +27,8 @@ import android.provider.MediaStore
 import android.util.Log
 import android.view.Surface
 import com.example.data.AspectRatioMode
+import com.example.data.BgmAutoMatcher
+import com.example.data.BgmMood
 import com.example.data.ExportCodec
 import com.example.data.ExportQuality
 import com.example.data.FactCheckEngine
@@ -133,7 +135,13 @@ class VideoExporter(private val context: Context) {
         exportCodec: ExportCodec = ExportCodec.H264_AVC,
         includeAudio: Boolean = false,
         sfxEnabled: Boolean = true,
-        sfxVolume: Float = 0.75f,
+        sfxVolume: Float = 0.80f,
+        voiceVolume: Float = 1.0f,
+        autoBoostVoice: Boolean = true,
+        bgmEnabled: Boolean = true,
+        bgmVolume: Float = 0.55f,
+        autoDuckingEnabled: Boolean = true,
+        duckDepth: Float = 0.24f,
         onProgress: (Float, String) -> Unit
     ): Result<ExportResult> = withContext(Dispatchers.IO) {
         runCatching {
@@ -159,7 +167,8 @@ class VideoExporter(private val context: Context) {
 
             val shouldPrepareAudio = includeAudio && (
                 (audioFile != null && audioFile.exists() && audioFile.length() > 0L) ||
-                    (sfxEnabled && sfxVolume > 0.01f)
+                    (sfxEnabled && sfxVolume > 0.01f) ||
+                    (bgmEnabled && bgmVolume > 0.01f)
                 )
             val frameEnvelopeRef = AtomicReference(FloatArray(0))
             val hasAudioContentFlag = AtomicBoolean(false)
@@ -169,7 +178,7 @@ class VideoExporter(private val context: Context) {
             var actualCodecLabel = activeCodec.label
 
             val encodedAudio: EncodedAudioTrack? = coroutineScope {
-                // Fully PARALLEL audio pipeline: decode + SFX mix + envelope + clean Stereo AAC-LC run concurrently with video!
+                // Fully PARALLEL audio pipeline: decode + Voice Boost + Auto-Ducked BGM + SFX mix + Stereo AAC-LC!
                 val audioDeferred: Deferred<EncodedAudioTrack?>? = if (shouldPrepareAudio) {
                     async(Dispatchers.Default) {
                         val mixed = buildMixedPcmTrack(
@@ -177,7 +186,13 @@ class VideoExporter(private val context: Context) {
                             slides = slides,
                             durationMs = durationMs,
                             sfxEnabled = sfxEnabled,
-                            sfxVolume = sfxVolume
+                            sfxVolume = sfxVolume,
+                            voiceVolume = voiceVolume,
+                            autoBoostVoice = autoBoostVoice,
+                            bgmEnabled = bgmEnabled,
+                            bgmVolume = bgmVolume,
+                            autoDuckingEnabled = autoDuckingEnabled,
+                            duckDepth = duckDepth
                         )
                         val mixedPcm = mixed.first
                         val hasContent = mixed.second
@@ -1389,49 +1404,137 @@ class VideoExporter(private val context: Context) {
     }
 
     /**
-     * Builds a 44.1kHz mono 16-bit PCM buffer containing decoded voiceover (MP3/WAV/M4A/OGG/etc.)
-     * mixed with cached clean procedural SFX cues (no noisy clicking/typing spam!).
+     * Builds a 44.1kHz mono 16-bit studio PCM master containing:
+     * 1. Decoded voiceover with manual 0–300% gain + optional auto-boost normalizer & soft-knee limiting
+     * 2. Seamlessly crossfaded, auto-matched Background Music (BGM) with 50ms speech-aware auto-ducking
+     *    (swells louder during pauses, gently ducks during active speech!)
+     * 3. Studio DSP-mastered primary + secondary scene SFX cues
      */
     private fun buildMixedPcmTrack(
         audioFile: File?,
         slides: List<MotionSlide>,
         durationMs: Long,
         sfxEnabled: Boolean,
-        sfxVolume: Float
+        sfxVolume: Float,
+        voiceVolume: Float = 1.0f,
+        autoBoostVoice: Boolean = true,
+        bgmEnabled: Boolean = true,
+        bgmVolume: Float = 0.55f,
+        autoDuckingEnabled: Boolean = true,
+        duckDepth: Float = 0.24f
     ): Pair<ShortArray, Boolean> {
         val totalSamples = (((durationMs / 1000.0) * targetSampleRate).toInt()).coerceAtLeast(targetSampleRate)
         val mixFloat = FloatArray(totalSamples)
         var hasRealAudio = false
+        var hasVoiceover = false
+        var duckCurve = FloatArray(0)
 
+        // 1. Voiceover decoding, auto-boost loudness analysis & speech envelope extraction
         if (audioFile != null && audioFile.exists() && audioFile.length() > 0L) {
             val decoded = decodeAudioFileToMonoPcm(audioFile, targetSampleRate, totalSamples)
             if (decoded != null && decoded.isNotEmpty()) {
+                val report = AudioMixProcessor.analyzeLoudness(decoded)
+                val autoMul = if (autoBoostVoice && report.isQuiet) report.recommendedBoostGain else 1.0f
+                val effectiveVoiceGain = (voiceVolume.coerceIn(0f, 3.0f) * autoMul).coerceIn(0f, 3.5f)
                 val copyLen = min(decoded.size, totalSamples)
                 for (i in 0 until copyLen) {
-                    mixFloat[i] += decoded[i] / 32768f
+                    val boosted = (decoded[i] / 32768f) * effectiveVoiceGain
+                    mixFloat[i] += AudioMixProcessor.softLimit(boosted)
                 }
+                val speechEnv = AudioMixProcessor.extractSpeechEnvelope(decoded, targetSampleRate, windowMs = 50)
+                duckCurve = AudioMixProcessor.buildSmoothDuckCurve(
+                    speechEnv = speechEnv,
+                    windowMs = 50,
+                    duckFloor = duckDepth,
+                    duckEnabled = autoDuckingEnabled
+                )
+                hasVoiceover = true
                 hasRealAudio = true
             }
         }
 
+        // 2. Auto-matched Background Music (BGM) with seamless mood crossfade & smart auto-ducking
+        if (bgmEnabled && bgmVolume > 0.01f && slides.isNotEmpty()) {
+            val bgmCache = HashMap<BgmMood, ShortArray>()
+            val baseBgmGain = bgmVolume.coerceIn(0f, 1.5f) * 0.42f
+            val crossfadeSamples = (targetSampleRate * 0.42f).toInt().coerceAtLeast(1)
+            val windowSamples = ((targetSampleRate * 50) / 1000).coerceAtLeast(64)
+
+            val slideMoods = slides.map { BgmAutoMatcher.resolveForSlide(it) }
+            var currentMoodIdx = 0
+            var prevMood: BgmMood = BgmMood.NONE
+            var crossfadeRemaining = 0
+
+            fun loopForMood(mood: BgmMood): ShortArray {
+                if (mood == BgmMood.NONE) return ShortArray(0)
+                return bgmCache.getOrPut(mood) {
+                    val raw = BgmSynthesizer.pcmFor(mood)
+                    if (raw.isEmpty()) ShortArray(0)
+                    else resampleLinear(raw, BgmSynthesizer.SAMPLE_RATE, targetSampleRate)
+                }
+            }
+
+            // Pre-warm loops referenced by the project
+            slideMoods.distinct().forEach { loopForMood(it) }
+
+            val fadeInEnd = (targetSampleRate * 0.55f).toInt().coerceAtLeast(1)
+            val fadeOutStart = (totalSamples - (targetSampleRate * 0.85f).toInt()).coerceAtLeast(0)
+
+            for (i in 0 until totalSamples) {
+                val ms = (i.toLong() * 1000L) / targetSampleRate
+                while (currentMoodIdx < slides.lastIndex && ms >= slides[currentMoodIdx].endMs) {
+                    val oldMood = slideMoods[currentMoodIdx]
+                    currentMoodIdx++
+                    val newMood = slideMoods[currentMoodIdx]
+                    if (newMood != oldMood) {
+                        prevMood = oldMood
+                        crossfadeRemaining = crossfadeSamples
+                    }
+                }
+                val activeMood = slideMoods[currentMoodIdx]
+                val activeLoop = loopForMood(activeMood)
+                val prevLoop = loopForMood(prevMood)
+                if (activeLoop.isEmpty() && prevLoop.isEmpty()) continue
+
+                val activeSample = if (activeLoop.isNotEmpty()) activeLoop[i % activeLoop.size] / 32768f else 0f
+                val mixedBgm = if (crossfadeRemaining > 0 && prevLoop.isNotEmpty()) {
+                    val prevSample = prevLoop[i % prevLoop.size] / 32768f
+                    val frac = 1f - (crossfadeRemaining.toFloat() / crossfadeSamples.toFloat())
+                    crossfadeRemaining--
+                    prevSample * (1f - frac) + activeSample * frac
+                } else {
+                    activeSample
+                }
+
+                val duckMul = if (hasVoiceover && duckCurve.isNotEmpty()) {
+                    val envIdx = (i / windowSamples).coerceIn(0, duckCurve.lastIndex)
+                    duckCurve[envIdx]
+                } else {
+                    1.0f
+                }
+
+                var edgeMul = 1.0f
+                if (i < fadeInEnd) edgeMul *= (i.toFloat() / fadeInEnd)
+                if (i > fadeOutStart && totalSamples > fadeOutStart) {
+                    edgeMul *= ((totalSamples - i).toFloat() / (totalSamples - fadeOutStart)).coerceIn(0f, 1f)
+                }
+
+                mixFloat[i] += mixedBgm * baseBgmGain * duckMul * edgeMul
+                hasRealAudio = true
+            }
+        }
+
+        // 3. Studio DSP-Mastered Primary & Secondary SFX cues
         if (sfxEnabled && sfxVolume > 0.01f) {
             val sfxEngine = SfxEngine()
-            val gain = sfxEngine.effectiveGain(hasVoiceover = hasRealAudio, userVolume = sfxVolume)
+            val gain = sfxEngine.effectiveGain(hasVoiceover = hasVoiceover, userVolume = sfxVolume)
             val resampledCache = HashMap<SfxCueType, ShortArray>()
             var lastExportCue: SfxCueType? = null
-            val noisyClickCues = setOf(
-                SfxCueType.TYPEWRITER,
-                SfxCueType.KEYBOARD_TYPING,
-                SfxCueType.PEN_WRITING,
-                SfxCueType.PENCIL_SCRIBBLE,
-                SfxCueType.CHALK_WRITING,
-                SfxCueType.DATA_TELEMETRY
-            )
+
             slides.forEach { slide ->
                 val isIslamic = SemanticSfxMatcher.isIslamicText(slide.text.lowercase())
-                val cleanCandidate = if (slide.sfxCue in noisyClickCues) SfxCueType.AIR_SWISH else slide.sfxCue
                 val cue = SfxCatalog.pickNonRepeating(
-                    candidates = listOf(cleanCandidate),
+                    candidates = listOf(slide.sfxCue),
                     previousCue = lastExportCue,
                     isIslamicContext = isIslamic
                 )
@@ -1456,28 +1559,19 @@ class VideoExporter(private val context: Context) {
 
                 mixCueAtMs(cue, slide.startMs)
 
-                SfxCatalog.resolveBgmFromKey(slide.bgmCueKey)?.let { bgmCue ->
-                    val bgmResampled = resampledCache.getOrPut(bgmCue) {
-                        val cuePcm = sfxEngine.pcmFor(bgmCue)
-                        if (cuePcm.isEmpty()) ShortArray(0)
-                        else resampleLinear(cuePcm, sfxEngine.sampleRate, targetSampleRate)
-                    }
-                    if (bgmResampled.isNotEmpty()) {
-                        val slideStart = ((slide.startMs / 1000.0) * targetSampleRate).toInt().coerceAtLeast(0)
-                        val slideSamples = (((slide.durationMs / 1000.0) * targetSampleRate).toInt()).coerceAtLeast(1)
-                        val maxLen = min(slideSamples, totalSamples - slideStart)
-                        val bgmGain = gain * 0.36f
-                        for (i in 0 until maxLen) {
-                            mixFloat[slideStart + i] += (bgmResampled[i % bgmResampled.size] / 32768f) * bgmGain
-                        }
-                        hasRealAudio = true
-                    }
+                // Subtle secondary mid-scene ambience / action SFX on longer slides
+                val secondaryCue = slide.secondarySfxKey.takeIf { it.isNotBlank() }?.let { key ->
+                    runCatching { SfxCueType.valueOf(key) }.getOrNull()
+                }
+                if (secondaryCue != null && !secondaryCue.isBgm && secondaryCue != cue && slide.durationMs >= 3200L) {
+                    val midOffsetMs = slide.startMs + (slide.durationMs * 0.45f).toLong()
+                    mixCueAtMs(secondaryCue, midOffsetMs, gainScale = 0.52f)
                 }
 
                 val verdictSeq = FactCheckEngine.sfxSequenceForSlide(slide)
                 verdictSeq.forEach { (verdictCue, delayFrac) ->
                     val offsetMs = slide.startMs + (slide.durationMs * delayFrac).toLong()
-                    mixCueAtMs(verdictCue, offsetMs, gainScale = 1.05f)
+                    mixCueAtMs(verdictCue, offsetMs, gainScale = 1.0f)
                 }
 
                 val lowerText = slide.text.lowercase()
@@ -1490,8 +1584,9 @@ class VideoExporter(private val context: Context) {
             }
         }
 
+        // Final studio soft-knee master limiter (zero digital clipping even at 300% voice boost + BGM + SFX!)
         val outPcm = ShortArray(totalSamples) { i ->
-            val v = mixFloat[i].coerceIn(-1.0f, 1.0f)
+            val v = AudioMixProcessor.softLimit(mixFloat[i])
             (v * 32767f).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         return Pair(outPcm, hasRealAudio)

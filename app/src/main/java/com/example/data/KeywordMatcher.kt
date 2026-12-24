@@ -285,7 +285,7 @@ object KeywordMatcher {
         """^\s*\[?\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*\]?\s*[:|\-–—]?\s*(.+)$"""
     )
     private val visualDirectiveTagRegex = Regex(
-        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|scene|bg|background|location|place|vehicle|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count)\s*[:：\-–—]\s*([^\[\]]+?)\s*\]""",
+        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|scene|bg|background|location|place|vehicle|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm)\s*[:：\-–—]\s*([^\[\]]+?)\s*\]""",
         RegexOption.IGNORE_CASE
     )
 
@@ -415,11 +415,26 @@ object KeywordMatcher {
         val sceneVehicleHints = mutableListOf<String>()
         val moodHints = mutableListOf<String>()
         val castHints = mutableListOf<String>()
+        val actionWorkHints = mutableListOf<String>()
+        val directionHints = mutableListOf<String>()
+        val motionTextHints = mutableListOf<String>()
+        val sfxHints = mutableListOf<String>()
+        val bgmHints = mutableListOf<String>()
         visualDirectiveTagRegex.findAll(parsedDialogue.dialogueText).forEach { match ->
-            val key = match.groupValues[1].trim().lowercase()
+            val key = match.groupValues[1].trim().lowercase().replace(Regex("""\s+"""), " ")
             val value = match.groupValues[2].trim()
             if (value.isNotEmpty()) {
                 when {
+                    key in setOf("কাজ", "কাজের ধরন", "অ্যাক্টিভিটি", "work", "activity", "task") ->
+                        actionWorkHints.add(value)
+                    key in setOf("ডিরেকশন", "ক্যামেরা", "অবস্থান", "নির্দেশনা", "direction", "camera", "blocking") ->
+                        directionHints.add(value)
+                    key in setOf("মোশন টেক্সট", "মোশন", "টেক্সট", "ক্যাপশন", "motion text", "motion", "text", "caption") ->
+                        motionTextHints.add(value)
+                    key in setOf("সাউন্ড ইফেক্ট", "সাউন্ড", "ইফেক্ট", "sfx", "sound") ->
+                        sfxHints.add(value)
+                    key in setOf("মিউজিক", "আবহ", "বিজিএম", "music", "bgm") ->
+                        bgmHints.add(value)
                     key in setOf("ভাব", "মুড", "অভিনয়", "অভিনয়", "একশন", "অ্যাকশন", "mood", "emotion", "action", "acting") ->
                         moodHints.add(value)
                     key in setOf("কাস্ট", "চরিত্র", "সংখ্যা", "cast", "with", "count") || key.startsWith("কার") ->
@@ -432,6 +447,11 @@ object KeywordMatcher {
         val visualDirectiveText = sceneVehicleHints.joinToString(" • ")
         val moodDirectiveLower = moodHints.joinToString(" ").lowercase()
         val castDirectiveLower = castHints.joinToString(" ").lowercase()
+        val explicitActionWork = actionWorkHints.joinToString(", ")
+        val explicitDirection = directionHints.joinToString(", ")
+        val explicitMotionText = motionTextHints.joinToString(" • ").take(42)
+        val explicitSfxHint = sfxHints.joinToString(" ")
+        val explicitBgmHint = bgmHints.joinToString(" ")
         val cleanText = visualDirectiveTagRegex.replace(parsedDialogue.dialogueText, "")
             .replace(Regex("""\s{2,}"""), " ")
             .trim()
@@ -733,10 +753,23 @@ object KeywordMatcher {
         val matchedSocial = SocialPlatform.detectFromText(lower)
         val resolvedSocialKey = matchedSocial?.key ?: ""
 
-        // 4-Way Semantic SFX Matcher across ALL 11 categories (Anti-Repeat + Strict Islamic Guard!)
-        val moodSfx = SemanticSfxMatcher.selectSfx(
-            lower = lower,
+        // Full-context Scene SFX Auto-Matcher across ALL 11 categories (Anti-Repeat + Strict Islamic Guard!)
+        val earlyPose = CharacterActionDetector.detectPose(
+            text = "$lower $explicitActionWork",
+            hint = explicitActionWork,
+            fallback = if (movingProp != MovingPropType.NONE) CharacterPose.WALKING else CharacterPose.STANDING
+        )
+        val moodSfx = SemanticSfxMatcher.selectSfxForScene(
+            explicitHint = explicitSfxHint,
+            textLower = lower,
+            moodLower = moodDirectiveLower,
+            actionWorkLower = explicitActionWork.lowercase(),
+            backdrop = contextualBackdrop,
+            sceneTitleLower = visualDirectiveText.lowercase(),
+            pose = earlyPose,
+            expression = expression,
             movingProp = movingProp,
+            roleId = resolvedRoleId,
             hasPaymentBrand = matchedBrand != null,
             hasMoneyNumber = numberMatches.any { it.contains("টাকা") || it.contains("৳") },
             hasPhoneOverlay = chosenLayout == SlideLayoutType.PHONE_CALL_OVERLAY || chosenLayout == SlideLayoutType.PHONE_FORM_TYPING,
@@ -850,16 +883,45 @@ object KeywordMatcher {
                 }
         } else ""
 
-        val detectedPose = CharacterActionDetector.detectPose(
-            text = lower,
-            hint = "",
-            fallback = if (movingProp != MovingPropType.NONE) CharacterPose.WALKING else CharacterPose.STANDING
-        )
+        val detectedPose = earlyPose
+        val dirLower = explicitDirection.lowercase()
         val detectedFraming = when {
+            listOf("ক্লোজ", "কাছ থেকে", "close-up", "closeup", "close up", "মুখ").any { dirLower.contains(it) } -> CameraFraming.CLOSE_UP
+            listOf("ওয়াইড", "ওয়াইড", "দূর থেকে", "wide", "full").any { dirLower.contains(it) } -> CameraFraming.WIDE
+            listOf("ওভার", "পেছন থেকে", "over shoulder", "two shot").any { dirLower.contains(it) } -> CameraFraming.OVER_SHOULDER
             castMode == CastMode.CROWD_RALLY -> CameraFraming.WIDE
             castMode == CastMode.DIALOGUE_2 -> CameraFraming.OVER_SHOULDER
             else -> CameraFraming.MEDIUM
         }
+        val autoCinemaModeKey = when {
+            listOf("ট্র্যাক", "হাঁটার সাথে", "follow", "track").any { dirLower.contains(it) } -> CinemaCameraMode.WALK_TRACKING_SHOT.key
+            listOf("হ্যান্ডহেল্ড", "কম্পন", "handheld", "shake").any { dirLower.contains(it) } -> CinemaCameraMode.HANDHELD_CINEMA.key
+            listOf("প্যান", "এদিক-ওদিক", "pan", "turn").any { dirLower.contains(it) } -> CinemaCameraMode.SPEAKER_FOCUS_PAN.key
+            listOf("ক্লোজ", "কাছ থেকে", "close").any { dirLower.contains(it) } -> CinemaCameraMode.DRAMATIC_CLOSEUP_ZOOM.key
+            listOf("ওয়াইড", "ওয়াইড", "wide").any { dirLower.contains(it) } -> CinemaCameraMode.WIDE_ESTABLISHING.key
+            listOf("পুশ", "জুম", "zoom", "push").any { dirLower.contains(it) } -> CinemaCameraMode.KEN_BURNS_PUSH_IN.key
+            else -> ""
+        }
+        val resolvedActionWork = explicitActionWork.ifBlank { inferActionWork(detectedPose, expression, movingProp, cleanText) }
+        val resolvedDirection = explicitDirection.ifBlank { inferDirectionHint(detectedFraming, castMode, detectedPose) }
+        val resolvedMotionText = explicitMotionText.ifBlank { inferMotionText(cleanText, numberMatches, isTwist, matchedKeywords) }
+        val resolvedBgmMood = BgmAutoMatcher.detectMood(
+            explicitHint = explicitBgmHint,
+            text = cleanText,
+            moodHint = moodDirectiveLower,
+            actionWork = resolvedActionWork,
+            backdrop = contextualBackdrop,
+            expression = expression
+        )
+        val tempSlideForSecondary = MotionSlide(
+            startMs = startMs,
+            endMs = endMs,
+            text = cleanText,
+            backdrop = contextualBackdrop,
+            actionWork = resolvedActionWork,
+            settingDetails = visualDirectiveText
+        )
+        val secondarySfx = SemanticSfxMatcher.selectSecondarySfx(tempSlideForSecondary, moodSfx)
         val resolvedLogoKey = resolvedSocialKey.ifBlank { resolvedBrandKey }
 
         val resolvedPlaceType = when {
@@ -948,8 +1010,142 @@ object KeywordMatcher {
             interactionMode = resolvedInteraction,
             charactersList = resolvedCharacters,
             targetListenersList = resolvedListeners,
-            lighting = com.example.graphics.scenes.WorldSceneCatalog.detectLighting("$visualDirectiveText $cleanText")
+            lighting = com.example.graphics.scenes.WorldSceneCatalog.detectLighting("$visualDirectiveText $cleanText"),
+            cinemaModeKey = autoCinemaModeKey,
+            actionWork = resolvedActionWork,
+            directionHint = resolvedDirection,
+            motionText = resolvedMotionText,
+            sfxHint = explicitSfxHint,
+            bgmMoodKey = resolvedBgmMood.key,
+            secondarySfxKey = secondarySfx?.name.orEmpty()
         )
+    }
+
+    /**
+     * One-tap re-matcher for existing/edited slides: updates SFX, secondary SFX, BGM mood,
+     * action/work, direction, motion text, and camera framing while preserving user dialogue & timing.
+     */
+    fun autoRematchAll(slides: List<MotionSlide>): List<MotionSlide> {
+        var prevSfx: SfxCueType? = null
+        return slides.mapIndexed { idx, s ->
+            val lower = s.text.lowercase()
+            val livePose = CharacterActionDetector.detectPose(
+                text = "$lower ${s.actionWork}",
+                hint = s.actionWork,
+                fallback = s.pose
+            )
+            val sfx = SemanticSfxMatcher.selectSfxForScene(
+                explicitHint = s.sfxHint,
+                textLower = lower,
+                moodLower = s.characterExpression.label.lowercase(),
+                actionWorkLower = s.actionWork.lowercase(),
+                backdrop = s.backdrop,
+                sceneTitleLower = s.settingDetails.lowercase(),
+                pose = livePose,
+                expression = s.characterExpression,
+                movingProp = s.movingProp,
+                roleId = s.characterRoleId,
+                hasPaymentBrand = s.paymentBrandKey.isNotBlank(),
+                hasMoneyNumber = s.text.contains("টাকা") || s.text.contains("৳"),
+                hasPhoneOverlay = s.layoutType == SlideLayoutType.PHONE_CALL_OVERLAY || s.layoutType == SlideLayoutType.PHONE_FORM_TYPING,
+                isTwist = listOf("সাবধান", "চমক", "ব্রেকিং", "warning", "breaking", "alert").any { lower.contains(it) },
+                previousCue = prevSfx,
+                slideIndex = idx
+            )
+            prevSfx = sfx
+            val secondary = SemanticSfxMatcher.selectSecondarySfx(s, sfx)
+            val bgmMood = BgmAutoMatcher.detectMood(
+                explicitHint = s.bgmMoodKey,
+                text = s.text,
+                moodHint = s.characterExpression.label,
+                actionWork = s.actionWork,
+                backdrop = s.backdrop,
+                expression = s.characterExpression
+            )
+            val actionWork = s.actionWork.ifBlank { inferActionWork(livePose, s.characterExpression, s.movingProp, s.text) }
+            val dirHint = s.directionHint.ifBlank { inferDirectionHint(s.cameraFraming, s.castMode, livePose) }
+            val motionTxt = s.motionText.ifBlank { inferMotionText(s.text, emptyList(), false, s.highlightedKeywords) }
+            s.copy(
+                pose = livePose,
+                isWalking = livePose == CharacterPose.WALKING,
+                sfxCue = sfx,
+                secondarySfxKey = secondary?.name.orEmpty(),
+                bgmMoodKey = bgmMood.key,
+                actionWork = actionWork,
+                directionHint = dirHint,
+                motionText = motionTxt
+            )
+        }
+    }
+
+    internal fun inferActionWork(
+        pose: CharacterPose,
+        expression: CharacterExpression,
+        movingProp: MovingPropType,
+        text: String
+    ): String {
+        if (movingProp != MovingPropType.NONE) return "${movingProp.label} নিয়ে চলাচল"
+        return when (pose) {
+            CharacterPose.DRINKING_TEA -> "চা পান ও আড্ডা"
+            CharacterPose.EATING_RICE -> "খাবার খাওয়া"
+            CharacterPose.PHONE_CALL -> "ফোনে জরুরি কথা বলা"
+            CharacterPose.COOKING -> "রান্না করা"
+            CharacterPose.SLEEPING -> "বিশ্রাম / ঘুমানো"
+            CharacterPose.READING -> "পড়া / কাগজপত্র দেখা"
+            CharacterPose.PRAYING -> "দোয়া / মোনাজাত করা"
+            CharacterPose.WORKING_FARM -> "কৃষিকাজ / পরিশ্রম"
+            CharacterPose.COUNTING_MONEY -> "টাকা গোনা ও হিসাব"
+            CharacterPose.WALKING -> "হেঁটে এগিয়ে যাওয়া"
+            CharacterPose.RUNNING -> "দ্রুত দৌড়ে যাওয়া"
+            CharacterPose.SLAPPING -> "তীব্র প্রতিবাদ ও সংঘাত"
+            CharacterPose.PUNCHING, CharacterPose.PUSHING -> "উত্তেজিত তর্ক ও ধস্তাধস্তি"
+            CharacterPose.CHASING_STICK -> "তাড়া করা ও উত্তেজনা"
+            CharacterPose.FALLEN_DOWN -> "আঘাত পেয়ে পড়ে যাওয়া"
+            CharacterPose.STORMING_OFF -> "রাগ করে চলে যাওয়া"
+            CharacterPose.FOLDED_HANDS -> "অনুরোধ / ক্ষমা প্রার্থনা"
+            CharacterPose.STANDING_ANGRY -> "রেগে দাঁড়িয়ে সতর্ক করা"
+            else -> when (expression) {
+                CharacterExpression.SAD_CRYING, CharacterExpression.WIPING_TEARS -> "কান্না ও আবেগপ্রবণ হওয়া"
+                CharacterExpression.SPEECH_RALLY -> "হাত উঁচিয়ে ভাষণ দেওয়া"
+                CharacterExpression.BUSINESS_LOSS_DESPAIR -> "লোকসানে হতাশ হয়ে বসা"
+                CharacterExpression.BUSINESS_COMEBACK_IDEA -> "নতুন পরিকল্পনা ও আইডিয়া নেওয়া"
+                CharacterExpression.BUSINESS_VICTORY_TRIUMPH -> "সাফল্য উদযাপন করা"
+                CharacterExpression.COMFORTING_CARE -> "সান্ত্বনা ও সাহস দেওয়া"
+                CharacterExpression.WHISPERING_PLOT -> "ফিসফিস করে কথা বলা"
+                CharacterExpression.DUA_PRAYER -> "হাত তুলে মোনাজাত করা"
+                else -> if (text.contains("?")) "প্রশ্ন করা ও ভাবা" else "অভিনয়ের সাথে সংলাপ বলা"
+            }
+        }
+    }
+
+    internal fun inferDirectionHint(
+        framing: CameraFraming,
+        castMode: CastMode,
+        pose: CharacterPose
+    ): String = when {
+        pose == CharacterPose.WALKING || pose == CharacterPose.RUNNING -> "ট্র্যাকিং শট • সাথে ক্যামেরা মুভ"
+        framing == CameraFraming.CLOSE_UP -> "ক্লোজ-আপ জুম • আবেগে ফোকাস"
+        castMode == CastMode.CROWD_RALLY -> "ওয়াইড শট • পুরো ভিড় কভার"
+        castMode == CastMode.DIALOGUE_2 -> "টু-শট প্যান • বক্তা ও শ্রোতা"
+        castMode == CastMode.GROUP_3 -> "গ্রুপ শট • তিনজনের রিঅ্যাকশন"
+        else -> "মিডিয়াম পুশ-ইন • ধীরে জুম"
+    }
+
+    internal fun inferMotionText(
+        text: String,
+        numbers: List<String>,
+        isTwist: Boolean,
+        keywords: List<String>
+    ): String {
+        val clean = text.trim()
+        if (clean.isBlank()) return ""
+        val firstNum = numbers.firstOrNull()?.takeIf { it.length in 2..16 }
+        if (firstNum != null) return firstNum
+        if (isTwist) return "চমকপ্রদ মোড়!"
+        val kw = keywords.firstOrNull { it.length in 3..16 && !it.contains(" ") }
+        if (kw != null && clean.length > 26) return kw
+        val words = clean.split(Regex("""\s+""")).filter { it.isNotBlank() }
+        return if (words.size in 2..3) words.joinToString(" ").trimEnd('।', ',', '.', '!', '?') else ""
     }
 
     private fun parseBengaliLong(raw: String): Long = raw.map { ch ->

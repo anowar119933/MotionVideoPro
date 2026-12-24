@@ -115,8 +115,27 @@ data class SceneEntry(
                     listenerRoles.forEach { add(it.id) }
                 }
             },
-            targetListenersList = target_listeners.ifEmpty { listenerRoles.map { it.id } }
-        )
+            targetListenersList = target_listeners.ifEmpty { listenerRoles.map { it.id } },
+            actionWork = KeywordMatcher.inferActionWork(resolvedPose, CharacterExpression.EXPLAINING, MovingPropType.NONE, dialogue_text),
+            directionHint = KeywordMatcher.inferDirectionHint(resolvedFraming, castMode, resolvedPose),
+            motionText = KeywordMatcher.inferMotionText(dialogue_text, emptyList(), false, emptyList()),
+            bgmMoodKey = BgmAutoMatcher.detectMood(
+                text = dialogue_text,
+                backdrop = resolvedBackdrop
+            ).key
+        ).let { base ->
+            val matchedSfx = SemanticSfxMatcher.selectSfxForScene(
+                textLower = dialogue_text.lowercase(),
+                backdrop = resolvedBackdrop,
+                sceneTitleLower = setting_details.lowercase(),
+                pose = resolvedPose,
+                roleId = speakerRole.id,
+                hasPaymentBrand = matchedPayment != null,
+                slideIndex = index
+            )
+            val secondary = SemanticSfxMatcher.selectSecondarySfx(base, matchedSfx)
+            base.copy(sfxCue = matchedSfx, secondarySfxKey = secondary?.name.orEmpty())
+        }
     }
 
     private fun resolveRole(raw: String): FullBodyCharacterRig.RoleSpec? {

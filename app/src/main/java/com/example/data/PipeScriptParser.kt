@@ -649,8 +649,46 @@ object PipeScriptParser {
             interactionMode = if (castMode == CastMode.GROUP_3) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE,
             charactersList = charactersList,
             targetListenersList = listenersList,
-            lighting = com.example.graphics.scenes.WorldSceneCatalog.detectLighting("$bgRaw $moodRaw $spokenText")
-        )
+            lighting = com.example.graphics.scenes.WorldSceneCatalog.detectLighting("$bgRaw $moodRaw $spokenText"),
+            sfxHint = "",
+            actionWork = KeywordMatcher.inferActionWork(pose, expression, movingProp, spokenText),
+            directionHint = KeywordMatcher.inferDirectionHint(
+                if (castMode == CastMode.DIALOGUE_2) CameraFraming.OVER_SHOULDER else CameraFraming.MEDIUM,
+                castMode,
+                pose
+            ),
+            motionText = KeywordMatcher.inferMotionText(spokenText, emptyList(), actingMood == ActingMood.WARNING_SCAM, listOf(propRaw)),
+            bgmMoodKey = BgmAutoMatcher.detectMood(
+                text = spokenText,
+                moodHint = moodRaw,
+                actionWork = propRaw,
+                backdrop = backdrop,
+                expression = expression
+            ).key
+        ).let { base ->
+            val refinedSfx = SemanticSfxMatcher.selectSfxForScene(
+                textLower = spokenText.lowercase(),
+                moodLower = moodRaw.lowercase(),
+                actionWorkLower = base.actionWork.lowercase(),
+                backdrop = backdrop,
+                sceneTitleLower = bgRaw.lowercase(),
+                pose = pose,
+                expression = expression,
+                movingProp = movingProp,
+                roleId = primaryRole.id,
+                hasPaymentBrand = matchedBrand != null,
+                hasMoneyNumber = spokenText.contains("টাকা") || spokenText.contains("৳"),
+                isTwist = actingMood == ActingMood.WARNING_SCAM,
+                ruleDefault = sfx,
+                previousCue = null,
+                slideIndex = index
+            )
+            val secondary = SemanticSfxMatcher.selectSecondarySfx(base, refinedSfx)
+            base.copy(
+                sfxCue = refinedSfx,
+                secondarySfxKey = secondary?.name.orEmpty()
+            )
+        }
     }
 
     private fun isPipeHeaderLine(line: String): Boolean {

@@ -89,6 +89,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.data.AspectRatioMode
+import com.example.data.BgmMood
 import com.example.data.ExportCodec
 import com.example.data.ExportQuality
 import com.example.data.ExportState
@@ -131,6 +132,14 @@ fun ExportScreen(
     onToggleSfx: (Boolean) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
     onPreviewSfx: (SfxCueType) -> Unit,
+    onVoiceVolumeChange: (Float) -> Unit = {},
+    onToggleAutoBoostVoice: (Boolean) -> Unit = {},
+    onApplyRecommendedBoost: () -> Unit = {},
+    onToggleBgm: (Boolean) -> Unit = {},
+    onBgmVolumeChange: (Float) -> Unit = {},
+    onToggleAutoDucking: (Boolean) -> Unit = {},
+    onDuckDepthChange: (Float) -> Unit = {},
+    onPreviewBgmMood: (BgmMood) -> Unit = {},
     onSelectExportFps: (Int) -> Unit,
     onSelectExportQuality: (ExportQuality) -> Unit = {},
     onSelectExportCodec: (ExportCodec) -> Unit = {},
@@ -978,7 +987,7 @@ fun ExportScreen(
                 }
             }
 
-            // Procedural SFX Engine Card
+            // Offline Master Audio Mixer Card (Voice Boost + Auto BGM + Ducking + 11-Category SFX)
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = StudioSurface,
@@ -988,17 +997,253 @@ fun ExportScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Procedural Sound Effects (Preview)",
+                        text = "Audio Mixer • ভয়েস বুস্ট, অটো মিউজিক ও SFX",
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "১০০% অফলাইন • প্রিভিউ ও MP4 এক্সপোর্টে একই সাউন্ড মিক্স",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
 
+                    // --- 1) VOICEOVER VOLUME & BOOSTER (0% - 300%) ---
+                    val track = uiState.audioTrack
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "অডিও / ভয়েস সাউন্ড (Booster 0–300%)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = "${(uiState.voiceVolume * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (uiState.voiceVolume > 1.05f) GoldPrimary else CyanPrimary
+                        )
+                    }
+                    Slider(
+                        value = uiState.voiceVolume.coerceIn(0f, 3f),
+                        onValueChange = onVoiceVolumeChange,
+                        valueRange = 0f..3f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = CyanPrimary,
+                            activeTrackColor = CyanPrimary,
+                            inactiveTrackColor = StudioBorder
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("voice_volume_slider")
+                    )
+
+                    if (track != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = String.format(
+                                    Locale.US,
+                                    "Loudness: %.1f dB %s",
+                                    track.loudnessDb,
+                                    if (track.isQuiet) "• সাউন্ড কম" else "• ঠিক আছে"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (track.isQuiet) GoldPrimary else EmeraldAccent
+                            )
+                            if (track.isQuiet) {
+                                OutlinedButton(
+                                    onClick = onApplyRecommendedBoost,
+                                    border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.7f)),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("apply_voice_boost_button")
+                                ) {
+                                    Text(
+                                        text = "বুস্ট ${(track.recommendedBoostGain * 100).toInt()}%",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldPrimary
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                    }
+
+                    ToggleOptionRow(
+                        icon = Icons.Outlined.RecordVoiceOver,
+                        tint = CyanPrimary,
+                        title = "Auto-Boost Quiet Voiceover",
+                        subtitle = "কম সাউন্ডের অডিও অটো বাড়িয়ে ক্লিয়ার রাখবে (Soft-Limiter)",
+                        checked = uiState.autoBoostVoice,
+                        onCheckedChange = onToggleAutoBoostVoice,
+                        tag = "toggle_auto_boost_voice"
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(StudioBorder)
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // --- 2) AUTO BACKGROUND MUSIC (BGM) & SMART SPEECH DUCKING ---
+                    ToggleOptionRow(
+                        icon = Icons.Outlined.AutoAwesome,
+                        tint = EmeraldAccent,
+                        title = "Auto Background Music (১১টি মুড)",
+                        subtitle = "স্ক্রিপ্ট ও সিন অনুযায়ী অটো মিউজিক ম্যাচ করবে (অফলাইন)",
+                        checked = uiState.bgmEnabled,
+                        onCheckedChange = onToggleBgm,
+                        tag = "toggle_bgm"
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "BGM / মিউজিক ভলিউম",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = "${(uiState.bgmVolume * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (uiState.bgmEnabled) EmeraldAccent else TextMuted
+                        )
+                    }
+                    Slider(
+                        value = uiState.bgmVolume.coerceIn(0f, 1.5f),
+                        onValueChange = onBgmVolumeChange,
+                        valueRange = 0f..1.5f,
+                        enabled = uiState.bgmEnabled,
+                        colors = SliderDefaults.colors(
+                            thumbColor = EmeraldAccent,
+                            activeTrackColor = EmeraldAccent,
+                            inactiveTrackColor = StudioBorder
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("bgm_volume_slider")
+                    )
+
+                    ToggleOptionRow(
+                        icon = Icons.Outlined.Speed,
+                        tint = GoldPrimary,
+                        title = "Smart Speech Auto-Ducking",
+                        subtitle = "কথা বন্ধে মিউজিক বেশি • কথা চলাকালীন মিউজিক কমে যাবে",
+                        checked = uiState.autoDuckingEnabled,
+                        onCheckedChange = onToggleAutoDucking,
+                        tag = "toggle_auto_ducking"
+                    )
+
+                    if (uiState.bgmEnabled && uiState.autoDuckingEnabled) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "কথার নিচে মিউজিক লেভেল (Duck Level)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextSecondary
+                            )
+                            Text(
+                                text = "${(uiState.duckDepth * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = GoldPrimary
+                            )
+                        }
+                        Slider(
+                            value = uiState.duckDepth.coerceIn(0.08f, 0.60f),
+                            onValueChange = onDuckDepthChange,
+                            valueRange = 0.08f..0.60f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = GoldPrimary,
+                                activeTrackColor = GoldPrimary,
+                                inactiveTrackColor = StudioBorder
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("duck_depth_slider")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "অটো মিউজিক মুড প্রিভিউ (ট্যাপ করে শুনুন):",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        BgmMood.entries.filter { it != BgmMood.NONE }.forEach { mood ->
+                            FilterChip(
+                                selected = false,
+                                enabled = uiState.bgmEnabled,
+                                onClick = { onPreviewBgmMood(mood) },
+                                label = {
+                                    Text(
+                                        text = "${mood.emoji} ${mood.labelBn}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = StudioSurfaceElevated,
+                                    labelColor = EmeraldAccent,
+                                    disabledContainerColor = StudioSurfaceElevated.copy(alpha = 0.5f),
+                                    disabledLabelColor = TextMuted
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = uiState.bgmEnabled,
+                                    selected = false,
+                                    borderColor = EmeraldAccent.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("bgm_preview_${mood.key}")
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(StudioBorder)
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // --- 3) PROCEDURAL 11-CATEGORY SFX (ALL EXISTING CONTROLS PRESERVED) ---
                     ToggleOptionRow(
                         icon = Icons.AutoMirrored.Outlined.VolumeUp,
                         tint = GoldPrimary,
                         title = "Auto-Ducking 11-Category SFX",
-                        subtitle = "Balanced 20–35% under voiceover • Smart Anti-Repeat",
+                        subtitle = "সিন ও ক্রিয়ার সাথে অটো সাউন্ড ইফেক্ট • Smart Anti-Repeat",
                         checked = uiState.sfxEnabled,
                         onCheckedChange = onToggleSfx,
                         tag = "toggle_sfx"
@@ -1012,7 +1257,7 @@ fun ExportScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "SFX Volume",
+                            text = "SFX Volume (0–150%)",
                             style = MaterialTheme.typography.labelMedium,
                             color = TextSecondary
                         )
@@ -1024,9 +1269,9 @@ fun ExportScreen(
                         )
                     }
                     Slider(
-                        value = uiState.sfxVolume,
+                        value = uiState.sfxVolume.coerceIn(0f, 1.5f),
                         onValueChange = onSfxVolumeChange,
-                        valueRange = 0f..1f,
+                        valueRange = 0f..1.5f,
                         enabled = uiState.sfxEnabled,
                         colors = SliderDefaults.colors(
                             thumbColor = GoldPrimary,
@@ -1067,7 +1312,9 @@ fun ExportScreen(
                                     selectedContainerColor = GoldPrimary.copy(alpha = 0.22f),
                                     selectedLabelColor = GoldPrimary
                                 ),
-                                modifier = Modifier.testTag("export_sfx_cat_${cat.name.lowercase()}")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("export_sfx_cat_${cat.name.lowercase()}")
                             )
                         }
                     }
@@ -1101,7 +1348,9 @@ fun ExportScreen(
                                     selected = false,
                                     borderColor = CyanPrimary.copy(alpha = 0.45f)
                                 ),
-                                modifier = Modifier.testTag("sfx_preview_${cue.name.lowercase()}")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("sfx_preview_${cue.name.lowercase()}")
                             )
                         }
                     }

@@ -36,8 +36,19 @@ object CinematicCameraEngine {
         val explicit = CinemaCameraMode.fromKey(slide.cinemaModeKey)
         if (explicit != CinemaCameraMode.AUTO) return explicit
 
-        val livePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
+        val livePose = CharacterActionDetector.detectPose("${slide.text} ${slide.actionWork}", slide.settingDetails, slide.pose)
+        val dir = slide.directionHint.lowercase()
         return when {
+            listOf("ট্র্যাক", "হাঁটার সাথে", "follow", "track").any { dir.contains(it) } ->
+                CinemaCameraMode.WALK_TRACKING_SHOT
+            listOf("হ্যান্ডহেল্ড", "কম্পন", "handheld", "shake").any { dir.contains(it) } ->
+                CinemaCameraMode.HANDHELD_CINEMA
+            listOf("ক্লোজ", "কাছ থেকে", "close").any { dir.contains(it) } ->
+                CinemaCameraMode.DRAMATIC_CLOSEUP_ZOOM
+            listOf("ওয়াইড", "ওয়াইড", "দূর থেকে", "wide").any { dir.contains(it) } ->
+                CinemaCameraMode.WIDE_ESTABLISHING
+            listOf("প্যান", "বক্তা ও শ্রোতা", "pan", "turn").any { dir.contains(it) } ->
+                CinemaCameraMode.SPEAKER_FOCUS_PAN
             CharacterActionDetector.isWalkingOrMoving(livePose) -> CinemaCameraMode.WALK_TRACKING_SHOT
             slide.isDialogue || slide.secondaryCharacterRoleId.isNotBlank() || slide.roleplayPresetKey.isNotBlank() ->
                 CinemaCameraMode.SPEAKER_FOCUS_PAN

@@ -6,6 +6,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
+import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.example.data.AudioTrackInfo
@@ -14,15 +15,23 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.ByteOrder
 import kotlin.math.abs
+import kotlin.math.log10
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 class AudioEngine(private val context: Context) {
 
     private var mediaPlayer: MediaPlayer? = null
+    private var loudnessEnhancer: LoudnessEnhancer? = null
     private var cachedAudioFile: File? = null
     private var cachedWaveform: FloatArray = FloatArray(0)
+    private var cachedSpeechEnvelope: FloatArray = FloatArray(0)
     private var cachedDurationMs: Long = 0L
+    private var currentVoiceGain: Float = 1.0f
+
+    var loudnessReport: AudioMixProcessor.LoudnessReport? = null
+        private set
 
     val cachedFile: File? get() = cachedAudioFile
 
@@ -74,20 +83,37 @@ class AudioEngine(private val context: Context) {
             mediaPlayer = mp
             cachedDurationMs = durationMs
 
-            // Extract real PCM waveform samples
-            val waveform = extractWaveformSamples(tempFile, targetBars = 96)
-            cachedWaveform = waveform
+            // Attach LoudnessEnhancer so users can boost quiet recordings up to 300% live
+            loudnessEnhancer = runCatching {
+                LoudnessEnhancer(mp.audioSessionId)
+            }.getOrNull()
+            applyVoiceGainInternal(currentVoiceGain)
+
+            // Extract real PCM waveform, 50ms speech envelope, and loudness report in one pass
+            val analysis = analyzeAudioFile(tempFile, targetBars = 96)
+            cachedWaveform = analysis.waveform
+            cachedSpeechEnvelope = analysis.speechEnvelope
+            loudnessReport = analysis.loudness
 
             AudioTrackInfo(
                 uri = uri,
                 fileName = displayName,
                 durationMs = durationMs,
-                waveform = waveform
+                waveform = analysis.waveform,
+                loudnessDb = analysis.loudness.rmsDb,
+                recommendedBoostGain = analysis.loudness.recommendedBoostGain,
+                isQuiet = analysis.loudness.isQuiet
             )
         }
     }
 
-    private fun extractWaveformSamples(file: File, targetBars: Int): FloatArray {
+    private data class AudioAnalysisResult(
+        val waveform: FloatArray,
+        val speechEnvelope: FloatArray,
+        val loudness: AudioMixProcessor.LoudnessReport
+    )
+
+    private fun analyzeAudioFile(file: File, targetBars: Int): AudioAnalysisResult {
         val peaks = FloatArray(targetBars)
         var extractor: MediaExtractor? = null
         var decoder: MediaCodec? = null
@@ -104,9 +130,23 @@ class AudioEngine(private val context: Context) {
                     break
                 }
             }
-            if (audioTrackIndex < 0 || format == null) return fallbackWaveform(targetBars)
+            if (audioTrackIndex < 0 || format == null) {
+                return AudioAnalysisResult(
+                    waveform = fallbackWaveform(targetBars),
+                    speechEnvelope = FloatArray(0),
+                    loudness = AudioMixProcessor.LoudnessReport(0f, 0f, -60f, 1.0f, false)
+                )
+            }
             extractor.selectTrack(audioTrackIndex)
-            val mime = format.getString(MediaFormat.KEY_MIME) ?: return fallbackWaveform(targetBars)
+            val mime = format.getString(MediaFormat.KEY_MIME) ?: return AudioAnalysisResult(
+                waveform = fallbackWaveform(targetBars),
+                speechEnvelope = FloatArray(0),
+                loudness = AudioMixProcessor.LoudnessReport(0f, 0f, -60f, 1.0f, false)
+            )
+            var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
+            var channels = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+            } else 1
 
             decoder = MediaCodec.createDecoderByType(mime)
             decoder.configure(format, null, null, 0)
@@ -115,11 +155,23 @@ class AudioEngine(private val context: Context) {
             val bufferInfo = MediaCodec.BufferInfo()
             var inputDone = false
             var outputDone = false
-            val rawAmps = ArrayList<Float>(512)
+            val rawAmps = ArrayList<Float>(1024)
+            val envRms = ArrayList<Float>(2048)
+
+            // 50ms speech envelope bucket accumulation
+            var bucketSumSq = 0.0
+            var bucketCount = 0
+            var samplesPer50Ms = ((sampleRate * 50) / 1000).coerceAtLeast(64)
+
+            // Global loudness stats (active speech RMS & peak)
+            var globalPeak = 0f
+            var activeSumSq = 0.0
+            var activeCount = 0
+
+            val maxBuffers = 12_000
             var frameCounter = 0
 
-            // Sample up to ~2000 decoded buffers for fast RAM extraction
-            while (!outputDone && rawAmps.size < 1600) {
+            while (!outputDone && frameCounter < maxBuffers) {
                 if (!inputDone) {
                     val inIdx = decoder.dequeueInputBuffer(5000)
                     if (inIdx >= 0) {
@@ -138,22 +190,50 @@ class AudioEngine(private val context: Context) {
                 }
 
                 val outIdx = decoder.dequeueOutputBuffer(bufferInfo, 5000)
-                if (outIdx >= 0) {
+                if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    val of = decoder.outputFormat
+                    if (of.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                        sampleRate = of.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
+                        samplesPer50Ms = ((sampleRate * 50) / 1000).coerceAtLeast(64)
+                    }
+                    if (of.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                        channels = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+                    }
+                } else if (outIdx >= 0) {
                     val outBuf = decoder.getOutputBuffer(outIdx)
-                    if (outBuf != null && bufferInfo.size > 0 && frameCounter % 2 == 0) {
+                    if (outBuf != null && bufferInfo.size > 0) {
                         outBuf.position(bufferInfo.offset)
                         outBuf.limit(bufferInfo.offset + bufferInfo.size)
                         outBuf.order(ByteOrder.LITTLE_ENDIAN)
-                        var sum = 0f
-                        var count = 0
-                        while (outBuf.remaining() >= 2 && count < 64) {
+                        var bufSum = 0f
+                        var bufCount = 0
+                        val strideBytes = (channels * 2 * 4).coerceAtLeast(2) // subsample every 4th frame for speed
+                        val frameStep = 4
+                        while (outBuf.remaining() >= 2) {
                             val sample = outBuf.short
-                            sum += abs(sample.toFloat()) / 32768f
-                            count++
-                            val skip = min(outBuf.remaining(), 16)
+                            val x = sample.toFloat() / 32768f
+                            val ax = abs(x)
+                            if (ax > globalPeak) globalPeak = ax
+                            if (ax > 0.015f) {
+                                activeSumSq += x.toDouble() * x.toDouble()
+                                activeCount++
+                            }
+                            bucketSumSq += x.toDouble() * x.toDouble()
+                            bucketCount += frameStep
+                            if (bucketCount >= samplesPer50Ms) {
+                                val sampleFrames = (bucketCount / frameStep).coerceAtLeast(1)
+                                envRms.add(sqrt(bucketSumSq / sampleFrames).toFloat())
+                                bucketSumSq = 0.0
+                                bucketCount = 0
+                            }
+                            bufSum += ax
+                            bufCount++
+                            val skip = min(outBuf.remaining(), strideBytes - 2)
                             if (skip > 0) outBuf.position(outBuf.position() + skip)
                         }
-                        if (count > 0) rawAmps.add(sum / count)
+                        if (bufCount > 0 && rawAmps.size < 2400) {
+                            rawAmps.add(bufSum / bufCount)
+                        }
                     }
                     frameCounter++
                     decoder.releaseOutputBuffer(outIdx, false)
@@ -165,20 +245,53 @@ class AudioEngine(private val context: Context) {
                 }
             }
 
-            if (rawAmps.isEmpty()) return fallbackWaveform(targetBars)
-            val maxAmp = rawAmps.maxOrNull()?.coerceAtLeast(0.05f) ?: 1f
-            for (i in 0 until targetBars) {
-                val start = (i * rawAmps.size) / targetBars
-                val end = (((i + 1) * rawAmps.size) / targetBars).coerceAtLeast(start + 1).coerceAtMost(rawAmps.size)
-                var bucketMax = 0f
-                for (j in start until end) {
-                    if (rawAmps[j] > bucketMax) bucketMax = rawAmps[j]
-                }
-                peaks[i] = (bucketMax / maxAmp).coerceIn(0.14f, 1.0f)
+            if (bucketCount > 0) {
+                val sampleFrames = (bucketCount / 4).coerceAtLeast(1)
+                envRms.add(sqrt(bucketSumSq / sampleFrames).toFloat())
             }
-            return peaks
+
+            val waveform = if (rawAmps.isEmpty()) {
+                fallbackWaveform(targetBars)
+            } else {
+                val maxAmp = rawAmps.maxOrNull()?.coerceAtLeast(0.05f) ?: 1f
+                for (i in 0 until targetBars) {
+                    val start = (i * rawAmps.size) / targetBars
+                    val end = (((i + 1) * rawAmps.size) / targetBars)
+                        .coerceAtLeast(start + 1)
+                        .coerceAtMost(rawAmps.size)
+                    var bucketMax = 0f
+                    for (j in start until end) {
+                        if (rawAmps[j] > bucketMax) bucketMax = rawAmps[j]
+                    }
+                    peaks[i] = (bucketMax / maxAmp).coerceIn(0.14f, 1.0f)
+                }
+                peaks
+            }
+
+            val maxEnv = envRms.maxOrNull()?.coerceAtLeast(0.02f) ?: 1f
+            val speechEnvelope = FloatArray(envRms.size) { i ->
+                (envRms[i] / maxEnv).coerceIn(0f, 1f)
+            }
+
+            val activeRms = if (activeCount > 0) sqrt(activeSumSq / activeCount).toFloat() else 0.001f
+            val rmsDb = (20.0 * log10(activeRms.coerceAtLeast(0.0001f).toDouble())).toFloat()
+            val rawBoost = if (activeRms > 0.008f) 0.19f / activeRms else 1.0f
+            val recommended = rawBoost.coerceIn(1.0f, 3.0f)
+            val loudness = AudioMixProcessor.LoudnessReport(
+                peakLinear = globalPeak,
+                rmsLinear = activeRms,
+                rmsDb = rmsDb,
+                recommendedBoostGain = recommended,
+                isQuiet = rmsDb < -18.5f
+            )
+
+            return AudioAnalysisResult(waveform, speechEnvelope, loudness)
         } catch (_: Exception) {
-            return fallbackWaveform(targetBars)
+            return AudioAnalysisResult(
+                waveform = fallbackWaveform(targetBars),
+                speechEnvelope = FloatArray(0),
+                loudness = AudioMixProcessor.LoudnessReport(0f, 0f, -60f, 1.0f, false)
+            )
         } finally {
             runCatching { decoder?.stop() }
             runCatching { decoder?.release() }
@@ -220,6 +333,45 @@ class AudioEngine(private val context: Context) {
     fun isPlaying(): Boolean = runCatching {
         mediaPlayer?.isPlaying == true
     }.getOrDefault(false)
+
+    fun setVoiceGain(gain: Float) {
+        currentVoiceGain = gain.coerceIn(0f, 3.0f)
+        applyVoiceGainInternal(currentVoiceGain)
+    }
+
+    private fun applyVoiceGainInternal(gain: Float) {
+        val mp = mediaPlayer ?: return
+        val g = gain.coerceIn(0f, 3.0f)
+        runCatching {
+            if (g <= 1.0f) {
+                mp.setVolume(g, g)
+                loudnessEnhancer?.apply {
+                    setTargetGain(0)
+                    enabled = false
+                }
+            } else {
+                mp.setVolume(1.0f, 1.0f)
+                // Convert linear boost > 1.0 into millibels (mB): 20 * log10(g) * 100
+                val mb = (20.0 * log10(g.toDouble()) * 100.0).toInt().coerceIn(0, 1100)
+                loudnessEnhancer?.apply {
+                    setTargetGain(mb)
+                    enabled = true
+                }
+            }
+        }
+    }
+
+    /**
+     * Fine-grained 50ms speech energy [0f..1f] at playback timestamp for smooth
+     * real-time BGM auto-ducking (swells louder on pauses, ducks softly during speech).
+     */
+    fun speechActivityAt(positionMs: Long): Float {
+        if (cachedSpeechEnvelope.isNotEmpty() && cachedDurationMs > 0L) {
+            val idx = (positionMs / 50L).toInt().coerceIn(0, cachedSpeechEnvelope.lastIndex)
+            return cachedSpeechEnvelope[idx]
+        }
+        return amplitudeAt(positionMs)
+    }
 
     fun amplitudeAt(positionMs: Long): Float {
         if (cachedWaveform.isEmpty() || cachedDurationMs <= 0L) {
@@ -287,6 +439,11 @@ class AudioEngine(private val context: Context) {
 
     fun release() {
         runCatching {
+            loudnessEnhancer?.enabled = false
+            loudnessEnhancer?.release()
+        }
+        loudnessEnhancer = null
+        runCatching {
             mediaPlayer?.stop()
         }
         runCatching {
@@ -295,6 +452,8 @@ class AudioEngine(private val context: Context) {
         mediaPlayer = null
         cachedAudioFile = null
         cachedWaveform = FloatArray(0)
+        cachedSpeechEnvelope = FloatArray(0)
+        loudnessReport = null
         cachedDurationMs = 0L
     }
 }

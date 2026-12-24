@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.analytics.AppAnalyticsTracker
 import com.example.data.AspectRatioMode
 import com.example.data.AudioTrackInfo
+import com.example.data.BgmAutoMatcher
+import com.example.data.BgmMood
 import com.example.data.ExportCodec
 import com.example.data.ExportQuality
 import com.example.data.ExportState
@@ -26,6 +28,7 @@ import com.example.graphics.StudioBackgroundManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.example.media.AudioEngine
+import com.example.media.BgmEngine
 import com.example.media.SfxEngine
 import com.example.media.VideoExporter
 import kotlinx.coroutines.Job
@@ -60,7 +63,13 @@ data class StudioUiState(
     val brandPhone: String = LocalDraftStore.DEFAULT_BRAND_PHONE,
     val showStudioWallLogo: Boolean = true,
     val sfxEnabled: Boolean = true,
-    val sfxVolume: Float = 0.75f,
+    val sfxVolume: Float = 0.80f,
+    val voiceVolume: Float = 1.0f,
+    val autoBoostVoice: Boolean = true,
+    val bgmEnabled: Boolean = true,
+    val bgmVolume: Float = 0.55f,
+    val autoDuckingEnabled: Boolean = true,
+    val duckDepth: Float = 0.24f,
     val exportFps: Int = 30,
     val exportQuality: ExportQuality = ExportQuality.FAST_HD,
     val exportCodec: ExportCodec = ExportCodec.H264_AVC,
@@ -112,6 +121,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val store = LocalDraftStore(application)
     private val audioEngine = AudioEngine(application)
     private val sfxEngine = SfxEngine()
+    private val bgmEngine = BgmEngine()
     private val videoExporter = VideoExporter(application)
 
     private val _uiState = MutableStateFlow(
@@ -133,6 +143,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             showStudioWallLogo = store.loadStudioWallLogoEnabled(),
             sfxEnabled = store.loadSfxEnabled(),
             sfxVolume = store.loadSfxVolume(),
+            voiceVolume = store.loadVoiceVolume(),
+            autoBoostVoice = store.loadAutoBoostVoice(),
+            bgmEnabled = store.loadBgmEnabled(),
+            bgmVolume = store.loadBgmVolume(),
+            autoDuckingEnabled = store.loadAutoDuckingEnabled(),
+            duckDepth = store.loadDuckDepth(),
             exportFps = store.loadExportFps(),
             exportQuality = store.loadExportQuality(),
             exportCodec = store.loadExportCodec(),
@@ -150,8 +166,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val triggeredSlideVerdictKeys = mutableSetOf<String>()
 
     init {
-        sfxEngine.isEnabled = _uiState.value.sfxEnabled
-        sfxEngine.volume = _uiState.value.sfxVolume
+        val init = _uiState.value
+        sfxEngine.isEnabled = init.sfxEnabled
+        sfxEngine.volume = init.sfxVolume
+        bgmEngine.isEnabled = init.bgmEnabled
+        bgmEngine.volume = init.bgmVolume
+        bgmEngine.autoDucking = init.autoDuckingEnabled
+        bgmEngine.duckFloor = init.duckDepth
+        audioEngine.setVoiceGain(init.voiceVolume)
         // Preload heavy 4K host cutout, custom studio wallpaper, and 473-icon matcher off the UI thread!
         viewModelScope.launch {
             withContext(Dispatchers.Default) {
@@ -471,10 +493,91 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setSfxVolume(vol: Float) {
-        val clamped = vol.coerceIn(0f, 1f)
+        val clamped = vol.coerceIn(0f, 1.5f)
         sfxEngine.volume = clamped
         _uiState.update { it.copy(sfxVolume = clamped) }
         store.saveSfxVolume(clamped)
+    }
+
+    private fun applyLiveVoiceGain(state: StudioUiState) {
+        val autoMul = if (state.autoBoostVoice && state.audioTrack?.isQuiet == true) {
+            state.audioTrack.recommendedBoostGain
+        } else 1.0f
+        audioEngine.setVoiceGain((state.voiceVolume * autoMul).coerceIn(0f, 3.0f))
+    }
+
+    fun setVoiceVolume(vol: Float) {
+        val clamped = vol.coerceIn(0f, 3.0f)
+        _uiState.update { it.copy(voiceVolume = clamped) }
+        store.saveVoiceVolume(clamped)
+        applyLiveVoiceGain(_uiState.value)
+    }
+
+    fun setAutoBoostVoice(enabled: Boolean) {
+        _uiState.update { it.copy(autoBoostVoice = enabled) }
+        store.saveAutoBoostVoice(enabled)
+        applyLiveVoiceGain(_uiState.value)
+    }
+
+    fun applyRecommendedVoiceBoost() {
+        val rec = _uiState.value.audioTrack?.recommendedBoostGain ?: 1.0f
+        val target = rec.coerceIn(1.0f, 3.0f)
+        setVoiceVolume(target)
+        _uiState.update {
+            it.copy(statusBanner = "অডিও ভলিউম বুস্ট করা হয়েছে: ${(target * 100).toInt()}% ✓")
+        }
+    }
+
+    fun setBgmEnabled(enabled: Boolean) {
+        bgmEngine.isEnabled = enabled
+        _uiState.update { it.copy(bgmEnabled = enabled) }
+        store.saveBgmEnabled(enabled)
+        if (!enabled) {
+            bgmEngine.stopLoop()
+        } else if (_uiState.value.isPlaying) {
+            bgmEngine.startLoop()
+        }
+    }
+
+    fun setBgmVolume(vol: Float) {
+        val clamped = vol.coerceIn(0f, 1.5f)
+        bgmEngine.volume = clamped
+        _uiState.update { it.copy(bgmVolume = clamped) }
+        store.saveBgmVolume(clamped)
+    }
+
+    fun setAutoDuckingEnabled(enabled: Boolean) {
+        bgmEngine.autoDucking = enabled
+        _uiState.update { it.copy(autoDuckingEnabled = enabled) }
+        store.saveAutoDuckingEnabled(enabled)
+    }
+
+    fun setDuckDepth(depth: Float) {
+        val clamped = depth.coerceIn(0.08f, 0.60f)
+        bgmEngine.duckFloor = clamped
+        _uiState.update { it.copy(duckDepth = clamped) }
+        store.saveDuckDepth(clamped)
+    }
+
+    fun previewBgmMood(mood: BgmMood) {
+        bgmEngine.previewMood(mood)
+    }
+
+    fun autoRematchAllSlides() {
+        val current = _uiState.value.slides
+        if (current.isEmpty()) {
+            _uiState.update { it.copy(statusBanner = "আগে স্ক্রিপ্ট থেকে স্লাইড তৈরি করুন।") }
+            return
+        }
+        val rematched = KeywordMatcher.autoRematchAll(current)
+        _uiState.update {
+            it.copy(
+                slides = rematched,
+                statusBanner = "সব ${rematched.size}টি সিন, সাউন্ড ইফেক্ট ও মিউজিক অটো ম্যাচ হয়েছে ✓"
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) { store.saveSlides(rematched) }
+        previewSfx(SfxCueType.AGREE_RIGHT)
     }
 
     fun setExportFps(fps: Int) {
@@ -508,14 +611,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(isLoadingAudio = true, statusBanner = "Loading audio into device RAM...") }
             val result = audioEngine.loadAudio(uri)
             result.onSuccess { track ->
+                val quietNote = if (track.isQuiet) {
+                    " • অডিও সাউন্ড কম (${track.loudnessDb.toInt()} dB) — অটো বুস্ট চালু ✓"
+                } else ""
                 _uiState.update {
                     it.copy(
                         audioTrack = track,
                         isLoadingAudio = false,
                         playbackPositionMs = 0L,
-                        statusBanner = "Loaded ${track.fileName}"
+                        statusBanner = "Loaded ${track.fileName}$quietNote"
                     )
                 }
+                applyLiveVoiceGain(_uiState.value)
                 previewSfx(SfxCueType.POP)
             }.onFailure { err ->
                 _uiState.update {
@@ -548,8 +655,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val state = _uiState.value
         if (state.playbackPositionMs >= state.totalDurationMs - 150L) seekTo(0L)
         if (state.audioTrack != null) {
+            applyLiveVoiceGain(state)
             audioEngine.seekTo(_uiState.value.playbackPositionMs)
             audioEngine.play()
+        }
+        if (state.bgmEnabled && state.slides.isNotEmpty()) {
+            bgmEngine.updateState(
+                mood = BgmAutoMatcher.resolveForSlide(state.activeSlide),
+                speechEnergy = if (state.audioTrack != null) audioEngine.speechActivityAt(state.playbackPositionMs) else 0f,
+                hasVoice = state.audioTrack != null
+            )
+            bgmEngine.startLoop()
         }
         lastSfxSlideIdx = -1
         lastPlayedSfxCue = null
@@ -575,6 +691,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
                 if (nextPos >= duration) {
                     if (curState.audioTrack != null) audioEngine.pause()
+                    bgmEngine.stopLoop()
                     _uiState.update {
                         it.copy(isPlaying = false, playbackPositionMs = 0L, beatLevel = 0.35f)
                     }
@@ -591,59 +708,71 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
                 _uiState.update { it.copy(playbackPositionMs = nextPos, beatLevel = amp) }
 
-                // Trigger contextual 11-category SFX + Mandatory Fact-Check Right/Wrong SFX + Social Action SFX
                 val updated = _uiState.value
-                if (updated.sfxEnabled && updated.slides.isNotEmpty()) {
+                val hasVoice = updated.audioTrack != null
+                if (updated.slides.isNotEmpty()) {
                     val activeIdx = updated.activeSlideIndex
                     val slide = updated.activeSlide
-                    val hasVoice = updated.audioTrack != null
                     val slideProg = ((updated.playbackPositionMs - slide.startMs).toFloat() / slide.durationMs.toFloat())
                         .coerceIn(0f, 1f)
 
-                    if (activeIdx != lastSfxSlideIdx) {
-                        lastSfxSlideIdx = activeIdx
-                        val isIslamic = SemanticSfxMatcher.isIslamicText(slide.text.lowercase())
-                        val noisyClickCues = setOf(
-                            SfxCueType.TYPEWRITER,
-                            SfxCueType.KEYBOARD_TYPING,
-                            SfxCueType.PEN_WRITING,
-                            SfxCueType.PENCIL_SCRIBBLE,
-                            SfxCueType.CHALK_WRITING,
-                            SfxCueType.DATA_TELEMETRY
+                    // Update live speech-aware BGM auto-ducking on every tick (~32ms)
+                    if (updated.bgmEnabled) {
+                        val speechEnergy = if (hasVoice) audioEngine.speechActivityAt(nextPos) else 0f
+                        bgmEngine.updateState(
+                            mood = BgmAutoMatcher.resolveForSlide(slide),
+                            speechEnergy = speechEnergy,
+                            hasVoice = hasVoice
                         )
-                        val cleanCandidate = if (slide.sfxCue in noisyClickCues) SfxCueType.AIR_SWISH else slide.sfxCue
-                        val cue = SfxCatalog.pickNonRepeating(
-                            candidates = listOf(cleanCandidate),
-                            previousCue = lastPlayedSfxCue,
-                            isIslamicContext = isIslamic
-                        )
-                        lastPlayedSfxCue = cue
-                        launch { sfxEngine.play(cue, duckForVoiceover = hasVoice) }
-                        SfxCatalog.resolveBgmFromKey(slide.bgmCueKey)?.let { bgmCue ->
-                            launch { sfxEngine.play(bgmCue, duckForVoiceover = true) }
-                        }
                     }
 
-                    // Mandatory synced Wrong Buzzer / Correct Ding (only when a box actually has a verdict!)
-                    val verdictSeq = FactCheckEngine.sfxSequenceForSlide(slide)
-                    verdictSeq.forEachIndexed { vIdx, (cue, delayFrac) ->
-                        val key = "${slide.id}_v_${vIdx}_${cue.name}"
-                        if (slideProg >= delayFrac && key !in triggeredSlideVerdictKeys) {
-                            triggeredSlideVerdictKeys.add(key)
+                    // Trigger contextual 11-category SFX + Secondary Ambience + Verdict SFX + Social Action SFX
+                    if (updated.sfxEnabled) {
+                        if (activeIdx != lastSfxSlideIdx) {
+                            lastSfxSlideIdx = activeIdx
+                            val isIslamic = SemanticSfxMatcher.isIslamicText(slide.text.lowercase())
+                            val cue = SfxCatalog.pickNonRepeating(
+                                candidates = listOf(slide.sfxCue),
+                                previousCue = lastPlayedSfxCue,
+                                isIslamicContext = isIslamic
+                            )
+                            lastPlayedSfxCue = cue
                             launch { sfxEngine.play(cue, duckForVoiceover = hasVoice) }
                         }
-                    }
 
-                    // Sequential social action pop-up SFX (Like Pop / Ding / Whoosh / Subscribe Bell)
-                    val socialKey = "${slide.id}_social"
-                    if (slideProg >= 0.72f && socialKey !in triggeredSlideVerdictKeys) {
-                        triggeredSlideVerdictKeys.add(socialKey)
-                        val lower = slide.text.lowercase()
-                        val hasSocialCue = listOf("ফলো", "কমেন্ট", "শেয়ার", "শেয়ার", "সাবস্ক্রাইব", "follow", "comment", "share", "subscribe")
-                            .any { lower.contains(it) }
-                        if (hasSocialCue) {
-                            val step = SocialActionStep.detectOrRotate(lower, slide.index)
-                            launch { sfxEngine.play(step.sfxCue, duckForVoiceover = hasVoice) }
+                        // Secondary mid-scene ambience / action SFX for longer slides (>= 3.2s)
+                        val secKey = "${slide.id}_sec"
+                        if (slide.durationMs >= 3200L && slideProg >= 0.45f && secKey !in triggeredSlideVerdictKeys) {
+                            triggeredSlideVerdictKeys.add(secKey)
+                            val secCue = slide.secondarySfxKey.takeIf { it.isNotBlank() }?.let { key ->
+                                runCatching { SfxCueType.valueOf(key) }.getOrNull()
+                            }
+                            if (secCue != null && !secCue.isBgm && secCue != slide.sfxCue) {
+                                launch { sfxEngine.play(secCue, duckForVoiceover = hasVoice, gainScale = 0.52f) }
+                            }
+                        }
+
+                        // Mandatory synced Wrong Buzzer / Correct Ding (only when a box actually has a verdict!)
+                        val verdictSeq = FactCheckEngine.sfxSequenceForSlide(slide)
+                        verdictSeq.forEachIndexed { vIdx, (cue, delayFrac) ->
+                            val key = "${slide.id}_v_${vIdx}_${cue.name}"
+                            if (slideProg >= delayFrac && key !in triggeredSlideVerdictKeys) {
+                                triggeredSlideVerdictKeys.add(key)
+                                launch { sfxEngine.play(cue, duckForVoiceover = hasVoice) }
+                            }
+                        }
+
+                        // Sequential social action pop-up SFX (Like Pop / Ding / Whoosh / Subscribe Bell)
+                        val socialKey = "${slide.id}_social"
+                        if (slideProg >= 0.72f && socialKey !in triggeredSlideVerdictKeys) {
+                            triggeredSlideVerdictKeys.add(socialKey)
+                            val lower = slide.text.lowercase()
+                            val hasSocialCue = listOf("ফলো", "কমেন্ট", "শেয়ার", "শেয়ার", "সাবস্ক্রাইব", "follow", "comment", "share", "subscribe")
+                                .any { lower.contains(it) }
+                            if (hasSocialCue) {
+                                val step = SocialActionStep.detectOrRotate(lower, slide.index)
+                                launch { sfxEngine.play(step.sfxCue, duckForVoiceover = hasVoice) }
+                            }
                         }
                     }
                 }
@@ -656,6 +785,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         tickerJob?.cancel()
         tickerJob = null
         audioEngine.pause()
+        bgmEngine.stopLoop()
         _uiState.update { it.copy(isPlaying = false) }
     }
 
@@ -814,7 +944,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         audioEngine.release()
         store.clearAll()
         sfxEngine.isEnabled = true
-        sfxEngine.volume = 0.75f
+        sfxEngine.volume = 0.80f
+        bgmEngine.isEnabled = true
+        bgmEngine.volume = 0.55f
+        bgmEngine.autoDucking = true
+        bgmEngine.duckFloor = 0.24f
+        audioEngine.setVoiceGain(1.0f)
         _uiState.value = StudioUiState(
             hostPhotoVersion = HostPhotoProcessor.currentVersion(),
             hasCustomHostPhoto = HostPhotoProcessor.hasCustomPhoto(getApplication()),
@@ -886,6 +1021,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 includeAudio = state.exportIncludeAudio,
                 sfxEnabled = state.exportIncludeAudio && state.sfxEnabled,
                 sfxVolume = state.sfxVolume,
+                voiceVolume = state.voiceVolume,
+                autoBoostVoice = state.autoBoostVoice,
+                bgmEnabled = state.exportIncludeAudio && state.bgmEnabled,
+                bgmVolume = state.bgmVolume,
+                autoDuckingEnabled = state.autoDuckingEnabled,
+                duckDepth = state.duckDepth,
                 onProgress = { prog, msg ->
                     _uiState.update { it.copy(exportState = ExportState.Rendering(prog, msg)) }
                 }
@@ -933,6 +1074,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         super.onCleared()
         tickerJob?.cancel()
         exportJob?.cancel()
+        bgmEngine.release()
         audioEngine.release()
     }
 }
