@@ -41,19 +41,25 @@ object CharacterActionDetector {
             listOf("ঘুম", "শুয়ে", "শুয়ে", "বিছানায় শু", "বিছানায় শু", "বিশ্রাম", "sleep", "sleeping", "nap", "asleep").any { scan.contains(it) } ->
                 CharacterPose.SLEEPING
 
-            // Reading / Studying / Writing
-            listOf("পড়ছে", "পড়ছে", "পড়াশোনা", "পড়াশোনা", "বই পড়", "বই পড়", "লিখছে", "লিখতে", "হোমওয়ার্ক", "হোমওয়ার্ক", "ক্লাসে পড়", "reading", "study", "studying", "writing", "homework").any { scan.contains(it) } ->
+            // Reading / Studying / Writing / AI Prompting / SEO & Dashboard Analytics
+            listOf(
+                "পড়ছে", "পড়ছে", "পড়াশোনা", "পড়াশোনা", "বই পড়", "বই পড়", "লিখছে", "লিখতে", "হোমওয়ার্ক", "হোমওয়ার্ক",
+                "ক্লাসে পড়", "প্রম্পট লিখ", "কোড লিখ", "রিসার্চ কর", "বিশ্লেষণ কর", "এডিটিং কর", "এসইও কর",
+                "ল্যাপটপে কাজ", "কম্পিউটারে কাজ", "ড্যাশবোর্ড দেখ", "অ্যাড সেটআপ", "স্ক্রিপ্ট লিখ",
+                "reading", "study", "studying", "writing", "homework", "prompting", "coding", "analyzing", "editing", "researching", "dashboard"
+            ).any { scan.contains(it) } ->
                 CharacterPose.READING
 
             // Praying / Namaz / Dua
             listOf("নামাজ", "দোয়া", "দোয়া", "মোনাজাত", "জায়নামাজ", "জায়নামাজ", "সিজদা", "তসবিহ", "প্রার্থনা", "pray", "praying", "namaz", "dua").any { scan.contains(it) } ->
                 CharacterPose.PRAYING
 
-            // Counting / Giving / Holding Taka Money
+            // Counting / Giving / Holding Taka Money / Profit & ROI Calculation
             listOf(
                 "টাকা গুন", "টাকা দি", "টাকা নি", "টাকার নোট", "বেতন", "ক্যাশ টাকা", "নগদ টাকা",
-                "টাকা পেল", "টাকা হাতে", "৳১০০০", "৳৫০০", "৳২০০", "৳১০০", "৳৫০", "৳২০", "৳১০",
-                "counting money", "cash", "salary", "banknote", "taka note", "handing money", "pay cash"
+                "টাকা পেল", "টাকা হাতে", "লাভ-ক্ষতি", "লাভের হিসাব", "হিসাব কষ", "ক্যাশফ্লো হিসাব", "আরওআই হিসাব",
+                "৳১০০০", "৳৫০০", "৳২০০", "৳১০০", "৳৫০", "৳২০", "৳১০",
+                "counting money", "cash", "salary", "banknote", "taka note", "handing money", "pay cash", "roi calculation", "profit count"
             ).any { scan.contains(it) } -> CharacterPose.COUNTING_MONEY
 
             // Farming / Working / Sweeping

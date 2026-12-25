@@ -224,6 +224,26 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         startPlayback()
     }
 
+    fun loadCashflowPreset() {
+        val preset = com.example.data.CashflowTagRegistry.CASHFLOW_SAMPLE_SCRIPT
+        val generated = KeywordMatcher.parseScript(preset)
+        _uiState.update {
+            it.copy(
+                scriptText = preset,
+                slides = generated,
+                playbackPositionMs = 0L,
+                statusBanner = "ক্যাশফ্লো প্রিসেট লোড হয়েছে (${generated.size}টি স্লাইড)!"
+            )
+        }
+        scriptSaveJob?.cancel()
+        viewModelScope.launch(Dispatchers.IO) {
+            store.saveScript(preset)
+            store.saveSlides(generated)
+        }
+        previewSfx(SfxCueType.CASH_REGISTER_DING)
+        startPlayback()
+    }
+
     fun generateSlidesFromScript(): Int {
         val rawScript = _uiState.value.scriptText
         val parsed = KeywordMatcher.parseScript(rawScript)

@@ -242,6 +242,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             },
                             onShowMessage = viewModel::showMessage,
                             onLoadDemoScript = viewModel::loadDemoScript,
+                            onLoadCashflowPreset = viewModel::loadCashflowPreset,
                             onGenerateSlides = {
                                 viewModel.generateSlidesFromScriptAsync {}
                             }

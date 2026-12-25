@@ -285,7 +285,7 @@ object KeywordMatcher {
         """^\s*\[?\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*\]?\s*[:|\-–—]?\s*(.+)$"""
     )
     private val visualDirectiveTagRegex = Regex(
-        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|scene|bg|background|location|place|vehicle|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm)\s*[:：\-–—]\s*([^\[\]]+?)\s*\]""",
+        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|scene|bg|background|location|place|vehicle|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm|রোল|অভিনেতা|role|পজিশন|স্টেজ|position|stage|staging|আইকন|ভিজ্যুয়াল|ভিজুয়াল|প্রপ|icon|visual|prop|এনিমেশন|অ্যানিমেশন|animation|anim|হাইলাইট|ব্যাজ|highlight|badge)\s*[:：\-–—]\s*([^\[\]]+?)\s*\]""",
         RegexOption.IGNORE_CASE
     )
 
@@ -420,11 +420,26 @@ object KeywordMatcher {
         val motionTextHints = mutableListOf<String>()
         val sfxHints = mutableListOf<String>()
         val bgmHints = mutableListOf<String>()
+        val roleHints = mutableListOf<String>()
+        val positionHints = mutableListOf<String>()
+        val iconHints = mutableListOf<String>()
+        val animationHints = mutableListOf<String>()
+        val highlightHints = mutableListOf<String>()
         visualDirectiveTagRegex.findAll(parsedDialogue.dialogueText).forEach { match ->
             val key = match.groupValues[1].trim().lowercase().replace(Regex("""\s+"""), " ")
             val value = match.groupValues[2].trim()
             if (value.isNotEmpty()) {
                 when {
+                    key in setOf("রোল", "অভিনেতা", "role") ->
+                        roleHints.add(value)
+                    key in setOf("পজিশন", "স্টেজ", "position", "stage", "staging") ->
+                        positionHints.add(value)
+                    key in setOf("আইকন", "ভিজ্যুয়াল", "ভিজুয়াল", "প্রপ", "icon", "visual", "prop") ->
+                        iconHints.add(value)
+                    key in setOf("এনিমেশন", "অ্যানিমেশন", "animation", "anim") ->
+                        animationHints.add(value)
+                    key in setOf("হাইলাইট", "ব্যাজ", "highlight", "badge") ->
+                        highlightHints.add(value)
                     key in setOf("কাজ", "কাজের ধরন", "অ্যাক্টিভিটি", "work", "activity", "task") ->
                         actionWorkHints.add(value)
                     key in setOf("ডিরেকশন", "ক্যামেরা", "অবস্থান", "নির্দেশনা", "direction", "camera", "blocking") ->
@@ -444,12 +459,17 @@ object KeywordMatcher {
                 }
             }
         }
-        val visualDirectiveText = sceneVehicleHints.joinToString(" • ")
+        val explicitRoleDirective = roleHints.joinToString(" ").trim()
+        val explicitPositionDirective = positionHints.joinToString(" ").trim()
+        val explicitIconDirective = iconHints.joinToString(" • ").trim()
+        val explicitAnimationDirective = animationHints.joinToString(" ").trim()
+        val explicitHighlightBadge = highlightHints.joinToString(" • ").take(28).trim()
+        val visualDirectiveText = (sceneVehicleHints + iconHints).joinToString(" • ")
         val moodDirectiveLower = moodHints.joinToString(" ").lowercase()
         val castDirectiveLower = castHints.joinToString(" ").lowercase()
         val explicitActionWork = actionWorkHints.joinToString(", ")
         val explicitDirection = directionHints.joinToString(", ")
-        val explicitMotionText = motionTextHints.joinToString(" • ").take(42)
+        val explicitMotionText = motionTextHints.joinToString(" • ").ifBlank { explicitHighlightBadge }.take(42)
         val explicitSfxHint = sfxHints.joinToString(" ")
         val explicitBgmHint = bgmHints.joinToString(" ")
         val cleanText = visualDirectiveTagRegex.replace(parsedDialogue.dialogueText, "")
@@ -570,6 +590,18 @@ object KeywordMatcher {
             listOf("ই-কমার্স", "পার্সেল", "ডেলিভারি হাব", "কুরিয়ার", "কুরিয়ার", "ওয়্যারহাউস", "ecommerce", "parcel", "delivery hub", "courier", "warehouse").any { containsKeyword(lower, it) } -> SceneBackdrop.ECOMMERCE_HUB
             listOf("ফ্লাডলাইট স্টেডিয়াম", "ক্রিকেট ম্যাচ", "ফুটবল ম্যাচ", "stadium night", "cricket match", "football match", "tournament").any { containsKeyword(lower, it) } -> SceneBackdrop.STADIUM_NIGHT
             listOf("সৌরবিদ্যুৎ", "সোলার প্যানেল", "সবুজ জ্বালানি", "বায়ু বিদ্যুৎ", "নবায়নযোগ্য", "solar panel", "green energy", "renewable", "wind turbine").any { containsKeyword(lower, it) } -> SceneBackdrop.SOLAR_ENERGY
+            listOf("ক্যাশফ্লো স্টুডিও", "এমারাল্ড স্টুডিও", "ক্যাশফ্লো", "cashflow studio", "emerald studio", "cashflow").any { containsKeyword(lower, it) } -> SceneBackdrop.CASHFLOW_EMERALD_STUDIO
+            listOf("পিচ স্টেজ", "স্টার্টআপ স্টেজ", "ডেমো ডে", "pitch stage", "startup stage", "demo day").any { containsKeyword(lower, it) } -> SceneBackdrop.STARTUP_PITCH_STAGE
+            listOf("এআই ল্যাব", "অটোমেশন ল্যাব", "প্রম্পট ল্যাব", "এআই টুলস", "ai lab", "automation lab", "prompt lab", "ai studio").any { containsKeyword(lower, it) } -> SceneBackdrop.AI_AUTOMATION_LAB
+            listOf("এসইও রুম", "এসইও ওয়ার রুম", "এসইও ওয়ার রুম", "র‍্যাংকিং রুম", "seo room", "seo war room", "ranking room").any { containsKeyword(lower, it) } -> SceneBackdrop.SEO_WAR_ROOM
+            listOf("মার্কেটিং এজেন্সি", "অ্যাড এজেন্সি", "ক্যাম্পেইন রুম", "marketing agency", "ad agency", "ads room").any { containsKeyword(lower, it) } -> SceneBackdrop.MARKETING_AD_AGENCY
+            listOf("ড্রপশিপিং হাব", "ড্রপশিপিং", "প্যাকিং রুম", "dropshipping hub", "dropshipping", "fulfillment").any { containsKeyword(lower, it) } -> SceneBackdrop.DROPSHIPPING_HUB
+            listOf("ফ্রিল্যান্সিং ডেস্ক", "হোম অফিস", "ওয়ার্কস্টেশন", "ওয়ার্কস্টেশন", "freelance desk", "home studio", "workstation").any { containsKeyword(lower, it) } -> SceneBackdrop.FREELANCING_HOME_STUDIO
+            listOf("ইউটিউব স্টুডিও", "ক্রিয়েটর ডেস্ক", "ক্রিয়েটর ডেস্ক", "youtube studio", "creator desk").any { containsKeyword(lower, it) } -> SceneBackdrop.YOUTUBE_CREATOR_DESK
+            listOf("প্রিন্ট ওয়ার্কশপ", "টি-শার্ট প্রিন্টিং", "প্রিন্ট অন ডিমান্ড", "pod workshop", "print shop").any { containsKeyword(lower, it) } -> SceneBackdrop.POD_PRINT_WORKSHOP
+            listOf("ফুড কার্ট", "ক্ষুদ্র ব্যবসা", "কম পুঁজির দোকান", "food cart", "micro shop", "street cart").any { containsKeyword(lower, it) } -> SceneBackdrop.MICRO_BUSINESS_CART
+            listOf("হিসাব রুম", "লাভ ক্ষতির হিসাব", "লাভ-ক্ষতির হিসাব", "আরওআই রুম", "accounting room", "roi room").any { containsKeyword(lower, it) } -> SceneBackdrop.PROFIT_LOSS_ACCOUNTING
+            listOf("সাস অফিস", "রিমোট টিম", "ডেভ রুম", "saas office", "remote team", "dev room").any { containsKeyword(lower, it) } -> SceneBackdrop.SAAS_REMOTE_TEAM
             listOf("মসজিদ", "নামাজ", "ঈদ", "রমজান", "mosque", "prayer").any { containsKeyword(lower, it) } -> SceneBackdrop.MOSQUE_GROUNDS
             listOf("বৃষ্টি", "বর্ষা", "rain", "monsoon").any { containsKeyword(lower, it) } -> SceneBackdrop.MONSOON_RAIN
             listOf("রাত", "তারা", "জোনাকি", "night", "star", "firefly").any { containsKeyword(lower, it) } -> SceneBackdrop.STARRY_NIGHT_FIREFLIES
@@ -736,11 +768,16 @@ object KeywordMatcher {
 
         // Match full-body articulated character role across 13 Bangladeshi & universal categories
         // Prioritize explicit [Speaker Role] from dialogue-structured scripts!
-        val speakerHintId = FactCheckEngine.resolveSpeakerRoleHint(speakerLabel)
+        val explicitRoleId = if (explicitRoleDirective.isNotEmpty()) {
+            CashflowTagRegistry.resolveRoleId(explicitRoleDirective)
+                .ifBlank { FactCheckEngine.resolveSpeakerRoleHint(explicitRoleDirective) }
+        } else ""
+        val speakerHintId = explicitRoleId.ifBlank { FactCheckEngine.resolveSpeakerRoleHint(speakerLabel) }
         val isDramaticLine = PipeScriptParser.isDramaticStoryLine(cleanText, speakerLabel)
         val isNarratorHostMode = !isDramaticLine && PipeScriptParser.isNarratorExplanatoryLine(cleanText, speakerLabel)
         val speakerMatchedRole = when {
             speakerHintId.isNotEmpty() -> FullBodyCharacterRig.findById(speakerHintId)
+            explicitRoleDirective.isNotEmpty() -> FullBodyCharacterRig.matchRoleFromText(explicitRoleDirective.lowercase())
             speakerLower.isNotEmpty() -> FullBodyCharacterRig.matchRoleFromText(speakerLower)
             isNarratorHostMode -> FullBodyCharacterRig.findById("narrator")
             else -> null
@@ -944,7 +981,8 @@ object KeywordMatcher {
             contextualBackdrop == SceneBackdrop.BANGLA_VILLAGE || contextualBackdrop == SceneBackdrop.LUSH_VILLAGE -> PlaceType.VILLAGE_HOME
             else -> PlaceType.OFFICE_INTERIOR
         }
-        val resolvedPositioning = when {
+        val explicitPositioning = CashflowTagRegistry.resolvePosition(explicitPositionDirective)
+        val resolvedPositioning = explicitPositioning ?: when {
             castMode == CastMode.GROUP_3 || castMode == CastMode.CROWD_RALLY -> ScenePositioning.GROUP_CIRCLE
             resolvedPlaceType == PlaceType.OFFICIAL_VENUE || resolvedPlaceType == PlaceType.COURTROOM || resolvedPlaceType == PlaceType.SCHOOL_CLASS -> ScenePositioning.SEATED_MEETING
             resolvedPlaceType == PlaceType.SHOP_FRONT || resolvedPlaceType == PlaceType.STREET_BAZAAR || resolvedPlaceType == PlaceType.TEA_STALL -> ScenePositioning.STANDING_FRONT_OF_SHOP
@@ -958,13 +996,14 @@ object KeywordMatcher {
         val resolvedCharacters = listOfNotNull(resolvedRoleId, secondaryRoleId.takeIf { it.isNotBlank() }, tertiaryRoleId.takeIf { it.isNotBlank() }).distinct()
         val resolvedListeners = listOfNotNull(secondaryRoleId.takeIf { it.isNotBlank() }, tertiaryRoleId.takeIf { it.isNotBlank() }).distinct()
 
+        val explicitAnimation3D = CashflowTagRegistry.resolveAnimation3D(explicitAnimationDirective)
         return MotionSlide(
             index = index,
             startMs = startMs,
             endMs = endMs,
             text = cleanText,
-            highlightedKeywords = matchedKeywords.distinct().take(6),
-            badgeLabel = "",
+            highlightedKeywords = (if (explicitIconDirective.isNotBlank()) listOf(explicitIconDirective) else emptyList()).plus(matchedKeywords).distinct().take(6),
+            badgeLabel = explicitHighlightBadge,
             statusPillLabel = "",
             statusPillColorHex = bestRule?.statusPillColorHex ?: 0xFF10B981.toInt(),
             stepNumberLabel = toBengaliDigits(index + 1),
@@ -993,7 +1032,7 @@ object KeywordMatcher {
             isWalking = detectedPose == CharacterPose.WALKING,
             backdrop = contextualBackdrop,
             movingProp = movingProp,
-            animation3D = bestRule?.animation3D ?: Animation3DStyle.FLOATING_BOUNCE,
+            animation3D = explicitAnimation3D ?: bestRule?.animation3D ?: Animation3DStyle.FLOATING_BOUNCE,
             textReveal = TextRevealStyle.PEN_WRITE,
             theme = chosenTheme,
             fontStyle = if (hasBengali) SlideFontStyle.HIND_SILIGURI else SlideFontStyle.MERRIWEATHER,

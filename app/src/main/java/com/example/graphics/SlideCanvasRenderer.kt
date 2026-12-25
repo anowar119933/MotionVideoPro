@@ -58,6 +58,8 @@ import com.example.graphics.politics.PoliticsUnifiedAssetCatalog
 import com.example.graphics.politics.politics_characters.PoliticsCharactersRenderer
 import com.example.graphics.politics.politics_corrupt_chars.CorruptCharactersRenderer
 import com.example.graphics.politics.leader_ethics.LeaderEthicsRenderer
+import com.example.graphics.cashflow.CashflowAssetCatalog
+import com.example.graphics.cashflow.CashflowAssetsRenderer
 import com.example.graphics.politics.public_rally.PublicRallyRenderer
 import com.example.graphics.politics.public_interaction.PublicInteractionRenderer
 import com.example.graphics.politics.social_development.SocialDevelopmentRenderer
@@ -210,6 +212,18 @@ class SlideCanvasRenderer(context: Context) {
             com.example.data.SceneBackdrop.ECOMMERCE_HUB -> WorldSceneId.ECOMMERCE_DELIVERY_HUB
             com.example.data.SceneBackdrop.STADIUM_NIGHT -> WorldSceneId.SPORTS_STADIUM_NIGHT
             com.example.data.SceneBackdrop.SOLAR_ENERGY -> WorldSceneId.SOLAR_GREEN_ENERGY
+            com.example.data.SceneBackdrop.CASHFLOW_EMERALD_STUDIO -> WorldSceneId.CASHFLOW_EMERALD_STUDIO
+            com.example.data.SceneBackdrop.STARTUP_PITCH_STAGE -> WorldSceneId.STARTUP_PITCH_STAGE
+            com.example.data.SceneBackdrop.AI_AUTOMATION_LAB -> WorldSceneId.AI_AUTOMATION_LAB
+            com.example.data.SceneBackdrop.SEO_WAR_ROOM -> WorldSceneId.SEO_WAR_ROOM
+            com.example.data.SceneBackdrop.MARKETING_AD_AGENCY -> WorldSceneId.MARKETING_AD_AGENCY
+            com.example.data.SceneBackdrop.DROPSHIPPING_HUB -> WorldSceneId.DROPSHIPPING_HUB
+            com.example.data.SceneBackdrop.FREELANCING_HOME_STUDIO -> WorldSceneId.FREELANCING_HOME_STUDIO
+            com.example.data.SceneBackdrop.YOUTUBE_CREATOR_DESK -> WorldSceneId.YOUTUBE_CREATOR_DESK
+            com.example.data.SceneBackdrop.POD_PRINT_WORKSHOP -> WorldSceneId.POD_PRINT_WORKSHOP
+            com.example.data.SceneBackdrop.MICRO_BUSINESS_CART -> WorldSceneId.MICRO_BUSINESS_CART
+            com.example.data.SceneBackdrop.PROFIT_LOSS_ACCOUNTING -> WorldSceneId.PROFIT_LOSS_ACCOUNTING
+            com.example.data.SceneBackdrop.SAAS_REMOTE_TEAM -> WorldSceneId.SAAS_REMOTE_TEAM
             else -> null
         }
         val effectiveLighting = if (slide.lighting != com.example.data.SceneLighting.AUTO) {
@@ -423,6 +437,7 @@ class SlideCanvasRenderer(context: Context) {
             val detectedPoliticsHero = PoliticsUnifiedAssetCatalog.matchHero(fullContext)
             val detectedCyberMfsHero = CyberMfsUnifiedAssetCatalog.matchHero(fullContext)
             val detectedCareerHero = Career2027UnifiedAssetCatalog.matchHero(fullContext)
+            val detectedCashflowHero = CashflowAssetCatalog.matchHero(fullContext)
             val matchedBdLocations = if (showLiveBdMap) {
                 BangladeshGeoData.matchLocationsInText(fullContext, maxResults = 5)
             } else emptyList()
@@ -432,6 +447,7 @@ class SlideCanvasRenderer(context: Context) {
             val hasNonHumanVisualHero = matchedBdLocations.isNotEmpty() ||
                 detectedBrtaHero != null || detectedPoliticsHero != null ||
                 detectedCyberMfsHero != null || detectedCareerHero != null ||
+                detectedCashflowHero != null ||
                 detectedTakaNote != null || detectedVehicle != null ||
                 detectedDocLib != null || detectedFee != null ||
                 detectedPortal != null || detectedTemplate != null ||
@@ -459,8 +475,11 @@ class SlideCanvasRenderer(context: Context) {
                 "বন্ধু", "মানুষ", "লোক", "শিক্ষক", "ডাক্তার", "পুলিশ", "নেতা", "উদ্যোক্তা",
                 "ব্যবসায়ী", "ব্যবসায়ী", "কৃষক", "ছাত্র", "ইমাম", "হুজুর", "গার্ড", "দারোয়ান", "দারোয়ান",
                 "ম্যানেজার", "কাস্টমার", "দোকানদার", "অতিথি", "কন্যা", "পুত্র", "সন্তান", "পরিবার",
+                "ক্যাশফ্লো", "ফ্রিল্যান্সার", "ড্রপশিপার", "মার্কেটার", "ক্রিয়েটর", "ইউটিউবার", "হিসাবরক্ষক",
+                "ইনভেস্টর", "ফাউন্ডার", "ক্লায়েন্ট", "এসইও স্পেশালিস্ট", "এআই এক্সপার্ট", "এডিটর", "ডিজাইনার",
                 "father", "mother", "son", "daughter", "wife", "husband", "brother", "sister",
-                "family", "teacher", "doctor", "police", "leader", "student", "farmer", "guard", "guest"
+                "family", "teacher", "doctor", "police", "leader", "student", "farmer", "guard", "guest",
+                "cashflow", "freelancer", "founder", "marketer", "youtuber", "investor", "client", "creator"
             ).any { BengaliKeywordMatcher.containsSmartWord(fullContext, it) }
             val isDramaticLine = slide.isDialogue || PipeScriptParser.isDramaticStoryLine(slide.text, slide.speakerLabel)
             val isNarratorRoleOnly = slide.characterRoleId.isBlank() || slide.characterRoleId == "narrator"
@@ -1148,6 +1167,7 @@ class SlideCanvasRenderer(context: Context) {
         val detectedPoliticsHero = PoliticsUnifiedAssetCatalog.matchHero(fullContext)
         val detectedCyberMfsHero = CyberMfsUnifiedAssetCatalog.matchHero(fullContext)
         val detectedCareerHero = Career2027UnifiedAssetCatalog.matchHero(fullContext)
+        val detectedCashflowHero = CashflowAssetCatalog.matchHero(fullContext)
 
         val detectedBankingApp = MobileBankingPhoneRenderer.detectApp(
             fullContext,
@@ -1223,6 +1243,15 @@ class SlideCanvasRenderer(context: Context) {
                     forcedLocations = matchedBdLocations,
                     showAllDivisionLabels = mw >= 190f
                 )
+            }
+            detectedCashflowHero != null -> {
+                val fw = (zone.width() * 0.86f).coerceIn(214f, 452f)
+                val fh = (zone.height() * 0.90f).coerceIn(126f, 230f)
+                val fr = RectF(zone.centerX() - fw * 0.5f, zone.centerY() - fh * 0.5f, zone.centerX() + fw * 0.5f, zone.centerY() + fh * 0.5f)
+                val drawn = CashflowAssetsRenderer.drawHeroScene(canvas, fr, detectedCashflowHero, tf, t)
+                if (!drawn) {
+                    drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), iconR, t, beat)
+                }
             }
             detectedCareerHero != null -> {
                 val kw = (zone.width() * 0.86f).coerceIn(214f, 452f)

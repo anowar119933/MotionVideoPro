@@ -90,6 +90,7 @@ import com.example.data.formatTimeMs
 import com.example.graphics.SlideCanvasRenderer
 import com.example.ui.StudioUiState
 import com.example.ui.theme.CyanPrimary
+import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.GoldPrimary
 import com.example.ui.theme.InkDark
 import com.example.ui.theme.StudioBorder
@@ -417,6 +418,15 @@ fun StudioPreviewScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val activeRoleBundle = remember(activeSlide.characterRoleId) {
+                    com.example.data.CashflowTagRegistry.findBundleByRoleId(activeSlide.characterRoleId)
+                }
+                val rolePillText = activeRoleBundle?.displayTitle
+                    ?: activeSlide.speakerLabel.ifBlank { activeSlide.characterRoleId }
+                if (rolePillText.isNotBlank()) {
+                    StudioMetaPill(label = "রোল: $rolePillText", tint = EmeraldAccent)
+                }
+                StudioMetaPill(label = "পজিশন: ${activeSlide.positioning.label}", tint = GoldPrimary)
                 if (activeSlide.actionWork.isNotBlank()) {
                     StudioMetaPill(label = "কাজ: ${activeSlide.actionWork}", tint = CyanPrimary)
                 }

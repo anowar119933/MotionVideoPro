@@ -293,6 +293,9 @@ object PremiumTechIconBoxRenderer {
                     SkillsCareer2027Renderer.drawBoxedGlyph(canvas, com.example.graphics.career2027.Career2027AssetId.ROADMAP_GOAL_2027, glyphR, tt, icon.glowHex)
                 }
             }
+            is MatchedIcon.Cashflow -> {
+                com.example.graphics.cashflow.CashflowAssetsRenderer.drawBoxedGlyph(canvas, icon.spec.id, glyphR, tt, icon.glowHex)
+            }
         }
         canvas.restore()
 

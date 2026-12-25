@@ -801,6 +801,79 @@ enum class WorldSceneId(
         "সৌরবিদ্যুৎ ও সবুজ জ্বালানি মাঠ",
         "Solar & Green Energy",
         listOf("সৌরবিদ্যুৎ", "সোলার প্যানেল", "সবুজ জ্বালানি", "বায়ু বিদ্যুৎ", "নবায়নযোগ্য", "পরিবেশবান্ধব", "solar panel", "green energy", "renewable", "wind turbine")
+    ),
+    // 10. CASHFLOW (ক্যাশফ্লো): Business, Online Income, AI Tools, Marketing & SEO (12 scenes)
+    CASHFLOW_EMERALD_STUDIO(
+        SceneCategory.CITY_URBAN,
+        "ক্যাশফ্লো এমারাল্ড স্টুডিও",
+        "Cashflow Emerald Studio",
+        listOf("ক্যাশফ্লো স্টুডিও", "এমারাল্ড স্টুডিও", "বিজনেস স্টুডিও", "ক্যাশফ্লো", "cashflow studio", "emerald studio", "cashflow")
+    ),
+    STARTUP_PITCH_STAGE(
+        SceneCategory.CITY_URBAN,
+        "স্টার্টআপ পিচ স্টেজ",
+        "Startup Pitch Stage",
+        listOf("পিচ স্টেজ", "স্টার্টআপ স্টেজ", "ডেমো ডে", "বিনিয়োগ পিচ", "pitch stage", "startup stage", "demo day", "investor pitch")
+    ),
+    AI_AUTOMATION_LAB(
+        SceneCategory.CITY_URBAN,
+        "এআই অটোমেশন ল্যাব",
+        "AI Automation Lab",
+        listOf("এআই ল্যাব", "অটোমেশন ল্যাব", "প্রম্পট ল্যাব", "এআই স্টুডিও", "ai lab", "automation lab", "prompt lab", "ai studio")
+    ),
+    SEO_WAR_ROOM(
+        SceneCategory.CITY_URBAN,
+        "এসইও ওয়ার রুম ও র‍্যাংকিং",
+        "SEO War Room",
+        listOf("এসইও রুম", "এসইও ওয়ার রুম", "এসইও ওয়ার রুম", "র‍্যাংকিং রুম", "কীওয়ার্ড রুম", "seo room", "seo war room", "ranking room")
+    ),
+    MARKETING_AD_AGENCY(
+        SceneCategory.CITY_URBAN,
+        "ডিজিটাল মার্কেটিং এজেন্সি",
+        "Marketing Ad Agency",
+        listOf("মার্কেটিং এজেন্সি", "অ্যাড এজেন্সি", "ডিজিটাল এজেন্সি", "ক্যাম্পেইন রুম", "marketing agency", "ad agency", "ads room")
+    ),
+    DROPSHIPPING_HUB(
+        SceneCategory.SHOPS_MARKETS,
+        "ড্রপশিপিং ও ফুলফিলমেন্ট হাব",
+        "Dropshipping Hub",
+        listOf("ড্রপশিপিং হাব", "ড্রপশিপিং", "প্যাকিং রুম", "ফুলফিলমেন্ট", "dropshipping hub", "fulfillment hub", "packing room")
+    ),
+    FREELANCING_HOME_STUDIO(
+        SceneCategory.HOMES_INSTITUTIONS,
+        "ফ্রিল্যান্সিং হোম ডেস্ক",
+        "Freelancing Home Studio",
+        listOf("ফ্রিল্যান্সিং ডেস্ক", "হোম অফিস", "ওয়ার্কস্টেশন", "ওয়ার্কস্টেশন", "রিমোট ডেস্ক", "freelance desk", "home studio", "workstation")
+    ),
+    YOUTUBE_CREATOR_DESK(
+        SceneCategory.CITY_URBAN,
+        "ইউটিউব ক্রিয়েটর স্টুডিও",
+        "YouTube Creator Desk",
+        listOf("ইউটিউব স্টুডিও", "ক্রিয়েটর ডেস্ক", "ক্রিয়েটর ডেস্ক", "ভিডিও স্টুডিও", "youtube studio", "creator desk", "creator studio")
+    ),
+    POD_PRINT_WORKSHOP(
+        SceneCategory.SHOPS_MARKETS,
+        "প্রিন্ট-অন-ডিমান্ড ওয়ার্কশপ",
+        "POD Print Workshop",
+        listOf("প্রিন্ট ওয়ার্কশপ", "টি-শার্ট প্রিন্টিং", "প্রিন্ট অন ডিমান্ড", "pod workshop", "print shop", "apparel print")
+    ),
+    MICRO_BUSINESS_CART(
+        SceneCategory.SHOPS_MARKETS,
+        "কম পুঁজির ক্ষুদ্র ব্যবসা / কার্ট",
+        "Micro Business Cart",
+        listOf("ফুড কার্ট", "ক্ষুদ্র ব্যবসা", "কম পুঁজির দোকান", "ছোট দোকান", "food cart", "micro shop", "small stall", "street cart")
+    ),
+    PROFIT_LOSS_ACCOUNTING(
+        SceneCategory.CITY_URBAN,
+        "লাভ-ক্ষতি ও ROI হিসাব রুম",
+        "Profit & Loss Accounting",
+        listOf("হিসাব রুম", "লাভ ক্ষতির হিসাব", "লাভ-ক্ষতির হিসাব", "ফিন্যান্স রুম", "আরওআই রুম", "accounting room", "roi room", "profit loss room")
+    ),
+    SAAS_REMOTE_TEAM(
+        SceneCategory.CITY_URBAN,
+        "রিমোট সাস ও ডেভ টিম রুম",
+        "SaaS Remote Team",
+        listOf("সাস অফিস", "রিমোট টিম", "ডেভ রুম", "টিম কল", "saas office", "remote team", "dev room", "startup team")
     );
 }
 

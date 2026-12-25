@@ -310,6 +310,8 @@ object FactCheckEngine {
     fun resolveSpeakerRoleHint(speakerLabel: String): String {
         val lower = speakerLabel.trim().lowercase()
         if (lower.isEmpty()) return ""
+        val cashflowId = CashflowTagRegistry.resolveRoleId(lower)
+        if (cashflowId.isNotEmpty()) return cashflowId
         return when {
             listOf("তৃণমূল কর্মী", "রাজনৈতিক কর্মী", "grassroots", "activist", "স্লোগান কর্মী").any { lower.contains(it) } -> "political_worker"
             listOf("ছাত্রনেতা", "যুবনেতা", "ছাত্র নেতা", "যুব নেতা", "student leader", "youth leader").any { lower.contains(it) } -> "student_youth_leader"

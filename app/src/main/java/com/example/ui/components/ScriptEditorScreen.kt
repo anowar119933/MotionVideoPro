@@ -45,7 +45,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -81,10 +84,12 @@ fun ScriptEditorScreen(
     onPromptCopied: () -> Unit,
     onShowMessage: (String) -> Unit = {},
     onLoadDemoScript: () -> Unit,
+    onLoadCashflowPreset: () -> Unit = {},
     onGenerateSlides: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    var showTagGuide by remember { mutableStateOf(false) }
     val geminiPrompt = stringResource(R.string.gemini_prompt_text)
     val clipboardEmptyMsg = stringResource(R.string.msg_clipboard_empty)
     val clipboardErrorMsg = stringResource(R.string.msg_clipboard_error)
@@ -404,7 +409,8 @@ fun ScriptEditorScreen(
                     Button(
                         onClick = {
                             val clipboard = context.getSystemService(ClipboardManager::class.java)
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("Gemini Prompt", geminiPrompt))
+                            val fullPrompt = "$geminiPrompt\n\n${com.example.data.CashflowTagRegistry.GEMINI_PROMPT_EXTENSION}"
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("Gemini Prompt", fullPrompt))
                             onPromptCopied()
                         },
                         modifier = Modifier
@@ -446,6 +452,62 @@ fun ScriptEditorScreen(
                             color = CyanPrimary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // CASHFLOW (ক্যাশফ্লো) Channel Preset & Multi-Tag Guide Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = onLoadCashflowPreset,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("load_cashflow_preset_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = EmeraldAccent.copy(alpha = 0.18f),
+                                contentColor = EmeraldAccent
+                            ),
+                            border = BorderStroke(1.dp, EmeraldAccent.copy(alpha = 0.65f))
+                        ) {
+                            Text(
+                                text = "ক্যাশফ্লো প্রিসেট",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { showTagGuide = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("open_tag_guide_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
+                        ) {
+                            Text(
+                                text = "ট্যাগ গাইড",
+                                color = GoldPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (showTagGuide) {
+                        CashflowTagGuideDialog(
+                            onDismiss = { showTagGuide = false },
+                            onLoadPreset = onLoadCashflowPreset,
+                            onCopyMessage = onShowMessage
                         )
                     }
 

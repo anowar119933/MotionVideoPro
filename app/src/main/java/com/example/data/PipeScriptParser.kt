@@ -348,7 +348,8 @@ object PipeScriptParser {
      */
     fun resolveRoleSpec(roleRaw: String, fallbackText: String = ""): FullBodyCharacterRig.RoleSpec {
         val lower = roleRaw.trim().lowercase()
-        val exactId = when {
+        val cashflowId = CashflowTagRegistry.resolveRoleId(lower)
+        val exactId = if (cashflowId.isNotEmpty()) cashflowId else when {
             lower.isEmpty() -> ""
             listOf("উপস্থাপক", "বর্ণনাকারী", "ধারাভাষ্যকার", "narrator", "host", "presenter", "explainer", "creator").any { lower.contains(it) } -> "narrator"
             listOf("বৃদ্ধ বাবা", "অবসরপ্রাপ্ত বাবা", "রুগ্ন বাবা", "অসুস্থ বাবা", "retired father", "elderly father").any { lower.contains(it) } -> "father_retired"

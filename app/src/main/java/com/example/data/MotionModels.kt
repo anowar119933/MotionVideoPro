@@ -356,7 +356,19 @@ enum class SceneBackdrop(val label: String) {
     PODCAST_STUDIO("পডকাস্ট স্টুডিও"),
     ECOMMERCE_HUB("ডেলিভারি হাব"),
     STADIUM_NIGHT("রাতের স্টেডিয়াম"),
-    SOLAR_ENERGY("সৌরবিদ্যুৎ মাঠ")
+    SOLAR_ENERGY("সৌরবিদ্যুৎ মাঠ"),
+    CASHFLOW_EMERALD_STUDIO("ক্যাশফ্লো স্টুডিও"),
+    STARTUP_PITCH_STAGE("পিচ স্টেজ"),
+    AI_AUTOMATION_LAB("এআই ল্যাব"),
+    SEO_WAR_ROOM("এসইও ওয়ার রুম"),
+    MARKETING_AD_AGENCY("মার্কেটিং এজেন্সি"),
+    DROPSHIPPING_HUB("ড্রপশিপিং হাব"),
+    FREELANCING_HOME_STUDIO("ফ্রিল্যান্সিং ডেস্ক"),
+    YOUTUBE_CREATOR_DESK("ইউটিউব স্টুডিও"),
+    POD_PRINT_WORKSHOP("প্রিন্ট ওয়ার্কশপ"),
+    MICRO_BUSINESS_CART("ফুড কার্ট / ক্ষুদ্র ব্যবসা"),
+    PROFIT_LOSS_ACCOUNTING("হিসাব ও ROI রুম"),
+    SAAS_REMOTE_TEAM("সাস ও রিমোট টিম")
 }
 
 enum class Animation3DStyle(val label: String) {

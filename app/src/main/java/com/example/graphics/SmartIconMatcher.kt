@@ -10,6 +10,8 @@ import com.example.graphics.cyber_mfs.CyberMfsAssetSpec
 import com.example.graphics.cyber_mfs.CyberMfsUnifiedAssetCatalog
 import com.example.graphics.career2027.Career2027AssetSpec
 import com.example.graphics.career2027.Career2027UnifiedAssetCatalog
+import com.example.graphics.cashflow.CashflowAssetCatalog
+import com.example.graphics.cashflow.CashflowAssetSpec
 
 /**
  * Unified icon model spanning both:
@@ -86,6 +88,16 @@ sealed class MatchedIcon {
         override val glowHex: Int get() = spec.glowHex
         override val rimHex: Int get() = spec.rimHex
     }
+
+    data class Cashflow(val spec: CashflowAssetSpec) : MatchedIcon() {
+        override val key: String get() = "cf_${spec.id.name}"
+        override val badgeText: String get() = spec.badgeText
+        override val motion: TechIconMotion get() = spec.motion
+        override val topHex: Int get() = spec.folder.topHex
+        override val bottomHex: Int get() = spec.folder.bottomHex
+        override val glowHex: Int get() = spec.folder.glowHex
+        override val rimHex: Int get() = spec.folder.rimHex
+    }
 }
 
 /**
@@ -113,14 +125,19 @@ object SmartIconMatcher {
 
     private val allCandidates: List<Candidate> by lazy {
         val list = ArrayList<Candidate>(
-            Career2027UnifiedAssetCatalog.allSpecs.size +
+            CashflowAssetCatalog.allSpecs.size +
+                Career2027UnifiedAssetCatalog.allSpecs.size +
                 CyberMfsUnifiedAssetCatalog.allSpecs.size +
                 PoliticsUnifiedAssetCatalog.allSpecs.size +
                 BrtaUnifiedAssetCatalog.allSpecs.size +
                 UniversalIconCatalog.allSpecs.size +
                 PremiumTechIconCatalog.allSpecs.size
         )
-        // Online Career & 2027 Guide (62) registered first for instant keyword auto-detection
+        // CASHFLOW channel Business, AI Tools, Marketing, SEO & Creator assets (45)
+        for (cf in CashflowAssetCatalog.allSpecs) {
+            list.add(Candidate(MatchedIcon.Cashflow(cf), cf.keywords.map { normalize(it) }, isUniversal = true))
+        }
+        // Online Career & 2027 Guide (62) registered next for instant keyword auto-detection
         for (c27 in Career2027UnifiedAssetCatalog.allSpecs) {
             list.add(Candidate(MatchedIcon.Career2027(c27), c27.keywords.map { normalize(it) }, isUniversal = true))
         }

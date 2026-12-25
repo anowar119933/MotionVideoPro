@@ -301,6 +301,18 @@ object SceneSchemaMapper {
         }?.let { return it }
 
         return when {
+            listOf("ক্যাশফ্লো", "cashflow", "emerald studio").any { norm.contains(it) } -> SceneBackdrop.CASHFLOW_EMERALD_STUDIO
+            listOf("পিচ স্টেজ", "pitch stage", "demo day").any { norm.contains(it) } -> SceneBackdrop.STARTUP_PITCH_STAGE
+            listOf("এআই ল্যাব", "ai lab", "automation lab", "prompt lab").any { norm.contains(it) } -> SceneBackdrop.AI_AUTOMATION_LAB
+            listOf("এসইও রুম", "seo room", "seo war room", "ranking room").any { norm.contains(it) } -> SceneBackdrop.SEO_WAR_ROOM
+            listOf("মার্কেটিং এজেন্সি", "marketing agency", "ad agency").any { norm.contains(it) } -> SceneBackdrop.MARKETING_AD_AGENCY
+            listOf("ড্রপশিপিং", "dropshipping", "fulfillment").any { norm.contains(it) } -> SceneBackdrop.DROPSHIPPING_HUB
+            listOf("ফ্রিল্যান্সিং ডেস্ক", "freelance desk", "home studio").any { norm.contains(it) } -> SceneBackdrop.FREELANCING_HOME_STUDIO
+            listOf("ইউটিউব স্টুডিও", "youtube studio", "creator desk").any { norm.contains(it) } -> SceneBackdrop.YOUTUBE_CREATOR_DESK
+            listOf("প্রিন্ট ওয়ার্কশপ", "pod workshop", "print shop").any { norm.contains(it) } -> SceneBackdrop.POD_PRINT_WORKSHOP
+            listOf("ফুড কার্ট", "ক্ষুদ্র ব্যবসা", "food cart", "micro shop").any { norm.contains(it) } -> SceneBackdrop.MICRO_BUSINESS_CART
+            listOf("হিসাব রুম", "লাভ ক্ষতির", "accounting room", "roi room").any { norm.contains(it) } -> SceneBackdrop.PROFIT_LOSS_ACCOUNTING
+            listOf("সাস অফিস", "রিমোট টিম", "saas office", "remote team").any { norm.contains(it) } -> SceneBackdrop.SAAS_REMOTE_TEAM
             listOf("official_venue", "union", "conference", "meeting", "সমাবেশ", "চেয়ারম্যান", "সমিতি").any { norm.contains(it) } -> SceneBackdrop.UNION_PARISHAD
             listOf("office_interior", "office", "desk", "laptop", "অফিস").any { norm.contains(it) } -> SceneBackdrop.MODERN_OFFICE
             listOf("bkash", "nagad", "bank", "mfs", "বিকাশ", "ব্যাংক").any { norm.contains(it) } -> SceneBackdrop.BANK_MFS_SHOP

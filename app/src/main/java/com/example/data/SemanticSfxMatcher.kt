@@ -522,6 +522,16 @@ object SemanticSfxMatcher {
             listOf(SfxCueType.CLEAN_LOGO_BOOM, SfxCueType.PUNCHY_KICK_HIT, SfxCueType.GO_START_CHIME)
         SceneBackdrop.SOLAR_ENERGY ->
             listOf(SfxCueType.SHIMMER_WHOOSH, SfxCueType.LIGHT_LEAK_SWEEP, SfxCueType.GLASS_CHIME)
+        SceneBackdrop.CASHFLOW_EMERALD_STUDIO, SceneBackdrop.STARTUP_PITCH_STAGE ->
+            listOf(SfxCueType.CLEAN_LOGO_BOOM, SfxCueType.SPARKLE_DING, SfxCueType.SNAP_TRANSITION)
+        SceneBackdrop.AI_AUTOMATION_LAB, SceneBackdrop.SEO_WAR_ROOM, SceneBackdrop.SAAS_REMOTE_TEAM ->
+            listOf(SfxCueType.DATA_TICK_BURST, SfxCueType.RADAR_PING, SfxCueType.CYBER_GLITCH_TEAR)
+        SceneBackdrop.MARKETING_AD_AGENCY, SceneBackdrop.PROFIT_LOSS_ACCOUNTING ->
+            listOf(SfxCueType.CASH_REGISTER_DING, SfxCueType.DATA_TICK_BURST, SfxCueType.UI_TAP_CLEAN)
+        SceneBackdrop.DROPSHIPPING_HUB, SceneBackdrop.MICRO_BUSINESS_CART, SceneBackdrop.POD_PRINT_WORKSHOP ->
+            listOf(SfxCueType.CASH_REGISTER_DING, SfxCueType.SNAPPY_WIPE, SfxCueType.NOTIFICATION_PING)
+        SceneBackdrop.FREELANCING_HOME_STUDIO, SceneBackdrop.YOUTUBE_CREATOR_DESK ->
+            listOf(SfxCueType.SNAP_TRANSITION, SfxCueType.NOTIFICATION_PING, SfxCueType.SOFT_TICK)
         SceneBackdrop.STUDIO_DARK ->
             listOf(SfxCueType.SUB_WHOOSH, SfxCueType.ZOOM_IN_SWEEP, SfxCueType.CYBER_GLITCH_TEAR)
         else ->
