@@ -114,7 +114,7 @@ object CashflowAssetCatalog {
             CashflowAssetId.CF_BRAND_BADGE, CashflowAssetFolder.BUSINESS_INCOME, "CASHFLOW",
             "ক্যাশফ্লো — ব্যবসা ও অনলাইন ইনকাম",
             listOf("কম পুঁজি", "লাভ-ক্ষতি", "AI ও SEO"),
-            listOf("cashflow badge", "ক্যাশফ্লো ব্যাজ", "ক্যাশফ্লো লোগো", "cashflow logo", "ক্যাশফ্লো গাইড", "ক্যাশফ্লো"),
+            listOf("cashflow badge", "ক্যাশফ্লো ব্যাজ", "ক্যাশফ্লো লোগো", "cashflow logo", "ক্যাশফ্লো গাইড", "cashflow brand"),
             TechIconMotion.FLIP_3D, isHeroCard = true
         ),
         CashflowAssetSpec(

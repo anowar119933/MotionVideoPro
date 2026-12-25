@@ -288,7 +288,7 @@ object PipeScriptParser {
 
     fun isDramaticStoryLine(text: String, speakerLabel: String = ""): Boolean {
         val scan = "$speakerLabel $text".lowercase()
-        return dramaticStoryKeywords.any { scan.contains(it) }
+        return dramaticStoryKeywords.any { BengaliKeywordMatcher.containsSmartWord(scan, it) }
     }
 
     fun isSunburstExplainerSlide(text: String, settingDetails: String = ""): Boolean {
@@ -296,26 +296,39 @@ object PipeScriptParser {
         if (isDramaticStoryLine(text, settingDetails)) return false
         val matchedScene = WorldSceneCatalog.detectScene(scan)
         if (matchedScene != null && matchedScene != WorldSceneId.BUSINESS_FORMULA_EXPLAINER) return false
-        return sunburstExplainerKeywords.any { scan.contains(it) }
+        return sunburstExplainerKeywords.any { BengaliKeywordMatcher.containsSmartWord(scan, it) }
     }
 
     fun isNarratorExplanatoryLine(text: String, speakerLabel: String): Boolean {
         val speakerLower = speakerLabel.trim().lowercase()
         if (listOf("narrator", "host", "উপস্থাপক", "বর্ণনাকারী", "ধারাভাষ্যকার", "presenter", "explainer")
-                .any { speakerLower.contains(it) }
+                .any { BengaliKeywordMatcher.containsSmartWord(speakerLower, it) }
         ) return true
         if (speakerLower.isNotEmpty()) return false
         if (isDramaticStoryLine(text, speakerLabel)) return false
         val lower = text.lowercase()
-        return narratorExplanatoryKeywords.any { lower.contains(it) }
+        return narratorExplanatoryKeywords.any { BengaliKeywordMatcher.containsSmartWord(lower, it) }
     }
 
     fun shouldDrawRuralChickens(text: String, settingDetails: String = ""): Boolean {
+        val settingScene = if (settingDetails.isNotBlank()) WorldSceneCatalog.detectScene(settingDetails) else null
+        val textScene = WorldSceneCatalog.detectScene(text)
+        val activeScene = settingScene ?: textScene
+        // Never draw chickens on non-rural scenes (studio, office, AI lab, SEO, hospital, city, etc.)
+        if (activeScene != null && activeScene.category != com.example.graphics.scenes.SceneCategory.VILLAGE_RURAL) {
+            return false
+        }
         val scan = "$settingDetails $text".lowercase()
-        val isOutdoorNonRural = listOf("বিমান", "এয়ারপোর্ট", "মেট্রো", "ফ্লাইওভার", "শপিং মল", "হাসপাতাল", "আদালত", "ব্যাংক", "airport", "metro", "mall", "hospital")
-            .any { scan.contains(it) }
-        if (isOutdoorNonRural) return false
-        return ruralChickenKeywords.any { scan.contains(it) }
+        val hasExplicitBird = listOf("মুরগি", "হাঁস", "chicken", "duck", "poultry", "খামার").any {
+            BengaliKeywordMatcher.containsSmartWord(scan, it)
+        }
+        if (hasExplicitBird) return true
+        val ruralYardKeywords = listOf(
+            "গ্রাম", "উঠান", "কুঁড়েঘর", "কুড়েঘর", "টিনের ঘর", "টিনের চালা",
+            "গ্রামের বাড়ি", "গ্রামের বাড়ি", "ধানের গোলা", "গোলাঘর",
+            "village", "courtyard", "tin shed", "rural"
+        )
+        return ruralYardKeywords.any { BengaliKeywordMatcher.containsSmartWord(scan, it) }
     }
 
     /**
@@ -392,15 +405,75 @@ object PipeScriptParser {
     }
 
     /**
+     * Maps a WorldSceneId directly to its closest matching SceneBackdrop so backdrop and
+     * WorldSceneCatalog never disagree (preventing manualWorldOverride mismatches).
+     */
+    fun backdropForWorldScene(scene: WorldSceneId): SceneBackdrop = when (scene) {
+        WorldSceneId.POND_GHAT -> SceneBackdrop.POND_GHAT
+        WorldSceneId.SLUM_AREA -> SceneBackdrop.SLUM_AREA
+        WorldSceneId.ROOFTOP_TERRACE -> SceneBackdrop.ROOFTOP_TERRACE
+        WorldSceneId.INSIDE_BUS_TRAIN -> SceneBackdrop.INSIDE_BUS_TRAIN
+        WorldSceneId.JAIL_PRISON -> SceneBackdrop.JAIL_PRISON
+        WorldSceneId.TV_NEWS_STUDIO -> SceneBackdrop.TV_NEWS_STUDIO
+        WorldSceneId.TEMPLE_CHURCH -> SceneBackdrop.TEMPLE_CHURCH
+        WorldSceneId.VILLAGE_FAIR_MELA -> SceneBackdrop.VILLAGE_FAIR_MELA
+        WorldSceneId.WEDDING_COMMUNITY_HALL -> SceneBackdrop.WEDDING_HALL
+        WorldSceneId.POLLING_CENTER_SCENE -> SceneBackdrop.ELECTION_POLLING_CENTER
+        WorldSceneId.DATA_ANALYTICS_ROOM -> SceneBackdrop.DATA_ANALYTICS_ROOM
+        WorldSceneId.FINANCE_STOCK_EXCHANGE -> SceneBackdrop.FINANCE_STOCK_EXCHANGE
+        WorldSceneId.MODERN_LIBRARY -> SceneBackdrop.MODERN_LIBRARY
+        WorldSceneId.SCIENCE_LAB -> SceneBackdrop.SCIENCE_LAB
+        WorldSceneId.PODCAST_RECORDING_STUDIO -> SceneBackdrop.PODCAST_STUDIO
+        WorldSceneId.ECOMMERCE_DELIVERY_HUB -> SceneBackdrop.ECOMMERCE_HUB
+        WorldSceneId.SPORTS_STADIUM_NIGHT -> SceneBackdrop.STADIUM_NIGHT
+        WorldSceneId.SOLAR_GREEN_ENERGY -> SceneBackdrop.SOLAR_ENERGY
+        WorldSceneId.CASHFLOW_EMERALD_STUDIO -> SceneBackdrop.CASHFLOW_EMERALD_STUDIO
+        WorldSceneId.STARTUP_PITCH_STAGE -> SceneBackdrop.STARTUP_PITCH_STAGE
+        WorldSceneId.AI_AUTOMATION_LAB -> SceneBackdrop.AI_AUTOMATION_LAB
+        WorldSceneId.SEO_WAR_ROOM -> SceneBackdrop.SEO_WAR_ROOM
+        WorldSceneId.MARKETING_AD_AGENCY -> SceneBackdrop.MARKETING_AD_AGENCY
+        WorldSceneId.DROPSHIPPING_HUB -> SceneBackdrop.DROPSHIPPING_HUB
+        WorldSceneId.FREELANCING_HOME_STUDIO -> SceneBackdrop.FREELANCING_HOME_STUDIO
+        WorldSceneId.YOUTUBE_CREATOR_DESK -> SceneBackdrop.YOUTUBE_CREATOR_DESK
+        WorldSceneId.POD_PRINT_WORKSHOP -> SceneBackdrop.POD_PRINT_WORKSHOP
+        WorldSceneId.MICRO_BUSINESS_CART -> SceneBackdrop.MICRO_BUSINESS_CART
+        WorldSceneId.PROFIT_LOSS_ACCOUNTING -> SceneBackdrop.PROFIT_LOSS_ACCOUNTING
+        WorldSceneId.SAAS_REMOTE_TEAM -> SceneBackdrop.SAAS_REMOTE_TEAM
+        WorldSceneId.HOSPITAL_CLINIC -> SceneBackdrop.HOSPITAL_WARD
+        WorldSceneId.POLICE_COURT -> SceneBackdrop.COURTROOM
+        WorldSceneId.UNION_UPAZILA_OFFICE -> SceneBackdrop.UNION_PARISHAD
+        WorldSceneId.EDUCATIONAL_CAMPUS -> SceneBackdrop.SCHOOL_COLLEGE
+        WorldSceneId.MOSQUE_MADRASA -> SceneBackdrop.MOSQUE_GROUNDS
+        WorldSceneId.INTERNATIONAL_AIRPORT, WorldSceneId.AIRPORT_LOUNGE -> SceneBackdrop.AIRPORT
+        WorldSceneId.FERRY_BOAT_GHAT, WorldSceneId.PASSENGER_LAUNCH_FERRY -> SceneBackdrop.LAUNCH_TERMINAL
+        WorldSceneId.BANYAN_TEA_STALL -> SceneBackdrop.TEA_STALL
+        WorldSceneId.VEGETABLE_FISH_MARKET -> SceneBackdrop.FISH_VEG_MARKET
+        WorldSceneId.MODERN_SHOPPING_MALL, WorldSceneId.SUPERMARKET_AISLES -> SceneBackdrop.SHOPPING_MALL
+        WorldSceneId.BANK_BUILDING -> SceneBackdrop.BANK_MFS_SHOP
+        WorldSceneId.BUSINESS_FORMULA_EXPLAINER -> SceneBackdrop.WARM_CREAM
+        else -> when (scene.category) {
+            com.example.graphics.scenes.SceneCategory.VILLAGE_RURAL -> SceneBackdrop.LUSH_VILLAGE
+            com.example.graphics.scenes.SceneCategory.CITY_URBAN -> SceneBackdrop.MODERN_OFFICE
+            com.example.graphics.scenes.SceneCategory.ROADS_BRIDGES -> SceneBackdrop.HIGHWAY_BRIDGE
+            com.example.graphics.scenes.SceneCategory.TERMINALS_PORTS -> SceneBackdrop.LAUNCH_TERMINAL
+            com.example.graphics.scenes.SceneCategory.RIVERS_SEA_HAOR -> SceneBackdrop.RIVER_SAILBOAT
+            com.example.graphics.scenes.SceneCategory.MOUNTAINS_FORESTS -> SceneBackdrop.MISTY_HILLS_WATERFALL
+            com.example.graphics.scenes.SceneCategory.SHOPS_MARKETS -> SceneBackdrop.MARKET_SHOP
+            com.example.graphics.scenes.SceneCategory.LANDMARKS_WORLD -> SceneBackdrop.CITY_SKYLINE
+            com.example.graphics.scenes.SceneCategory.HOMES_INSTITUTIONS -> SceneBackdrop.MODERN_OFFICE
+        }
+    }
+
+    /**
      * Resolves background string hints from pipe format into SceneBackdrop + WorldSceneCatalog hint.
      */
     fun resolveBackdrop(bgRaw: String, spokenText: String): Pair<SceneBackdrop, String> {
+        val bgWorld: WorldSceneId? = if (bgRaw.isNotBlank()) WorldSceneCatalog.detectScene(bgRaw) else null
+        val spokenWorld: WorldSceneId? = WorldSceneCatalog.detectScene(spokenText)
+        val matchedWorld: WorldSceneId? = bgWorld ?: spokenWorld
         val scan = "$bgRaw $spokenText".lowercase()
-        val matchedWorld: WorldSceneId? = WorldSceneCatalog.detectScene(bgRaw)
-            ?: WorldSceneCatalog.detectScene(spokenText)
         val backdrop = when {
-            listOf("গ্রাম", "উঠান", "টিনের ঘর", "কুঁড়েঘর", "বাড়ি", "বাড়ি", "village", "courtyard", "tin shed").any { scan.contains(it) } ->
-                SceneBackdrop.LUSH_VILLAGE
+            matchedWorld != null -> backdropForWorldScene(matchedWorld)
             listOf("চায়ের দোকান", "চায়ের দোকান", "চায়ের টং", "চায়ের টং", "টং দোকান", "tea stall", "tea shop").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.TEA_STALL
             listOf("বাজার", "দোকান", "হাট", "bazaar", "market", "shop").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
@@ -415,24 +488,15 @@ object PipeScriptParser {
                 SceneBackdrop.LAUNCH_TERMINAL
             listOf("ট্রেন", "রেল", "train", "station").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.RAILWAY_STATION
-            listOf("বাস টার্মিনাল", "বাস স্ট্যান্ড", "বাসে", "লোকাল বাস", "বাস", "bus", "terminal").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
+            listOf("বাস টার্মিনাল", "বাস স্ট্যান্ড", "বাসে", "লোকাল বাস", "bus terminal", "bus stand").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.HIGHWAY_BRIDGE
-            listOf("মসজিদ", "মাদ্রাসা", "mosque", "madrasa").any { scan.contains(it) } ->
+            listOf("মসজিদ", "মাদ্রাসা", "mosque", "madrasa").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.MOSQUE_GROUNDS
-            listOf("সানবার্স্ট", "sunburst", "টিপস", "হিসাব", "২০২৭", "explainer").any { scan.contains(it) } ->
+            listOf("গ্রাম", "উঠান", "টিনের ঘর", "কুঁড়েঘর", "village", "courtyard", "tin shed").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
+                SceneBackdrop.LUSH_VILLAGE
+            listOf("সানবার্স্ট", "sunburst", "explainer").any { BengaliKeywordMatcher.containsSmartWord(scan, it) } ->
                 SceneBackdrop.WARM_CREAM
-            matchedWorld != null -> when (matchedWorld.category) {
-                com.example.graphics.scenes.SceneCategory.VILLAGE_RURAL -> SceneBackdrop.LUSH_VILLAGE
-                com.example.graphics.scenes.SceneCategory.CITY_URBAN -> SceneBackdrop.CITY_SKYLINE
-                com.example.graphics.scenes.SceneCategory.ROADS_BRIDGES -> SceneBackdrop.HIGHWAY_BRIDGE
-                com.example.graphics.scenes.SceneCategory.TERMINALS_PORTS -> SceneBackdrop.LAUNCH_TERMINAL
-                com.example.graphics.scenes.SceneCategory.RIVERS_SEA_HAOR -> SceneBackdrop.RIVER_SAILBOAT
-                com.example.graphics.scenes.SceneCategory.MOUNTAINS_FORESTS -> SceneBackdrop.MISTY_HILLS_WATERFALL
-                com.example.graphics.scenes.SceneCategory.SHOPS_MARKETS -> SceneBackdrop.MARKET_SHOP
-                com.example.graphics.scenes.SceneCategory.LANDMARKS_WORLD -> SceneBackdrop.CITY_SKYLINE
-                com.example.graphics.scenes.SceneCategory.HOMES_INSTITUTIONS -> SceneBackdrop.MODERN_OFFICE
-            }
-            else -> SceneBackdrop.WARM_CREAM
+            else -> SceneBackdrop.MODERN_OFFICE
         }
         val detailHint = listOf(bgRaw.trim(), matchedWorld?.titleBn.orEmpty())
             .filter { it.isNotBlank() }
@@ -643,9 +707,7 @@ object PipeScriptParser {
             targetListener = secondaryRole?.id.orEmpty(),
             cameraFraming = if (castMode == CastMode.DIALOGUE_2) CameraFraming.OVER_SHOULDER else CameraFraming.MEDIUM,
             placeType = placeType,
-            settingDetails = listOf(settingHint, propRaw.takeIf { it.isNotBlank() }.orEmpty())
-                .filter { it.isNotBlank() }
-                .joinToString(" • "),
+            settingDetails = settingHint,
             positioning = positioning,
             interactionMode = if (castMode == CastMode.GROUP_3) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE,
             charactersList = charactersList,
@@ -665,7 +727,8 @@ object PipeScriptParser {
                 actionWork = propRaw,
                 backdrop = backdrop,
                 expression = expression
-            ).key
+            ).key,
+            explicitIconHint = propRaw.trim()
         ).let { base ->
             val refinedSfx = SemanticSfxMatcher.selectSfxForScene(
                 textLower = spokenText.lowercase(),

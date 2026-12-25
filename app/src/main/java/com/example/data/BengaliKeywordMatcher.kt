@@ -45,7 +45,20 @@ object BengaliKeywordMatcher {
     fun containsSmartWord(lowerText: String, rawKeyword: String): Boolean {
         val kw = rawKeyword.trim().lowercase()
         if (kw.isEmpty() || !lowerText.contains(kw)) return false
-        if (kw.contains(' ')) return true
+        if (kw.contains(' ')) {
+            val regex = strictCache.getOrPut("phrase::$kw") {
+                val pattern = kw.split(Regex("""\s+""")).joinToString("""\s+""") { Regex.escape(it) }
+                Regex("""(?<![\u0980-\u09FF\p{L}\p{N}])$pattern(?![\u0980-\u09FF\p{L}\p{N}])""")
+            }
+            if (regex.containsMatchIn(lowerText)) return true
+            // Fallback for Bengali multi-word phrases with natural suffixes on the last word
+            val suffixRegex = prefixCache.getOrPut("phrase_pre::$kw") {
+                val pattern = kw.split(Regex("""\s+""")).joinToString("""\s+""") { Regex.escape(it) }
+                Regex("""(?<![\u0980-\u09FF\p{L}\p{N}])$pattern""")
+            }
+            val lastWord = kw.substringAfterLast(' ')
+            return lastWord.any { isBengaliChar(it) } && lastWord.length >= 4 && suffixRegex.containsMatchIn(lowerText)
+        }
         val isAscii = kw.all { it.code < 128 }
         if (isAscii) {
             return containsStrictWord(lowerText, kw)

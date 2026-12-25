@@ -125,14 +125,17 @@ object MobileBankingPhoneRenderer {
             bk.contains("bank") || bk.contains("ব্যাংক") -> return BankingAppType.BANK
         }
         val lower = text.lowercase()
+        val hasNonMfsNagad = listOf("নগদ টাকা", "নগদ লাভ", "নগদ আয়", "নগদ আয়", "নগদ অর্থ", "নগদ পুঁজি", "নগদ বিক্রি").any { lower.contains(it) }
+        val hasNonMfsRocket = listOf("মহাকাশ", "নভোযান", "রকেট গতি", "রকেটের মতো", "রকেট লঞ্চ", "space", "rocket growth", "rocket launch", "rocket speed").any { lower.contains(it) }
         return when {
-            listOf("বিকাশ", "bkash").any { lower.contains(it) } -> BankingAppType.BKASH
-            listOf("নগদ অ্যাপ", "নগদ এ", "নগদ", "nagad").any { lower.contains(it) } &&
-                !lower.contains("নগদ টাকা") -> BankingAppType.NAGAD
-            listOf("রকেট", "rocket", "dbbl").any { lower.contains(it) } -> BankingAppType.ROCKET
-            listOf("ডিজিটাল ব্যাংক", "মোবাইল ব্যাংকিং", "ব্যাংক অ্যাপ", "ইন্টারনেট ব্যাংকিং", "ফান্ড ট্রান্সফার", "mobile banking", "bank app", "digital banking").any { lower.contains(it) } ->
+            listOf("বিকাশ", "bkash").any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } -> BankingAppType.BKASH
+            listOf("নগদ অ্যাপ", "নগদ এ", "নগদ একাউন্ট", "নগদ অ্যাকাউন্ট", "নগদ", "nagad").any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } &&
+                !hasNonMfsNagad -> BankingAppType.NAGAD
+            listOf("রকেট অ্যাপ", "রকেট একাউন্ট", "রকেট অ্যাকাউন্ট", "ডাচ-বাংলা রকেট", "dbbl", "rocket").any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } &&
+                !hasNonMfsRocket -> BankingAppType.ROCKET
+            listOf("ডিজিটাল ব্যাংক", "মোবাইল ব্যাংকিং", "ব্যাংক অ্যাপ", "ইন্টারনেট ব্যাংকিং", "ফান্ড ট্রান্সফার", "mobile banking", "bank app", "digital banking").any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } ->
                 BankingAppType.BANK
-            listOf("সেন্ড মানি", "ক্যাশ আউট", "পেমেন্ট অ্যাপ", "qr স্ক্যান", "send money", "cash out").any { lower.contains(it) } ->
+            listOf("সেন্ড মানি", "ক্যাশ আউট", "পেমেন্ট অ্যাপ", "qr স্ক্যান", "send money", "cash out").any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } ->
                 BankingAppType.BKASH
             else -> null
         }

@@ -339,32 +339,43 @@ object KeywordMatcher {
             if (text.isNotEmpty()) {
                 cursorMs = endMs
                 val rawSlide = buildAutoSlide(result.size, startMs, endMs, text, usedEmojis, usedIconKeys, previousSfxCue, previousBackdrop)
-                // Story Scene Continuity: if this slide has no explicit scene keyword/directive,
-                // seamlessly carry forward the active story scene so dialogue never snaps back to Tech Studio!
-                val combinedSceneText = if (rawSlide.settingDetails.isNotBlank()) {
-                    "${rawSlide.settingDetails} ${rawSlide.text}"
-                } else {
-                    rawSlide.text
-                }
-                val detectedScene = WorldSceneCatalog.detectScene(combinedSceneText)
+                // Story Scene Continuity: ONLY carry forward lastStoryScene for genuine dramatic story lines
+                // that have no explicit scene directive, so a village/hospital/shop scene NEVER leaks into
+                // unrelated business/AI/SEO/marketing/explainer slides!
+                val directiveScene = if (rawSlide.settingDetails.isNotBlank()) {
+                    WorldSceneCatalog.detectScene(rawSlide.settingDetails)
+                } else null
+                val textScene = WorldSceneCatalog.detectScene(rawSlide.text)
+                val detectedScene = directiveScene ?: textScene
+                val isBusinessExplainer = PipeScriptParser.isSunburstExplainerSlide(rawSlide.text, rawSlide.settingDetails) ||
+                    listOf("এআই", "এসইও", "মার্কেটিং", "ক্যাশফ্লো", "ড্রপশিপিং", "ফ্রিল্যান্সিং", "অনলাইন ইনকাম", "ai", "seo", "marketing", "cashflow", "dropshipping", "freelance", "saas", "ads", "roi")
+                        .any { BengaliKeywordMatcher.containsSmartWord(rawSlide.text.lowercase(), it) }
+                val isDramaticContinuation = PipeScriptParser.isDramaticStoryLine(rawSlide.text, rawSlide.speakerLabel)
                 val slideWithScene = when {
                     detectedScene != null -> {
-                        lastStoryScene = detectedScene
+                        lastStoryScene = if (isDramaticContinuation) detectedScene else null
                         rawSlide
                     }
-                    lastStoryScene != null && !PipeScriptParser.isSunburstExplainerSlide(rawSlide.text, rawSlide.settingDetails) -> {
+                    lastStoryScene != null && isDramaticContinuation && !isBusinessExplainer -> {
                         val inherited = if (rawSlide.settingDetails.isBlank()) {
                             lastStoryScene!!.titleBn
                         } else {
                             "${rawSlide.settingDetails} • ${lastStoryScene!!.titleBn}"
                         }
-                        rawSlide.copy(settingDetails = inherited)
+                        rawSlide.copy(
+                            settingDetails = inherited,
+                            backdrop = PipeScriptParser.backdropForWorldScene(lastStoryScene!!)
+                        )
                     }
-                    else -> rawSlide
+                    else -> {
+                        if (isBusinessExplainer) lastStoryScene = null
+                        rawSlide
+                    }
                 }
-                // Keep real human protagonist continuity for dramatic stories (never snap back to Narrator!)
+                // Keep real human protagonist continuity ONLY for genuine dramatic stories
                 val slide = if (slideWithScene.characterRoleId == "narrator" &&
-                    (PipeScriptParser.isDramaticStoryLine(slideWithScene.text, slideWithScene.speakerLabel) || lastProtagonistRoleId != null)
+                    PipeScriptParser.isDramaticStoryLine(slideWithScene.text, slideWithScene.speakerLabel) &&
+                    !isBusinessExplainer
                 ) {
                     val safeRoleId = lastProtagonistRoleId ?: "elder_son"
                     val safeSpec = FullBodyCharacterRig.findById(safeRoleId)
@@ -373,8 +384,10 @@ object KeywordMatcher {
                         characterScene = safeSpec.fallbackScene
                     )
                 } else {
-                    if (slideWithScene.characterRoleId != "narrator") {
+                    if (slideWithScene.characterRoleId != "narrator" && isDramaticContinuation) {
                         lastProtagonistRoleId = slideWithScene.characterRoleId
+                    } else if (isBusinessExplainer) {
+                        lastProtagonistRoleId = null
                     }
                     slideWithScene
                 }
@@ -464,7 +477,7 @@ object KeywordMatcher {
         val explicitIconDirective = iconHints.joinToString(" • ").trim()
         val explicitAnimationDirective = animationHints.joinToString(" ").trim()
         val explicitHighlightBadge = highlightHints.joinToString(" • ").take(28).trim()
-        val visualDirectiveText = (sceneVehicleHints + iconHints).joinToString(" • ")
+        val visualDirectiveText = sceneVehicleHints.joinToString(" • ")
         val moodDirectiveLower = moodHints.joinToString(" ").lowercase()
         val castDirectiveLower = castHints.joinToString(" ").lowercase()
         val explicitActionWork = actionWorkHints.joinToString(", ")
@@ -526,7 +539,7 @@ object KeywordMatcher {
         val counterSuffix = numToken?.groupValues?.get(2)?.let { if (it.isNotBlank()) " $it" else "" } ?: ""
 
         // Contextual detection for interactive mobile frames, maps, moving props, locations & twist transitions
-        val hasScamCall = listOf("কল", "অজানা", "ওটিপি", "পিন", "স্ক্যাম", "প্রতারণা", "call", "unknown", "scam", "otp", "ring").any { containsKeyword(lower, it) }
+        val hasScamCall = listOf("ফোন কল", "কল দিন", "কল করছে", "অজানা কল", "ফোনে কথা", "ওটিপি", "পিন", "স্ক্যাম", "প্রতারণা", "phone call", "incoming call", "unknown call", "scam", "otp", "ring").any { containsKeyword(lower, it) }
         val hasForm = listOf("ফর্ম", "আবেদন", "অনলাইন", "রেজিস্ট্রেশন", "মেসেজ", "চ্যাট", "form", "apply", "online", "sms", "chat", "app").any { containsKeyword(lower, it) }
         val bdLocations = BangladeshGeoData.matchLocationsInText(matchTextLower, maxResults = 5)
         val locationHit = bdLocations.firstOrNull()?.displayTitleBn ?: listOf(
@@ -554,74 +567,69 @@ object KeywordMatcher {
             else -> MovingPropType.NONE
         }
 
-        // Location-Locked Scene Engine (matches WHERE characters are talking; falls back to rotating natural scenery!)
-        val naturalPool = NaturalSceneryPainter.NATURAL_ROTATION_POOL
-        val preferredBackdrop = when {
-            listOf("ভোটকেন্দ্র", "পোলিং", "ব্যালট", "ভোটের লাইন", "polling center", "ballot", "voter queue").any { containsKeyword(lower, it) } -> SceneBackdrop.ELECTION_POLLING_CENTER
-            listOf("জনসভা", "মিছিল", "নির্বাচন", "ভোট", "সমাবেশ", "র‍্যালি", "rally", "election", "procession").any { containsKeyword(lower, it) } -> SceneBackdrop.POLITICAL_RALLY
-            listOf("হাসপাতাল", "ক্লিনিক", "রোগী", "ওয়ার্ড", "অপারেশন", "hospital", "clinic", "ward").any { containsKeyword(lower, it) } -> SceneBackdrop.HOSPITAL_WARD
-            listOf("আদালত", "কোর্ট", "বিচারক", "জজ", "উকিল", "হাইকোর্ট", "court", "judge", "witness").any { containsKeyword(lower, it) } -> SceneBackdrop.COURTROOM
-            listOf("থানা", "পুলিশ স্টেশন", "হাজত", "ওসি", "police station", "jail").any { containsKeyword(lower, it) } -> SceneBackdrop.POLICE_STATION
-            listOf("ব্যাংক", "বিকাশ এজেন্ট", "নগদ এজেন্ট", "এজেন্ট শপ", "bank", "atm", "agent shop").any { containsKeyword(lower, it) } -> SceneBackdrop.BANK_MFS_SHOP
-            listOf("গার্মেন্টস", "কারখানা", "ফ্যাক্টরি", "শ্রমিক", "garments", "factory").any { containsKeyword(lower, it) } -> SceneBackdrop.FACTORY_GARMENTS
-            listOf("স্টেডিয়াম", "মাঠ", "ক্রিকেট মাঠ", "ফুটবল মাঠ", "stadium", "cricket field", "football field").any { containsKeyword(lower, it) } -> SceneBackdrop.STADIUM
-            listOf("রেলস্টেশন", "স্টেশন", "ট্রেন স্টেশন", "railway station", "platform").any { containsKeyword(lower, it) } -> SceneBackdrop.RAILWAY_STATION
-            listOf("বিমানবন্দর", "এয়ারপোর্ট", "ফ্লাইট", "airport", "terminal flight").any { containsKeyword(lower, it) } -> SceneBackdrop.AIRPORT
-            listOf("লঞ্চঘাট", "লঞ্চ টার্মিনাল", "ফেরিঘাট", "launch terminal", "ghat").any { containsKeyword(lower, it) } -> SceneBackdrop.LAUNCH_TERMINAL
-            listOf("রাজপ্রাসাদ", "জমিদার বাড়ি", "জমিদার", "রাজা", "রানি", "palace", "zamindar", "kingdom").any { containsKeyword(lower, it) } -> SceneBackdrop.ROYAL_PALACE
-            listOf("টং দোকান", "চায়ের দোকান", "চায়ের দোকান", "চায়ের টং", "tea stall").any { containsKeyword(lower, it) } -> SceneBackdrop.TEA_STALL
-            listOf("মাদ্রাসা", "মাদরাসা", "হুজুরের ক্লাস", "madrasa", "madrasah").any { containsKeyword(lower, it) } -> SceneBackdrop.MADRASA_CLASS
-            listOf("শপিং মল", "সুপারশপ", "shopping mall", "mall").any { containsKeyword(lower, it) } -> SceneBackdrop.SHOPPING_MALL
-            listOf("কাঁচাবাজার", "মাছের বাজার", "সবজি বাজার", "kacha bazaar", "fish market").any { containsKeyword(lower, it) } -> SceneBackdrop.FISH_VEG_MARKET
-            listOf("পুকুর ঘাট", "পুকুরপাড়", "পুকুরপাড়", "পুকুর", "pond ghat", "village pond").any { containsKeyword(lower, it) } -> SceneBackdrop.POND_GHAT
-            listOf("বস্তি এলাকা", "বস্তি", "ঝুপড়ি", "ঝুপড়ি", "slum").any { containsKeyword(lower, it) } -> SceneBackdrop.SLUM_AREA
-            listOf("বাড়ির ছাদ", "বাড়ির ছাদ", "ছাদে", "rooftop").any { containsKeyword(lower, it) } -> SceneBackdrop.ROOFTOP_TERRACE
-            listOf("বাসের ভেতর", "ট্রেনের ভেতর", "চলন্ত বাস", "চলন্ত ট্রেন", "inside bus", "inside train").any { containsKeyword(lower, it) } -> SceneBackdrop.INSIDE_BUS_TRAIN
-            listOf("জেলখানা", "হাজতখানা", "কারাগার", "হাজত", "jail", "prison").any { containsKeyword(lower, it) } -> SceneBackdrop.JAIL_PRISON
-            listOf("টিভি স্টুডিও", "নিউজ স্টুডিও", "লাইভ নিউজ", "tv studio", "news studio").any { containsKeyword(lower, it) } -> SceneBackdrop.TV_NEWS_STUDIO
-            listOf("মন্দির", "গির্জা", "পূজা", "চার্চ", "temple", "church").any { containsKeyword(lower, it) } -> SceneBackdrop.TEMPLE_CHURCH
-            listOf("গ্রামীণ মেলা", "বৈশাখী মেলা", "নাগরদোলা", "মেলা", "village fair", "mela").any { containsKeyword(lower, it) } -> SceneBackdrop.VILLAGE_FAIR_MELA
-            listOf("বিয়ের বাড়ি", "বিয়ের বাড়ি", "কমিউনিটি সেন্টার", "বিয়ের স্টেজ", "wedding hall").any { containsKeyword(lower, it) } -> SceneBackdrop.WEDDING_HALL
-            listOf("ডেটা অ্যানালিটিক্স", "ড্যাশবোর্ড", "গ্রাফ", "চার্ট", "পরিসংখ্যান", "সার্ভার রুম", "analytics", "dashboard", "statistics", "data room").any { containsKeyword(lower, it) } -> SceneBackdrop.DATA_ANALYTICS_ROOM
-            listOf("শেয়ারবাজার", "শেয়ারবাজার", "স্টক মার্কেট", "ট্রেডিং", "বিনিয়োগ", "বিনিয়োগ", "মুদ্রাস্ফীতি", "stock exchange", "trading", "inflation", "investment").any { containsKeyword(lower, it) } -> SceneBackdrop.FINANCE_STOCK_EXCHANGE
-            listOf("লাইব্রেরি", "পাঠাগার", "বইমেলা", "গবেষণা", "library", "bookstore", "research").any { containsKeyword(lower, it) } -> SceneBackdrop.MODERN_LIBRARY
-            listOf("ল্যাবরেটরি", "গবেষণাগার", "বিজ্ঞান ল্যাব", "মাইক্রোস্কোপ", "পরীক্ষাগার", "science lab", "laboratory", "chemistry", "biotech").any { containsKeyword(lower, it) } -> SceneBackdrop.SCIENCE_LAB
-            listOf("পডকাস্ট", "রেকর্ডিং স্টুডিও", "ভয়েসওভার", "ভয়েসওভার", "মাইক্রোফোন", "podcast", "recording studio", "voiceover").any { containsKeyword(lower, it) } -> SceneBackdrop.PODCAST_STUDIO
-            listOf("ই-কমার্স", "পার্সেল", "ডেলিভারি হাব", "কুরিয়ার", "কুরিয়ার", "ওয়্যারহাউস", "ecommerce", "parcel", "delivery hub", "courier", "warehouse").any { containsKeyword(lower, it) } -> SceneBackdrop.ECOMMERCE_HUB
-            listOf("ফ্লাডলাইট স্টেডিয়াম", "ক্রিকেট ম্যাচ", "ফুটবল ম্যাচ", "stadium night", "cricket match", "football match", "tournament").any { containsKeyword(lower, it) } -> SceneBackdrop.STADIUM_NIGHT
-            listOf("সৌরবিদ্যুৎ", "সোলার প্যানেল", "সবুজ জ্বালানি", "বায়ু বিদ্যুৎ", "নবায়নযোগ্য", "solar panel", "green energy", "renewable", "wind turbine").any { containsKeyword(lower, it) } -> SceneBackdrop.SOLAR_ENERGY
-            listOf("ক্যাশফ্লো স্টুডিও", "এমারাল্ড স্টুডিও", "ক্যাশফ্লো", "cashflow studio", "emerald studio", "cashflow").any { containsKeyword(lower, it) } -> SceneBackdrop.CASHFLOW_EMERALD_STUDIO
-            listOf("পিচ স্টেজ", "স্টার্টআপ স্টেজ", "ডেমো ডে", "pitch stage", "startup stage", "demo day").any { containsKeyword(lower, it) } -> SceneBackdrop.STARTUP_PITCH_STAGE
-            listOf("এআই ল্যাব", "অটোমেশন ল্যাব", "প্রম্পট ল্যাব", "এআই টুলস", "ai lab", "automation lab", "prompt lab", "ai studio").any { containsKeyword(lower, it) } -> SceneBackdrop.AI_AUTOMATION_LAB
-            listOf("এসইও রুম", "এসইও ওয়ার রুম", "এসইও ওয়ার রুম", "র‍্যাংকিং রুম", "seo room", "seo war room", "ranking room").any { containsKeyword(lower, it) } -> SceneBackdrop.SEO_WAR_ROOM
-            listOf("মার্কেটিং এজেন্সি", "অ্যাড এজেন্সি", "ক্যাম্পেইন রুম", "marketing agency", "ad agency", "ads room").any { containsKeyword(lower, it) } -> SceneBackdrop.MARKETING_AD_AGENCY
-            listOf("ড্রপশিপিং হাব", "ড্রপশিপিং", "প্যাকিং রুম", "dropshipping hub", "dropshipping", "fulfillment").any { containsKeyword(lower, it) } -> SceneBackdrop.DROPSHIPPING_HUB
-            listOf("ফ্রিল্যান্সিং ডেস্ক", "হোম অফিস", "ওয়ার্কস্টেশন", "ওয়ার্কস্টেশন", "freelance desk", "home studio", "workstation").any { containsKeyword(lower, it) } -> SceneBackdrop.FREELANCING_HOME_STUDIO
-            listOf("ইউটিউব স্টুডিও", "ক্রিয়েটর ডেস্ক", "ক্রিয়েটর ডেস্ক", "youtube studio", "creator desk").any { containsKeyword(lower, it) } -> SceneBackdrop.YOUTUBE_CREATOR_DESK
-            listOf("প্রিন্ট ওয়ার্কশপ", "টি-শার্ট প্রিন্টিং", "প্রিন্ট অন ডিমান্ড", "pod workshop", "print shop").any { containsKeyword(lower, it) } -> SceneBackdrop.POD_PRINT_WORKSHOP
-            listOf("ফুড কার্ট", "ক্ষুদ্র ব্যবসা", "কম পুঁজির দোকান", "food cart", "micro shop", "street cart").any { containsKeyword(lower, it) } -> SceneBackdrop.MICRO_BUSINESS_CART
-            listOf("হিসাব রুম", "লাভ ক্ষতির হিসাব", "লাভ-ক্ষতির হিসাব", "আরওআই রুম", "accounting room", "roi room").any { containsKeyword(lower, it) } -> SceneBackdrop.PROFIT_LOSS_ACCOUNTING
-            listOf("সাস অফিস", "রিমোট টিম", "ডেভ রুম", "saas office", "remote team", "dev room").any { containsKeyword(lower, it) } -> SceneBackdrop.SAAS_REMOTE_TEAM
-            listOf("মসজিদ", "নামাজ", "ঈদ", "রমজান", "mosque", "prayer").any { containsKeyword(lower, it) } -> SceneBackdrop.MOSQUE_GROUNDS
-            listOf("বৃষ্টি", "বর্ষা", "rain", "monsoon").any { containsKeyword(lower, it) } -> SceneBackdrop.MONSOON_RAIN
-            listOf("রাত", "তারা", "জোনাকি", "night", "star", "firefly").any { containsKeyword(lower, it) } -> SceneBackdrop.STARRY_NIGHT_FIREFLIES
-            listOf("সমুদ্র", "সাগর", "সৈকত", "beach", "sea", "ocean").any { containsKeyword(lower, it) } -> SceneBackdrop.SEA_BEACH
-            listOf("ঝরনা", "পাহাড়", "পাহাড়", "কুয়াশা", "waterfall", "hill", "mist").any { containsKeyword(lower, it) } -> SceneBackdrop.MISTY_HILLS_WATERFALL
-            listOf("সূর্যাস্ত", "সন্ধ্যা", "sunset", "evening").any { containsKeyword(lower, it) } -> SceneBackdrop.SUNSET_HORIZON
-            listOf("ফুল", "বাগান", "flower", "garden").any { containsKeyword(lower, it) } -> SceneBackdrop.FLOWER_GARDEN
-            listOf("ধান", "ফসল", "ক্ষেত", "paddy", "harvest").any { containsKeyword(lower, it) } -> SceneBackdrop.GOLDEN_PADDY_FIELD
-            listOf("নদী", "নৌকা", "river", "boat", "padma", "পদ্মা").any { containsKeyword(lower, it) } -> SceneBackdrop.RIVER_SAILBOAT
-            listOf("বাজার", "দোকান", "শপ", "রেস্টুরেন্ট", "market", "shop").any { containsKeyword(lower, it) } -> SceneBackdrop.MARKET_SHOP
-            listOf("মেট্রো", "ফ্লাইওভার", "হাইওয়ে", "হাইওয়ে", "ব্রিজ", "রেললাইন", "bridge", "highway", "flyover", "metro").any { containsKeyword(lower, it) } -> SceneBackdrop.HIGHWAY_BRIDGE
-            listOf("ইউনিয়ন", "পরিষদ", "চেয়ারম্যান", "union parishad", "parishad", "সরকারি অফিস").any { containsKeyword(lower, it) } -> SceneBackdrop.UNION_PARISHAD
-            listOf("স্কুল", "কলেজ", "পরীক্ষা", "ছাত্র", "শিক্ষা", "school", "college", "university").any { containsKeyword(lower, it) } -> SceneBackdrop.SCHOOL_COLLEGE
-            listOf("গ্রাম", "village").any { containsKeyword(lower, it) } -> SceneBackdrop.LUSH_VILLAGE
-            else -> naturalPool[index % naturalPool.size]
-        }
-        val contextualBackdrop = if (preferredBackdrop == previousBackdrop) {
-            naturalPool.firstOrNull { it != previousBackdrop } ?: SceneBackdrop.GOLDEN_PADDY_FIELD
-        } else {
-            preferredBackdrop
+        // Location-Locked Scene Engine:
+        // 1) Explicit [দৃশ্য:] directive wins FIRST via WorldSceneCatalog.
+        // 2) Spoken text WorldSceneCatalog match wins next.
+        // 3) Fallback keyword scan uses boundary-safe containsKeyword().
+        // 4) Unmatched slides NEVER get random rotating paddy/beach/waterfall scenery!
+        //    They stay cleanly on a topic-appropriate backdrop (and consecutive same-scene slides keep continuity).
+        val directiveWorldScene = if (visualDirectiveText.isNotBlank()) {
+            WorldSceneCatalog.detectScene(visualDirectiveText)
+        } else null
+        val spokenWorldScene = WorldSceneCatalog.detectScene(cleanText)
+        val matchedWorldForBackdrop = directiveWorldScene ?: spokenWorldScene
+        val sceneScanLower = if (visualDirectiveText.isNotBlank()) "$directiveLower $lower" else lower
+        val isBusinessOrTechTopic = listOf(
+            "ক্যাশফ্লো", "বিজনেস", "ব্যবসা", "ইনকাম", "আয়", "আয়", "স্টার্টআপ", "এআই", "এসইও",
+            "মার্কেটিং", "ড্রপশিপিং", "ফ্রিল্যান্সিং", "অনলাইন", "সফটওয়্যার", "অ্যাডস", "ইউটিউব",
+            "কন্টেন্ট", "মনেটাইজেশন", "মনিটাইজেশন", "প্রফিট", "লাভ", "পুঁজি", "হিসাব", "roi",
+            "cashflow", "business", "income", "startup", "ai", "seo", "marketing", "dropshipping",
+            "freelance", "online", "saas", "ads", "youtube", "profit", "monetization", "affiliate"
+        ).any { containsKeyword(sceneScanLower, it) }
+
+        val contextualBackdrop = when {
+            matchedWorldForBackdrop != null -> PipeScriptParser.backdropForWorldScene(matchedWorldForBackdrop)
+            listOf("ভোটকেন্দ্র", "পোলিং", "ব্যালট", "ভোটের লাইন", "polling center", "ballot", "voter queue").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.ELECTION_POLLING_CENTER
+            listOf("জনসভা", "মিছিল", "নির্বাচন", "ভোট", "সমাবেশ", "র‍্যালি", "rally", "election", "procession").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.POLITICAL_RALLY
+            listOf("হাসপাতাল", "ক্লিনিক", "রোগী", "ওয়ার্ড", "hospital", "clinic", "ward").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.HOSPITAL_WARD
+            listOf("আদালত", "কোর্ট", "বিচারক", "জজ", "উকিল", "হাইকোর্ট", "court", "judge", "witness").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.COURTROOM
+            listOf("থানা", "পুলিশ স্টেশন", "হাজত", "ওসি", "police station", "jail").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.POLICE_STATION
+            listOf("ব্যাংক", "বিকাশ এজেন্ট", "নগদ এজেন্ট", "এজেন্ট শপ", "bank", "atm", "agent shop").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.BANK_MFS_SHOP
+            listOf("গার্মেন্টস", "কারখানা", "ফ্যাক্টরি", "শ্রমিক", "garments", "factory").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.FACTORY_GARMENTS
+            listOf("স্টেডিয়াম", "মাঠ", "ক্রিকেট মাঠ", "ফুটবল মাঠ", "stadium", "cricket field", "football field").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.STADIUM
+            listOf("রেলস্টেশন", "স্টেশন", "ট্রেন স্টেশন", "railway station", "platform").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.RAILWAY_STATION
+            listOf("বিমানবন্দর", "এয়ারপোর্ট", "ফ্লাইট", "airport", "terminal flight").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.AIRPORT
+            listOf("লঞ্চঘাট", "লঞ্চ টার্মিনাল", "ফেরিঘাট", "launch terminal", "ghat").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.LAUNCH_TERMINAL
+            listOf("রাজপ্রাসাদ", "জমিদার বাড়ি", "জমিদার", "রাজা", "রানি", "palace", "zamindar", "kingdom").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.ROYAL_PALACE
+            listOf("টং দোকান", "চায়ের দোকান", "চায়ের দোকান", "চায়ের টং", "tea stall").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.TEA_STALL
+            listOf("মাদ্রাসা", "মাদরাসা", "হুজুরের ক্লাস", "madrasa", "madrasah").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.MADRASA_CLASS
+            listOf("শপিং মল", "সুপারশপ", "shopping mall", "mall").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.SHOPPING_MALL
+            listOf("কাঁচাবাজার", "মাছের বাজার", "সবজি বাজার", "kacha bazaar", "fish market").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.FISH_VEG_MARKET
+            listOf("পুকুর ঘাট", "পুকুরপাড়", "পুকুরপাড়", "পুকুর", "pond ghat", "village pond").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.POND_GHAT
+            listOf("বস্তি এলাকা", "বস্তি", "ঝুপড়ি", "ঝুপড়ি", "slum").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.SLUM_AREA
+            listOf("বাড়ির ছাদ", "বাড়ির ছাদ", "ছাদে", "rooftop").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.ROOFTOP_TERRACE
+            listOf("বাসের ভেতর", "ট্রেনের ভেতর", "চলন্ত বাস", "চলন্ত ট্রেন", "inside bus", "inside train").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.INSIDE_BUS_TRAIN
+            listOf("জেলখানা", "হাজতখানা", "কারাগার", "হাজত", "jail", "prison").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.JAIL_PRISON
+            listOf("টিভি স্টুডিও", "নিউজ স্টুডিও", "লাইভ নিউজ", "tv studio", "news studio").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.TV_NEWS_STUDIO
+            listOf("মন্দির", "গির্জা", "পূজা", "চার্চ", "temple", "church").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.TEMPLE_CHURCH
+            listOf("গ্রামীণ মেলা", "বৈশাখী মেলা", "নাগরদোলা", "মেলা", "village fair", "mela").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.VILLAGE_FAIR_MELA
+            listOf("বিয়ের বাড়ি", "বিয়ের বাড়ি", "কমিউনিটি সেন্টার", "বিয়ের স্টেজ", "wedding hall").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.WEDDING_HALL
+            listOf("মসজিদ", "নামাজ", "ঈদ", "রমজান", "mosque", "prayer").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.MOSQUE_GROUNDS
+            listOf("বৃষ্টি", "বর্ষা", "rain", "monsoon").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.MONSOON_RAIN
+            listOf("রাত", "তারা", "জোনাকি", "night", "star", "firefly").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.STARRY_NIGHT_FIREFLIES
+            listOf("সমুদ্র", "সাগর", "সৈকত", "beach", "sea", "ocean").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.SEA_BEACH
+            listOf("ঝরনা", "পাহাড়", "পাহাড়", "কুয়াশা", "waterfall", "hill", "mist").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.MISTY_HILLS_WATERFALL
+            listOf("সূর্যাস্ত", "সন্ধ্যা", "sunset", "evening").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.SUNSET_HORIZON
+            listOf("ফুল", "বাগান", "flower", "garden").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.FLOWER_GARDEN
+            listOf("ধান", "ফসল", "ক্ষেত", "paddy", "harvest").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.GOLDEN_PADDY_FIELD
+            listOf("নদী", "নৌকা", "river", "boat", "padma", "পদ্মা").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.RIVER_SAILBOAT
+            listOf("মেট্রো", "ফ্লাইওভার", "হাইওয়ে", "হাইওয়ে", "ব্রিজ", "রেললাইন", "bridge", "highway", "flyover", "metro").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.HIGHWAY_BRIDGE
+            listOf("ইউনিয়ন", "পরিষদ", "চেয়ারম্যান", "union parishad", "parishad", "সরকারি অফিস").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.UNION_PARISHAD
+            listOf("স্কুল", "কলেজ", "পরীক্ষা", "ছাত্র", "শিক্ষা", "school", "college", "university").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.SCHOOL_COLLEGE
+            listOf("গ্রাম", "village").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.LUSH_VILLAGE
+            listOf("বাজার", "দোকান", "শপ", "রেস্টুরেন্ট", "market", "shop").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.MARKET_SHOP
+            isBusinessOrTechTopic -> SceneBackdrop.STUDIO_DARK
+            else -> SceneBackdrop.MODERN_OFFICE
         }
 
         val isTwist = listOf("সাবধান", "চমক", "ব্রেকিং", "অবশেষে", "জানেন কি", "কিন্তু", "twist", "breaking", "alert", "warning", "shock", "suddenly").any { containsKeyword(lower, it) }
@@ -1064,7 +1072,8 @@ object KeywordMatcher {
             motionText = resolvedMotionText,
             sfxHint = explicitSfxHint,
             bgmMoodKey = resolvedBgmMood.key,
-            secondarySfxKey = secondarySfx?.name.orEmpty()
+            secondarySfxKey = secondarySfx?.name.orEmpty(),
+            explicitIconHint = explicitIconDirective
         )
     }
 

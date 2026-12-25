@@ -667,7 +667,8 @@ data class MotionSlide(
     val motionText: String = "",
     val sfxHint: String = "",
     val bgmMoodKey: String = "",
-    val secondarySfxKey: String = ""
+    val secondarySfxKey: String = "",
+    val explicitIconHint: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -770,6 +771,7 @@ data class MotionSlide(
         put("sfxHint", sfxHint)
         put("bgmMoodKey", bgmMoodKey)
         put("secondarySfxKey", secondarySfxKey)
+        put("explicitIconHint", explicitIconHint)
     }
 
     companion object {
@@ -907,7 +909,8 @@ data class MotionSlide(
                 motionText = obj.optString("motionText", obj.optString("motion_text", "")),
                 sfxHint = obj.optString("sfxHint", obj.optString("sfx", "")),
                 bgmMoodKey = obj.optString("bgmMoodKey", obj.optString("bgm_mood", "")),
-                secondarySfxKey = obj.optString("secondarySfxKey", "")
+                secondarySfxKey = obj.optString("secondarySfxKey", ""),
+                explicitIconHint = obj.optString("explicitIconHint", "")
             )
         }
     }

@@ -94,7 +94,7 @@ enum class WorldSceneId(
         SceneCategory.VILLAGE_RURAL,
         "ভোরের কুয়াশাচ্ছন্ন গ্রাম",
         "Misty Village Morning",
-        listOf("কুয়াশাচ্ছন্ন গ্রাম", "কুয়াশাচ্ছন্ন গ্রাম", "ভোরের গ্রাম", "শীতের সকাল", "কুয়াশা", "কুয়াশা", "ভোর", "misty morning", "foggy village")
+        listOf("কুয়াশাচ্ছন্ন গ্রাম", "কুয়াশাচ্ছন্ন গ্রাম", "ভোরের গ্রাম", "শীতের সকাল", "কুয়াশা", "কুয়াশা", "misty morning", "foggy village")
     ),
     MOONLIT_VILLAGE_NIGHT(
         SceneCategory.VILLAGE_RURAL,
@@ -392,7 +392,7 @@ enum class WorldSceneId(
         SceneCategory.MOUNTAINS_FORESTS,
         "গহীন অরণ্য ও বন্যপ্রাণী",
         "Deep Rainforest",
-        listOf("গহীন অরণ্য", "গভীর জঙ্গল", "বন্যপ্রাণী", "অরণ্য", "জঙ্গল", "বনভূমি", "বনের", "বন", "rainforest", "jungle", "forest")
+        listOf("গহীন অরণ্য", "গভীর জঙ্গল", "বন্যপ্রাণী", "অরণ্য", "জঙ্গল", "বনভূমি", "বনের", "rainforest", "jungle", "forest")
     ),
     BAMBOO_SAL_FOREST(
         SceneCategory.MOUNTAINS_FORESTS,
@@ -490,13 +490,13 @@ enum class WorldSceneId(
         SceneCategory.SHOPS_MARKETS,
         "পাইকারি বাজার ও গোডাউন",
         "Wholesale Bazaar & Warehouse",
-        listOf("পাইকারি বাজার", "গোডাউন", "গুদাম", "মার্কেট রিসার্চ", "গবেষণা", "মালামাল", "হোলসেল", "wholesale market", "warehouse")
+        listOf("পাইকারি বাজার", "গোডাউন", "গুদাম", "মালামাল", "হোলসেল", "wholesale market", "warehouse")
     ),
     CROWDED_SHOWROOM_FACTORY(
         SceneCategory.SHOPS_MARKETS,
         "জমজমাট শোরুম ও কারখানা",
         "Crowded Showroom & Factory",
-        listOf("জমজমাট ব্যবসা", "জমজমাট দোকান", "আধুনিক শোরুম", "বড় শোরুম", "বড় শোরুম", "কারখানা", "ফ্যাক্টরি", "ক্রেতার লাইন", "ভিড়", "ভিড়", "crowded showroom", "factory")
+        listOf("জমজমাট ব্যবসা", "জমজমাট দোকান", "আধুনিক শোরুম", "বড় শোরুম", "বড় শোরুম", "কারখানা", "ফ্যাক্টরি", "ক্রেতার লাইন", "crowded showroom", "factory")
     ),
     BUSINESS_FORMULA_EXPLAINER(
         SceneCategory.SHOPS_MARKETS,
@@ -576,7 +576,7 @@ enum class WorldSceneId(
         SceneCategory.LANDMARKS_WORLD,
         "সৌদি ও মধ্যপ্রাচ্যের কর্মক্ষেত্র",
         "Middle East Workplace",
-        listOf("সৌদি আরব", "সৌদি", "মধ্যপ্রাচ্য", "কাতার", "ওমান", "কুয়েত", "বাহরাইন", "প্রবাসী", "কনস্ট্রাকশন সাইট", "বিদেশে", "বিদেশ", "saudi", "middle east", "construction")
+        listOf("সৌদি আরব", "সৌদি", "মধ্যপ্রাচ্য", "কাতার", "ওমান", "কুয়েত", "বাহরাইন", "প্রবাসী", "কনস্ট্রাকশন সাইট", "saudi", "middle east", "construction")
     ),
 
     // 9. বাড়িঘর, প্রতিষ্ঠান ও বিশেষ স্থান (10 scenes)
@@ -590,19 +590,19 @@ enum class WorldSceneId(
         SceneCategory.HOMES_INSTITUTIONS,
         "বাড়ির গেট ও দারোয়ান",
         "Mansion Gate & Security",
-        listOf("বাড়ির গেট", "বাড়ির গেট", "মেন গেট", "প্রধান গেট", "দারোয়ান", "দারোয়ান", "গেটকিপার", "দরজা বন্ধ", "মুখের ওপর দরজা", "গেট দিয়ে", "গেট দিয়ে", "সদর দরজা", "গেট", "দরজা", "mansion gate", "security gate", "guard booth")
+        listOf("বাড়ির গেট", "বাড়ির গেট", "মেন গেট", "প্রধান গেট", "দারোয়ান", "দারোয়ান", "গেটকিপার", "দরজা বন্ধ", "মুখের ওপর দরজা", "গেট দিয়ে", "গেট দিয়ে", "সদর দরজা", "mansion gate", "security gate", "guard booth")
     ),
     LUXURY_DRAWING_ROOM_PARTY(
         SceneCategory.HOMES_INSTITUTIONS,
         "বিলাসবহুল ড্রয়িং রুম ও পার্টি",
         "Luxury Drawing Room Party",
-        listOf("বিলাসবহুল ড্রয়িং", "বিলাসবহুল ড্রইং", "ড্রয়িং রুমে বসে", "ড্রইং রুমে বসে", "পার্টি করছেন", "বন্ধুর সাথে পার্টি", "পার্টি", "ধনীর বাড়ি", "ধনীর বাড়ি", "কোটিপতি চাচা", "পার্টি রুম", "luxury drawing room", "mansion party", "rich party")
+        listOf("বিলাসবহুল ড্রয়িং", "বিলাসবহুল ড্রইং", "ড্রয়িং রুমে বসে", "ড্রইং রুমে বসে", "পার্টি করছেন", "বন্ধুর সাথে পার্টি", "ধনীর বাড়ি", "ধনীর বাড়ি", "কোটিপতি চাচা", "পার্টি রুম", "luxury drawing room", "mansion party", "rich party")
     ),
     MIDDLE_CLASS_LIVING_ROOM(
         SceneCategory.HOMES_INSTITUTIONS,
         "ড্রয়িং রুম ও বসার ঘর",
         "Middle-class Living Room",
-        listOf("ড্রয়িং রুম", "ড্রইং রুম", "ড্রয়িংরুম", "ড্রইংরুম", "বসার ঘর", "লিভিং রুম", "পারিবারিক আড্ডা", "পরিবার", "বাসা", "living room", "drawing room")
+        listOf("ড্রয়িং রুম", "ড্রইং রুম", "ড্রয়িংরুম", "ড্রইংরুম", "বসার ঘর", "লিভিং রুম", "পারিবারিক আড্ডা", "living room", "drawing room")
     ),
     DINING_TABLE_FLOOR_MAT(
         SceneCategory.HOMES_INSTITUTIONS,
@@ -632,7 +632,7 @@ enum class WorldSceneId(
         SceneCategory.HOMES_INSTITUTIONS,
         "শহরের ফ্ল্যাট ও বারান্দা",
         "City Apartment & Balcony",
-        listOf("ফ্ল্যাটের বারান্দা", "ব্যালকনি", "শহরের ফ্ল্যাট", "বারান্দা", "ছাদ", "balcony", "apartment balcony")
+        listOf("ফ্ল্যাটের বারান্দা", "ব্যালকনি", "শহরের ফ্ল্যাট", "বারান্দা", "balcony", "apartment balcony")
     ),
     BROKEN_OLD_HOUSE(
         SceneCategory.HOMES_INSTITUTIONS,
@@ -662,7 +662,7 @@ enum class WorldSceneId(
         SceneCategory.HOMES_INSTITUTIONS,
         "হাসপাতাল ও আইসিইউ",
         "Hospital & ICU",
-        listOf("হাসপাতালের বারান্দা", "পিজি হাসপাতাল", "কিডনি অপারেশন", "অপারেশন", "কিডনি", "হাসপাতাল", "আইসিইউ", "ডাক্তারের চেম্বার", "স্যালাইন", "জরুরি বিভাগ", "ক্লিনিক", "মেডিকেল কলেজ", "ডাক্তারখানা", "চিকিৎসা", "hospital", "clinic", "emergency", "icu", "operation")
+        listOf("হাসপাতালের বারান্দা", "পিজি হাসপাতাল", "কিডনি অপারেশন", "কিডনি", "হাসপাতাল", "আইসিইউ", "ডাক্তারের চেম্বার", "স্যালাইন", "জরুরি বিভাগ", "ক্লিনিক", "মেডিকেল কলেজ", "ডাক্তারখানা", "চিকিৎসা", "hospital", "clinic", "icu")
     ),
     SALISH_COURTYARD(
         SceneCategory.HOMES_INSTITUTIONS,
@@ -674,7 +674,7 @@ enum class WorldSceneId(
         SceneCategory.HOMES_INSTITUTIONS,
         "কবরস্থান ও স্মৃতিচারণ",
         "Graveyard Reflection",
-        listOf("কবরস্থান", "কবর", "মৃত্যু", "জানাজা", "চলে যাওয়া", "চলে যাওয়া", "স্মৃতিচারণ", "graveyard", "cemetery", "memorial reflection")
+        listOf("কবরস্থান", "কবর", "জানাজা", "স্মৃতিচারণ", "graveyard", "cemetery", "memorial reflection")
     ),
     DARK_RAINY_ALLEY(
         SceneCategory.HOMES_INSTITUTIONS,
@@ -758,19 +758,19 @@ enum class WorldSceneId(
         SceneCategory.CITY_URBAN,
         "ডেটা অ্যানালিটিক্স কন্ট্রোল রুম",
         "Data Analytics Room",
-        listOf("ডেটা অ্যানালিটিক্স", "ড্যাশবোর্ড", "গ্রাফ", "চার্ট", "পরিসংখ্যান", "সার্ভার রুম", "analytics", "dashboard", "data room", "statistics", "graph", "chart")
+        listOf("ডেটা অ্যানালিটিক্স", "ড্যাশবোর্ড", "পরিসংখ্যান", "সার্ভার রুম", "analytics", "dashboard", "data room", "statistics")
     ),
     FINANCE_STOCK_EXCHANGE(
         SceneCategory.CITY_URBAN,
         "শেয়ারবাজার ও ফিন্যান্স হল",
         "Finance & Stock Exchange",
-        listOf("শেয়ারবাজার", "শেয়ারবাজার", "স্টক মার্কেট", "ট্রেডিং", "বিনিয়োগ", "বিনিয়োগ", "মুদ্রাস্ফীতি", "বাজেট", "stock exchange", "trading", "finance", "investment", "inflation")
+        listOf("শেয়ারবাজার", "শেয়ারবাজার", "স্টক মার্কেট", "ট্রেডিং", "মুদ্রাস্ফীতি", "stock exchange", "trading", "inflation")
     ),
     MODERN_LIBRARY(
         SceneCategory.HOMES_INSTITUTIONS,
         "আধুনিক লাইব্রেরি ও গবেষণা কেন্দ্র",
         "Modern Library",
-        listOf("লাইব্রেরি", "পাঠাগার", "বইমেলা", "গবেষণা", "বই পড়া", "বই পড়া", "library", "research", "bookstore", "study room")
+        listOf("লাইব্রেরি", "পাঠাগার", "বইমেলা", "বই পড়া", "বই পড়া", "library", "bookstore", "study room")
     ),
     SCIENCE_LAB(
         SceneCategory.HOMES_INSTITUTIONS,
@@ -788,7 +788,7 @@ enum class WorldSceneId(
         SceneCategory.SHOPS_MARKETS,
         "ই-কমার্স ও পার্সেল ডেলিভারি হাব",
         "E-Commerce Delivery Hub",
-        listOf("ই-কমার্স", "পার্সেল", "ডেলিভারি হাব", "কুরিয়ার", "কুরিয়ার", "ওয়্যারহাউস", "অনলাইন অর্ডার", "ecommerce", "parcel", "delivery hub", "warehouse", "courier")
+        listOf("ই-কমার্স", "অনলাইন দোকান", "অনলাইন স্টোর", "ই-কমার্স স্টোর", "পার্সেল", "ডেলিভারি হাব", "কুরিয়ার", "কুরিয়ার", "ওয়্যারহাউস", "অনলাইন অর্ডার", "ecommerce", "online store", "online shop", "parcel", "delivery hub", "warehouse", "courier")
     ),
     SPORTS_STADIUM_NIGHT(
         SceneCategory.CITY_URBAN,
@@ -800,14 +800,14 @@ enum class WorldSceneId(
         SceneCategory.MOUNTAINS_FORESTS,
         "সৌরবিদ্যুৎ ও সবুজ জ্বালানি মাঠ",
         "Solar & Green Energy",
-        listOf("সৌরবিদ্যুৎ", "সোলার প্যানেল", "সবুজ জ্বালানি", "বায়ু বিদ্যুৎ", "নবায়নযোগ্য", "পরিবেশবান্ধব", "solar panel", "green energy", "renewable", "wind turbine")
+        listOf("সৌরবিদ্যুৎ", "সোলার প্যানেল", "সবুজ জ্বালানি", "বায়ু বিদ্যুৎ", "নবায়নযোগ্য", "solar panel", "green energy", "renewable", "wind turbine")
     ),
     // 10. CASHFLOW (ক্যাশফ্লো): Business, Online Income, AI Tools, Marketing & SEO (12 scenes)
     CASHFLOW_EMERALD_STUDIO(
         SceneCategory.CITY_URBAN,
         "ক্যাশফ্লো এমারাল্ড স্টুডিও",
         "Cashflow Emerald Studio",
-        listOf("ক্যাশফ্লো স্টুডিও", "এমারাল্ড স্টুডিও", "বিজনেস স্টুডিও", "ক্যাশফ্লো", "cashflow studio", "emerald studio", "cashflow")
+        listOf("ক্যাশফ্লো স্টুডিও", "এমারাল্ড স্টুডিও", "বিজনেস স্টুডিও", "cashflow studio", "emerald studio")
     ),
     STARTUP_PITCH_STAGE(
         SceneCategory.CITY_URBAN,
@@ -909,11 +909,11 @@ object WorldSceneCatalog {
     fun detectLighting(text: String): com.example.data.SceneLighting {
         val lower = text.lowercase()
         return when {
-            listOf("রাত", "রাত্রি", "গভীর রাত", "অন্ধকার", "চাঁদনী", "চাঁদের আলো", "জোনাকি", "মধ্যরাত", "night", "midnight", "dark", "moonlit").any { lower.contains(it) } ->
+            listOf("রাত", "রাত্রি", "গভীর রাত", "অন্ধকার", "চাঁদনী", "চাঁদের আলো", "জোনাকি", "মধ্যরাত", "night", "midnight", "dark", "moonlit").any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } ->
                 com.example.data.SceneLighting.NIGHT
-            listOf("বিকেল", "সন্ধ্যা", "গোধূলি", "সূর্যাস্ত", "বিকাল", "afternoon", "evening", "sunset", "dusk", "golden hour").any { lower.contains(it) } ->
+            listOf("বিকেল", "সন্ধ্যা", "গোধূলি", "সূর্যাস্ত", "বিকাল", "afternoon", "evening", "sunset", "dusk", "golden hour").any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } ->
                 com.example.data.SceneLighting.AFTERNOON
-            listOf("সকাল", "ভোর", "দুপুর", "দিনে", "দিনের", "রোদ", "morning", "noon", "daylight", "daytime", "sunny").any { lower.contains(it) } ->
+            listOf("সকাল", "ভোর", "দুপুর", "দিনে", "দিনের", "রোদ", "morning", "noon", "daylight", "daytime", "sunny").any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } ->
                 com.example.data.SceneLighting.DAY
             else -> com.example.data.SceneLighting.AUTO
         }
@@ -925,11 +925,11 @@ object WorldSceneCatalog {
     fun detectFallbackMood(text: String): FallbackMood {
         val lower = text.lowercase()
         return when {
-            listOf("আল্লাহ", "ইসলাম", "কুরআন", "হাদিস", "রমজান", "ঈদ", "দোয়া", "দোয়া", "জান্নাত", "islam", "quran", "ramadan").any { lower.contains(it) } ->
+            listOf("আল্লাহ", "ইসলাম", "কুরআন", "হাদিস", "রমজান", "ঈদ", "দোয়া", "দোয়া", "জান্নাত", "islam", "quran", "ramadan").any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } ->
                 FallbackMood.ISLAMIC
-            listOf("ক্যারিয়ার", "ক্যারিয়ার", "স্কিল", "ফ্রিল্যান্সিং", "চাকরি", "আয়", "ইনকাম", "সফলতা", "বিজনেস", "career", "skill", "income", "freelance").any { lower.contains(it) } ->
+            listOf("ক্যারিয়ার", "ক্যারিয়ার", "স্কিল", "ফ্রিল্যান্সিং", "চাকরি", "আয়", "ইনকাম", "সফলতা", "বিজনেস", "মার্কেটিং", "এসইও", "ক্যাশফ্লো", "career", "skill", "income", "freelance", "seo", "marketing", "business", "cashflow").any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } ->
                 FallbackMood.CAREER
-            listOf("এআই", "অ্যাপ", "কোড", "ওয়েবসাইট", "মোবাইল", "বিকাশ", "নগদ", "হ্যাক", "সফটওয়্যার", "tech", "ai", "cyber", "hack", "app").any { lower.contains(it) } ->
+            listOf("এআই", "অ্যাপ", "কোড", "ওয়েবসাইট", "ওয়েবসাইট", "মোবাইল", "বিকাশ", "নগদ", "হ্যাক", "সফটওয়্যার", "tech", "ai", "cyber", "hack", "app").any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } ->
                 FallbackMood.TECH
             else -> FallbackMood.GENERAL
         }

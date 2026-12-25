@@ -279,13 +279,20 @@ class SlideCanvasRenderer(context: Context) {
         }
 
         // LAYER 1.5: Animated Vehicles & Transport Traffic + Rural Yard Chickens
-        val allowTrafficOverlay = when (matchedWorldScene?.category) {
-            com.example.graphics.scenes.SceneCategory.ROADS_BRIDGES,
-            com.example.graphics.scenes.SceneCategory.TERMINALS_PORTS,
-            com.example.graphics.scenes.SceneCategory.RIVERS_SEA_HAOR,
-            com.example.graphics.scenes.SceneCategory.CITY_URBAN,
-            null -> true
-            else -> com.example.graphics.vehicles.VehicleTrafficCatalog.detectVehicle(slide.settingDetails) != null
+        val explicitTrafficVehicle = com.example.graphics.vehicles.VehicleTrafficCatalog.detectVehicle(slide.settingDetails)
+        val allowTrafficOverlay = when {
+            explicitTrafficVehicle != null -> true
+            slide.movingProp != com.example.data.MovingPropType.NONE && (matchedWorldScene == null || matchedWorldScene.category !in setOf(
+                com.example.graphics.scenes.SceneCategory.VILLAGE_RURAL,
+                com.example.graphics.scenes.SceneCategory.HOMES_INSTITUTIONS,
+                com.example.graphics.scenes.SceneCategory.SHOPS_MARKETS
+            )) -> true
+            matchedWorldScene?.category in setOf(
+                com.example.graphics.scenes.SceneCategory.ROADS_BRIDGES,
+                com.example.graphics.scenes.SceneCategory.TERMINALS_PORTS,
+                com.example.graphics.scenes.SceneCategory.RIVERS_SEA_HAOR
+            ) -> true
+            else -> false
         }
         if (allowTrafficOverlay) {
             AnimatedVehicleTrafficLayer.drawMovingVehicleIfPresent(
@@ -1030,8 +1037,12 @@ class SlideCanvasRenderer(context: Context) {
     private fun isPhoneCallSlide(slide: MotionSlide): Boolean {
         if (slide.layoutType == SlideLayoutType.PHONE_CALL_OVERLAY) return true
         val t = "${slide.text} ${slide.phoneSubtitle}".lowercase()
-        val kws = listOf("ফোন", "কল", "কথা বলা", "মোবাইল", "নাম্বার", "ওটিপি", "হ্যালো", "call", "phone", "otp", "mobile", "number")
-        return kws.any { t.contains(it) }
+        val kws = listOf(
+            "ফোন কল", "কল দিন", "কল করছে", "কল এসেছে", "ফোনে কথা", "অজানা কল",
+            "ইনকামিং কল", "ওটিপি", "হ্যালো", "phone call", "incoming call",
+            "unknown call", "scam call", "otp"
+        )
+        return kws.any { com.example.data.BengaliKeywordMatcher.containsSmartWord(t, it) }
     }
 
     /**
@@ -1147,33 +1158,43 @@ class SlideCanvasRenderer(context: Context) {
         val paymentBrand = BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
             ?: BangladeshiPaymentBadges.matchBrand(slide.text.lowercase())
         val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
+        val iconHint = slide.explicitIconHint.trim()
         val fullContext = "${slide.settingDetails} ${slide.text}"
-        val matchedBdLocations = if (showLiveBdMap) {
+        val matchedBdLocations = if (showLiveBdMap && iconHint.isBlank()) {
             BangladeshGeoData.matchLocationsInText(fullContext, maxResults = 5)
         } else emptyList()
-        val detectedTakaNote = BangladeshTakaNotesRenderer.matchNote(fullContext)
-        val detectedVehicle = BangladeshVehiclesRenderer.matchVehicle(slide.settingDetails)
+        val detectedTakaNote = (if (iconHint.isNotBlank()) BangladeshTakaNotesRenderer.matchNote(iconHint) else null)
+            ?: BangladeshTakaNotesRenderer.matchNote(fullContext)
+        val detectedVehicle = (if (iconHint.isNotBlank()) BangladeshVehiclesRenderer.matchVehicle(iconHint) else null)
+            ?: BangladeshVehiclesRenderer.matchVehicle(slide.settingDetails)
             ?: BangladeshVehiclesRenderer.matchVehicle(slide.text)
-        val detectedTemplate = BangladeshOriginalTemplateRenderer.matchTemplate(slide.settingDetails)
+        val detectedTemplate = (if (iconHint.isNotBlank()) BangladeshOriginalTemplateRenderer.matchTemplate(iconHint) else null)
+            ?: BangladeshOriginalTemplateRenderer.matchTemplate(slide.settingDetails)
             ?: BangladeshOriginalTemplateRenderer.matchTemplate(slide.text)
-        val detectedDocLib = BangladeshDocumentLibrary.matchDocument(fullContext)
+        val detectedDocLib = (if (iconHint.isNotBlank()) BangladeshDocumentLibrary.matchDocument(iconHint) else null)
+            ?: BangladeshDocumentLibrary.matchDocument(fullContext)
         val hasExplicitFee = BangladeshDocumentLibrary.hasExplicitFeeIntent(fullContext)
         val hasExplicitDomain = fullContext.lowercase().let { it.contains(".gov.bd") || it.contains(".org.bd") || it.contains(".com.bd") || it.contains("mygov.bd") }
         val preferTemplateOverDoc = hasExplicitDomain || detectedDocLib == null
         val detectedFee = GovtFeeChartRenderer.detectFeeChartType(fullContext)
         val detectedPortal = GovtPortalUiRenderer.detectPortalMode(fullContext)
         val detectedVector = BrtaVectorIllustrationEngine.matchBestIllustration(fullContext)
-        val detectedBrtaHero = BrtaUnifiedAssetCatalog.matchHero(fullContext)
-        val detectedPoliticsHero = PoliticsUnifiedAssetCatalog.matchHero(fullContext)
-        val detectedCyberMfsHero = CyberMfsUnifiedAssetCatalog.matchHero(fullContext)
-        val detectedCareerHero = Career2027UnifiedAssetCatalog.matchHero(fullContext)
-        val detectedCashflowHero = CashflowAssetCatalog.matchHero(fullContext)
+        val detectedBrtaHero = (if (iconHint.isNotBlank()) BrtaUnifiedAssetCatalog.matchHero(iconHint) else null)
+            ?: BrtaUnifiedAssetCatalog.matchHero(fullContext)
+        val detectedPoliticsHero = (if (iconHint.isNotBlank()) PoliticsUnifiedAssetCatalog.matchHero(iconHint) else null)
+            ?: PoliticsUnifiedAssetCatalog.matchHero(fullContext)
+        val detectedCyberMfsHero = (if (iconHint.isNotBlank()) CyberMfsUnifiedAssetCatalog.matchHero(iconHint) else null)
+            ?: CyberMfsUnifiedAssetCatalog.matchHero(fullContext)
+        val detectedCareerHero = (if (iconHint.isNotBlank()) Career2027UnifiedAssetCatalog.matchHero(iconHint) else null)
+            ?: Career2027UnifiedAssetCatalog.matchHero(fullContext)
+        val detectedCashflowHero = (if (iconHint.isNotBlank()) CashflowAssetCatalog.matchHero(iconHint) else null)
+            ?: CashflowAssetCatalog.matchHero(fullContext)
 
         val detectedBankingApp = MobileBankingPhoneRenderer.detectApp(
-            fullContext,
+            if (iconHint.isNotBlank()) "$iconHint $fullContext" else fullContext,
             slide.paymentBrandKey.ifBlank { slide.brandLogoKey }
         )
-        val hasGenericMoney = BangladeshTakaNotesRenderer.hasGenericMoneyKeyword(fullContext)
+        val hasGenericMoney = BangladeshTakaNotesRenderer.hasGenericMoneyKeyword(if (iconHint.isNotBlank()) "$iconHint $fullContext" else fullContext)
 
         val manualPropHero = PropsCatalog.findByKey(slide.propKey)
         val manualAnimalHero = AnimalsCatalog.findByKey(slide.animalKey)
@@ -1420,7 +1441,8 @@ class SlideCanvasRenderer(context: Context) {
                         beat = beat
                     )
                 } else {
-                    val heroTech = SmartIconMatcher.matchStrict(fullContext)
+                    val heroTech = (if (iconHint.isNotBlank()) SmartIconMatcher.matchStrict(iconHint) else null)
+                        ?: SmartIconMatcher.matchStrict(fullContext)
                     if (heroTech != null) {
                         PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
                             canvas = canvas,

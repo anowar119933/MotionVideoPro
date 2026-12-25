@@ -142,7 +142,7 @@ object BangladeshTakaNotesRenderer {
         for (note in ALL_NOTES) {
             for (kw in note.keywords) {
                 val lk = kw.lowercase()
-                if (lower.contains(lk)) {
+                if (com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, lk)) {
                     val score = lk.length * 10
                     if (score > bestScore) {
                         bestScore = score
@@ -158,8 +158,8 @@ object BangladeshTakaNotesRenderer {
         val lower = text.lowercase()
         return listOf(
             "টাকার নোট", "বাংলাদেশি টাকা", "টাকা গোনা", "বেতন", "নগদ টাকা", "ক্যাশ টাকা",
-            "টাকা", "৳", "taka note", "banknote", "cash", "salary", "notes"
-        ).any { lower.contains(it) }
+            "টাকা", "taka note", "banknote", "cash", "salary", "notes"
+        ).any { com.example.data.BengaliKeywordMatcher.containsSmartWord(lower, it) } || lower.contains("৳")
     }
 
     /**
