@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Info
@@ -78,6 +79,7 @@ import com.example.ui.StudioViewModel
 import com.example.ui.components.AppInfoDialog
 import com.example.ui.components.BangladeshMapExplorerDialog
 import com.example.ui.components.ExportScreen
+import com.example.ui.components.FacebookAdStudioScreen
 import com.example.ui.components.GuidePageScreen
 import com.example.ui.components.MotionVideoProLogo
 import com.example.ui.components.ScriptEditorScreen
@@ -167,6 +169,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 StudioTopHeader(
+                    onFbAdClick = { viewModel.setFbAdStudioVisible(true) },
                     onMapClick = { viewModel.setBdMapExplorerVisible(true) },
                     onInfoClick = { viewModel.setAppInfoVisible(true) },
                     onRestoreClick = { viewModel.setRestoreDialogVisible(true) }
@@ -225,6 +228,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onToggleCharacters = viewModel::setCharactersEnabled,
                             onToggleDesignGraphics = viewModel::setDesignGraphicsEnabled,
                             onToggleCreatorDeskHost = viewModel::setCreatorDeskHostEnabled,
+                            onToggleSafeZone = viewModel::setFbSafeZoneVisible,
                             onUpdateActiveSlide = viewModel::updateSlideQuick,
                             onPreviewSfx = viewModel::previewSfx,
                             onAutoRematchAll = viewModel::autoRematchAllSlides
@@ -347,6 +351,34 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
         )
     }
 
+    // 100% Offline Facebook Ad Studio (no AI API, no external keys)
+    if (uiState.showFbAdStudio) {
+        FacebookAdStudioScreen(
+            draft = uiState.fbAdDraft,
+            imageVersion = uiState.fbAdImageVersion,
+            audioTrack = uiState.audioTrack,
+            brandName = uiState.brandName,
+            brandPhone = uiState.brandPhone,
+            showCharacters = uiState.showCharacters,
+            showDualSocialCta = uiState.showDualSocialCta,
+            showDesignGraphics = uiState.showDesignGraphics,
+            showCreatorDeskHost = uiState.showCreatorDeskHost,
+            showLiveBdMap = uiState.showLiveBdMap,
+            showStudioWallLogo = uiState.showStudioWallLogo,
+            studioBgVersion = uiState.studioBgVersion,
+            onUpdateDraft = viewModel::updateFbAdDraft,
+            onAddImages = viewModel::addFbAdImages,
+            onMoveImage = viewModel::moveFbAdImage,
+            onRemoveImage = viewModel::removeFbAdImage,
+            onPickAudio = { audioPicker.launch(arrayOf("audio/*")) },
+            onClearAudio = viewModel::clearAudio,
+            onGenerateAndOpenPreview = viewModel::applyFbAdSlidesAndOpenPreview,
+            onExportVideo = viewModel::applyFbAdSlidesAndExport,
+            onShowMessage = viewModel::showMessage,
+            onDismiss = { viewModel.setFbAdStudioVisible(false) }
+        )
+    }
+
     // Restore / New Project Confirmation Dialog
     if (uiState.showRestoreDialog) {
         androidx.compose.material3.AlertDialog(
@@ -392,6 +424,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
 
 @Composable
 private fun StudioTopHeader(
+    onFbAdClick: () -> Unit,
     onMapClick: () -> Unit,
     onInfoClick: () -> Unit,
     onRestoreClick: () -> Unit
@@ -418,6 +451,36 @@ private fun StudioTopHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                androidx.compose.material3.Surface(
+                    onClick = onFbAdClick,
+                    shape = RoundedCornerShape(10.dp),
+                    color = com.example.ui.theme.EmeraldAccent.copy(alpha = 0.16f),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .border(1.dp, com.example.ui.theme.EmeraldAccent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                        .testTag("open_fb_ad_studio_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Campaign,
+                            contentDescription = "Offline Facebook Ad Studio",
+                            tint = com.example.ui.theme.EmeraldAccent,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text(
+                            text = "FB Ad",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = com.example.ui.theme.EmeraldAccent,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
                 androidx.compose.material3.Surface(
                     onClick = onMapClick,
                     shape = RoundedCornerShape(10.dp),

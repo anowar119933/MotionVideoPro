@@ -117,6 +117,7 @@ fun StudioPreviewScreen(
     onToggleCharacters: (Boolean) -> Unit = {},
     onToggleDesignGraphics: (Boolean) -> Unit = {},
     onToggleCreatorDeskHost: (Boolean) -> Unit = {},
+    onToggleSafeZone: (Boolean) -> Unit = {},
     onUpdateActiveSlide: (MotionSlide) -> Unit = {},
     onPreviewSfx: (SfxCueType) -> Unit = {},
     onAutoRematchAll: () -> Unit = {},
@@ -254,7 +255,8 @@ fun StudioPreviewScreen(
             listOf(
                 Triple("চরিত্র", uiState.showCharacters, onToggleCharacters) to "quick_toggle_characters",
                 Triple("লোগো/আইকন", uiState.showDesignGraphics, onToggleDesignGraphics) to "quick_toggle_graphics",
-                Triple("হোস্ট", uiState.showCreatorDeskHost, onToggleCreatorDeskHost) to "quick_toggle_host"
+                Triple("হোস্ট", uiState.showCreatorDeskHost, onToggleCreatorDeskHost) to "quick_toggle_host",
+                Triple("Safe", uiState.showFbSafeZone, onToggleSafeZone) to "quick_toggle_safe_zone"
             ).forEach { (item, tag) ->
                 val (label, enabled, callback) = item
                 Surface(
@@ -314,16 +316,17 @@ fun StudioPreviewScreen(
                 .testTag("video_preview_canvas")
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                // Observe hostPhotoVersion & studioBgVersion so live preview refreshes immediately
+                // Observe hostPhotoVersion, studioBgVersion & fbAdImageVersion so live preview refreshes immediately
                 val photoVer = uiState.hostPhotoVersion
                 val bgVer = uiState.studioBgVersion
+                val fbImgVer = uiState.fbAdImageVersion
                 drawIntoCanvas { composeCanvas ->
                     val native = composeCanvas.nativeCanvas
                     val targetW = uiState.aspectRatio.widthPx
                     val targetH = uiState.aspectRatio.heightPx
                     val scaleX = size.width / targetW.toFloat()
                     val scaleY = size.height / targetH.toFloat()
-                    if (photoVer >= 0) {
+                    if (photoVer >= 0 && fbImgVer >= 0) {
                         native.save()
                         native.scale(scaleX, scaleY)
                         val prevSlide = if (uiState.activeSlideIndex > 0) {
@@ -353,6 +356,12 @@ fun StudioPreviewScreen(
                         native.restore()
                     }
                 }
+            }
+            if (uiState.showFbSafeZone) {
+                FbSafeZoneOverlay(
+                    aspectRatio = uiState.aspectRatio,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
 

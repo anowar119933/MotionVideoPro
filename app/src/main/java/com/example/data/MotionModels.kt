@@ -657,6 +657,7 @@ data class MotionSlide(
     val promoShowPaymentLogos: Boolean = true,
     val promoLogoPositionKey: String = "top_left",
     val promoUseCustomImage: Boolean = true,
+    val promoImageIndex: Int = -1,
     val onlinePromoCategoryKey: String = "",
     val agriSceneKey: String = "",
     val agriActionKey: String = "",
@@ -760,6 +761,7 @@ data class MotionSlide(
         put("promoShowPaymentLogos", promoShowPaymentLogos)
         put("promoLogoPositionKey", promoLogoPositionKey)
         put("promoUseCustomImage", promoUseCustomImage)
+        put("promoImageIndex", promoImageIndex)
         put("onlinePromoCategoryKey", onlinePromoCategoryKey)
         put("agriSceneKey", agriSceneKey)
         put("agriActionKey", agriActionKey)
@@ -899,6 +901,7 @@ data class MotionSlide(
                 promoShowPaymentLogos = obj.optBoolean("promoShowPaymentLogos", true),
                 promoLogoPositionKey = obj.optString("promoLogoPositionKey", "top_left"),
                 promoUseCustomImage = obj.optBoolean("promoUseCustomImage", true),
+                promoImageIndex = obj.optInt("promoImageIndex", -1),
                 onlinePromoCategoryKey = obj.optString("onlinePromoCategoryKey", ""),
                 agriSceneKey = obj.optString("agriSceneKey", ""),
                 agriActionKey = obj.optString("agriActionKey", ""),

@@ -13,9 +13,11 @@ import com.example.data.ExportCodec
 import com.example.data.ExportQuality
 import com.example.data.ExportState
 import com.example.data.FactCheckEngine
+import com.example.data.FbAdStudioDraft
 import com.example.data.KeywordMatcher
 import com.example.data.LocalDraftStore
 import com.example.data.MotionSlide
+import com.example.data.PromoAssetManager
 import com.example.data.SemanticSfxMatcher
 import com.example.data.SfxCatalog
 import com.example.data.SfxCueType
@@ -53,6 +55,10 @@ data class StudioUiState(
     val showCreatorDeskHost: Boolean = true,
     val showLiveBdMap: Boolean = true,
     val showBdMapExplorer: Boolean = false,
+    val showFbAdStudio: Boolean = false,
+    val showFbSafeZone: Boolean = false,
+    val fbAdImageVersion: Int = PromoAssetManager.currentVersion(),
+    val fbAdDraft: FbAdStudioDraft = FbAdStudioDraft(),
     val hostPhotoVersion: Int = HostPhotoProcessor.currentVersion(),
     val hasCustomHostPhoto: Boolean = false,
     val isProcessingHostPhoto: Boolean = false,
@@ -181,10 +187,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
             val hostVer = HostPhotoProcessor.preloadActiveHostBitmap(application)
             val bgVer = StudioBackgroundManager.preloadCustomBackground(application)
+            val fbIds = withContext(Dispatchers.IO) { PromoAssetManager.getFbAdImageIds(application) }
             _uiState.update {
                 it.copy(
                     hostPhotoVersion = hostVer,
-                    studioBgVersion = bgVer
+                    studioBgVersion = bgVer,
+                    fbAdImageVersion = PromoAssetManager.currentVersion(),
+                    fbAdDraft = it.fbAdDraft.copy(
+                        imageIds = fbIds,
+                        whatsapp = it.brandPhone.ifBlank { it.fbAdDraft.whatsapp }
+                    )
                 )
             }
         }
@@ -345,6 +357,112 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setBdMapExplorerVisible(visible: Boolean) {
         _uiState.update { it.copy(showBdMapExplorer = visible) }
+    }
+
+    fun setFbAdStudioVisible(visible: Boolean) {
+        _uiState.update { it.copy(showFbAdStudio = visible) }
+    }
+
+    fun setFbSafeZoneVisible(visible: Boolean) {
+        _uiState.update { it.copy(showFbSafeZone = visible) }
+    }
+
+    fun updateFbAdDraft(transform: (FbAdStudioDraft) -> FbAdStudioDraft) {
+        _uiState.update { it.copy(fbAdDraft = transform(it.fbAdDraft)) }
+    }
+
+    fun addFbAdImages(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val updatedIds = PromoAssetManager.addFbAdImages(getApplication(), uris)
+            _uiState.update {
+                it.copy(
+                    fbAdImageVersion = PromoAssetManager.currentVersion(),
+                    fbAdDraft = it.fbAdDraft.copy(imageIds = updatedIds),
+                    statusBanner = "${updatedIds.size}/6 product image${if (updatedIds.size == 1) "" else "s"} ready ✓"
+                )
+            }
+        }
+    }
+
+    fun moveFbAdImage(fromIndex: Int, toIndex: Int) {
+        val current = _uiState.value.fbAdDraft.imageIds.toMutableList()
+        if (fromIndex !in current.indices || toIndex !in current.indices || fromIndex == toIndex) return
+        val moved = current.removeAt(fromIndex)
+        current.add(toIndex, moved)
+        PromoAssetManager.reorderFbAdImages(getApplication(), current)
+        _uiState.update {
+            it.copy(
+                fbAdImageVersion = PromoAssetManager.currentVersion(),
+                fbAdDraft = it.fbAdDraft.copy(imageIds = current)
+            )
+        }
+    }
+
+    fun removeFbAdImage(id: String) {
+        val updated = PromoAssetManager.removeFbAdImage(getApplication(), id)
+        _uiState.update {
+            it.copy(
+                fbAdImageVersion = PromoAssetManager.currentVersion(),
+                fbAdDraft = it.fbAdDraft.copy(imageIds = updated)
+            )
+        }
+    }
+
+    fun applyFbAdSlidesAndOpenPreview(
+        slides: List<MotionSlide>,
+        aspectRatio: AspectRatioMode,
+        showSafeZone: Boolean
+    ) {
+        if (slides.isEmpty()) return
+        val combinedScript = slides.joinToString("\n") { it.text }
+        _uiState.update {
+            it.copy(
+                slides = slides,
+                scriptText = combinedScript,
+                aspectRatio = aspectRatio,
+                showFbSafeZone = showSafeZone,
+                showFbAdStudio = false,
+                activeTab = StudioTab.STUDIO,
+                playbackPositionMs = 0L,
+                fbAdImageVersion = PromoAssetManager.currentVersion(),
+                statusBanner = "Generated ${slides.size} offline Facebook Ad slides ✓"
+            )
+        }
+        store.saveAspectRatio(aspectRatio)
+        viewModelScope.launch(Dispatchers.IO) {
+            store.saveScript(combinedScript)
+            store.saveSlides(slides)
+        }
+        previewSfx(SfxCueType.SUCCESS_CHIME)
+        startPlayback()
+    }
+
+    fun applyFbAdSlidesAndExport(
+        slides: List<MotionSlide>,
+        aspectRatio: AspectRatioMode,
+        showSafeZone: Boolean
+    ) {
+        if (slides.isEmpty()) return
+        val combinedScript = slides.joinToString("\n") { it.text }
+        _uiState.update {
+            it.copy(
+                slides = slides,
+                scriptText = combinedScript,
+                aspectRatio = aspectRatio,
+                showFbSafeZone = showSafeZone,
+                showFbAdStudio = false,
+                activeTab = StudioTab.EXPORT,
+                playbackPositionMs = 0L,
+                fbAdImageVersion = PromoAssetManager.currentVersion(),
+                statusBanner = "Ad slides ready for MP4 export (${aspectRatio.label}) ✓"
+            )
+        }
+        store.saveAspectRatio(aspectRatio)
+        viewModelScope.launch(Dispatchers.IO) {
+            store.saveScript(combinedScript)
+            store.saveSlides(slides)
+        }
     }
 
     fun insertLocationIntoScript(locationTag: String) {

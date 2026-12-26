@@ -224,6 +224,8 @@ data class PromoShowcaseSpec(
     val showPaymentLogos: Boolean = true,
     val logoPosition: OverlayAnchorPosition = OverlayAnchorPosition.TOP_LEFT,
     val useCustomImage: Boolean = true,
+    val productImageIndex: Int = -1,
+    val ctaLabelText: String = "",
     val onlineCategory: OnlinePromoCategory? = null
 )
 
@@ -342,6 +344,8 @@ object ProductPromoDetector {
             showPaymentLogos = slide.promoShowPaymentLogos,
             logoPosition = OverlayAnchorPosition.fromKey(slide.promoLogoPositionKey),
             useCustomImage = slide.promoUseCustomImage,
+            productImageIndex = slide.promoImageIndex,
+            ctaLabelText = slide.ctaLabel,
             onlineCategory = resolvedCategory
         )
     }

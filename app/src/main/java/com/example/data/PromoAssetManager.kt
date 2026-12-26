@@ -24,7 +24,12 @@ object PromoAssetManager {
 
     @Volatile private var cachedProduct: Bitmap? = null
     @Volatile private var cachedLogo: Bitmap? = null
+    private val fbImageLock = Any()
+    private val cachedFbBitmaps = LinkedHashMap<String, Bitmap>()
+    @Volatile private var fbOrderIds: List<String> = emptyList()
     @Volatile private var versionCounter: Int = 0
+    private const val FB_ORDER_FILE = "fb_ad_order.txt"
+    private const val MAX_FB_IMAGES = 6
 
     fun currentVersion(): Int = versionCounter
 
@@ -32,6 +37,123 @@ object PromoAssetManager {
         val dir = File(context.filesDir, DIR_NAME)
         if (!dir.exists()) dir.mkdirs()
         return File(dir, name)
+    }
+
+    private fun fbImageFileName(id: String): String {
+        val safe = id.replace(Regex("[^a-zA-Z0-9_-]"), "")
+        return "fb_ad_product_$safe.png"
+    }
+
+    fun getFbAdImageIds(context: Context): List<String> {
+        synchronized(fbImageLock) {
+            if (fbOrderIds.isNotEmpty()) {
+                return fbOrderIds.filter { assetFile(context, fbImageFileName(it)).exists() }
+            }
+            val orderFile = assetFile(context, FB_ORDER_FILE)
+            if (!orderFile.exists()) return emptyList()
+            val loaded = runCatching {
+                orderFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }
+            }.getOrDefault(emptyList())
+                .filter { assetFile(context, fbImageFileName(it)).exists() }
+                .take(MAX_FB_IMAGES)
+            fbOrderIds = loaded
+            return loaded
+        }
+    }
+
+    private fun persistFbOrderLocked(context: Context) {
+        runCatching {
+            assetFile(context, FB_ORDER_FILE).writeText(fbOrderIds.joinToString("\n"))
+        }
+    }
+
+    fun getFbAdBitmap(context: Context?, id: String): Bitmap? {
+        if (id.isBlank()) return null
+        synchronized(fbImageLock) {
+            cachedFbBitmaps[id]?.let { if (!it.isRecycled) return it }
+        }
+        val ctx = context ?: return null
+        val file = assetFile(ctx, fbImageFileName(id))
+        if (!file.exists()) return null
+        return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()?.also { bmp ->
+            synchronized(fbImageLock) {
+                cachedFbBitmaps[id] = bmp
+            }
+        }
+    }
+
+    fun getProductBitmapAt(context: Context?, index: Int): Bitmap? {
+        if (index < 0) return getProductBitmap(context)
+        val ctx = context ?: return synchronized(fbImageLock) {
+            val id = fbOrderIds.getOrNull(index) ?: return@synchronized null
+            cachedFbBitmaps[id]?.takeIf { !it.isRecycled }
+        }
+        val id = getFbAdImageIds(ctx).getOrNull(index) ?: return getProductBitmap(ctx)
+        return getFbAdBitmap(ctx, id) ?: getProductBitmap(ctx)
+    }
+
+    suspend fun addFbAdImages(context: Context, uris: List<Uri>): List<String> = withContext(Dispatchers.IO) {
+        val current = getFbAdImageIds(context).toMutableList()
+        val room = (MAX_FB_IMAGES - current.size).coerceAtLeast(0)
+        uris.take(room).forEachIndexed { idx, uri ->
+            val id = "${System.currentTimeMillis()}_${idx}_${(100..999).random()}"
+            val ok = saveScaledBitmap(context, uri, fbImageFileName(id), maxDim = 900) { bmp ->
+                synchronized(fbImageLock) {
+                    cachedFbBitmaps[id] = bmp
+                }
+            }
+            if (ok) {
+                current.add(id)
+                // Mirror first uploaded photo into default single-product cache for backward compatibility
+                if (current.size == 1) {
+                    synchronized(fbImageLock) { cachedProduct = cachedFbBitmaps[id] }
+                }
+            }
+        }
+        synchronized(fbImageLock) {
+            fbOrderIds = current.take(MAX_FB_IMAGES)
+            persistFbOrderLocked(context)
+        }
+        versionCounter++
+        current.take(MAX_FB_IMAGES)
+    }
+
+    fun reorderFbAdImages(context: Context, newOrderIds: List<String>) {
+        synchronized(fbImageLock) {
+            fbOrderIds = newOrderIds
+                .filter { assetFile(context, fbImageFileName(it)).exists() }
+                .distinct()
+                .take(MAX_FB_IMAGES)
+            persistFbOrderLocked(context)
+            val firstId = fbOrderIds.firstOrNull()
+            if (firstId != null) {
+                cachedFbBitmaps[firstId]?.takeIf { !it.isRecycled }?.let { cachedProduct = it }
+            }
+        }
+        versionCounter++
+    }
+
+    fun removeFbAdImage(context: Context, id: String): List<String> {
+        runCatching { assetFile(context, fbImageFileName(id)).delete() }
+        val updated = synchronized(fbImageLock) {
+            cachedFbBitmaps.remove(id)
+            fbOrderIds = fbOrderIds.filterNot { it == id }
+            persistFbOrderLocked(context)
+            fbOrderIds
+        }
+        versionCounter++
+        return updated
+    }
+
+    fun clearAllFbAdImages(context: Context) {
+        val ids = getFbAdImageIds(context)
+        ids.forEach { runCatching { assetFile(context, fbImageFileName(it)).delete() } }
+        runCatching { assetFile(context, FB_ORDER_FILE).delete() }
+        synchronized(fbImageLock) {
+            cachedFbBitmaps.clear()
+            fbOrderIds = emptyList()
+        }
+        versionCounter++
     }
 
     fun getProductBitmap(context: Context? = null): Bitmap? {

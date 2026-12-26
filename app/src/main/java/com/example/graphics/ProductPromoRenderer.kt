@@ -71,7 +71,11 @@ object ProductPromoRenderer {
         canvas.save()
         canvas.clipRect(zone)
 
-        val productBmp = if (spec.useCustomImage) PromoAssetManager.getProductBitmap(context) else null
+        val productBmp = if (spec.useCustomImage) {
+            PromoAssetManager.getProductBitmapAt(context, spec.productImageIndex)
+                ?: PromoAssetManager.getProductBitmap(context)
+        } else null
+        val preferRealCard = spec.productImageIndex >= 0 && productBmp != null
         val logoBmp = PromoAssetManager.getLogoBitmap(context)
         val rawRole = spec.characterPreset.roleId.ifBlank { presenterRoleId.ifBlank { "brand_ambassador_male" } }
         val effectiveRole = ScriptGenderGuard.enforceRoleGender(rawRole, genderHint)
@@ -79,22 +83,22 @@ object ProductPromoRenderer {
         // Dispatch CTA Ending & PiP positions first; otherwise dispatch selected Ad Scene Preset!
         when {
             spec.slidePosition == AdSlidePosition.CTA_ENDING -> {
-                drawCtaEndingSlide(canvas, zone, spec, tf, progress, t, productBmp)
+                drawCtaEndingSlide(canvas, zone, spec, tf, progress, t, productBmp, preferRealCard)
             }
             spec.slidePosition == AdSlidePosition.PIP_PRESENTER -> {
-                drawPipPresenterSlide(canvas, zone, spec, tf, progress, t, beat, effectiveRole, productBmp)
+                drawPipPresenterSlide(canvas, zone, spec, tf, progress, t, beat, effectiveRole, productBmp, preferRealCard)
             }
             spec.slidePosition == AdSlidePosition.CENTER_HERO_FOCUS -> {
-                drawCenterHeroZoomSlide(canvas, zone, spec, tf, progress, t, productBmp)
+                drawCenterHeroZoomSlide(canvas, zone, spec, tf, progress, t, productBmp, preferRealCard)
             }
             spec.slidePosition == AdSlidePosition.SLIDE_IN_FEATURES -> {
-                drawSlideInFeaturesScene(canvas, zone, spec, tf, progress, t, beat, effectiveRole, showPresenter, productBmp)
+                drawSlideInFeaturesScene(canvas, zone, spec, tf, progress, t, beat, effectiveRole, showPresenter, productBmp, preferRealCard)
             }
             spec.scenePreset == AdScenePreset.PROBLEM_SOLUTION -> {
                 drawProblemSolutionScene(canvas, zone, spec, tf, progress, t, beat, productBmp, genderHint, effectiveRole)
             }
             spec.scenePreset == AdScenePreset.BEFORE_VS_AFTER -> {
-                drawBeforeVsAfterScene(canvas, zone, spec, tf, progress, t, productBmp)
+                drawBeforeVsAfterScene(canvas, zone, spec, tf, progress, t, productBmp, preferRealCard)
             }
             spec.scenePreset == AdScenePreset.CUSTOMER_REVIEW -> {
                 drawCustomerReviewScene(canvas, zone, spec, tf, progress, t, beat, genderHint, effectiveRole)
@@ -114,7 +118,8 @@ object ProductPromoRenderer {
                     roleId = effectiveRole,
                     showPresenter = showPresenter,
                     flipLayout = spec.slidePosition == AdSlidePosition.RIGHT_CHAR_LEFT_PROD,
-                    productBmp = productBmp
+                    productBmp = productBmp,
+                    preferRealCard = preferRealCard
                 )
             }
         }
@@ -138,7 +143,8 @@ object ProductPromoRenderer {
         roleId: String,
         showPresenter: Boolean,
         flipLayout: Boolean,
-        productBmp: Bitmap?
+        productBmp: Bitmap?,
+        preferRealCard: Boolean = false
     ) {
         val zw = zone.width()
         val zh = zone.height()
@@ -153,7 +159,7 @@ object ProductPromoRenderer {
         val prodSize = (min(if (hasActor) zw * 0.46f else zw * 0.62f, zh * 0.56f)).coerceIn(70f, 210f)
 
         drawSpotlightPedestal(canvas, prodCx, prodCy, prodSize, spec, t)
-        drawProductHero(canvas, prodCx, prodCy, prodSize, spec.productType, productBmp, t, spec.onlineCategory, tf)
+        drawProductHero(canvas, prodCx, prodCy, prodSize, spec.productType, productBmp, t, spec.onlineCategory, tf, preferRealCard)
 
         if (spec.showHighlightFx) {
             AdOverlaysAndBadgesRenderer.drawSparklesRing(canvas, prodCx, prodCy, prodSize * 0.62f, t)
@@ -267,7 +273,8 @@ object ProductPromoRenderer {
         tf: Typeface,
         progress: Float,
         t: Float,
-        productBmp: Bitmap?
+        productBmp: Bitmap?,
+        preferRealCard: Boolean = false
     ) {
         val gap = 12f
         val boxW = (zone.width() - gap * 3f) * 0.5f
@@ -293,7 +300,7 @@ object ProductPromoRenderer {
         sp.color = 0xFFFACC15.toInt(); sp.strokeWidth = 2.8f
         canvas.drawRoundRect(rightBox, 16f, 16f, sp)
         drawPillLabel(canvas, rightBox.centerX(), rightBox.top - 26f, "✅ আমাদের পণ্য", 0xFF059669.toInt(), tf)
-        drawProductHero(canvas, rightBox.centerX(), rightBox.centerY(), miniS * 1.15f, spec.productType, productBmp, t, spec.onlineCategory, tf)
+        drawProductHero(canvas, rightBox.centerX(), rightBox.centerY(), miniS * 1.15f, spec.productType, productBmp, t, spec.onlineCategory, tf, preferRealCard)
         if (spec.showHighlightFx) AdOverlaysAndBadgesRenderer.drawSparklesRing(canvas, rightBox.centerX(), rightBox.centerY(), miniS * 0.72f, t, 5)
 
         // VS circle badge in center
@@ -402,7 +409,8 @@ object ProductPromoRenderer {
         tf: Typeface,
         progress: Float,
         t: Float,
-        productBmp: Bitmap?
+        productBmp: Bitmap?,
+        preferRealCard: Boolean = false
     ) {
         // Soft blurred/darkened radial background spotlight focus
         p.color = 0xAA020617.toInt()
@@ -412,7 +420,7 @@ object ProductPromoRenderer {
         val cx = zone.centerX()
         val cy = zone.top + zone.height() * 0.44f
         drawSpotlightPedestal(canvas, cx, cy, prodSize, spec, t)
-        drawProductHero(canvas, cx, cy, prodSize, spec.productType, productBmp, t, spec.onlineCategory, tf)
+        drawProductHero(canvas, cx, cy, prodSize, spec.productType, productBmp, t, spec.onlineCategory, tf, preferRealCard)
         if (spec.showHighlightFx) {
             AdOverlaysAndBadgesRenderer.drawSparklesRing(canvas, cx, cy, prodSize * 0.66f, t, 8)
             AdOverlaysAndBadgesRenderer.drawHighlightArrowAndCircle(canvas, cx, cy, prodSize * 0.48f, t)
@@ -433,7 +441,8 @@ object ProductPromoRenderer {
         beat: Float,
         roleId: String,
         showPresenter: Boolean,
-        productBmp: Bitmap?
+        productBmp: Bitmap?,
+        preferRealCard: Boolean = false
     ) {
         val zw = zone.width()
         val floorY = zone.bottom - 10f
@@ -450,7 +459,7 @@ object ProductPromoRenderer {
         drawPillLabel(canvas, featLeft + featW * 0.5f, zone.top + 8f, spec.titleBn, spec.productType.primaryHex, tf)
         AdOverlaysAndBadgesRenderer.drawSlidingFeatureCards(canvas, featLeft, zone.top + 42f, featW, spec.features, spec.productType.accentHex, tf, progress)
         if (productBmp != null) {
-            drawProductHero(canvas, featLeft + featW * 0.5f, zone.bottom - 52f, 64f, spec.productType, productBmp, t, spec.onlineCategory, tf)
+            drawProductHero(canvas, featLeft + featW * 0.5f, zone.bottom - 52f, 68f, spec.productType, productBmp, t, spec.onlineCategory, tf, preferRealCard)
         }
     }
 
@@ -463,12 +472,13 @@ object ProductPromoRenderer {
         t: Float,
         beat: Float,
         roleId: String,
-        productBmp: Bitmap?
+        productBmp: Bitmap?,
+        preferRealCard: Boolean = false
     ) {
         // Full-frame product hero showcase
         val prodSize = (min(zone.width(), zone.height()) * 0.62f).coerceIn(90f, 230f)
         drawSpotlightPedestal(canvas, zone.centerX(), zone.top + zone.height() * 0.42f, prodSize, spec, t)
-        drawProductHero(canvas, zone.centerX(), zone.top + zone.height() * 0.42f, prodSize, spec.productType, productBmp, t, spec.onlineCategory, tf)
+        drawProductHero(canvas, zone.centerX(), zone.top + zone.height() * 0.42f, prodSize, spec.productType, productBmp, t, spec.onlineCategory, tf, preferRealCard)
         AdOverlaysAndBadgesRenderer.drawStarburstOfferBadge(
             canvas, zone.right - 46f, zone.top + 46f, 34f, spec.offerType.badgeHex, spec.badgeTextBn, tf, t
         )
@@ -499,7 +509,8 @@ object ProductPromoRenderer {
         tf: Typeface,
         progress: Float,
         t: Float,
-        productBmp: Bitmap?
+        productBmp: Bitmap?,
+        preferRealCard: Boolean = false
     ) {
         p.shader = LinearGradient(
             zone.left, zone.top, zone.right, zone.bottom,
@@ -510,18 +521,65 @@ object ProductPromoRenderer {
 
         val cx = zone.centerX()
         if (spec.showCountdown) {
-            AdOverlaysAndBadgesRenderer.drawLiveCountdownPill(canvas, cx, zone.top + 10f, tf, t)
+            AdOverlaysAndBadgesRenderer.drawLiveCountdownPill(canvas, cx, zone.top + 8f, tf, t)
         }
-        AdOverlaysAndBadgesRenderer.drawStarburstOfferBadge(canvas, zone.right - 46f, zone.top + 52f, 34f, spec.offerType.badgeHex, spec.badgeTextBn, tf, t)
+        AdOverlaysAndBadgesRenderer.drawStarburstOfferBadge(
+            canvas, zone.right - 44f, zone.top + 48f, 32f, spec.offerType.badgeHex, spec.badgeTextBn, tf, t
+        )
         if (productBmp != null) {
-            drawProductHero(canvas, zone.left + 58f, zone.top + 74f, 64f, spec.productType, productBmp, t, spec.onlineCategory, tf)
+            drawProductHero(canvas, zone.left + 60f, zone.top + 68f, 68f, spec.productType, productBmp, t, spec.onlineCategory, tf, preferRealCard)
+        }
+
+        // Dedicated Regular Price (strikethrough) vs Offer Price + XX% OFF comparison card
+        val hasPriceCard = spec.oldPriceBn.isNotBlank() || spec.newPriceBn.isNotBlank()
+        val btnCy: Float
+        if (hasPriceCard) {
+            val cardW = (zone.width() * 0.86f).coerceIn(200f, 360f)
+            val cardH = (zone.height() * 0.28f).coerceIn(66f, 92f)
+            val cardTop = (zone.centerY() - cardH * 0.82f).coerceAtLeast(zone.top + 86f)
+            val pCard = RectF(cx - cardW * 0.5f, cardTop, cx + cardW * 0.5f, cardTop + cardH)
+            p.color = 0xEE0B1220.toInt()
+            canvas.drawRoundRect(pCard, 16f, 16f, p)
+            sp.color = 0xFFFACC15.toInt()
+            sp.strokeWidth = 2.4f
+            canvas.drawRoundRect(pCard, 16f, 16f, sp)
+
+            p.typeface = tf
+            p.isFakeBoldText = true
+            p.textAlign = Paint.Align.CENTER
+
+            // Strikethrough Regular Price
+            if (spec.oldPriceBn.isNotBlank()) {
+                val oldText = "নিয়মিত মূল্য: ${spec.oldPriceBn}"
+                p.textSize = (cardH * 0.21f).coerceIn(11f, 15f)
+                p.color = 0xFFF87171.toInt()
+                val oldW = p.measureText(spec.oldPriceBn)
+                val fullW = p.measureText(oldText)
+                val oldY = pCard.top + cardH * 0.36f
+                canvas.drawText(oldText, cx, oldY, p)
+                val strikeEnd = cx + fullW * 0.5f + 2f
+                val strikeStart = strikeEnd - oldW - 4f
+                sp.color = 0xFFEF4444.toInt()
+                sp.strokeWidth = 2.6f
+                canvas.drawLine(strikeStart, oldY - p.textSize * 0.32f, strikeEnd, oldY - p.textSize * 0.32f, sp)
+            }
+
+            // Large glowing Offer Price + XX% OFF pill inline
+            val mainY = pCard.top + cardH * 0.78f
+            val offerText = if (spec.newPriceBn.isNotBlank()) "অফার মূল্য: ${spec.newPriceBn}" else spec.badgeTextBn
+            p.textSize = (cardH * 0.31f).coerceIn(15f, 22f)
+            p.color = 0xFF4ADE80.toInt()
+            canvas.drawText(offerText, cx, mainY, p)
+
+            btnCy = (pCard.bottom + 34f).coerceAtMost(zone.bottom - 76f)
+        } else {
+            btnCy = zone.centerY() + 2f
         }
 
         // Big Pulsing Order Now CTA button
         val pulse = 1f + sin(t * 5f) * 0.045f
-        val btnW = (zone.width() * 0.78f).coerceIn(180f, 320f)
-        val btnH = 48f
-        val btnCy = zone.centerY() + 2f
+        val btnW = (zone.width() * 0.80f).coerceIn(180f, 330f)
+        val btnH = 44f
         canvas.save()
         canvas.scale(pulse, pulse, cx, btnCy)
         val bRect = RectF(cx - btnW * 0.5f, btnCy - btnH * 0.5f, cx + btnW * 0.5f, btnCy + btnH * 0.5f)
@@ -529,20 +587,21 @@ object ProductPromoRenderer {
             intArrayOf(0xFFF59E0B.toInt(), 0xFFEA580C.toInt()), null, Shader.TileMode.CLAMP)
         canvas.drawRoundRect(bRect, btnH * 0.5f, btnH * 0.5f, p)
         p.shader = null
-        p.typeface = tf; p.isFakeBoldText = true; p.color = 0xFF0F172A.toInt(); p.textAlign = Paint.Align.CENTER; p.textSize = 16f
-        val ctaText = if (spec.newPriceBn.isNotBlank()) "এখনই অর্ডার করুন • ${spec.newPriceBn}" else "এখনই অর্ডার করুন"
-        canvas.drawText(ctaText, cx, btnCy + 6f, p)
+        p.typeface = tf; p.isFakeBoldText = true; p.color = 0xFF0F172A.toInt(); p.textAlign = Paint.Align.CENTER; p.textSize = 15f
+        val ctaBase = spec.ctaLabelText.ifBlank { "এখনই অর্ডার করুন" }
+        val ctaText = if (spec.newPriceBn.isNotBlank()) "$ctaBase • ${spec.newPriceBn}" else ctaBase
+        canvas.drawText(ctaText, cx, btnCy + 5.5f, p)
         canvas.restore()
 
         // Website + WhatsApp contact footer card
-        val infoY = btnCy + 42f
-        p.color = 0xFFFDE047.toInt(); p.textSize = 13f
+        val infoY = (btnCy + 36f).coerceAtMost(zone.bottom - 44f)
+        p.color = 0xFFFDE047.toInt(); p.textSize = 12f
         canvas.drawText("🌐 ${spec.website}", cx, infoY, p)
-        p.color = 0xFF4ADE80.toInt(); p.textSize = 13f
-        canvas.drawText("📱 WhatsApp: ${spec.whatsapp}", cx, infoY + 20f, p)
+        p.color = 0xFF4ADE80.toInt(); p.textSize = 12f
+        canvas.drawText("📱 WhatsApp: ${spec.whatsapp}", cx, infoY + 17f, p)
 
         if (spec.showPaymentLogos) {
-            AdOverlaysAndBadgesRenderer.drawPaymentLogosRow(canvas, cx - 98f, zone.bottom - 26f, tf)
+            AdOverlaysAndBadgesRenderer.drawPaymentLogosRow(canvas, cx - 98f, zone.bottom - 24f, tf)
         }
     }
 
@@ -593,9 +652,10 @@ object ProductPromoRenderer {
         customBmp: Bitmap?,
         t: Float,
         onlineCategory: OnlinePromoCategory? = null,
-        tf: Typeface = Typeface.DEFAULT_BOLD
+        tf: Typeface = Typeface.DEFAULT_BOLD,
+        preferRealPhotoCard: Boolean = false
     ) {
-        if (onlineCategory != null) {
+        if (onlineCategory != null && !preferRealPhotoCard) {
             OnlinePromo3DPackagingRenderer.drawCategoryMockup(
                 canvas = canvas,
                 category = onlineCategory,
