@@ -165,6 +165,25 @@ class SlideCanvasRenderer(context: Context) {
         val clampedProgress = slideProgress.coerceIn(0f, 1f)
         val tf = typefaceFor(slide.fontStyle)
 
+        if (slide.prismaSceneKey.isNotBlank() ||
+            slide.theme == com.example.data.NewspaperTheme.NEBULA_PRISMA_2027 ||
+            slide.backdrop == com.example.data.SceneBackdrop.NEBULA_PRISMA_2027_STAGE
+        ) {
+            NebulaPrisma2027DeckRenderer.renderPrismaFrame(
+                canvas = canvas,
+                width = width,
+                height = height,
+                slide = slide,
+                totalSlides = totalSlides,
+                slideProgress = clampedProgress,
+                globalTimeSec = globalTimeSec,
+                tf = tf,
+                brandName = brandName,
+                showCharacters = showCharacters
+            )
+            return
+        }
+
         if (slide.auroraSceneKey.isNotBlank() ||
             slide.theme == com.example.data.NewspaperTheme.AURORA_2027 ||
             slide.backdrop == com.example.data.SceneBackdrop.AURORA_2027_STAGE

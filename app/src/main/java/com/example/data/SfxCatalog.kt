@@ -148,7 +148,19 @@ enum class SfxCueType(
     RELOAD_CLICK("Reload Click", SfxCategory.GAMING_POWER, 0.5f, "Tight mechanical snap-and-slide"),
     EXPLOSION_PUNCH("Explosion Punch", SfxCategory.GAMING_POWER, 1.0f, "Compact booming blast impact"),
     RADIO_SQUELCH("Radio Squelch", SfxCategory.GAMING_POWER, 0.5f, "Brief walkie-talkie end beep"),
-    CINEMATIC_BRAAM_SHORT("Cinematic Braam Short", SfxCategory.GAMING_POWER, 1.0f, "Deep brassy horn impact stab");
+    CINEMATIC_BRAAM_SHORT("Cinematic Braam Short", SfxCategory.GAMING_POWER, 1.0f, "Deep brassy horn impact stab"),
+
+    // === 6. Video-Matched Kinetic Motion FX (101–110) ===
+    TYPING_BURST_MECH("Typing Burst Mech", SfxCategory.TECH_UI, 0.5f, "Rapid mechanical keystroke burst"),
+    CURSOR_CLICK_POP("Cursor Click Pop", SfxCategory.TECH_UI, 0.5f, "Crisp mouse cursor click with soft pop"),
+    COIN_COUNTER_ROLL("Coin Counter Roll", SfxCategory.GAMING_POWER, 1.0f, "Fast ascending cash counter ticks + ding"),
+    CHECKMARK_SPARKLE("Checkmark Sparkle", SfxCategory.PROMO_IMPACT, 0.5f, "Bright verified checkmark sparkle chime"),
+    HAZARD_PULSE_WARN("Hazard Pulse Warn", SfxCategory.GAMING_POWER, 1.0f, "Tension double warning radar pulse"),
+    STOPWATCH_TICK_FAST("Stopwatch Tick Fast", SfxCategory.TECH_UI, 0.5f, "Crisp rapid stopwatch ticking burst"),
+    DOSSIER_STAMP_HIT("Dossier Stamp Hit", SfxCategory.PROMO_IMPACT, 0.5f, "Heavy case-file rubber stamp slam"),
+    FOLLOW_BUTTON_CHIME("Follow Button Chime", SfxCategory.PROMO_IMPACT, 0.5f, "Warm click + ascending follow chime"),
+    GLASS_CARD_SWOOSH("Glass Card Swoosh", SfxCategory.PROMO_WHOOSH, 0.5f, "Airy iridescent glass card slide", isIslamicSafe = true),
+    INBOX_POP_PING("Inbox Pop Ping", SfxCategory.TECH_UI, 0.5f, "Clean dual-harmonic inbox/chat ping");
 
     val durationLabel: String
         get() = if (durationSec <= 0.6f) "0.5s" else "1.0s"

@@ -52,6 +52,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.Aurora2027MotionCatalog
 import com.example.data.CashflowTagRegistry
+import com.example.data.NebulaPrisma2027Catalog
 import com.example.data.ObsidianMotionCatalog
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.EmeraldAccent
@@ -70,11 +71,12 @@ fun CashflowTagGuideDialog(
     onLoadPreset: () -> Unit,
     onCopyMessage: (String) -> Unit,
     onLoadObsidianPreset: (() -> Unit)? = null,
-    onLoadAuroraPreset: (() -> Unit)? = null
+    onLoadAuroraPreset: (() -> Unit)? = null,
+    onLoadPrismaPreset: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
-    var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("রোল (২৪)", "সিন (১২)", "আইকন (৪৫)", "পজিশন/এনিম", "অবসিডিয়ান ২৭", "অরোরা ২০২৭")
+    var selectedTab by remember { mutableIntStateOf(6) }
+    val tabs = listOf("রোল (২৪)", "সিন (১২)", "আইকন (৪৫)", "পজিশন/এনিম", "অবসিডিয়ান ২৭", "অরোরা ২০২৭", "প্রিজমা ২০২৭")
 
     fun copyTag(label: String, textToCopy: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -264,7 +266,7 @@ fun CashflowTagGuideDialog(
                                 )
                             }
                         }
-                        else -> {
+                        5 -> {
                             item {
                                 Text(
                                     text = "অরোরা ২০২৭ প্রিমিয়াম কার্ড সিন (১২) — স্ক্রিপ্ট অনুযায়ী সঠিক লোগো ও চরিত্রসহ",
@@ -286,12 +288,54 @@ fun CashflowTagGuideDialog(
                                 )
                             }
                         }
+                        else -> {
+                            item {
+                                Text(
+                                    text = "নেবুলা প্রিজমা ২০২৭ (${NebulaPrisma2027Catalog.SCENES.size} কাইনেটিক সিন) — সঠিক ব্র্যান্ড লোগো, সঠিক নম্বর, ফর্ম ও সার্চসহ",
+                                    color = EmeraldAccent,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                            }
+                            items(NebulaPrisma2027Catalog.SCENES) { scene ->
+                                TagCard(
+                                    title = scene.title,
+                                    subtitle = "${scene.descriptionBn} • [prisma:${scene.key}]",
+                                    tags = listOf(scene.key) + scene.tags.take(3),
+                                    onTapTag = { tag ->
+                                        val copyVal = if (tag == scene.key) "[prisma:${scene.key}]" else "[prisma:$tag]"
+                                        copyTag("Prisma 2027", copyVal)
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (selectedTab == 5 && onLoadAuroraPreset != null) {
+                if (selectedTab == 6 && onLoadPrismaPreset != null) {
+                    Button(
+                        onClick = {
+                            onLoadPrismaPreset()
+                            onDismiss()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("dialog_load_prisma_preset_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EmeraldAccent,
+                            contentColor = InkDark
+                        )
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("প্রিজমা ২০২৭ ডেমো স্ক্রিপ্ট লোড করুন", fontWeight = FontWeight.Bold)
+                    }
+                } else if (selectedTab == 5 && onLoadAuroraPreset != null) {
                     Button(
                         onClick = {
                             onLoadAuroraPreset()

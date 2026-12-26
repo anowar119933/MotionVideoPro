@@ -62,6 +62,18 @@ internal object SfxSynthesizersExtra {
         SfxCueType.RADIO_SQUELCH -> radioSquelch(sr, 0.5f, 199)
         SfxCueType.CINEMATIC_BRAAM_SHORT -> SfxSynthesizers.dramaticBraamHit(sr, 1.0f, 65.41, bright = false, seed = 200)
 
+        // === 6. Video-Matched Kinetic Motion FX (101–110) ===
+        SfxCueType.TYPING_BURST_MECH -> typingBurstMech(sr, 0.5f, 201)
+        SfxCueType.CURSOR_CLICK_POP -> cursorClickPop(sr, 0.5f, 202)
+        SfxCueType.COIN_COUNTER_ROLL -> coinCounterRoll(sr, 1.0f, 203)
+        SfxCueType.CHECKMARK_SPARKLE -> checkmarkSparkle(sr, 0.5f)
+        SfxCueType.HAZARD_PULSE_WARN -> hazardPulseWarn(sr, 1.0f)
+        SfxCueType.STOPWATCH_TICK_FAST -> stopwatchTickFast(sr, 0.5f, 206)
+        SfxCueType.DOSSIER_STAMP_HIT -> dossierStampHit(sr, 0.5f, 207)
+        SfxCueType.FOLLOW_BUTTON_CHIME -> followButtonChime(sr, 0.5f)
+        SfxCueType.GLASS_CARD_SWOOSH -> SfxSynthesizers.svfNoiseSweep(sr, 0.5f, 900f, 4200f, 0.34f, 1.8f, 0.14f, 0.38f, 209)
+        SfxCueType.INBOX_POP_PING -> inboxPopPing(sr, 0.5f)
+
         else -> SfxSynthesizers.synthesize(SfxCueType.FAST_AIR_WHOOSH, sr)
     }
 
@@ -621,5 +633,170 @@ internal object SfxSynthesizersExtra {
             }
         }
         return SfxSynthesizers.toShortPcm(buf, 0.78f)
+    }
+
+    // === Video-Matched Kinetic Motion DSP ===
+
+    private fun typingBurstMech(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val rng = Random(seed)
+        val offsets = listOf(0.01f, 0.068f, 0.122f, 0.185f, 0.24f, 0.30f, 0.37f)
+        for (i in 0 until n) {
+            val t = i.toFloat() / sr
+            var sum = 0f
+            for ((idx, o) in offsets.withIndex()) {
+                val dt = t - o
+                if (dt >= 0f && dt < 0.032f) {
+                    val f = 1600.0 + (idx % 3) * 380.0
+                    val click = (rng.nextFloat() * 2f - 1f) * 0.55f + sin(2.0 * PI * f * dt).toFloat() * 0.45f
+                    sum += click * exp(-dt * 185f)
+                }
+            }
+            buf[i] = sum
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.80f)
+    }
+
+    private fun cursorClickPop(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val rng = Random(seed)
+        for (i in 0 until n) {
+            val t = i.toFloat() / sr
+            val snap = if (t < 0.025f) ((rng.nextFloat() * 2f - 1f) * 0.5f + sin(2.0 * PI * 2400.0 * t).toFloat() * 0.5f) * exp(-t * 210f) else 0f
+            val popF = 420.0 + 780.0 * (1f - exp(-t * 36f))
+            val pop = sin(2.0 * PI * popF * t).toFloat() * exp(-t * 26f) * 0.58f
+            buf[i] = snap + pop
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.84f)
+    }
+
+    private fun coinCounterRoll(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val rng = Random(seed)
+        val ticks = 9
+        for (i in 0 until n) {
+            val t = i.toFloat() / sr
+            var sum = 0f
+            for (k in 0 until ticks) {
+                val o = k * 0.068f
+                val dt = t - o
+                if (dt >= 0f && dt < 0.055f) {
+                    val f = 1320.0 + k * 95.0
+                    val nz = (rng.nextFloat() * 2f - 1f) * 0.14f
+                    sum += (sin(2.0 * PI * f * dt).toFloat() * 0.5f + nz) * exp(-dt * 95f)
+                }
+            }
+            if (t >= 0.62f) {
+                val dt = t - 0.62f
+                sum += (sin(2.0 * PI * 1567.98 * dt).toFloat() * 0.55f + sin(2.0 * PI * 2093.0 * dt).toFloat() * 0.45f) * exp(-dt * 7.5f)
+            }
+            buf[i] = sum
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.86f)
+    }
+
+    private fun checkmarkSparkle(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val notes = listOf(0.0f to 1046.5, 0.055f to 1318.5, 0.11f to 1760.0)
+        for (i in 0 until n) {
+            val t = i.toFloat() / sr
+            var sum = 0f
+            for ((o, f) in notes) {
+                val dt = t - o
+                if (dt >= 0f) {
+                    sum += (sin(2.0 * PI * f * dt).toFloat() * 0.7f + sin(2.0 * PI * f * 2.0 * dt).toFloat() * 0.25f) * exp(-dt * 12f)
+                }
+            }
+            buf[i] = sum
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.84f)
+    }
+
+    private fun hazardPulseWarn(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val pulses = listOf(0.0f, 0.34f, 0.68f)
+        for (i in 0 until n) {
+            val t = i.toFloat() / sr
+            var sum = 0f
+            for (o in pulses) {
+                val dt = t - o
+                if (dt >= 0f && dt < 0.26f) {
+                    val f = 520.0 + 180.0 * sin(2.0 * PI * 6.0 * dt)
+                    sum += (sin(2.0 * PI * f * dt).toFloat() * 0.72f + sin(2.0 * PI * 110.0 * dt).toFloat() * 0.28f) * exp(-dt * 7.5f)
+                }
+            }
+            buf[i] = sum
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.82f)
+    }
+
+    private fun stopwatchTickFast(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val rng = Random(seed)
+        val ticks = listOf(0.0f, 0.11f, 0.22f, 0.33f, 0.42f)
+        for (i in 0 until n) {
+            val t = i.toFloat() / sr
+            var sum = 0f
+            for ((idx, o) in ticks.withIndex()) {
+                val dt = t - o
+                if (dt >= 0f && dt < 0.04f) {
+                    val f = if (idx % 2 == 0) 2150.0 else 1680.0
+                    sum += (sin(2.0 * PI * f * dt).toFloat() * 0.65f + (rng.nextFloat() * 2f - 1f) * 0.35f) * exp(-dt * 195f)
+                }
+            }
+            buf[i] = sum
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.82f)
+    }
+
+    private fun dossierStampHit(sr: Int, durationSec: Float, seed: Int): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        val rng = Random(seed)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / sr
+            val f = 52.0 + 165.0 * exp(-t * 28.0)
+            phase += 2.0 * PI * f / sr
+            val thud = sin(phase).toFloat() * exp(-t * 14.0).toFloat() * 0.85f
+            val smack = (rng.nextFloat() * 2f - 1f) * exp(-t * 72.0).toFloat() * 0.58f
+            buf[i] = thud + smack
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.90f)
+    }
+
+    private fun followButtonChime(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        for (i in 0 until n) {
+            val t = i.toFloat() / sr
+            val click = if (t < 0.025f) sin(2.0 * PI * 1900.0 * t).toFloat() * exp(-t * 200f) * 0.6f else 0f
+            val dt = (t - 0.03f).coerceAtLeast(0f)
+            val chime = if (t >= 0.03f) {
+                (sin(2.0 * PI * 880.0 * dt).toFloat() * 0.55f +
+                    sin(2.0 * PI * 1318.5 * dt).toFloat() * 0.45f * (dt / 0.04f).coerceIn(0f, 1f)) * exp(-dt * 9.5f)
+            } else 0f
+            buf[i] = click + chime
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.85f)
+    }
+
+    private fun inboxPopPing(sr: Int, durationSec: Float): ShortArray {
+        val n = (sr * durationSec).toInt()
+        val buf = FloatArray(n)
+        for (i in 0 until n) {
+            val t = i.toFloat() / sr
+            val env = exp(-t * 11.5f) * (t / 0.004f).coerceIn(0f, 1f)
+            val n1 = sin(2.0 * PI * 1174.66 * t).toFloat() * 0.62f
+            val n2 = if (t > 0.065f) sin(2.0 * PI * 1760.0 * (t - 0.065f)).toFloat() * exp(-(t - 0.065f) * 10f) * 0.58f else 0f
+            buf[i] = n1 * env + n2
+        }
+        return SfxSynthesizers.toShortPcm(buf, 0.84f)
     }
 }

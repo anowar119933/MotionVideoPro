@@ -56,23 +56,29 @@ object ExactLogoResolver {
         val aliases: List<String>
     )
 
-    // Strict brand-name-only aliases for extra AI, business & local brands
+    // Strict brand-name-only aliases (including alternate spellings, phonetic variants & domains!)
     private val EXTRA_BRANDS: List<BrandAlias> = listOf(
-        BrandAlias("chatgpt", "ChatGPT", listOf("chatgpt", "chat gpt", "চ্যাটজিপিটি", "চ্যাট জিপিটি", "openai", "ওপেনএআই")),
-        BrandAlias("gemini", "Gemini", listOf("gemini", "জেমিনাই", "জেমিনি", "google gemini")),
-        BrandAlias("claude", "Claude", listOf("claude", "ক্লড এআই", "anthropic")),
-        BrandAlias("google_maps", "Google Maps", listOf("google maps", "google map", "গুগল ম্যাপ", "গুগল ম্যাপে", "গুগল ম্যাপস")),
-        BrandAlias("capcut", "CapCut", listOf("capcut", "cap cut", "ক্যাপকাট")),
-        BrandAlias("midjourney", "Midjourney", listOf("midjourney", "mid journey", "মিডজার্নি")),
-        BrandAlias("shopify", "Shopify", listOf("shopify", "শপিফাই")),
-        BrandAlias("wordpress", "WordPress", listOf("wordpress", "word press", "ওয়ার্ডপ্রেস", "ওয়ার্ডপ্রেস")),
+        BrandAlias("chatgpt", "ChatGPT", listOf("chatgpt", "chat gpt", "chatgpt.com", "gpt-4", "gpt4", "চ্যাটজিপিটি", "চ্যাট জিপিটি", "চেটজিপিটি", "চেট জিপিটি", "openai", "ওপেনএআই")),
+        BrandAlias("gemini", "Gemini", listOf("gemini", "gemini.google", "জেমিনাই", "জেমিনি", "jemini", "google gemini", "জেমিনী")),
+        BrandAlias("claude", "Claude", listOf("claude", "claude.ai", "claude ai", "ক্লড", "ক্লোড", "ক্লাউড এআই", "ক্লড এআই", "anthropic", "অ্যানথ্রপিক", "এনথ্রপিক")),
+        BrandAlias("google_maps", "Google Maps", listOf("google maps", "google map", "gmaps", "গুগল ম্যাপ", "গুগোল ম্যাপ", "গুগল ম্যাপে", "গুগল ম্যাপস")),
+        BrandAlias("gmail", "Gmail", listOf("gmail", "gmail.com", "জিমেইল", "জি মেইল", "জি-মেইল", "গুগল মেইল")),
+        BrandAlias("playstore", "Play Store", listOf("play store", "playstore", "google play", "app store", "appstore", "প্লে স্টোর", "প্লেস্টোর", "অ্যাপ স্টোর", "এপ স্টোর")),
+        BrandAlias("capcut", "CapCut", listOf("capcut", "cap cut", "ক্যাপকাট", "ক্যাপ কাট", "কেপকাট")),
+        BrandAlias("premiere", "Premiere Pro", listOf("premiere pro", "premiere", "প্রিমিয়ার প্রো", "প্রিমিয়ার প্রো", "প্রিমিয়ার")),
+        BrandAlias("davinci", "DaVinci Resolve", listOf("davinci resolve", "davinci", "দাভিঞ্চি", "ডাভিঞ্চি")),
+        BrandAlias("midjourney", "Midjourney", listOf("midjourney", "mid journey", "মিডজার্নি", "মিড জার্নি")),
+        BrandAlias("github", "GitHub", listOf("github", "git hub", "গিটহাব", "গিট হাব")),
+        BrandAlias("shopify", "Shopify", listOf("shopify", "শপিফাই", "সপিফাই")),
+        BrandAlias("wordpress", "WordPress", listOf("wordpress", "word press", "ওয়ার্ডপ্রেস", "ওয়ার্ডপ্রেস", "ওযার্ডপ্রেস")),
         BrandAlias("figma", "Figma", listOf("figma", "ফিগমা")),
-        BrandAlias("notion", "Notion", listOf("notion", "নোশন")),
-        BrandAlias("excel", "Excel", listOf("excel", "ms excel", "এক্সেল", "স্প্রেডশিট")),
+        BrandAlias("notion", "Notion", listOf("notion", "নোশন", "নেশন অ্যাপ")),
+        BrandAlias("excel", "Excel", listOf("excel", "ms excel", "google sheets", "এক্সেল", "স্প্রেডশিট", "গুগল শিট")),
         BrandAlias("daraz", "Daraz", listOf("daraz", "দারাজ")),
-        BrandAlias("fiverr", "Fiverr", listOf("fiverr", "ফাইভার")),
+        BrandAlias("fiverr", "Fiverr", listOf("fiverr", "ফাইভার", "ফাইবার")),
         BrandAlias("upwork", "Upwork", listOf("upwork", "আপওয়ার্ক", "আপওয়ার্ক")),
-        BrandAlias("amazon", "Amazon", listOf("amazon", "অ্যামাজন", "আমাজন"))
+        BrandAlias("amazon", "Amazon", listOf("amazon", "অ্যামাজন", "আমাজন", "এ্যামাজন")),
+        BrandAlias("wifi", "Wi-Fi", listOf("wi-fi", "wifi", "ওয়াইফাই", "ওয়াইফাই", "ওয়াই-ফাই", "ওয়াই-ফাই"))
     )
 
     // Strict brand-name-only aliases for the 27 Obsidian tool logos
@@ -84,16 +90,16 @@ object ExactLogoResolver {
         BrandAlias("lovable", "Lovable", listOf("lovable", "লাভেবল", "lovable.dev")),
         BrandAlias("elevenlabs", "ElevenLabs", listOf("elevenlabs", "eleven labs", "ইলেভেনল্যাবস", "ইলেভেন ল্যাবস")),
         BrandAlias("turboscribe", "TurboScribe", listOf("turboscribe", "turbo scribe", "টার্বোস্ক্রাইব")),
-        BrandAlias("canva", "Canva", listOf("canva", "ক্যানভা")),
-        BrandAlias("photopea", "Photopea", listOf("photopea", "ফটোপিয়া", "ফটোপিয়া")),
-        BrandAlias("lipighor", "লিপিঘর", listOf("lipighor", "লিপিঘর")),
-        BrandAlias("ilovepdf", "iLovePDF", listOf("ilovepdf", "i love pdf", "আইলাভপিডিএফ")),
+        BrandAlias("canva", "Canva", listOf("canva", "canva.com", "ক্যানভা", "কানভা", "ক্যানবা")),
+        BrandAlias("photopea", "Photopea", listOf("photopea", "ফটোপিয়া", "ফটোপিয়া", "ফোটোপিয়া")),
+        BrandAlias("lipighor", "লিপিঘর", listOf("lipighor", "লিপিঘর", "লিপি ঘর")),
+        BrandAlias("ilovepdf", "iLovePDF", listOf("ilovepdf", "i love pdf", "আইলাভপিডিএফ", "আই লাভ পিডিএফ")),
         BrandAlias("tinywow", "TinyWow", listOf("tinywow", "tiny wow", "টাইনিওয়াও", "টাইনিওয়াও")),
         BrandAlias("cloudconvert", "CloudConvert", listOf("cloudconvert", "cloud convert", "ক্লাউডকনভার্ট")),
         BrandAlias("pairdrop", "PairDrop", listOf("pairdrop", "pair drop", "পেয়ারড্রপ", "পেয়ারড্রপ")),
         BrandAlias("hibp", "Have I Been Pwned", listOf("have i been pwned", "hibp", "হ্যাভ আই বিন পোনড")),
-        BrandAlias("virustotal", "VirusTotal", listOf("virustotal", "virus total", "ভাইরাসটোটাল")),
-        BrandAlias("temp_mail", "Temp Mail", listOf("temp mail", "tempmail", "টেম্প মেইল", "টেম্পমেইল")),
+        BrandAlias("virustotal", "VirusTotal", listOf("virustotal", "virus total", "ভাইরাসটোটাল", "ভাইরাস টোটাল")),
+        BrandAlias("temp_mail", "Temp Mail", listOf("temp mail", "tempmail", "temp-mail", "temp-inbox", "temp inbox", "টেম্প মেইল", "টেম্পমেইল", "টেম্পোরারি জিমেইল", "টেম্পোরারি ইমেইল", "টেম্পোরারি মেইল", "ডিসপোজেবল ইমেইল")),
         BrandAlias("wayback", "Wayback Machine", listOf("wayback", "ওয়েব্যাক মেশিন", "ওয়েব্যাক মেশিন", "archive.org")),
         BrandAlias("ninite", "Ninite", listOf("ninite", "নাইনাইট")),
         BrandAlias("alternativeto", "AlternativeTo", listOf("alternativeto", "alternative to", "অল্টারনেটিভটু")),
@@ -140,18 +146,35 @@ object ExactLogoResolver {
     val ALL_TOPIC_ICON_KEYS: List<String> get() = TOPIC_RULES.map { "${it.key} (${it.label})" }
 
 
+    private val SOCIAL_EXTRA_ALIASES: List<Pair<String, String>> = listOf(
+        "পেজবুক" to "facebook", "ফেজবুক" to "facebook", "ফেসবুকে" to "facebook", "ফেইসবুকে" to "facebook",
+        "ফেসবুক পেজ" to "facebook", "ফেসবুক পেইজ" to "facebook", "facebook.com" to "facebook", "fb.com" to "facebook",
+        "ইউটিউভ" to "youtube", "ইউটিউবে" to "youtube", "ইউটুব" to "youtube", "youtube.com" to "youtube", "youtu.be" to "youtube",
+        "গুগোল" to "google", "গুগুল" to "google", "গুগলে" to "google", "গুগোলে" to "google", "google.com" to "google",
+        "হোয়াটসআপ" to "whatsapp", "হোয়াটসআপ" to "whatsapp", "ওয়াটসআপ" to "whatsapp", "হোয়াটসঅ্যাপে" to "whatsapp",
+        "ইনষ্টাগ্রাম" to "instagram", "ইন্সটাগ্রামে" to "instagram", "ইনস্টাগ্রামে" to "instagram", "instagram.com" to "instagram",
+        "মেসেঞ্জারে" to "messenger", "ম্যাসেঞ্জার" to "messenger", "মেসেঞ্জার" to "messenger",
+        "টিকটকে" to "tiktok", "টেলিগ্রামে" to "telegram", "লিংকডইনে" to "linkedin"
+    )
+
+    private fun normalizeBrandText(raw: String): String = raw.lowercase()
+        .replace("\u200C", "").replace("\u200D", "")
+        .replace("য়", "য়").replace("ড়", "ড়").replace("ঢ়", "ঢ়")
+        .replace("ী", "ি").replace("ূ", "ু")
+
     private fun containsExactAlias(lower: String, alias: String): Boolean {
-        val a = alias.lowercase().trim()
+        val normText = normalizeBrandText(lower)
+        val a = normalizeBrandText(alias.trim())
         if (a.isEmpty()) return false
         val isAscii = a.all { it.code < 128 }
         return if (isAscii) {
-            if (a.contains(" ") || a.contains(".")) {
-                lower.contains(a)
+            if (a.contains(" ") || a.contains(".") || a.contains("-")) {
+                normText.contains(a)
             } else {
-                Regex("""(?<![a-z0-9])${Regex.escape(a)}(?![a-z0-9])""").containsMatchIn(lower)
+                Regex("""(?<![a-z0-9])${Regex.escape(a)}(?![a-z0-9])""").containsMatchIn(normText)
             }
         } else {
-            BengaliKeywordMatcher.containsSmartWord(lower, a) || lower.contains(a)
+            BengaliKeywordMatcher.containsSmartWord(normText, a) || normText.contains(a)
         }
     }
 
@@ -205,14 +228,19 @@ object ExactLogoResolver {
             }
         }
         SocialPlatform.entries.forEach { sp ->
-            // Skip overly generic aliases like "page", "channel", "website", "browser", "inbox", "reels"
-            // so normal Bengali lines don't show a wrong social logo unless the brand itself is named!
             val strictKw = sp.keywords.filterNot {
                 it.lowercase() in setOf("page", "পেইজ", "channel", "চ্যানেল", "website", "ওয়েবসাইট", "ওয়েবসাইট", "browser", "ব্রাউজার", "inbox", "ইনবক্স", "dm", "reels", "রিলস", "shorts", "subscribe", "সাবস্ক্রাইব", "wa", "fb", "yt", "ig")
             }
             strictKw.forEach { kw ->
                 if (containsExactAlias(lowerText, kw)) {
                     candidates.add(kw.length to ResolvedIcon(ResolvedIconKind.SOCIAL_PLATFORM, sp.key, sp.displayName, true))
+                }
+            }
+        }
+        SOCIAL_EXTRA_ALIASES.forEach { (alias, spKey) ->
+            if (containsExactAlias(lowerText, alias)) {
+                SocialPlatform.fromKey(spKey)?.let { sp ->
+                    candidates.add(alias.length to ResolvedIcon(ResolvedIconKind.SOCIAL_PLATFORM, sp.key, sp.displayName, true))
                 }
             }
         }
@@ -336,6 +364,12 @@ object ExactLogoResolver {
             "gemini" -> 0xFF6366F1.toInt()
             "claude" -> 0xFFD97757.toInt()
             "google_maps" -> 0xFFEA4335.toInt()
+            "gmail" -> 0xFFEA4335.toInt()
+            "playstore" -> 0xFF00C896.toInt()
+            "premiere" -> 0xFF9999FF.toInt()
+            "davinci" -> 0xFF38BDF8.toInt()
+            "github" -> 0xFF181717.toInt()
+            "wifi" -> 0xFF00E5FF.toInt()
             "capcut" -> 0xFF111827.toInt()
             "midjourney" -> 0xFF312E81.toInt()
             "shopify" -> 0xFF95BF47.toInt()
@@ -353,6 +387,108 @@ object ExactLogoResolver {
         val r = size * 0.30f
 
         when (key) {
+            "claude" -> {
+                // Iconic 12-ray terracotta starburst mark
+                sp.shader = null
+                sp.color = 0xFFD97757.toInt()
+                sp.strokeWidth = (size * 0.068f).coerceAtLeast(2.2f)
+                val rays = 12
+                for (i in 0 until rays) {
+                    val ang = i * (2.0 * PI / rays) + 0.14
+                    val innerR = r * 0.18f
+                    val outerR = r * (if (i % 2 == 0) 1.04f else 0.78f)
+                    canvas.drawLine(
+                        cx + (cos(ang) * innerR).toFloat(), cy + (sin(ang) * innerR).toFloat(),
+                        cx + (cos(ang) * outerR).toFloat(), cy + (sin(ang) * outerR).toFloat(), sp
+                    )
+                }
+                p.shader = null
+                p.color = 0xFFD97757.toInt()
+                canvas.drawCircle(cx, cy, r * 0.24f, p)
+            }
+            "gmail" -> {
+                val gw = r * 1.06f
+                val gh = r * 0.76f
+                sp.shader = null
+                sp.strokeWidth = (size * 0.09f).coerceAtLeast(2.4f)
+                sp.color = 0xFF4285F4.toInt()
+                canvas.drawLine(cx - gw, cy + gh * 0.8f, cx - gw, cy - gh * 0.7f, sp)
+                sp.color = 0xFF34A853.toInt()
+                canvas.drawLine(cx + gw, cy + gh * 0.8f, cx + gw, cy - gh * 0.7f, sp)
+                sp.color = 0xFFEA4335.toInt()
+                canvas.drawLine(cx - gw, cy - gh * 0.72f, cx, cy + gh * 0.12f, sp)
+                sp.color = 0xFFFBBC05.toInt()
+                canvas.drawLine(cx + gw, cy - gh * 0.72f, cx, cy + gh * 0.12f, sp)
+            }
+            "playstore" -> {
+                path.reset()
+                path.moveTo(cx - r * 0.72f, cy - r * 0.88f)
+                path.lineTo(cx + r * 0.92f, cy)
+                path.lineTo(cx - r * 0.72f, cy + r * 0.88f)
+                path.close()
+                p.shader = LinearGradient(
+                    cx - r, cy - r, cx + r, cy + r,
+                    intArrayOf(0xFF00D2FF.toInt(), 0xFF00F076.toInt(), 0xFFFFD400.toInt(), 0xFFFF3A44.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawPath(path, p)
+                p.shader = null
+            }
+            "wifi" -> {
+                sp.shader = null
+                sp.color = 0xFF00B4D8.toInt()
+                sp.strokeWidth = (size * 0.068f).coerceAtLeast(2f)
+                listOf(r * 0.95f, r * 0.65f, r * 0.36f).forEach { arcR ->
+                    rect.set(cx - arcR, cy + r * 0.42f - arcR * 1.45f, cx + arcR, cy + r * 0.42f + arcR * 0.55f)
+                    canvas.drawArc(rect, 218f, 104f, false, sp)
+                }
+                p.shader = null
+                p.color = 0xFF00B4D8.toInt()
+                canvas.drawCircle(cx, cy + r * 0.56f, r * 0.16f, p)
+            }
+            "github" -> {
+                p.shader = null
+                p.color = 0xFF181717.toInt()
+                canvas.drawCircle(cx, cy, r * 0.98f, p)
+                p.color = Color.WHITE
+                canvas.drawCircle(cx, cy - r * 0.04f, r * 0.58f, p)
+                path.reset()
+                path.moveTo(cx - r * 0.5f, cy - r * 0.25f)
+                path.lineTo(cx - r * 0.52f, cy - r * 0.72f)
+                path.lineTo(cx - r * 0.14f, cy - r * 0.48f)
+                path.close()
+                canvas.drawPath(path, p)
+                path.reset()
+                path.moveTo(cx + r * 0.5f, cy - r * 0.25f)
+                path.lineTo(cx + r * 0.52f, cy - r * 0.72f)
+                path.lineTo(cx + r * 0.14f, cy - r * 0.48f)
+                path.close()
+                canvas.drawPath(path, p)
+                p.color = 0xFF181717.toInt()
+                canvas.drawCircle(cx - r * 0.2f, cy - r * 0.05f, r * 0.09f, p)
+                canvas.drawCircle(cx + r * 0.2f, cy - r * 0.05f, r * 0.09f, p)
+            }
+            "premiere" -> {
+                rect.set(cx - r * 0.98f, cy - r * 0.98f, cx + r * 0.98f, cy + r * 0.98f)
+                p.shader = null
+                p.color = 0xFF00005B.toInt()
+                canvas.drawRoundRect(rect, r * 0.28f, r * 0.28f, p)
+                sp.shader = null
+                sp.color = 0xFF9999FF.toInt()
+                sp.strokeWidth = (size * 0.04f).coerceAtLeast(1.4f)
+                canvas.drawRoundRect(rect, r * 0.28f, r * 0.28f, sp)
+                p.color = 0xFF9999FF.toInt()
+                p.typeface = tf; p.isFakeBoldText = true; p.textAlign = Paint.Align.CENTER
+                p.textSize = r * 1.05f
+                canvas.drawText("Pr", cx, cy + p.textSize * 0.34f, p)
+            }
+            "davinci" -> {
+                p.shader = null
+                val dr = r * 0.36f
+                p.color = 0xFF00D4FF.toInt(); canvas.drawCircle(cx, cy - dr * 1.05f, dr * 0.92f, p)
+                p.color = 0xFFFF3E6C.toInt(); canvas.drawCircle(cx - dr * 0.95f, cy + dr * 0.65f, dr * 0.92f, p)
+                p.color = 0xFF34F5B0.toInt(); canvas.drawCircle(cx + dr * 0.95f, cy + dr * 0.65f, dr * 0.92f, p)
+            }
             "chatgpt" -> {
                 sp.color = 0xFF10A37F.toInt()
                 sp.strokeWidth = (size * 0.055f).coerceAtLeast(1.8f)

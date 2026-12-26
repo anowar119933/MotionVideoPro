@@ -190,6 +190,44 @@ object SemanticSfxMatcher {
             SfxCueType.RADIO_SQUELCH, SfxCueType.WARNING_SIREN, SfxCueType.DRAMATIC_HIT_SHORT
         )
 
+        // Video-Matched Kinetic Motion FX
+        addIf(
+            listOf("সার্চ", "খুঁজুন", "টাইপ করো", "search", "query", "typing", "prompt", "প্রম্পট"),
+            SfxCueType.TYPING_BURST_MECH, SfxCueType.ENTER_KEY_THUMP, SfxCueType.CURSOR_CLICK_POP
+        )
+        addIf(
+            listOf("ক্লিক", "বাটন", "সাবমিট", "সিলেক্ট", "click", "submit", "button", "select"),
+            SfxCueType.CURSOR_CLICK_POP, SfxCueType.MOUSE_CLICK_CRISP
+        )
+        addIf(
+            listOf("মাসে আয়", "মাসে আয়", "লাখ টাকা", "কাউন্টার", "আয়ের হিসাব", "আয়ের হিসাব", "counter", "revenue", "milestone"),
+            SfxCueType.COIN_COUNTER_ROLL, SfxCueType.CASH_REGISTER_DING
+        )
+        addIf(
+            listOf("চেক", "টিক", "ফর্মুলা", "সূত্র", "কমপ্লিট", "check", "tick", "done", "verified"),
+            SfxCueType.CHECKMARK_SPARKLE, SfxCueType.SUCCESS_CHIME
+        )
+        addIf(
+            listOf("হ্যাক", "হ্যাকার", "বিপজ্জনক", "সতর্কতা", "হ্যাজার্ড", "hazard", "breach", "dossier"),
+            SfxCueType.HAZARD_PULSE_WARN, SfxCueType.DOSSIER_STAMP_HIT
+        )
+        addIf(
+            listOf("স্টপওয়াচ", "স্টপওয়াচ", "৩ সেকেন্ড", "তিন সেকেন্ড", "৫ সেকেন্ড", "stopwatch", "countdown", "hook timer"),
+            SfxCueType.STOPWATCH_TICK_FAST, SfxCueType.COUNTDOWN_BEEP
+        )
+        addIf(
+            listOf("ফলো", "ফলো করুন", "সেভ করে রাখো", "follow", "subscribe"),
+            SfxCueType.FOLLOW_BUTTON_CHIME, SfxCueType.SPARKLE_DING
+        )
+        addIf(
+            listOf("ইনবক্স", "ইমেইল", "জিমেইল", "inbox", "gmail", "email", "temp mail"),
+            SfxCueType.INBOX_POP_PING, SfxCueType.NOTIFICATION_PING
+        )
+        addIf(
+            listOf("কার্ড", "গ্লাস", "স্লাইড", "সিন", "glass", "card"),
+            SfxCueType.GLASS_CARD_SWOOSH, SfxCueType.SNAPPY_WIPE
+        )
+
         if (isTwist) {
             candidates.addAll(0, listOf(SfxCueType.SUB_BASS_DROP, SfxCueType.CINEMATIC_BRAAM_SHORT, SfxCueType.WHIP_PAN_SWOOSH))
         }
@@ -334,12 +372,46 @@ object SemanticSfxMatcher {
             listOf("বিস্ফোরণ", "বোমা", "explosion", "blast") to SfxCueType.EXPLOSION_PUNCH,
             listOf("রেডিও", "radio", "squelch") to SfxCueType.RADIO_SQUELCH,
             listOf("ব্রাম", "রহস্য", "সাসপেন্স", "braam", "suspense", "dramatic") to SfxCueType.CINEMATIC_BRAAM_SHORT,
+            listOf("টাইপিং বার্স্ট", "মেকানিক্যাল টাইপ", "typing burst", "mech key") to SfxCueType.TYPING_BURST_MECH,
+            listOf("কার্সর ক্লিক", "cursor click", "click pop") to SfxCueType.CURSOR_CLICK_POP,
+            listOf("কয়েন কাউন্টার", "কয়েন কাউন্টার", "টাকা গোনা", "counter roll") to SfxCueType.COIN_COUNTER_ROLL,
+            listOf("চেকমার্ক", "টিক স্পার্কেল", "checkmark", "verified ding") to SfxCueType.CHECKMARK_SPARKLE,
+            listOf("হ্যাজার্ড পালস", "বিপদ পালস", "hazard pulse") to SfxCueType.HAZARD_PULSE_WARN,
+            listOf("স্টপওয়াচ", "স্টপওয়াচ", "stopwatch", "fast tick") to SfxCueType.STOPWATCH_TICK_FAST,
+            listOf("ডসিয়ার স্ট্যাম্প", "কেস স্ট্যাম্প", "dossier stamp") to SfxCueType.DOSSIER_STAMP_HIT,
+            listOf("ফলো চাইম", "ফলো বাটন", "follow chime") to SfxCueType.FOLLOW_BUTTON_CHIME,
+            listOf("গ্লাস কার্ড সুশ", "glass swoosh", "glass card") to SfxCueType.GLASS_CARD_SWOOSH,
+            listOf("ইনবক্স পিং", "ইমেইল পিং", "inbox ping", "inbox pop") to SfxCueType.INBOX_POP_PING,
             listOf("হুশ", "সুইশ", "whoosh", "swoosh") to SfxCueType.FAST_AIR_WHOOSH
         )
         for ((keys, cue) in aliasMap) {
             if (keys.any { h.contains(it) }) return cue
         }
         return null
+    }
+
+    /** Exact video-matched SFX pairing for each Nebula Prisma 2027 scene. */
+    fun selectForPrismaScene(sceneKey: String, previousCue: SfxCueType? = null): SfxCueType {
+        val pool = when (sceneKey) {
+            "form_fill_live" -> listOf(SfxCueType.TYPING_BURST_MECH, SfxCueType.CURSOR_CLICK_POP)
+            "search_command_live" -> listOf(SfxCueType.TYPING_BURST_MECH, SfxCueType.ENTER_KEY_THUMP)
+            "app_store_install" -> listOf(SfxCueType.CHECKMARK_SPARKLE, SfxCueType.APP_OPEN_POP)
+            "chat_prompt_builder" -> listOf(SfxCueType.INBOX_POP_PING, SfxCueType.TYPING_BURST_MECH)
+            "website_mockup_live" -> listOf(SfxCueType.GLASS_CARD_SWOOSH, SfxCueType.CHECKMARK_SPARKLE)
+            "step_number_showcase" -> listOf(SfxCueType.GLASS_CARD_SWOOSH, SfxCueType.CURSOR_CLICK_POP)
+            "curve_milestone_coins" -> listOf(SfxCueType.COIN_COUNTER_ROLL, SfxCueType.CASH_REGISTER_DING)
+            "calendar_month_cards" -> listOf(SfxCueType.CHECKMARK_SPARKLE, SfxCueType.GLASS_CARD_SWOOSH)
+            "security_dossier_scan" -> listOf(SfxCueType.HAZARD_PULSE_WARN, SfxCueType.DOSSIER_STAMP_HIT)
+            "stopwatch_hook_timer" -> listOf(SfxCueType.STOPWATCH_TICK_FAST, SfxCueType.COUNTDOWN_BEEP)
+            "checklist_formula_cards" -> listOf(SfxCueType.CHECKMARK_SPARKLE, SfxCueType.UI_TAP_CLEAN)
+            "comparison_race_bars" -> listOf(SfxCueType.COIN_COUNTER_ROLL, SfxCueType.GLASS_CARD_SWOOSH)
+            "network_hub_cards" -> listOf(SfxCueType.INBOX_POP_PING, SfxCueType.GLASS_CARD_SWOOSH)
+            "crowd_filter_spotlight" -> listOf(SfxCueType.GLASS_CARD_SWOOSH, SfxCueType.HAZARD_PULSE_WARN)
+            "pinned_storyboard_fan" -> listOf(SfxCueType.DOSSIER_STAMP_HIT, SfxCueType.PAPER_FLICK)
+            "follow_cta_cursor" -> listOf(SfxCueType.FOLLOW_BUTTON_CHIME, SfxCueType.CURSOR_CLICK_POP)
+            else -> listOf(SfxCueType.GLASS_CARD_SWOOSH, SfxCueType.CURSOR_CLICK_POP)
+        }
+        return SfxCatalog.pickNonRepeating(pool, previousCue, isIslamicContext = false)
     }
 
     /**

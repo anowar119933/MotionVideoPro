@@ -370,7 +370,8 @@ enum class SceneBackdrop(val label: String) {
     PROFIT_LOSS_ACCOUNTING("হিসাব ও ROI রুম"),
     SAAS_REMOTE_TEAM("সাস ও রিমোট টিম"),
     OBSIDIAN_GOLD_STAGE("Obsidian Gold Motion"),
-    AURORA_2027_STAGE("Aurora Neo 2027")
+    AURORA_2027_STAGE("Aurora Neo 2027"),
+    NEBULA_PRISMA_2027_STAGE("Nebula Prisma 2027")
 }
 
 enum class Animation3DStyle(val label: String) {
@@ -593,6 +594,20 @@ enum class NewspaperTheme(
         mastheadBgHex = 0xFF15204D.toInt(),
         isDark = true,
         isSpeechBubble = false
+    ),
+    NEBULA_PRISMA_2027(
+        label = "Nebula Prisma 2027",
+        bgTopHex = 0xFF0A1434.toInt(),
+        bgBottomHex = 0xFF030510.toInt(),
+        cardBgHex = 0xE60C1838.toInt(),
+        inkColorHex = 0xFFF8FAFC.toInt(),
+        subInkHex = 0xFF9FB4D6.toInt(),
+        accentPrimaryHex = 0xFF00F0B8.toInt(),
+        accentSecondaryHex = 0xFFFFB020.toInt(),
+        highlightWordHex = 0xFFFF5C8A.toInt(),
+        mastheadBgHex = 0xFF11214F.toInt(),
+        isDark = true,
+        isSpeechBubble = false
     );
 
     val previewColor: Color get() = Color(cardBgHex)
@@ -702,7 +717,11 @@ data class MotionSlide(
     val explicitIconHint: String = "",
     val obsidianSceneKey: String = "",
     val obsidianIconKey: String = "",
-    val auroraSceneKey: String = ""
+    val auroraSceneKey: String = "",
+    val prismaSceneKey: String = "",
+    val searchQueryHint: String = "",
+    val formFieldsHint: String = "",
+    val stepCountTotal: Int = 0
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -810,6 +829,10 @@ data class MotionSlide(
         put("obsidianSceneKey", obsidianSceneKey)
         put("obsidianIconKey", obsidianIconKey)
         put("auroraSceneKey", auroraSceneKey)
+        put("prismaSceneKey", prismaSceneKey)
+        put("searchQueryHint", searchQueryHint)
+        put("formFieldsHint", formFieldsHint)
+        put("stepCountTotal", stepCountTotal)
     }
 
     companion object {
@@ -952,7 +975,11 @@ data class MotionSlide(
                 explicitIconHint = obj.optString("explicitIconHint", ""),
                 obsidianSceneKey = obj.optString("obsidianSceneKey", ""),
                 obsidianIconKey = obj.optString("obsidianIconKey", ""),
-                auroraSceneKey = obj.optString("auroraSceneKey", "")
+                auroraSceneKey = obj.optString("auroraSceneKey", ""),
+                prismaSceneKey = obj.optString("prismaSceneKey", ""),
+                searchQueryHint = obj.optString("searchQueryHint", ""),
+                formFieldsHint = obj.optString("formFieldsHint", ""),
+                stepCountTotal = obj.optInt("stepCountTotal", 0)
             )
         }
     }

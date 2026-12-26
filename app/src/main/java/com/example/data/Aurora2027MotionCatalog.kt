@@ -163,18 +163,8 @@ object Aurora2027MotionCatalog {
         )
     }
 
-    private fun extractStepIndex(lower: String): Int {
-        val m = stepRegex.find(lower)?.groupValues?.getOrNull(1) ?: return 0
-        return when (m) {
-            "১", "1" -> 1
-            "২", "2" -> 2
-            "৩", "3" -> 3
-            "৪", "4" -> 4
-            "৫", "5" -> 5
-            "৬", "6" -> 6
-            else -> 0
-        }
-    }
+    private fun extractStepIndex(lower: String): Int =
+        ScriptNumberExtractor.extractStepInt(lower) ?: 0
 
     /**
      * Applies Aurora Neo 2027 scene choreography and strict brand logo matching.

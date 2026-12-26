@@ -522,6 +522,10 @@ fun ScriptEditorScreen(
                             onLoadAuroraPreset = {
                                 onScriptChange(com.example.data.Aurora2027MotionCatalog.SAMPLE_AURORA_SCRIPT)
                                 onShowMessage("✓ অরোরা ২০২৭ প্রিমিয়াম কার্ড ডেমো লোড হয়েছে!")
+                            },
+                            onLoadPrismaPreset = {
+                                onScriptChange(com.example.data.NebulaPrisma2027Catalog.SAMPLE_PRISMA_SCRIPT)
+                                onShowMessage("✓ প্রিজমা ২০২৭ কাইনেটিক ডেমো স্ক্রিপ্ট লোড হয়েছে!")
                             }
                         )
                     }

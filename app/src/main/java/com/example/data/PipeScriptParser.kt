@@ -170,11 +170,23 @@ object PipeScriptParser {
                 slideWithScene
             }
             val combinedHint = "$propRaw $bgRaw $spokenText"
-            val obsSlide = ObsidianMotionCatalog.applyToSlide(slide, combinedHint)
-            val finalSlide = if (obsSlide.obsidianSceneKey.isNotBlank()) {
-                obsSlide
-            } else {
-                Aurora2027MotionCatalog.applyToSlide(slide, combinedHint)
+            val prismaMatch = NebulaPrisma2027Catalog.matchLine(combinedHint, slide.settingDetails, slide.explicitIconHint)
+            val obsMatch = ObsidianMotionCatalog.matchLine(combinedHint, slide.settingDetails, slide.explicitIconHint)
+            val auroraMatch = Aurora2027MotionCatalog.matchLine(combinedHint, slide.settingDetails, slide.explicitIconHint)
+            val finalSlide = when {
+                prismaMatch?.explicitTriggered == true -> {
+                    val p = NebulaPrisma2027Catalog.applyToSlide(slide, combinedHint)
+                    p.copy(sfxCue = SemanticSfxMatcher.selectForPrismaScene(p.prismaSceneKey, previousSfx))
+                }
+                obsMatch?.explicitTriggered == true -> ObsidianMotionCatalog.applyToSlide(slide, combinedHint)
+                auroraMatch?.explicitTriggered == true -> Aurora2027MotionCatalog.applyToSlide(slide, combinedHint)
+                obsMatch != null -> ObsidianMotionCatalog.applyToSlide(slide, combinedHint)
+                prismaMatch != null -> {
+                    val p = NebulaPrisma2027Catalog.applyToSlide(slide, combinedHint)
+                    p.copy(sfxCue = SemanticSfxMatcher.selectForPrismaScene(p.prismaSceneKey, previousSfx))
+                }
+                auroraMatch != null -> Aurora2027MotionCatalog.applyToSlide(slide, combinedHint)
+                else -> slide
             }
             previousSfx = finalSlide.sfxCue
             result.add(finalSlide)

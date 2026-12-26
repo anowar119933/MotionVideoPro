@@ -325,7 +325,7 @@ object ObsidianMotionCatalog {
             ?: slide.obsidianSceneKey.ifBlank { "icon_intro_badge" }
         val resolvedIcon = match?.iconKey?.ifBlank { slide.obsidianIconKey }
             ?: slide.obsidianIconKey
-        val itemNum = extractBengaliNumber(cleanedText) ?: toBengaliDigits((slide.index + 1).toString())
+        val itemNum = ScriptNumberExtractor.extractStepNumber(cleanedText)
 
         return slide.copy(
             text = cleanedText.ifBlank { slide.text },

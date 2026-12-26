@@ -27,6 +27,7 @@ data class MasterTagStats(
     val cashflowRoles: Int,
     val auroraScenes: Int,
     val obsidianScenes: Int,
+    val prismaScenes: Int,
     val obsidianToolIcons: Int,
     val extraBrandLogos: Int,
     val socialPlatforms: Int,
@@ -59,12 +60,12 @@ data class MasterTagStats(
         get() = obsidianToolIcons + extraBrandLogos + socialPlatforms + paymentBankBrands
 
     val totalVisualAssets: Int
-        get() = auroraScenes + obsidianScenes + worldScenes + sceneBackdrops +
+        get() = prismaScenes + auroraScenes + obsidianScenes + worldScenes + sceneBackdrops +
             vehicles + props + animals + icons3D + universalVectorIcons + techIcons +
             careerAssets + cyberMfsAssets + politicsAssets + cashflowAssets + totalBrandLogos
 
     val summaryBadgeBn: String
-        get() = "${totalRoles} রোল • ${auroraScenes + obsidianScenes} মোশন কার্ড • ${totalBrandLogos} ব্র্যান্ড লোগো • ${worldScenes} সিন • ${props} প্রপ • ${animals} প্রাণী • ${sfxCues} SFX"
+        get() = "${totalRoles} রোল • ${prismaScenes + auroraScenes + obsidianScenes} মোশন সিন • ${totalBrandLogos} ব্র্যান্ড লোগো • ${worldScenes} সিন • ${props} প্রপ • ${animals} প্রাণী • ${sfxCues} SFX"
 }
 
 object MasterGeminiPromptBuilder {
@@ -74,6 +75,7 @@ object MasterGeminiPromptBuilder {
         cashflowRoles = CashflowTagRegistry.ROLE_BUNDLES.size,
         auroraScenes = Aurora2027MotionCatalog.SCENES.size,
         obsidianScenes = ObsidianMotionCatalog.SCENES.size,
+        prismaScenes = NebulaPrisma2027Catalog.SCENES.size,
         obsidianToolIcons = ObsidianMotionCatalog.ICONS.size,
         extraBrandLogos = ExactLogoResolver.ALL_EXTRA_BRAND_KEYS.size,
         socialPlatforms = SocialPlatform.entries.size,
@@ -117,6 +119,7 @@ object MasterGeminiPromptBuilder {
         sb.appendLine("==================================================================")
         sb.appendLine(
             "LIVE APP INVENTORY: ${stats.totalRoles} Character Roles | " +
+                "${stats.prismaScenes} Nebula Prisma 2027 Kinetic Scenes | " +
                 "${stats.auroraScenes} Aurora Neo 2027 Card Scenes | " +
                 "${stats.obsidianScenes} Obsidian Motion Scenes | " +
                 "${stats.totalBrandLogos} Exact Brand Logos | " +
@@ -134,11 +137,18 @@ object MasterGeminiPromptBuilder {
         sb.appendLine("1. Output ONLY timestamped Bengali/English script lines in this format:")
         sb.appendLine("   [00:00 - 00:04] [Speaker Role]: Spoken dialogue sentence. [tags...]")
         sb.appendLine("   Keep each slide 3–6 seconds so motion graphics stay crisp and synced to audio.")
-        sb.appendLine("2. EXACT BRAND LOGO RULE (CRITICAL):")
-        sb.appendLine("   - A company/tool logo ONLY appears when you write its REAL name in the script OR add [icon:KEY] / [logo:KEY].")
+        sb.appendLine("2. EXACT BRAND LOGO & ALIAS MATCHING RULE (CRITICAL):")
+        sb.appendLine("   - Write the real brand/tool name naturally OR add [icon:KEY] / [logo:KEY].")
+        sb.appendLine("   - Phonetic Bengali/English aliases are auto-matched (e.g. ফেসবুক/পেজবুক/ফেজবুক->facebook, ইউটিউব/ইউটিউভ->youtube, গুগল/গুগোল->google, ক্লড/ক্লোড/claude.ai->claude, চ্যাটজিপিটি/চ্যাট জিপিটি->chatgpt, জেমিনি/জেমিনাই->gemini, কানভা->canva, হোয়াটসঅ্যাপ/হোয়াটসআপ->whatsapp, জিমেইল->gmail, প্লে স্টোর->playstore, প্রিমিয়ার প্রো->premiere, দাভিঞ্চি->davinci, গিটহাব->github, টেম্পোরারি জিমেইল->temp_mail).")
         sb.appendLine("   - NEVER add an unrelated [icon:KEY] or [logo:KEY]! If no brand is spoken, OMIT [logo:...] so the app shows a matching topic icon.")
-        sb.appendLine("3. Choose ONLY tags listed below. Every bracket tag is parsed by the app and stripped from visible subtitles.")
-        sb.appendLine("4. Supported directive tags:")
+        sb.appendLine("3. EXACT SPOKEN NUMBER SYNC RULE (CRITICAL):")
+        sb.appendLine("   - Whenever a line mentions a step/list number (১, ২, ৩, ৪, ৫, ০১, এক নম্বর, দ্বিতীয়, ধাপ ২, মাস ৩, Step 3), the app renders THAT EXACT number beside the logo/icon.")
+        sb.appendLine("   - Keep spoken numbers consistent and accurate. Do NOT jump/mismatch step numbers in your script.")
+        sb.appendLine("4. Choose ONLY tags listed below. Every bracket tag is parsed by the app and stripped from visible subtitles.")
+        sb.appendLine("5. Supported directive tags:")
+        sb.appendLine("   [prisma:KEY]       -> Nebula Prisma 2027 iridescent glass kinetic scene (16 live systems)")
+        sb.appendLine("   [search:QUERY]     -> Text auto-typed letter-by-letter into the live search bar + keyboard")
+        sb.appendLine("   [form:Field=Val;Field2=Val2] -> Live form-fill UI fields auto-filled + cursor Submit")
         sb.appendLine("   [aurora:KEY]       -> Aurora Neo 2027 glassmorphism motion card + animated character")
         sb.appendLine("   [obsidian:KEY]     -> Obsidian Amber-Gold tool/explainer motion scene")
         sb.appendLine("   [icon:KEY] or [logo:KEY] -> Exact brand/tool/payment/social logo or visual cue")
@@ -161,11 +171,19 @@ object MasterGeminiPromptBuilder {
         sb.appendLine("   [থিম:KEY] / [theme:KEY] -> Card visual theme (optional)")
         sb.appendLine("   [লেআউট:KEY] / [layout:KEY] -> Slide layout type (optional)")
         sb.appendLine("   [ট্রানজিশন:KEY] / [transition:KEY] -> Slide transition (optional)")
-        sb.appendLine("5. Keep Business / AI / SEO / Cashflow scripts on Aurora 2027 or Obsidian scenes — NEVER mix village/hospital/slum scenes unless the dialogue talks about them.")
-        sb.appendLine("6. Keep Dramatic / Family / Social Story scripts with real speaking character roles (avoid generic narrator for character dialogue).")
+        sb.appendLine("6. Keep Business / AI / Tutorial / SEO / Cashflow scripts on Nebula Prisma 2027, Aurora 2027, or Obsidian scenes — NEVER mix village/hospital/slum scenes unless the dialogue talks about them.")
+        sb.appendLine("7. Keep Dramatic / Family / Social Story scripts with real speaking character roles (avoid generic narrator for character dialogue).")
         sb.appendLine()
 
-        // 2. Aurora Neo 2027 Card Scenes (12)
+        // 2. Nebula Prisma 2027 Kinetic Motion Scenes (16)
+        sb.appendLine("=== NEBULA PRISMA 2027 KINETIC SCENES ([prisma:KEY]) — ${stats.prismaScenes} SCENES ===")
+        sb.appendLine("Best for: Form fills, live search typing, Play/App Store installs, AI chat prompts, exact step numbers, rolling money counters, 3-month calendars, security dossiers, stopwatch hooks, checklists, race bars, hub networks, crowd filters, storyboards, animated follow CTAs.")
+        NebulaPrisma2027Catalog.SCENES.forEach { s ->
+            sb.appendLine("- ${s.key}: ${s.title} — ${s.descriptionBn} (mood=${s.defaultMood.name})")
+        }
+        sb.appendLine()
+
+        // 3. Aurora Neo 2027 Card Scenes (12)
         sb.appendLine("=== AURORA NEO 2027 MOTION CARD SCENES ([aurora:KEY]) — ${stats.auroraScenes} SCENES ===")
         sb.appendLine("Best for: Business ideas, Cashflow, Online income, Comparisons, Profit formulas, Charts, Maps, CTA.")
         Aurora2027MotionCatalog.SCENES.forEach { s ->
@@ -173,7 +191,7 @@ object MasterGeminiPromptBuilder {
         }
         sb.appendLine()
 
-        // 3. Obsidian Motion Graphics Scenes (22)
+        // 4. Obsidian Motion Graphics Scenes (22)
         sb.appendLine("=== OBSIDIAN AMBER-GOLD MOTION SCENES ([obsidian:KEY]) — ${stats.obsidianScenes} SCENES ===")
         sb.appendLine("Best for: AI tool lists, Website showcases, Software tutorials, Freelancing platforms, Security alerts.")
         ObsidianMotionCatalog.SCENES.forEach { s ->
@@ -294,11 +312,14 @@ object MasterGeminiPromptBuilder {
         sb.appendLine(BgmMood.entries.joinToString(", ") { "${it.key}(${it.labelBn})" })
         sb.appendLine()
 
-        // 12. Ready Copy-Paste Examples (Aurora 2027 + Obsidian 27 + Dramatic Story)
-        sb.appendLine("=== EXAMPLE 1 — AURORA NEO 2027 BUSINESS CARD SCRIPT ===")
+        // 12. Ready Copy-Paste Examples (Nebula Prisma 2027 + Aurora 2027 + Obsidian 27)
+        sb.appendLine("=== EXAMPLE 1 — NEBULA PRISMA 2027 KINETIC SCRIPT (FORMS/SEARCH/EXACT NUMBERS/CTA) ===")
+        sb.appendLine(NebulaPrisma2027Catalog.SAMPLE_PRISMA_SCRIPT.lines().take(6).joinToString("\n"))
+        sb.appendLine()
+        sb.appendLine("=== EXAMPLE 2 — AURORA NEO 2027 BUSINESS CARD SCRIPT ===")
         sb.appendLine(Aurora2027MotionCatalog.SAMPLE_AURORA_SCRIPT.lines().take(5).joinToString("\n"))
         sb.appendLine()
-        sb.appendLine("=== EXAMPLE 2 — OBSIDIAN 27 AI TOOLS SCRIPT ===")
+        sb.appendLine("=== EXAMPLE 3 — OBSIDIAN 27 AI TOOLS SCRIPT ===")
         sb.appendLine(ObsidianMotionCatalog.SAMPLE_OBSIDIAN_SCRIPT.lines().take(5).joinToString("\n"))
         sb.appendLine()
 
@@ -319,11 +340,12 @@ object MasterGeminiPromptBuilder {
         return """
             ✅ Master Gemini Prompt (100% Live App-Synced • Offline)
             • ${s.totalRoles} ক্যারেক্টার রোল (${s.cashflowRoles} ক্যাশফ্লোসহ)
-            • ${s.auroraScenes} Aurora Neo 2027 কার্ড সিন + ${s.obsidianScenes} Obsidian মোশন সিন
-            • ${s.totalBrandLogos} সঠিক ব্র্যান্ড/টুল/পেমেন্ট/সোশ্যাল লোগো (ভুল লোগো বন্ধ)
+            • ${s.prismaScenes} Nebula Prisma 2027 + ${s.auroraScenes} Aurora 2027 + ${s.obsidianScenes} Obsidian মোশন সিন
+            • ${s.totalBrandLogos} সঠিক ব্র্যান্ড/টুল/পেমেন্ট/সোশ্যাল লোগো (বাংলা/ইংরেজি বানান অ্যালিয়াসসহ)
+            • সঠিক নম্বর সিঙ্ক ([search:], [form:], [prisma:] ট্যাগ সাপোর্ট)
             • ${s.worldScenes} ওয়ার্ল্ড সিন + ${s.sceneBackdrops} ব্যাকড্রপ + ${s.vehicles} যানবাহন
             • ${s.props} প্রপ + ${s.animals} প্রাণী/পাখি/পোকা + ${s.icons3D + s.universalVectorIcons + s.techIcons} 3D/ভেক্টর আইকন
-            • ${s.sfxCues} SFX সাউন্ড + ${s.bgmMoods} BGM মুড + ${s.emojiCategories} ইমোজি ক্যাটাগরি (${s.totalEmojisInCatalog}+)
+            • ${s.sfxCues} SFX সাউন্ড (১০টি নতুন ভিডিও-ম্যাচড SFXসহ) + ${s.bgmMoods} BGM মুড + ${s.emojiCategories} ইমোজি ক্যাটাগরি
         """.trimIndent()
     }
 }

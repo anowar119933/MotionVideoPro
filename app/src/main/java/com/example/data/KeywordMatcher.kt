@@ -285,16 +285,38 @@ object KeywordMatcher {
         """^\s*\[?\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*\]?\s*[:|\-–—]?\s*(.+)$"""
     )
     private val visualDirectiveTagRegex = Regex(
-        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|প্রাণী|scene|bg|background|location|place|vehicle|animal|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm|রোল|অভিনেতা|role|পজিশন|স্টেজ|position|stage|staging|আইকন|লোগো|টুল|ভিজ্যুয়াল|ভিজুয়াল|প্রপ|icon|logo|tool|visual|prop|এনিমেশন|অ্যানিমেশন|animation|anim|হাইলাইট|ব্যাজ|highlight|badge|ইমোজি|emoji|থিম|theme|লেআউট|layout|ট্রানজিশন|transition|লাইটিং|আলো|lighting|aurora|obsidian|card|কার্ড|মডেল|স্লাইড)\s*[:：=＝\-–—]\s*([^\[\]]+?)\s*\]""",
+        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|প্রাণী|scene|bg|background|location|place|vehicle|animal|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm|রোল|অভিনেতা|role|পজিশন|স্টেজ|position|stage|staging|আইকন|লোগো|টুল|ভিজ্যুয়াল|ভিজুয়াল|প্রপ|icon|logo|tool|visual|prop|এনিমেশন|অ্যানিমেশন|animation|anim|হাইলাইট|ব্যাজ|highlight|badge|ইমোজি|emoji|থিম|theme|লেআউট|layout|ট্রানজিশন|transition|লাইটিং|আলো|lighting|aurora|obsidian|prisma|nebula|প্রিজমা|নেবুলা|search|সার্চ|query|কমান্ড|form|ফর্ম|card|কার্ড|মডেল|স্লাইড)\s*[:：=＝\-–—]\s*([^\[\]]+?)\s*\]""",
         RegexOption.IGNORE_CASE
     )
 
+    private fun applyModernMotionDeck(slide: MotionSlide, rawHint: String, previousSfx: SfxCueType? = null): MotionSlide {
+        val prismaMatch = NebulaPrisma2027Catalog.matchLine(rawHint, slide.settingDetails, slide.explicitIconHint)
+        val obsMatch = ObsidianMotionCatalog.matchLine(rawHint, slide.settingDetails, slide.explicitIconHint)
+        val auroraMatch = Aurora2027MotionCatalog.matchLine(rawHint, slide.settingDetails, slide.explicitIconHint)
+
+        return when {
+            prismaMatch?.explicitTriggered == true -> {
+                val applied = NebulaPrisma2027Catalog.applyToSlide(slide, rawHint)
+                applied.copy(sfxCue = SemanticSfxMatcher.selectForPrismaScene(applied.prismaSceneKey, previousSfx))
+            }
+            obsMatch?.explicitTriggered == true -> ObsidianMotionCatalog.applyToSlide(slide, rawHint)
+            auroraMatch?.explicitTriggered == true -> Aurora2027MotionCatalog.applyToSlide(slide, rawHint)
+            obsMatch != null -> ObsidianMotionCatalog.applyToSlide(slide, rawHint)
+            prismaMatch != null -> {
+                val applied = NebulaPrisma2027Catalog.applyToSlide(slide, rawHint)
+                applied.copy(sfxCue = SemanticSfxMatcher.selectForPrismaScene(applied.prismaSceneKey, previousSfx))
+            }
+            auroraMatch != null -> Aurora2027MotionCatalog.applyToSlide(slide, rawHint)
+            else -> slide
+        }
+    }
+
     fun parseScript(rawScript: String): List<MotionSlide> {
         SceneEntry.tryParseJsonScript(rawScript)?.let { entries ->
+            var prevSfx: SfxCueType? = null
             return entries.mapIndexed { idx, entry ->
                 val base = entry.toMotionSlide(idx)
-                val obs = ObsidianMotionCatalog.applyToSlide(base, base.text)
-                if (obs.obsidianSceneKey.isNotBlank()) obs else Aurora2027MotionCatalog.applyToSlide(base, base.text)
+                applyModernMotionDeck(base, base.text, prevSfx).also { prevSfx = it.sfxCue }
             }
         }
         PipeScriptParser.tryParsePipeScript(rawScript)?.let { pipeSlides ->
@@ -393,12 +415,7 @@ object KeywordMatcher {
                     }
                     slideWithScene
                 }
-                val obsSlide = ObsidianMotionCatalog.applyToSlide(slide, line)
-                val finalSlide = if (obsSlide.obsidianSceneKey.isNotBlank()) {
-                    obsSlide
-                } else {
-                    Aurora2027MotionCatalog.applyToSlide(slide, line)
-                }
+                val finalSlide = applyModernMotionDeck(slide, line, previousSfxCue)
                 usedEmojis.add(finalSlide.emoji)
                 usedIconKeys.add(finalSlide.icon3DKey)
                 previousSfxCue = finalSlide.sfxCue
@@ -456,8 +473,8 @@ object KeywordMatcher {
             val value = match.groupValues[2].trim()
             if (value.isNotEmpty()) {
                 when {
-                    key in setOf("aurora", "obsidian", "card", "কার্ড", "মডেল", "স্লাইড") ->
-                        Unit // Handled by Aurora2027MotionCatalog / ObsidianMotionCatalog on raw line; stripped cleanly here.
+                    key in setOf("aurora", "obsidian", "prisma", "nebula", "প্রিজমা", "নেবুলা", "search", "সার্চ", "query", "কমান্ড", "form", "ফর্ম", "card", "কার্ড", "মডেল", "স্লাইড") ->
+                        Unit // Handled by NebulaPrisma2027 / Obsidian / Aurora catalogs on raw line; stripped cleanly here.
                     key in setOf("ইমোজি", "emoji") ->
                         emojiHints.add(value)
                     key in setOf("থিম", "theme") ->
@@ -1166,12 +1183,7 @@ object KeywordMatcher {
                 directionHint = dirHint,
                 motionText = motionTxt
             )
-            val obsRematched = ObsidianMotionCatalog.applyToSlide(rematched, rematched.text)
-            if (obsRematched.obsidianSceneKey.isNotBlank()) {
-                obsRematched
-            } else {
-                Aurora2027MotionCatalog.applyToSlide(rematched, rematched.text)
-            }
+            applyModernMotionDeck(rematched, rematched.text, prevSfx).also { prevSfx = it.sfxCue }
         }
     }
 
