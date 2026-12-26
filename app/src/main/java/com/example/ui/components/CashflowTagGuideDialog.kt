@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.Aurora2027MotionCatalog
 import com.example.data.CashflowTagRegistry
 import com.example.data.ObsidianMotionCatalog
 import com.example.ui.theme.CyanPrimary
@@ -68,11 +69,12 @@ fun CashflowTagGuideDialog(
     onDismiss: () -> Unit,
     onLoadPreset: () -> Unit,
     onCopyMessage: (String) -> Unit,
-    onLoadObsidianPreset: (() -> Unit)? = null
+    onLoadObsidianPreset: (() -> Unit)? = null,
+    onLoadAuroraPreset: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("রোল (২৪)", "সিন (১২)", "আইকন (৪৫)", "পজিশন/এনিম", "অবসিডিয়ান ২৭")
+    val tabs = listOf("রোল (২৪)", "সিন (১২)", "আইকন (৪৫)", "পজিশন/এনিম", "অবসিডিয়ান ২৭", "অরোরা ২০২৭")
 
     fun copyTag(label: String, textToCopy: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -220,7 +222,7 @@ fun CashflowTagGuideDialog(
                                 )
                             }
                         }
-                        else -> {
+                        4 -> {
                             item {
                                 Text(
                                     text = "অবসিডিয়ান মোশন সিন (২২) — ট্যাপ করে [obsidian:key] কপি করুন",
@@ -262,12 +264,54 @@ fun CashflowTagGuideDialog(
                                 )
                             }
                         }
+                        else -> {
+                            item {
+                                Text(
+                                    text = "অরোরা ২০২৭ প্রিমিয়াম কার্ড সিন (১২) — স্ক্রিপ্ট অনুযায়ী সঠিক লোগো ও চরিত্রসহ",
+                                    color = CyanPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                            }
+                            items(Aurora2027MotionCatalog.SCENES) { scene ->
+                                TagCard(
+                                    title = scene.title,
+                                    subtitle = "${scene.descriptionBn} • [aurora:${scene.key}]",
+                                    tags = listOf(scene.key) + scene.tags.take(3),
+                                    onTapTag = { tag ->
+                                        val copyVal = if (tag == scene.key) "[aurora:${scene.key}]" else "[aurora:$tag]"
+                                        copyTag("Aurora 2027", copyVal)
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (selectedTab == 4 && onLoadObsidianPreset != null) {
+                if (selectedTab == 5 && onLoadAuroraPreset != null) {
+                    Button(
+                        onClick = {
+                            onLoadAuroraPreset()
+                            onDismiss()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("dialog_load_aurora_preset_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CyanPrimary,
+                            contentColor = InkDark
+                        )
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("অরোরা ২০২৭ ডেমো স্ক্রিপ্ট লোড করুন", fontWeight = FontWeight.Bold)
+                    }
+                } else if (selectedTab == 4 && onLoadObsidianPreset != null) {
                     Button(
                         onClick = {
                             onLoadObsidianPreset()

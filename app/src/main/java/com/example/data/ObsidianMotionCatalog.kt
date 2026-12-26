@@ -268,17 +268,11 @@ object ObsidianMotionCatalog {
             )
         }
 
-        // Auto-match any of the 27 tool/website brands mentioned in plain Gemini script!
-        val matchedIcon = ICONS.firstOrNull { entry ->
-            entry.tags.any { tag ->
-                val tl = tag.lowercase()
-                if (tl.length <= 4 && tl.all { it.isLetter() && it.code < 128 }) {
-                    BengaliKeywordMatcher.containsSmartWord(lower, tl)
-                } else {
-                    lower.contains(tl)
-                }
-            }
-        }
+        // STRICT brand-name-only match: NEVER fire a tool logo on generic Bengali words like "ফন্ট" or "পিডিএফ"!
+        val strictBrand = com.example.graphics.ExactLogoResolver.matchStrictBrandOnly(combined, explicitIconHint)
+        val matchedIcon = if (strictBrand?.kind == com.example.graphics.ResolvedIconKind.OBSIDIAN_TOOL) {
+            ICONS.firstOrNull { it.key == strictBrand.key }
+        } else null
         if (matchedIcon != null) {
             val refinedScene = SCENES.firstOrNull { s ->
                 s.tags.any { lower.contains(it.lowercase()) }
@@ -290,15 +284,12 @@ object ObsidianMotionCatalog {
             )
         }
 
-        // Also match strong Obsidian explainer motion cues (e.g., listicle intro/outro, subscribe, save)
+        // Only match unmistakable Obsidian listicle intro/outro phrases (do not hijack general business scripts)
         val strongMotionScene = listOf(
-            "dual_icon_marquee" to listOf("ওয়েবসাইট চিনে রাখো", "ওয়েবসাইট চিনে রাখো", "২৭টা ওয়েবসাইট", "২৭টা ওয়েবসাইট", "27 websites", "top websites"),
-            "earning_trio_coins" to listOf("টাকাও আয় করা যায়", "টাকাও আয় করা যায়", "টাকা আয়ের তিনটা", "টাকা আয়ের তিনটা"),
-            "orbit_ring_outro" to listOf("এখনই সেভ করে রাখো", "সব একবারে মনে থাকবে না", "চ্যানেলটা সাবস্ক্রাইব"),
-            "range_slider_progress" to listOf("শেষ পর্যন্ত দেখো", "১ থেকে ২৭", "1 to 27"),
-            "device_transfer_wifi" to listOf("ফোন থেকে ল্যাপটপে", "কেবল বা অ্যাপ ছাড়া", "একই ওয়াইফাই", "একই ওয়াইফাই"),
-            "checklist_install_all" to listOf("এক ক্লিকে সব ইনস্টল", "টিক দাও"),
-            "price_slash_install" to listOf("কিছু ইনস্টল করা লাগবে না", "ব্রাউজারে খুললেই চলে")
+            "dual_icon_marquee" to listOf("২৭টা ওয়েবসাইট", "২৭টা ওয়েবসাইট", "27 websites", "top websites"),
+            "range_slider_progress" to listOf("১ থেকে ২৭", "1 to 27"),
+            "device_transfer_wifi" to listOf("pairdrop", "পেয়ারড্রপ", "পেয়ারড্রপ"),
+            "checklist_install_all" to listOf("ninite", "নাইনাইট")
         ).firstOrNull { (_, kws) -> kws.any { lower.contains(it) } }?.first
 
         if (strongMotionScene != null) {

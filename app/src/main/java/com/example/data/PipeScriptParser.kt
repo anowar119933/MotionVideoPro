@@ -169,7 +169,13 @@ object PipeScriptParser {
                 }
                 slideWithScene
             }
-            val finalSlide = ObsidianMotionCatalog.applyToSlide(slide, "$propRaw $bgRaw $spokenText")
+            val combinedHint = "$propRaw $bgRaw $spokenText"
+            val obsSlide = ObsidianMotionCatalog.applyToSlide(slide, combinedHint)
+            val finalSlide = if (obsSlide.obsidianSceneKey.isNotBlank()) {
+                obsSlide
+            } else {
+                Aurora2027MotionCatalog.applyToSlide(slide, combinedHint)
+            }
             previousSfx = finalSlide.sfxCue
             result.add(finalSlide)
         }

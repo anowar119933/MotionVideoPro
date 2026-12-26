@@ -369,7 +369,8 @@ enum class SceneBackdrop(val label: String) {
     MICRO_BUSINESS_CART("ফুড কার্ট / ক্ষুদ্র ব্যবসা"),
     PROFIT_LOSS_ACCOUNTING("হিসাব ও ROI রুম"),
     SAAS_REMOTE_TEAM("সাস ও রিমোট টিম"),
-    OBSIDIAN_GOLD_STAGE("Obsidian Gold Motion")
+    OBSIDIAN_GOLD_STAGE("Obsidian Gold Motion"),
+    AURORA_2027_STAGE("Aurora Neo 2027")
 }
 
 enum class Animation3DStyle(val label: String) {
@@ -578,6 +579,20 @@ enum class NewspaperTheme(
         mastheadBgHex = 0xFF332610.toInt(),
         isDark = true,
         isSpeechBubble = false
+    ),
+    AURORA_2027(
+        label = "Aurora Neo 2027",
+        bgTopHex = 0xFF0B122E.toInt(),
+        bgBottomHex = 0xFF040714.toInt(),
+        cardBgHex = 0xE20F1738.toInt(),
+        inkColorHex = 0xFFF8FAFC.toInt(),
+        subInkHex = 0xFFA5B4CE.toInt(),
+        accentPrimaryHex = 0xFF00E5FF.toInt(),
+        accentSecondaryHex = 0xFF8B5CF6.toInt(),
+        highlightWordHex = 0xFF10F5A0.toInt(),
+        mastheadBgHex = 0xFF15204D.toInt(),
+        isDark = true,
+        isSpeechBubble = false
     );
 
     val previewColor: Color get() = Color(cardBgHex)
@@ -686,7 +701,8 @@ data class MotionSlide(
     val secondarySfxKey: String = "",
     val explicitIconHint: String = "",
     val obsidianSceneKey: String = "",
-    val obsidianIconKey: String = ""
+    val obsidianIconKey: String = "",
+    val auroraSceneKey: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -793,6 +809,7 @@ data class MotionSlide(
         put("explicitIconHint", explicitIconHint)
         put("obsidianSceneKey", obsidianSceneKey)
         put("obsidianIconKey", obsidianIconKey)
+        put("auroraSceneKey", auroraSceneKey)
     }
 
     companion object {
@@ -934,7 +951,8 @@ data class MotionSlide(
                 secondarySfxKey = obj.optString("secondarySfxKey", ""),
                 explicitIconHint = obj.optString("explicitIconHint", ""),
                 obsidianSceneKey = obj.optString("obsidianSceneKey", ""),
-                obsidianIconKey = obj.optString("obsidianIconKey", "")
+                obsidianIconKey = obj.optString("obsidianIconKey", ""),
+                auroraSceneKey = obj.optString("auroraSceneKey", "")
             )
         }
     }

@@ -85,15 +85,20 @@ object ObsidianMotionDeckRenderer {
         drawObsidianBackground(canvas, w, h, t)
 
         val sceneKey = slide.obsidianSceneKey.ifBlank { "icon_intro_badge" }.lowercase()
-        val iconKey = slide.obsidianIconKey.ifBlank {
-            ObsidianMotionCatalog.ICONS.getOrNull(slide.index % ObsidianMotionCatalog.ICONS.size)?.key ?: "perplexity"
-        }
-        val iconEntry = ObsidianMotionCatalog.findIconByKeyOrTag(iconKey)
+        val resolvedIcon = ExactLogoResolver.resolve(
+            text = slide.text,
+            explicitHint = slide.obsidianIconKey.ifBlank { slide.brandLogoKey.ifBlank { slide.explicitIconHint } }
+        )
+        val iconKey = if (resolvedIcon.kind == ResolvedIconKind.OBSIDIAN_TOOL) resolvedIcon.key else ""
         val badgeNum = slide.stepNumberLabel.ifBlank {
             ObsidianMotionCatalog.toBengaliDigits((slide.index + 1).toString())
         }
         val phrases = ObsidianMotionCatalog.extractDynamicPhrases(slide.text, 4)
-        val displayTitle = iconEntry?.displayName ?: phrases.firstOrNull()?.take(22) ?: brandName.ifBlank { "Tool" }
+        val displayTitle = if (resolvedIcon.isExplicitBrand) {
+            resolvedIcon.displayName
+        } else {
+            resolvedIcon.displayName.ifBlank { phrases.firstOrNull()?.take(22) ?: brandName.ifBlank { "Topic" } }
+        }
 
         // Top-left header pill & top-right progress dots (exact video layout!)
         val showHeaderPill = sceneKey !in setOf(
@@ -106,7 +111,7 @@ object ObsidianMotionDeckRenderer {
         val stageRect = RectF(w * 0.06f, stageTop, w * 0.94f, h - subHeight - h * 0.02f)
 
         if (showHeaderPill) {
-            drawTopHeaderPill(canvas, w * 0.05f, topPad, badgeNum, iconKey, displayTitle, tf, pr)
+            drawTopHeaderPill(canvas, w * 0.05f, topPad, badgeNum, resolvedIcon, displayTitle, tf, pr)
         }
         drawTopProgressDots(canvas, w * 0.56f, w * 0.95f, topPad + 22f, slide.index, totalSlides.coerceAtLeast(1), t)
 
@@ -172,7 +177,7 @@ object ObsidianMotionDeckRenderer {
         left: Float,
         top: Float,
         numLabel: String,
-        iconKey: String,
+        resolvedIcon: ResolvedIcon,
         title: String,
         tf: Typeface,
         pr: Float
@@ -206,9 +211,9 @@ object ObsidianMotionDeckRenderer {
         p.textSize = 18f
         canvas.drawText(numLabel, rect.centerX(), rect.centerY() + 6f, p)
 
-        // Mini crisp white brand icon tile
-        ObsidianToolIconRenderer.drawAppIconTile(
-            canvas, iconKey, x0 + 68f, top + pillH * 0.5f, 32f, tf, drawShadow = false
+        // Exact matched brand icon OR semantic topic icon (never random!)
+        ExactLogoResolver.drawResolvedIcon(
+            canvas, resolvedIcon, x0 + 68f, top + pillH * 0.5f, 32f, tf, drawTileBg = true
         )
 
         // Bold white title

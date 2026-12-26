@@ -293,7 +293,8 @@ object KeywordMatcher {
         SceneEntry.tryParseJsonScript(rawScript)?.let { entries ->
             return entries.mapIndexed { idx, entry ->
                 val base = entry.toMotionSlide(idx)
-                ObsidianMotionCatalog.applyToSlide(base, base.text)
+                val obs = ObsidianMotionCatalog.applyToSlide(base, base.text)
+                if (obs.obsidianSceneKey.isNotBlank()) obs else Aurora2027MotionCatalog.applyToSlide(base, base.text)
             }
         }
         PipeScriptParser.tryParsePipeScript(rawScript)?.let { pipeSlides ->
@@ -392,7 +393,12 @@ object KeywordMatcher {
                     }
                     slideWithScene
                 }
-                val finalSlide = ObsidianMotionCatalog.applyToSlide(slide, line)
+                val obsSlide = ObsidianMotionCatalog.applyToSlide(slide, line)
+                val finalSlide = if (obsSlide.obsidianSceneKey.isNotBlank()) {
+                    obsSlide
+                } else {
+                    Aurora2027MotionCatalog.applyToSlide(slide, line)
+                }
                 usedEmojis.add(finalSlide.emoji)
                 usedIconKeys.add(finalSlide.icon3DKey)
                 previousSfxCue = finalSlide.sfxCue
@@ -1133,7 +1139,12 @@ object KeywordMatcher {
                 directionHint = dirHint,
                 motionText = motionTxt
             )
-            ObsidianMotionCatalog.applyToSlide(rematched, rematched.text)
+            val obsRematched = ObsidianMotionCatalog.applyToSlide(rematched, rematched.text)
+            if (obsRematched.obsidianSceneKey.isNotBlank()) {
+                obsRematched
+            } else {
+                Aurora2027MotionCatalog.applyToSlide(rematched, rematched.text)
+            }
         }
     }
 
