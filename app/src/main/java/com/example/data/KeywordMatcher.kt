@@ -292,7 +292,8 @@ object KeywordMatcher {
     fun parseScript(rawScript: String): List<MotionSlide> {
         SceneEntry.tryParseJsonScript(rawScript)?.let { entries ->
             return entries.mapIndexed { idx, entry ->
-                entry.toMotionSlide(idx)
+                val base = entry.toMotionSlide(idx)
+                ObsidianMotionCatalog.applyToSlide(base, base.text)
             }
         }
         PipeScriptParser.tryParsePipeScript(rawScript)?.let { pipeSlides ->
@@ -391,11 +392,12 @@ object KeywordMatcher {
                     }
                     slideWithScene
                 }
-                usedEmojis.add(slide.emoji)
-                usedIconKeys.add(slide.icon3DKey)
-                previousSfxCue = slide.sfxCue
-                previousBackdrop = slide.backdrop
-                result.add(slide)
+                val finalSlide = ObsidianMotionCatalog.applyToSlide(slide, line)
+                usedEmojis.add(finalSlide.emoji)
+                usedIconKeys.add(finalSlide.icon3DKey)
+                previousSfxCue = finalSlide.sfxCue
+                previousBackdrop = finalSlide.backdrop
+                result.add(finalSlide)
             }
         }
 
@@ -1121,7 +1123,7 @@ object KeywordMatcher {
             val actionWork = s.actionWork.ifBlank { inferActionWork(livePose, s.characterExpression, s.movingProp, s.text) }
             val dirHint = s.directionHint.ifBlank { inferDirectionHint(s.cameraFraming, s.castMode, livePose) }
             val motionTxt = s.motionText.ifBlank { inferMotionText(s.text, emptyList(), false, s.highlightedKeywords) }
-            s.copy(
+            val rematched = s.copy(
                 pose = livePose,
                 isWalking = livePose == CharacterPose.WALKING,
                 sfxCue = sfx,
@@ -1131,6 +1133,7 @@ object KeywordMatcher {
                 directionHint = dirHint,
                 motionText = motionTxt
             )
+            ObsidianMotionCatalog.applyToSlide(rematched, rematched.text)
         }
     }
 

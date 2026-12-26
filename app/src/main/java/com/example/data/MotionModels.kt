@@ -368,7 +368,8 @@ enum class SceneBackdrop(val label: String) {
     POD_PRINT_WORKSHOP("প্রিন্ট ওয়ার্কশপ"),
     MICRO_BUSINESS_CART("ফুড কার্ট / ক্ষুদ্র ব্যবসা"),
     PROFIT_LOSS_ACCOUNTING("হিসাব ও ROI রুম"),
-    SAAS_REMOTE_TEAM("সাস ও রিমোট টিম")
+    SAAS_REMOTE_TEAM("সাস ও রিমোট টিম"),
+    OBSIDIAN_GOLD_STAGE("Obsidian Gold Motion")
 }
 
 enum class Animation3DStyle(val label: String) {
@@ -563,6 +564,20 @@ enum class NewspaperTheme(
         mastheadBgHex = 0xFF0F172A.toInt(),
         isDark = false,
         isSpeechBubble = true
+    ),
+    OBSIDIAN_GOLD(
+        label = "Obsidian Gold",
+        bgTopHex = 0xFF171108.toInt(),
+        bgBottomHex = 0xFF070604.toInt(),
+        cardBgHex = 0xEE18130B.toInt(),
+        inkColorHex = 0xFFFDFBF6.toInt(),
+        subInkHex = 0xFF9C907A.toInt(),
+        accentPrimaryHex = 0xFFF2BE54.toInt(),
+        accentSecondaryHex = 0xFFD99E38.toInt(),
+        highlightWordHex = 0xFFF2BE54.toInt(),
+        mastheadBgHex = 0xFF332610.toInt(),
+        isDark = true,
+        isSpeechBubble = false
     );
 
     val previewColor: Color get() = Color(cardBgHex)
@@ -669,7 +684,9 @@ data class MotionSlide(
     val sfxHint: String = "",
     val bgmMoodKey: String = "",
     val secondarySfxKey: String = "",
-    val explicitIconHint: String = ""
+    val explicitIconHint: String = "",
+    val obsidianSceneKey: String = "",
+    val obsidianIconKey: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
 
@@ -774,6 +791,8 @@ data class MotionSlide(
         put("bgmMoodKey", bgmMoodKey)
         put("secondarySfxKey", secondarySfxKey)
         put("explicitIconHint", explicitIconHint)
+        put("obsidianSceneKey", obsidianSceneKey)
+        put("obsidianIconKey", obsidianIconKey)
     }
 
     companion object {
@@ -913,7 +932,9 @@ data class MotionSlide(
                 sfxHint = obj.optString("sfxHint", obj.optString("sfx", "")),
                 bgmMoodKey = obj.optString("bgmMoodKey", obj.optString("bgm_mood", "")),
                 secondarySfxKey = obj.optString("secondarySfxKey", ""),
-                explicitIconHint = obj.optString("explicitIconHint", "")
+                explicitIconHint = obj.optString("explicitIconHint", ""),
+                obsidianSceneKey = obj.optString("obsidianSceneKey", ""),
+                obsidianIconKey = obj.optString("obsidianIconKey", "")
             )
         }
     }

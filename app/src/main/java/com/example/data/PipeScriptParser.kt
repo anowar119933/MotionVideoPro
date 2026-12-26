@@ -169,8 +169,9 @@ object PipeScriptParser {
                 }
                 slideWithScene
             }
-            previousSfx = slide.sfxCue
-            result.add(slide)
+            val finalSlide = ObsidianMotionCatalog.applyToSlide(slide, "$propRaw $bgRaw $spokenText")
+            previousSfx = finalSlide.sfxCue
+            result.add(finalSlide)
         }
 
         // Smoothly close small gaps between consecutive slides

@@ -409,7 +409,7 @@ fun ScriptEditorScreen(
                     Button(
                         onClick = {
                             val clipboard = context.getSystemService(ClipboardManager::class.java)
-                            val fullPrompt = "$geminiPrompt\n\n${com.example.data.CashflowTagRegistry.GEMINI_PROMPT_EXTENSION}"
+                            val fullPrompt = "$geminiPrompt\n\n${com.example.data.CashflowTagRegistry.GEMINI_PROMPT_EXTENSION}\n\n${com.example.data.ObsidianMotionCatalog.GEMINI_OBSIDIAN_PROMPT_EXTENSION}"
                             clipboard?.setPrimaryClip(ClipData.newPlainText("Gemini Prompt", fullPrompt))
                             onPromptCopied()
                         },
@@ -507,7 +507,11 @@ fun ScriptEditorScreen(
                         CashflowTagGuideDialog(
                             onDismiss = { showTagGuide = false },
                             onLoadPreset = onLoadCashflowPreset,
-                            onCopyMessage = onShowMessage
+                            onCopyMessage = onShowMessage,
+                            onLoadObsidianPreset = {
+                                onScriptChange(com.example.data.ObsidianMotionCatalog.SAMPLE_OBSIDIAN_SCRIPT)
+                                onShowMessage("✓ অবসিডিয়ান ২৭ মোশন ডেমো স্ক্রিপ্ট লোড হয়েছে!")
+                            }
                         )
                     }
 

@@ -51,6 +51,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.CashflowTagRegistry
+import com.example.data.ObsidianMotionCatalog
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.GoldPrimary
@@ -66,11 +67,12 @@ import com.example.ui.theme.TextSecondary
 fun CashflowTagGuideDialog(
     onDismiss: () -> Unit,
     onLoadPreset: () -> Unit,
-    onCopyMessage: (String) -> Unit
+    onCopyMessage: (String) -> Unit,
+    onLoadObsidianPreset: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("রোল (২৪)", "সিন (১২)", "আইকন (৪৫)", "পজিশন/এনিম")
+    val tabs = listOf("রোল (২৪)", "সিন (১২)", "আইকন (৪৫)", "পজিশন/এনিম", "অবসিডিয়ান ২৭")
 
     fun copyTag(label: String, textToCopy: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -182,7 +184,7 @@ fun CashflowTagGuideDialog(
                                 onTapTag = { tag -> copyTag("Icon", "[আইকন: $tag]") }
                             )
                         }
-                        else -> {
+                        3 -> {
                             item {
                                 Text(
                                     text = "পজিশন ট্যাগ ([পজিশন: ...])",
@@ -218,29 +220,93 @@ fun CashflowTagGuideDialog(
                                 )
                             }
                         }
+                        else -> {
+                            item {
+                                Text(
+                                    text = "অবসিডিয়ান মোশন সিন (২২) — ট্যাপ করে [obsidian:key] কপি করুন",
+                                    color = GoldPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                            }
+                            items(ObsidianMotionCatalog.SCENES) { scene ->
+                                TagCard(
+                                    title = scene.title,
+                                    subtitle = "${scene.descriptionBn} • ট্যাগ: [obsidian:${scene.key}]",
+                                    tags = listOf(scene.key) + scene.tags.take(3),
+                                    onTapTag = { tag ->
+                                        val copyVal = if (tag == scene.key) "[obsidian:${scene.key}]" else "[obsidian:$tag]"
+                                        copyTag("Obsidian Scene", copyVal)
+                                    }
+                                )
+                            }
+                            item {
+                                Text(
+                                    text = "২৭টি টুল / ওয়েবসাইট আইকন — ট্যাপ করে [icon:key] কপি করুন",
+                                    color = CyanPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                                )
+                            }
+                            items(ObsidianMotionCatalog.ICONS) { icon ->
+                                TagCard(
+                                    title = icon.displayName,
+                                    subtitle = "স্লাইড সিন: ${icon.defaultSceneKey} • [icon:${icon.key}]",
+                                    tags = listOf(icon.key) + icon.tags.take(3),
+                                    onTapTag = { tag ->
+                                        val copyVal = if (tag == icon.key) "[icon:${icon.key}]" else "[icon:$tag]"
+                                        copyTag("Obsidian Icon", copyVal)
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Button(
-                    onClick = {
-                        onLoadPreset()
-                        onDismiss()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("dialog_load_cashflow_preset_button"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = EmeraldAccent,
-                        contentColor = InkDark
-                    )
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("ক্যাশফ্লো ডেমো স্ক্রিপ্ট লোড করুন", fontWeight = FontWeight.Bold)
+                if (selectedTab == 4 && onLoadObsidianPreset != null) {
+                    Button(
+                        onClick = {
+                            onLoadObsidianPreset()
+                            onDismiss()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("dialog_load_obsidian_preset_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = GoldPrimary,
+                            contentColor = InkDark
+                        )
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("অবসিডিয়ান ২৭ ডেমো স্ক্রিপ্ট লোড করুন", fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            onLoadPreset()
+                            onDismiss()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("dialog_load_cashflow_preset_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EmeraldAccent,
+                            contentColor = InkDark
+                        )
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("ক্যাশফ্লো ডেমো স্ক্রিপ্ট লোড করুন", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }

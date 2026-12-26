@@ -165,6 +165,24 @@ class SlideCanvasRenderer(context: Context) {
         val clampedProgress = slideProgress.coerceIn(0f, 1f)
         val tf = typefaceFor(slide.fontStyle)
 
+        if (slide.obsidianSceneKey.isNotBlank() ||
+            slide.theme == com.example.data.NewspaperTheme.OBSIDIAN_GOLD ||
+            slide.backdrop == com.example.data.SceneBackdrop.OBSIDIAN_GOLD_STAGE
+        ) {
+            ObsidianMotionDeckRenderer.renderObsidianFrame(
+                canvas = canvas,
+                width = width,
+                height = height,
+                slide = slide,
+                totalSlides = totalSlides,
+                slideProgress = clampedProgress,
+                globalTimeSec = globalTimeSec,
+                tf = tf,
+                brandName = brandName
+            )
+            return
+        }
+
         // LAYER 1: Smart Auto Scene Backdrop (94 Bengali/English places with Ken Burns + cross-fade)
         // Falls back cleanly to Tech Creator Studio (or user's custom uploaded wallpaper)
         val hasCustomBg = if (isPreview) {
