@@ -113,15 +113,13 @@ object PipeScriptParser {
         var previousSfx: SfxCueType? = null
         var lastStoryScene: WorldSceneId? = null
         var lastProtagonistRoleId: String? = null
+        val explicitEndFlags = mutableListOf<Boolean>()
         var cursorMs = 0L
 
         candidateLines.forEach { rawLine ->
             if (isPipeHeaderLine(rawLine)) return@forEach
             val cols = rawLine.split("|").map { it.trim().removeSurrounding("[", "]").trim() }
             if (cols.size < 5) return@forEach
-
-            val (startMs, endMs) = parseTimeRangeOrFallback(cols[0], cursorMs)
-            cursorMs = endMs
 
             val roleRaw = cols[1]
             val moodRaw = cols[2]
@@ -130,6 +128,11 @@ object PipeScriptParser {
             val spokenText = (if (cols.size >= 6) cols.drop(5).joinToString(" | ") else cols[4])
                 .trim()
                 .ifEmpty { rawLine }
+
+            val estDur = KeywordMatcher.estimateSpokenDurationMs(spokenText)
+            val (startMs, endMs, hasExplicitEnd) = parseTimeRangeOrFallback(cols[0], cursorMs, estDur)
+            cursorMs = endMs
+            explicitEndFlags.add(hasExplicitEnd)
 
             val rawSlide = buildPipeSlide(
                 index = result.size,
@@ -192,12 +195,15 @@ object PipeScriptParser {
             result.add(finalSlide)
         }
 
-        // Smoothly close small gaps between consecutive slides
+        // Smoothly close gaps between consecutive slides for non-explicit-end or overlapping rows
         for (i in 0 until result.size - 1) {
-            if (result[i + 1].startMs > result[i].startMs && result[i].endMs == result[i].startMs + 4000L) {
-                val gap = result[i + 1].startMs - result[i].startMs
-                if (gap in 1500L..12000L) {
-                    result[i] = result[i].copy(endMs = result[i + 1].startMs)
+            val nextStart = result[i + 1].startMs
+            val curStart = result[i].startMs
+            val hasExplicit = explicitEndFlags.getOrElse(i) { false }
+            if (nextStart > curStart && (!hasExplicit || result[i].endMs > nextStart)) {
+                val gap = nextStart - curStart
+                if (gap in 1200L..15000L || result[i].endMs > nextStart) {
+                    result[i] = result[i].copy(endMs = nextStart)
                 }
             }
         }
@@ -784,18 +790,18 @@ object PipeScriptParser {
         return timeRangeRegex.matches(t) || singleTimeRegex.matches(t)
     }
 
-    private fun parseTimeRangeOrFallback(raw: String, fallbackStartMs: Long): Pair<Long, Long> {
+    private fun parseTimeRangeOrFallback(raw: String, fallbackStartMs: Long, estimatedDurationMs: Long): Triple<Long, Long, Boolean> {
         val cleaned = raw.trim().removeSurrounding("[", "]").trim()
         timeRangeRegex.find(cleaned)?.let { m ->
             val s = parseTimeToMs(m.groupValues[1])
             val e = parseTimeToMs(m.groupValues[2])
-            return s to (if (e > s) e else s + 4000L)
+            return Triple(s, if (e > s) e else s + estimatedDurationMs, e > s)
         }
         singleTimeRegex.find(cleaned)?.let { m ->
             val s = parseTimeToMs(m.groupValues[1])
-            return s to (s + 4000L)
+            return Triple(s, s + estimatedDurationMs, false)
         }
-        return fallbackStartMs to (fallbackStartMs + 4000L)
+        return Triple(fallbackStartMs, fallbackStartMs + estimatedDurationMs, false)
     }
 
     private fun parseTimeToMs(raw: String): Long {

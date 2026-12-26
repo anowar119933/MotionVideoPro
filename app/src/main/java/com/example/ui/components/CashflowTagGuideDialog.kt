@@ -50,10 +50,17 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.AdScenePreset
 import com.example.data.Aurora2027MotionCatalog
 import com.example.data.CashflowTagRegistry
+import com.example.data.CharacterExpression
+import com.example.data.CharacterPose
+import com.example.data.CinemaCameraMode
+import com.example.data.HumanMotionIcon
 import com.example.data.NebulaPrisma2027Catalog
 import com.example.data.ObsidianMotionCatalog
+import com.example.data.RoleplayCatalog
+import com.example.data.StageVisualMode
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.GoldPrimary
@@ -76,7 +83,7 @@ fun CashflowTagGuideDialog(
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(6) }
-    val tabs = listOf("রোল (২৪)", "সিন (১২)", "আইকন (৪৫)", "পজিশন/এনিম", "অবসিডিয়ান ২৭", "অরোরা ২০২৭", "প্রিজমা ২০২৭")
+    val tabs = listOf("রোল (২৪)", "সিন (১২)", "আইকন (৪৫)", "পজিশন/এনিম", "অবসিডিয়ান ২৭", "অরোরা ২০২৭", "প্রিজমা ২০২৭", "অ্যাক্টিং/গ্রাফ")
 
     fun copyTag(label: String, textToCopy: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -288,7 +295,7 @@ fun CashflowTagGuideDialog(
                                 )
                             }
                         }
-                        else -> {
+                        6 -> {
                             item {
                                 Text(
                                     text = "নেবুলা প্রিজমা ২০২৭ (${NebulaPrisma2027Catalog.SCENES.size} কাইনেটিক সিন) — সঠিক ব্র্যান্ড লোগো, সঠিক নম্বর, ফর্ম ও সার্চসহ",
@@ -307,6 +314,88 @@ fun CashflowTagGuideDialog(
                                         val copyVal = if (tag == scene.key) "[prisma:${scene.key}]" else "[prisma:$tag]"
                                         copyTag("Prisma 2027", copyVal)
                                     }
+                                )
+                            }
+                        }
+                        else -> {
+                            item {
+                                Text(
+                                    text = "অ্যাক্টিং, চলাফেরা, সিনেমা ক্যামেরা, গ্রাফ ও স্লাইড দাগ ট্যাগ",
+                                    color = GoldPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                            }
+                            item {
+                                TagCard(
+                                    title = "স্লাইড দাগ, আন্ডারলাইন ও ভার্ডিক্ট মার্ক",
+                                    subtitle = "ট্যাপ করে [দাগ:], [রিভিল:] ও [ভার্ডিক্ট:] কপি করুন",
+                                    tags = listOf("CHECK", "CROSS", "GLOW", "HIGHLIGHT", "আন্ডারলাইন", "PEN_WRITE", "SLIDE_UP", "ZOOM_IN", "RIGHT", "WRONG"),
+                                    onTapTag = { tag ->
+                                        val formatted = when (tag) {
+                                            "PEN_WRITE", "SLIDE_UP", "ZOOM_IN" -> "[রিভিল: $tag]"
+                                            "RIGHT", "WRONG" -> "[ভার্ডিক্ট: $tag]"
+                                            else -> "[দাগ: $tag]"
+                                        }
+                                        copyTag("Slide Mark", formatted)
+                                    }
+                                )
+                            }
+                            item {
+                                TagCard(
+                                    title = "গ্রাফ ও চার্ট মোড ([গ্রাফ: ...])",
+                                    subtitle = "${StageVisualMode.entries.size}টি লাইভ অ্যানালিটিক্স ও তুলনামূলক চার্ট",
+                                    tags = StageVisualMode.entries.map { it.name },
+                                    onTapTag = { tag -> copyTag("Graph", "[গ্রাফ: $tag]") }
+                                )
+                            }
+                            item {
+                                TagCard(
+                                    title = "সিনেমা ক্যামেরা শট ([সিনেমা: ...])",
+                                    subtitle = "${CinemaCameraMode.entries.size}টি ডায়নামিক জুম, প্যান ও ট্র্যাকিং শট",
+                                    tags = CinemaCameraMode.entries.map { it.key },
+                                    onTapTag = { tag -> copyTag("Cinema", "[সিনেমা: $tag]") }
+                                )
+                            }
+                            item {
+                                TagCard(
+                                    title = "হিউম্যান মোশন আইকন ([অঙ্গভঙ্গি: ...])",
+                                    subtitle = "${HumanMotionIcon.entries.size}টি অ্যানিমেটেড চলাফেরা ও অ্যাকশন",
+                                    tags = HumanMotionIcon.entries.map { it.name },
+                                    onTapTag = { tag -> copyTag("Motion Icon", "[অঙ্গভঙ্গি: $tag]") }
+                                )
+                            }
+                            item {
+                                TagCard(
+                                    title = "ক্যারেক্টার পোজ ও কাজ ([কাজ: ...])",
+                                    subtitle = "${CharacterPose.entries.size}টি বডি পোজ ও দৈনন্দিন অভিনয়",
+                                    tags = CharacterPose.entries.map { it.key },
+                                    onTapTag = { tag -> copyTag("Pose", "[কাজ: $tag]") }
+                                )
+                            }
+                            item {
+                                TagCard(
+                                    title = "কথাবলার ভাব ও অভিব্যক্তি ([ভাব: ...])",
+                                    subtitle = "${CharacterExpression.entries.size}টি ফেসিয়াল এক্সপ্রেশন ও ইমোশন",
+                                    tags = CharacterExpression.entries.map { it.name },
+                                    onTapTag = { tag -> copyTag("Expression", "[ভাব: $tag]") }
+                                )
+                            }
+                            items(RoleplayCatalog.RoleplayPresetId.entries.groupBy { it.category }.entries.toList()) { (cat, list) ->
+                                TagCard(
+                                    title = "রোলপ্লে: ${cat.labelBn}",
+                                    subtitle = "২ জনের অভিনয় ও সংলাপ ([রোলপ্লে: key])",
+                                    tags = list.map { it.key },
+                                    onTapTag = { tag -> copyTag("Roleplay", "[রোলপ্লে: $tag]") }
+                                )
+                            }
+                            item {
+                                TagCard(
+                                    title = "কমার্শিয়াল প্রমো সিন ([প্রমো: ...])",
+                                    subtitle = "${AdScenePreset.entries.size}টি বিজ্ঞাপন ও প্রোডাক্ট শোকেস সিন",
+                                    tags = AdScenePreset.entries.map { it.key },
+                                    onTapTag = { tag -> copyTag("Promo Scene", "[প্রমো: $tag]") }
                                 )
                             }
                         }

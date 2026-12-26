@@ -90,7 +90,7 @@ class AudioEngine(private val context: Context) {
             applyVoiceGainInternal(currentVoiceGain)
 
             // Extract real PCM waveform, 50ms speech envelope, and loudness report in one pass
-            val analysis = analyzeAudioFile(tempFile, targetBars = 96)
+            val analysis = analyzeAudioFile(tempFile, targetBars = 192)
             cachedWaveform = analysis.waveform
             cachedSpeechEnvelope = analysis.speechEnvelope
             loudnessReport = analysis.loudness
@@ -155,8 +155,7 @@ class AudioEngine(private val context: Context) {
             val bufferInfo = MediaCodec.BufferInfo()
             var inputDone = false
             var outputDone = false
-            val rawAmps = ArrayList<Float>(1024)
-            val envRms = ArrayList<Float>(2048)
+            val envRms = ArrayList<Float>(4096)
 
             // 50ms speech envelope bucket accumulation
             var bucketSumSq = 0.0
@@ -168,7 +167,7 @@ class AudioEngine(private val context: Context) {
             var activeSumSq = 0.0
             var activeCount = 0
 
-            val maxBuffers = 12_000
+            val maxBuffers = 200_000
             var frameCounter = 0
 
             while (!outputDone && frameCounter < maxBuffers) {
@@ -182,7 +181,7 @@ class AudioEngine(private val context: Context) {
                                 decoder.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                                 inputDone = true
                             } else {
-                                decoder.queueInputBuffer(inIdx, 0, size, extractor.sampleTime, 0)
+                                decoder.queueInputBuffer(inIdx, 0, size, extractor.sampleTime.coerceAtLeast(0L), 0)
                                 extractor.advance()
                             }
                         }
@@ -202,15 +201,17 @@ class AudioEngine(private val context: Context) {
                 } else if (outIdx >= 0) {
                     val outBuf = decoder.getOutputBuffer(outIdx)
                     if (outBuf != null && bufferInfo.size > 0) {
+                        val safeLimit = (bufferInfo.offset + bufferInfo.size).coerceAtMost(outBuf.capacity())
                         outBuf.position(bufferInfo.offset)
-                        outBuf.limit(bufferInfo.offset + bufferInfo.size)
+                        outBuf.limit(safeLimit)
                         outBuf.order(ByteOrder.LITTLE_ENDIAN)
-                        var bufSum = 0f
-                        var bufCount = 0
-                        val strideBytes = (channels * 2 * 4).coerceAtLeast(2) // subsample every 4th frame for speed
+                        val bytesPerFrame = (channels * 2).coerceAtLeast(2)
                         val frameStep = 4
-                        while (outBuf.remaining() >= 2) {
-                            val sample = outBuf.short
+                        val strideBytes = bytesPerFrame * frameStep
+                        val startPos = outBuf.position()
+                        var pos = startPos
+                        while (pos + 2 <= safeLimit) {
+                            val sample = outBuf.getShort(pos)
                             val x = sample.toFloat() / 32768f
                             val ax = abs(x)
                             if (ax > globalPeak) globalPeak = ax
@@ -219,20 +220,16 @@ class AudioEngine(private val context: Context) {
                                 activeCount++
                             }
                             bucketSumSq += x.toDouble() * x.toDouble()
-                            bucketCount += frameStep
+                            val nextPos = pos + strideBytes
+                            val advancedFrames = ((min(nextPos, safeLimit) - pos) / bytesPerFrame).coerceAtLeast(1)
+                            bucketCount += advancedFrames
                             if (bucketCount >= samplesPer50Ms) {
-                                val sampleFrames = (bucketCount / frameStep).coerceAtLeast(1)
+                                val sampleFrames = ((bucketCount + frameStep - 1) / frameStep).coerceAtLeast(1)
                                 envRms.add(sqrt(bucketSumSq / sampleFrames).toFloat())
                                 bucketSumSq = 0.0
                                 bucketCount = 0
                             }
-                            bufSum += ax
-                            bufCount++
-                            val skip = min(outBuf.remaining(), strideBytes - 2)
-                            if (skip > 0) outBuf.position(outBuf.position() + skip)
-                        }
-                        if (bufCount > 0 && rawAmps.size < 2400) {
-                            rawAmps.add(bufSum / bufCount)
+                            pos = nextPos
                         }
                     }
                     frameCounter++
@@ -246,24 +243,25 @@ class AudioEngine(private val context: Context) {
             }
 
             if (bucketCount > 0) {
-                val sampleFrames = (bucketCount / 4).coerceAtLeast(1)
+                val sampleFrames = ((bucketCount + 3) / 4).coerceAtLeast(1)
                 envRms.add(sqrt(bucketSumSq / sampleFrames).toFloat())
             }
 
-            val waveform = if (rawAmps.isEmpty()) {
+            // Build waveform from FULL-LENGTH 50ms envRms so even 30+ minute tracks stay 100% accurate!
+            val waveform = if (envRms.isEmpty()) {
                 fallbackWaveform(targetBars)
             } else {
-                val maxAmp = rawAmps.maxOrNull()?.coerceAtLeast(0.05f) ?: 1f
+                val maxEnvRaw = envRms.maxOrNull()?.coerceAtLeast(0.05f) ?: 1f
                 for (i in 0 until targetBars) {
-                    val start = (i * rawAmps.size) / targetBars
-                    val end = (((i + 1) * rawAmps.size) / targetBars)
+                    val start = (i * envRms.size) / targetBars
+                    val end = (((i + 1) * envRms.size) / targetBars)
                         .coerceAtLeast(start + 1)
-                        .coerceAtMost(rawAmps.size)
+                        .coerceAtMost(envRms.size)
                     var bucketMax = 0f
                     for (j in start until end) {
-                        if (rawAmps[j] > bucketMax) bucketMax = rawAmps[j]
+                        if (envRms[j] > bucketMax) bucketMax = envRms[j]
                     }
-                    peaks[i] = (bucketMax / maxAmp).coerceIn(0.14f, 1.0f)
+                    peaks[i] = (bucketMax / maxEnvRaw).coerceIn(0.14f, 1.0f)
                 }
                 peaks
             }
@@ -384,53 +382,91 @@ class AudioEngine(private val context: Context) {
     }
 
     /**
-     * Detects quiet speech pauses / energy valleys in the loaded audio waveform
-     * and returns N+1 monotonic boundary timestamps (ms) for aligning slides.
+     * Detects quiet speech pauses / energy valleys in the FULL-LENGTH 50ms speech envelope
+     * and returns N+1 monotonic boundary timestamps (ms) for aligning slides evenly.
      */
     fun detectSlideBoundariesMs(slideCount: Int, fallbackTotalMs: Long): List<Long> {
         val count = slideCount.coerceAtLeast(1)
-        val totalMs = if (cachedDurationMs > 500L) cachedDurationMs else fallbackTotalMs.coerceAtLeast(count * 2000L)
+        return detectWeightedSlideBoundariesMs(List(count) { 1.0 }, fallbackTotalMs)
+    }
+
+    /**
+     * Long-script precision audio-visual aligner:
+     * 1. Places each slide's target end proportionally by its spoken weight
+     *    (word/character count + Bengali/English punctuation pause bonus).
+     * 2. Snaps every interior boundary to the deepest natural speech pause
+     *    in the FULL-LENGTH 50ms `cachedSpeechEnvelope` within a smart window,
+     *    preventing cumulative drift even on 10–30+ minute scripts!
+     */
+    fun detectWeightedSlideBoundariesMs(slideWeights: List<Double>, fallbackTotalMs: Long): List<Long> {
+        val count = slideWeights.size.coerceAtLeast(1)
+        val totalMs = if (cachedDurationMs > 500L) cachedDurationMs else fallbackTotalMs.coerceAtLeast(count * 1500L)
         if (count == 1) return listOf(0L, totalMs)
-        val wf = cachedWaveform
-        if (wf.size < count * 3 || cachedDurationMs <= 500L) {
-            return List(count + 1) { i -> (i * totalMs) / count }
+
+        val safeWeights = slideWeights.map { it.coerceAtLeast(4.0) }
+        val totalWeight = safeWeights.sum().coerceAtLeast(1.0)
+        val cumWeights = DoubleArray(count + 1)
+        for (i in 0 until count) {
+            cumWeights[i + 1] = cumWeights[i] + safeWeights[i]
         }
 
+        // Prefer high-resolution 50ms speech envelope; fall back to waveform bars if unavailable
+        val env = when {
+            cachedSpeechEnvelope.size >= count * 2 -> cachedSpeechEnvelope
+            cachedWaveform.size >= count * 2 -> cachedWaveform
+            else -> FloatArray(0)
+        }
+        val minStepMs = minOf(600L, (totalMs / (count * 2.2f)).toLong().coerceAtLeast(350L))
+
         val boundaries = mutableListOf(0L)
-        val minStepMs = (totalMs / (count * 2.1f)).toLong().coerceAtLeast(800L)
+        var cursorTargetMs = 0L
 
         for (i in 1 until count) {
-            val targetMs = (i * totalMs) / count
-            val searchHalfMs = (totalMs / (count * 2.4f)).toLong().coerceAtLeast(600L)
+            val targetMs = ((cumWeights[i] / totalWeight) * totalMs).toLong()
+            val expectedSegMs = (targetMs - cursorTargetMs).coerceAtLeast(minStepMs)
+            cursorTargetMs = targetMs
             val prevMs = boundaries.last()
+
+            if (env.isEmpty() || cachedDurationMs <= 500L) {
+                val maxAllowed = (totalMs - (count - i) * minStepMs).coerceAtLeast(prevMs + minStepMs)
+                boundaries.add(targetMs.coerceIn(prevMs + minStepMs, maxAllowed))
+                continue
+            }
+
+            // Search locally around the text-weighted target (±28% of segment length, clamped 450ms..2200ms)
+            // so cuts land cleanly inside natural speaker pauses without drifting away from spoken words!
+            val searchHalfMs = (expectedSegMs * 0.28f).toLong().coerceIn(450L, 2200L)
             val winStartMs = (targetMs - searchHalfMs).coerceAtLeast(prevMs + minStepMs)
             val winEndMs = (targetMs + searchHalfMs).coerceAtMost(totalMs - (count - i) * minStepMs)
 
             if (winEndMs <= winStartMs) {
-                boundaries.add(targetMs.coerceIn(prevMs + 500L, totalMs - 500L))
+                val maxAllowed = (totalMs - (count - i) * minStepMs).coerceAtLeast(prevMs + minStepMs)
+                boundaries.add(targetMs.coerceIn(prevMs + minStepMs, maxAllowed))
                 continue
             }
 
-            val startIdx = ((winStartMs.toFloat() / totalMs) * wf.size).toInt().coerceIn(0, wf.lastIndex)
-            val endIdx = ((winEndMs.toFloat() / totalMs) * wf.size).toInt().coerceIn(startIdx, wf.lastIndex)
+            val startIdx = ((winStartMs.toDouble() / totalMs.toDouble()) * env.size).toInt().coerceIn(0, env.lastIndex)
+            val endIdx = ((winEndMs.toDouble() / totalMs.toDouble()) * env.size).toInt().coerceIn(startIdx, env.lastIndex)
+            val targetIdx = ((targetMs.toDouble() / totalMs.toDouble()) * env.size).toFloat()
+            val windowSpan = (endIdx - startIdx).coerceAtLeast(1).toFloat()
 
-            // Pick deepest speech pause (minimum smoothed local energy) near the target time
-            var bestIdx = (startIdx + endIdx) / 2
+            var bestIdx = ((startIdx + endIdx) / 2).coerceIn(0, env.lastIndex)
             var bestScore = Float.MAX_VALUE
             for (k in startIdx..endIdx) {
-                val left = wf[(k - 1).coerceAtLeast(0)]
-                val mid = wf[k]
-                val right = wf[(k + 1).coerceAtMost(wf.lastIndex)]
+                val left = env[(k - 1).coerceAtLeast(0)]
+                val mid = env[k]
+                val right = env[(k + 1).coerceAtMost(env.lastIndex)]
+                // 3-tap smoothed energy favors real breaths/pauses over single-frame glitches
                 val smoothAmp = left * 0.25f + mid * 0.50f + right * 0.25f
-                val distPenalty = abs(k - ((targetMs.toFloat() / totalMs) * wf.size)) / wf.size.toFloat() * 0.35f
-                val score = smoothAmp + distPenalty
+                val distNorm = abs(k - targetIdx) / windowSpan
+                val score = smoothAmp + distNorm * 0.24f
                 if (score < bestScore) {
                     bestScore = score
                     bestIdx = k
                 }
             }
-            val chosenMs = ((bestIdx.toFloat() / wf.size) * totalMs).toLong()
-                .coerceIn(prevMs + 500L, totalMs - (count - i) * 500L)
+            val chosenMs = ((bestIdx.toDouble() / env.size.toDouble()) * totalMs).toLong()
+                .coerceIn(prevMs + minStepMs, (totalMs - (count - i) * minStepMs).coerceAtLeast(prevMs + minStepMs))
             boundaries.add(chosenMs)
         }
         boundaries.add(totalMs)

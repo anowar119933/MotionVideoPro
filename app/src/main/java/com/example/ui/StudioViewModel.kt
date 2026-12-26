@@ -265,22 +265,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(statusBanner = "Add at least one script line first.") }
             return 0
         }
+        val audioDur = _uiState.value.audioTrack?.durationMs ?: 0L
+        val aligned = autoAlignSlidesIfNeeded(parsed, audioDur)
         _uiState.update {
             it.copy(
-                slides = parsed,
+                slides = aligned,
                 playbackPositionMs = 0L,
                 activeTab = StudioTab.STUDIO,
-                statusBanner = "Generated ${parsed.size} live-motion 3D slides!"
+                statusBanner = "Generated ${aligned.size} live-motion 3D slides!"
             )
         }
         viewModelScope.launch(Dispatchers.IO) {
             store.saveScript(rawScript)
-            store.saveSlides(parsed)
+            store.saveSlides(aligned)
         }
         previewSfx(SfxCueType.FAST_AIR_WHOOSH)
-        AppAnalyticsTracker.logSlidesGenerated(parsed.size)
+        AppAnalyticsTracker.logSlidesGenerated(aligned.size)
         startPlayback()
-        return parsed.size
+        return aligned.size
     }
 
     fun generateSlidesFromScriptAsync(onResult: (Int) -> Unit) {
@@ -306,24 +308,31 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 onResult(0)
                 return@launch
             }
+            val audioDur = _uiState.value.audioTrack?.durationMs ?: 0L
+            val aligned = autoAlignSlidesIfNeeded(parsed, audioDur)
+            val didAutoSync = aligned !== parsed
             _uiState.update {
                 it.copy(
                     isGeneratingSlides = false,
-                    slides = parsed,
+                    slides = aligned,
                     playbackPositionMs = 0L,
                     activeTab = StudioTab.STUDIO,
-                    statusBanner = "Generated ${parsed.size} live-motion 3D slides!"
+                    statusBanner = if (didAutoSync) {
+                        "Generated ${aligned.size} slides • অডিওর সাথে অটো সিঙ্ক করা হয়েছে (${com.example.data.formatTimeMs(audioDur)}) ✓"
+                    } else {
+                        "Generated ${aligned.size} live-motion 3D slides!"
+                    }
                 )
             }
             scriptSaveJob?.cancel()
             withContext(Dispatchers.IO) {
                 store.saveScript(rawScript)
-                store.saveSlides(parsed)
+                store.saveSlides(aligned)
             }
             previewSfx(SfxCueType.FAST_AIR_WHOOSH)
-            AppAnalyticsTracker.logSlidesGenerated(parsed.size)
+            AppAnalyticsTracker.logSlidesGenerated(aligned.size)
             startPlayback()
-            onResult(parsed.size)
+            onResult(aligned.size)
         }
     }
 
@@ -766,16 +775,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(isLoadingAudio = true, statusBanner = "Loading audio into device RAM...") }
             val result = audioEngine.loadAudio(uri)
             result.onSuccess { track ->
+                val currentSlides = _uiState.value.slides
+                val alignedSlides = autoAlignSlidesIfNeeded(currentSlides, track.durationMs)
+                val didAutoSync = alignedSlides !== currentSlides
+                val syncNote = if (didAutoSync) " • ${alignedSlides.size}টি স্লাইড অটো সিঙ্ক ✓" else ""
                 val quietNote = if (track.isQuiet) {
                     " • অডিও সাউন্ড কম (${track.loudnessDb.toInt()} dB) — অটো বুস্ট চালু ✓"
                 } else ""
                 _uiState.update {
                     it.copy(
                         audioTrack = track,
+                        slides = alignedSlides,
                         isLoadingAudio = false,
                         playbackPositionMs = 0L,
-                        statusBanner = "Loaded ${track.fileName}$quietNote"
+                        statusBanner = "Loaded ${track.fileName}$syncNote$quietNote"
                     )
+                }
+                if (didAutoSync) {
+                    viewModelScope.launch(Dispatchers.IO) { store.saveSlides(alignedSlides) }
                 }
                 applyLiveVoiceGain(_uiState.value)
                 previewSfx(SfxCueType.BUBBLE_POP)
@@ -947,6 +964,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun seekTo(positionMs: Long) {
         val clamped = positionMs.coerceIn(0L, _uiState.value.totalDurationMs)
         if (_uiState.value.audioTrack != null) audioEngine.seekTo(clamped)
+        lastSfxSlideIdx = -1
+        triggeredSlideVerdictKeys.clear()
         _uiState.update { it.copy(playbackPositionMs = clamped, beatLevel = audioEngine.amplitudeAt(clamped)) }
     }
 
@@ -1022,6 +1041,39 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         store.saveSlides(updatedList)
     }
 
+    private fun computeWeightedSyncedSlides(slides: List<MotionSlide>, targetTotalMs: Long): List<MotionSlide> {
+        if (slides.isEmpty()) return slides
+        val weights = slides.map { KeywordMatcher.estimateSpokenDurationMs(it.text).toDouble() }
+        val boundaries = audioEngine.detectWeightedSlideBoundariesMs(weights, targetTotalMs)
+        return slides.mapIndexed { i, s ->
+            val st = boundaries.getOrElse(i) { (i * targetTotalMs) / slides.size }
+            val rawEnd = if (i == slides.lastIndex) {
+                targetTotalMs
+            } else {
+                boundaries.getOrElse(i + 1) { ((i + 1) * targetTotalMs) / slides.size }
+            }
+            val en = rawEnd.coerceAtLeast(st + 350L).coerceAtMost(targetTotalMs.coerceAtLeast(st + 350L))
+            s.copy(startMs = st, endMs = en, index = i)
+        }
+    }
+
+    /**
+     * Automatically re-aligns long/drifted scripts to loaded audio duration using
+     * spoken-length weighting + real 50ms voice-pause snapping.
+     * Preserves hand-tuned timestamps when script & audio already match within ±1.5s.
+     */
+    private fun autoAlignSlidesIfNeeded(slides: List<MotionSlide>, audioDurationMs: Long): List<MotionSlide> {
+        if (slides.isEmpty() || audioDurationMs <= 1500L) return slides
+        val scriptEnd = slides.maxOfOrNull { it.endMs } ?: 0L
+        val diff = kotlin.math.abs(audioDurationMs - scriptEnd)
+        val hasOverlapOrGap = slides.zipWithNext().any { (a, b) -> kotlin.math.abs(b.startMs - a.endMs) > 600L }
+        return if (diff > 1500L || hasOverlapOrGap) {
+            computeWeightedSyncedSlides(slides, audioDurationMs)
+        } else {
+            slides
+        }
+    }
+
     fun autoSyncSlidesToAudioPauses() {
         val state = _uiState.value
         val slides = state.slides
@@ -1033,40 +1085,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val targetTotalMs = if (audioDur > 500L) {
             audioDur
         } else {
-            slides.maxOfOrNull { it.endMs }?.coerceAtLeast(slides.size * 1500L) ?: (slides.size * 3000L)
+            slides.sumOf { KeywordMatcher.estimateSpokenDurationMs(it.text) }.coerceAtLeast(slides.size * 1500L)
         }
 
-        // Compute exact boundaries spanning 0..targetTotalMs so script length == audio length!
-        val synced = if (audioDur > 500L) {
-            val weights = slides.map { s -> s.text.trim().length.coerceAtLeast(8).toDouble() }
-            val weightSum = weights.sum().coerceAtLeast(1.0)
-            val minSlideMs = minOf(500L, targetTotalMs / slides.size.coerceAtLeast(1))
-            var cursorMs = 0L
-            slides.mapIndexed { i, s ->
-                val st = cursorMs
-                val en = if (i == slides.lastIndex) {
-                    targetTotalMs
-                } else {
-                    val share = ((weights[i] / weightSum) * targetTotalMs).toLong()
-                    val remainingSlides = slides.size - 1 - i
-                    val maxAllowed = (targetTotalMs - remainingSlides * minSlideMs).coerceAtLeast(st + minSlideMs)
-                    (st + share).coerceIn(st + minSlideMs, maxAllowed)
-                }
-                cursorMs = en
-                s.copy(startMs = st, endMs = en, index = i)
-            }
-        } else {
-            val boundaries = audioEngine.detectSlideBoundariesMs(slides.size, targetTotalMs)
-            slides.mapIndexed { i, s ->
-                val st = boundaries.getOrElse(i) { (i * targetTotalMs) / slides.size }
-                val en = if (i == slides.lastIndex) {
-                    targetTotalMs
-                } else {
-                    boundaries.getOrElse(i + 1) { ((i + 1) * targetTotalMs) / slides.size }.coerceAtLeast(st + 500L)
-                }
-                s.copy(startMs = st, endMs = en, index = i)
-            }
-        }
+        // Exact spoken-duration weighting + full-length 50ms speech-pause snapping!
+        val synced = computeWeightedSyncedSlides(slides, targetTotalMs)
 
         val totalSecLabel = com.example.data.formatTimeMs(targetTotalMs)
         _uiState.update {
@@ -1074,9 +1097,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 slides = synced,
                 playbackPositionMs = 0L,
                 statusBanner = if (audioDur > 500L) {
-                    "অডিও ও স্ক্রিপ্টের দৈর্ঘ্য অটো সমান করা হয়েছে: $totalSecLabel ✓"
+                    "অডিওর ভয়েস পজ ও শব্দের দৈর্ঘ্য অনুযায়ী ${synced.size}টি স্লাইড সিঙ্ক হয়েছে: $totalSecLabel ✓"
                 } else {
-                    "স্লাইডগুলো সমানভাবে ভাগ করা হয়েছে: $totalSecLabel (অডিও লোড করলে অটো সমান হবে)"
+                    "কথার স্বাভাবিক দৈর্ঘ্য অনুযায়ী স্লাইড ভাগ করা হয়েছে: $totalSecLabel (অডিও লোড করলে অটো সিঙ্ক হবে)"
                 }
             )
         }

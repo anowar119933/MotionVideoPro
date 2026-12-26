@@ -1638,10 +1638,21 @@ class VideoExporter(private val context: Context) {
             var inputDone = false
             var outputDone = false
             var idleRetries = 0
-            val collected = ShortArray(maxOutSamples + targetRate)
-            var collectedCount = 0
+            // Accumulate in NATIVE source sample rate first, then resample ONCE continuously
+            // so per-chunk fractional truncation NEVER drifts on long 24kHz/48kHz voiceovers!
+            val maxSrcSamples = (((maxOutSamples.toDouble() / targetRate.toDouble()) * srcRate.toDouble()).toInt() + srcRate * 2)
+                .coerceAtLeast(srcRate)
+            var srcCollected = ShortArray(min(maxSrcSamples, srcRate * 120))
+            var srcCollectedCount = 0
 
-            while (!outputDone && collectedCount < maxOutSamples) {
+            fun ensureCapacity(needed: Int) {
+                if (srcCollectedCount + needed <= srcCollected.size) return
+                val grown = maxOf(srcCollected.size * 2, srcCollectedCount + needed + srcRate * 2)
+                val capped = grown.coerceAtMost(maxSrcSamples.coerceAtLeast(srcCollectedCount + needed))
+                srcCollected = srcCollected.copyOf(capped)
+            }
+
+            while (!outputDone && srcCollectedCount < maxSrcSamples) {
                 if (!inputDone) {
                     val inIdx = decoder.dequeueInputBuffer(2_000)
                     if (inIdx >= 0) {
@@ -1663,7 +1674,7 @@ class VideoExporter(private val context: Context) {
                 when {
                     outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         val outF = decoder.outputFormat
-                        if (outF.containsKey(MediaFormat.KEY_SAMPLE_RATE)) srcRate = outF.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        if (outF.containsKey(MediaFormat.KEY_SAMPLE_RATE)) srcRate = outF.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
                         if (outF.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) srcChannels = outF.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
                         if (outF.containsKey(MediaFormat.KEY_PCM_ENCODING)) srcPcmEncoding = outF.getInteger(MediaFormat.KEY_PCM_ENCODING)
                     }
@@ -1679,29 +1690,32 @@ class VideoExporter(private val context: Context) {
                             val bytesPerSample = if (isFloatPcm) 4 else 2
                             val frameCount = (outBuf.remaining() / bytesPerSample) / srcChannels
                             if (frameCount > 0) {
-                                val monoChunk = ShortArray(frameCount)
-                                if (isFloatPcm) {
-                                    for (f in 0 until frameCount) {
-                                        var sum = 0f
-                                        for (c in 0 until srcChannels) {
-                                            sum += if (outBuf.remaining() >= 4) outBuf.float else 0f
+                                val spaceLeft = (maxSrcSamples - srcCollectedCount).coerceAtLeast(0)
+                                val toDecode = min(frameCount, spaceLeft)
+                                if (toDecode > 0) {
+                                    ensureCapacity(toDecode)
+                                    if (isFloatPcm) {
+                                        for (f in 0 until toDecode) {
+                                            var sum = 0f
+                                            for (c in 0 until srcChannels) {
+                                                sum += if (outBuf.remaining() >= 4) outBuf.float else 0f
+                                            }
+                                            val v = (sum / srcChannels).coerceIn(-1f, 1f)
+                                            srcCollected[srcCollectedCount + f] =
+                                                (v * 32767f).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                                         }
-                                        val v = (sum / srcChannels).coerceIn(-1f, 1f)
-                                        monoChunk[f] = (v * 32767f).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-                                    }
-                                } else {
-                                    for (f in 0 until frameCount) {
-                                        var sum = 0
-                                        for (c in 0 until srcChannels) {
-                                            sum += if (outBuf.remaining() >= 2) outBuf.short.toInt() else 0
+                                    } else {
+                                        for (f in 0 until toDecode) {
+                                            var sum = 0
+                                            for (c in 0 until srcChannels) {
+                                                sum += if (outBuf.remaining() >= 2) outBuf.short.toInt() else 0
+                                            }
+                                            srcCollected[srcCollectedCount + f] =
+                                                (sum / srcChannels).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                                         }
-                                        monoChunk[f] = (sum / srcChannels).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                                     }
+                                    srcCollectedCount += toDecode
                                 }
-                                val resampled = if (srcRate == targetRate) monoChunk else resampleLinear(monoChunk, srcRate, targetRate)
-                                val toCopy = min(resampled.size, collected.size - collectedCount)
-                                System.arraycopy(resampled, 0, collected, collectedCount, toCopy)
-                                collectedCount += toCopy
                             }
                         }
                         decoder.releaseOutputBuffer(outIdx, false)
@@ -1709,11 +1723,17 @@ class VideoExporter(private val context: Context) {
                     }
                     outIdx == MediaCodec.INFO_TRY_AGAIN_LATER && inputDone -> {
                         idleRetries++
-                        if (idleRetries > 40) break
+                        if (idleRetries > 60) break
                     }
                 }
             }
-            if (collectedCount == 0) null else collected.copyOf(min(collectedCount, maxOutSamples))
+            if (srcCollectedCount == 0) {
+                null
+            } else {
+                val nativeMono = if (srcCollectedCount == srcCollected.size) srcCollected else srcCollected.copyOf(srcCollectedCount)
+                val resampled = if (srcRate == targetRate) nativeMono else resampleLinear(nativeMono, srcRate, targetRate)
+                if (resampled.size > maxOutSamples) resampled.copyOf(maxOutSamples) else resampled
+            }
         } catch (_: Exception) {
             null
         } finally {

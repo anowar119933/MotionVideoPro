@@ -285,9 +285,32 @@ object KeywordMatcher {
         """^\s*\[?\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*\]?\s*[:|\-–—]?\s*(.+)$"""
     )
     private val visualDirectiveTagRegex = Regex(
-        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|প্রাণী|scene|bg|background|location|place|vehicle|animal|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm|রোল|অভিনেতা|role|পজিশন|স্টেজ|position|stage|staging|আইকন|লোগো|টুল|ভিজ্যুয়াল|ভিজুয়াল|প্রপ|icon|logo|tool|visual|prop|এনিমেশন|অ্যানিমেশন|animation|anim|হাইলাইট|ব্যাজ|highlight|badge|ইমোজি|emoji|থিম|theme|লেআউট|layout|ট্রানজিশন|transition|লাইটিং|আলো|lighting|aurora|obsidian|prisma|nebula|প্রিজমা|নেবুলা|search|সার্চ|query|কমান্ড|form|ফর্ম|card|কার্ড|মডেল|স্লাইড)\s*[:：=＝\-–—]\s*([^\[\]]+?)\s*\]""",
+        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|প্রাণী|scene|bg|background|location|place|vehicle|animal|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm|রোল|অভিনেতা|role|রোলপ্লে|roleplay|পজিশন|স্টেজ|position|stage|staging|আইকন|লোগো|টুল|ভিজ্যুয়াল|ভিজুয়াল|প্রপ|icon|logo|tool|visual|prop|এনিমেশন|অ্যানিমেশন|animation|anim|হাইলাইট|ব্যাজ|highlight|badge|ইমোজি|emoji|থিম|theme|লেআউট|layout|ট্রানজিশন|transition|লাইটিং|আলো|lighting|সিনেমা|cinema|গ্রাফ|চার্ট|graph|chart|দাগ|পয়েন্টার|পয়েন্টার|আন্ডারলাইন|mark|pointer|underline|রিভিল|টেক্সটরিভিল|টেক্সট\s*রিভিল|reveal|ভার্ডিক্ট|verdict|অঙ্গভঙ্গি|চলাফেরা|gesture|movement|প্রমো|promo|aurora|obsidian|prisma|nebula|প্রিজমা|নেবুলা|search|সার্চ|query|কমান্ড|form|ফর্ম|card|কার্ড|মডেল|স্লাইড)\s*[:：=＝\-–—]\s*([^\[\]]+?)\s*\]""",
         RegexOption.IGNORE_CASE
     )
+
+    private val bracketStripRegex = Regex("""\[[^\]]*\]""")
+
+    /**
+     * Estimates realistic Bengali/English spoken narration duration (ms) for a script line
+     * so long un-timestamped or single-timestamp scripts align proportionally with voiceover audio
+     * instead of drifting with a flat 4000ms per line.
+     */
+    fun estimateSpokenDurationMs(rawText: String): Long {
+        val spoken = bracketStripRegex.replace(rawText, " ")
+            .replace(Regex("""^\s*[^:]{1,28}:\s*"""), "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        if (spoken.isEmpty()) return 2600L
+        val words = spoken.split(" ").count { it.isNotBlank() }
+        val chars = spoken.count { !it.isWhitespace() }
+        val sentencePauses = spoken.count { it == '।' || it == '?' || it == '!' || it == '.' }
+        val commaPauses = spoken.count { it == ',' || it == ';' || it == '—' || it == '–' || it == ':' }
+        val wordMs = words * 390L
+        val charMs = chars * 68L
+        val pauseMs = sentencePauses * 320L + commaPauses * 160L
+        return (maxOf(wordMs, charMs) + pauseMs + 420L).coerceIn(2200L, 9000L)
+    }
 
     private fun applyModernMotionDeck(slide: MotionSlide, rawHint: String, previousSfx: SfxCueType? = null): MotionSlide {
         val prismaMatch = NebulaPrisma2027Catalog.matchLine(rawHint, slide.settingDetails, slide.explicitIconHint)
@@ -336,32 +359,36 @@ object KeywordMatcher {
         var previousBackdrop: SceneBackdrop? = null
         var lastStoryScene: WorldSceneId? = null
         var lastProtagonistRoleId: String? = null
+        val explicitEndFlags = mutableListOf<Boolean>()
         var cursorMs = 0L
 
         lines.forEach { line ->
             val rangeMatch = rangeRegex.find(line)
             val singleMatch = if (rangeMatch == null) singleTsRegex.find(line) else null
 
-            val (startMs, endMs, text) = when {
+            val (startMs, endMs, text, hasExplicitEnd) = when {
                 rangeMatch != null -> {
                     val s = parseTimeToMs(rangeMatch.groupValues[1])
                     val e = parseTimeToMs(rangeMatch.groupValues[2])
-                    val safeEnd = if (e > s) e else s + 4000L
-                    Triple(s, safeEnd, rangeMatch.groupValues[3].trim())
+                    val body = rangeMatch.groupValues[3].trim()
+                    val safeEnd = if (e > s) e else s + estimateSpokenDurationMs(body)
+                    Quadruple(s, safeEnd, body, e > s)
                 }
                 singleMatch != null -> {
                     val s = parseTimeToMs(singleMatch.groupValues[1])
-                    Triple(s, s + 4000L, singleMatch.groupValues[2].trim())
+                    val body = singleMatch.groupValues[2].trim()
+                    Quadruple(s, s + estimateSpokenDurationMs(body), body, false)
                 }
                 else -> {
                     val s = cursorMs
-                    val e = s + 4000L
-                    Triple(s, e, line)
+                    val e = s + estimateSpokenDurationMs(line)
+                    Quadruple(s, e, line, false)
                 }
             }
 
             if (text.isNotEmpty()) {
                 cursorMs = endMs
+                explicitEndFlags.add(hasExplicitEnd)
                 val rawSlide = buildAutoSlide(result.size, startMs, endMs, text, usedEmojis, usedIconKeys, previousSfxCue, previousBackdrop)
                 // Story Scene Continuity: ONLY carry forward lastStoryScene for genuine dramatic story lines
                 // that have no explicit scene directive, so a village/hospital/shop scene NEVER leaks into
@@ -425,16 +452,21 @@ object KeywordMatcher {
         }
 
         for (i in 0 until result.size - 1) {
-            if (result[i + 1].startMs > result[i].startMs && result[i].endMs == result[i].startMs + 4000L) {
-                val gap = result[i + 1].startMs - result[i].startMs
-                if (gap in 1500L..12000L) {
-                    result[i] = result[i].copy(endMs = result[i + 1].startMs)
+            val nextStart = result[i + 1].startMs
+            val curStart = result[i].startMs
+            val hasExplicit = explicitEndFlags.getOrElse(i) { false }
+            if (nextStart > curStart && (!hasExplicit || result[i].endMs > nextStart)) {
+                val gap = nextStart - curStart
+                if (gap in 1200L..15000L || result[i].endMs > nextStart) {
+                    result[i] = result[i].copy(endMs = nextStart)
                 }
             }
         }
 
         return result
     }
+
+    private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
     private fun buildAutoSlide(
         index: Int,
@@ -468,6 +500,13 @@ object KeywordMatcher {
         val layoutHints = mutableListOf<String>()
         val transitionHints = mutableListOf<String>()
         val lightingHints = mutableListOf<String>()
+        val roleplayHints = mutableListOf<String>()
+        val cinemaHints = mutableListOf<String>()
+        val graphHints = mutableListOf<String>()
+        val markHints = mutableListOf<String>()
+        val revealHints = mutableListOf<String>()
+        val verdictHints = mutableListOf<String>()
+        val promoHints = mutableListOf<String>()
         visualDirectiveTagRegex.findAll(parsedDialogue.dialogueText).forEach { match ->
             val key = match.groupValues[1].trim().lowercase().replace(Regex("""\s+"""), " ")
             val value = match.groupValues[2].trim()
@@ -485,6 +524,24 @@ object KeywordMatcher {
                         transitionHints.add(value)
                     key in setOf("লাইটিং", "আলো", "lighting") ->
                         lightingHints.add(value)
+                    key in setOf("রোলপ্লে", "roleplay") ->
+                        roleplayHints.add(value)
+                    key in setOf("সিনেমা", "cinema") ->
+                        cinemaHints.add(value)
+                    key in setOf("গ্রাফ", "চার্ট", "graph", "chart") ->
+                        graphHints.add(value)
+                    key in setOf("দাগ", "পয়েন্টার", "পয়েন্টার", "আন্ডারলাইন", "mark", "pointer", "underline") ->
+                        markHints.add(value)
+                    key in setOf("রিভিল", "টেক্সটরিভিল", "টেক্সট রিভিল", "reveal") ->
+                        revealHints.add(value)
+                    key in setOf("ভার্ডিক্ট", "verdict") ->
+                        verdictHints.add(value)
+                    key in setOf("প্রমো", "promo") ->
+                        promoHints.add(value)
+                    key in setOf("অঙ্গভঙ্গি", "চলাফেরা", "gesture", "movement") -> {
+                        moodHints.add(value)
+                        actionWorkHints.add(value)
+                    }
                     key in setOf("রোল", "অভিনেতা", "role") ->
                         roleHints.add(value)
                     key in setOf("পজিশন", "স্টেজ", "position", "stage", "staging") ->
@@ -527,6 +584,47 @@ object KeywordMatcher {
         val explicitTransitionOverride = transitionHints.firstOrNull()?.trim()?.uppercase()?.replace(" ", "_")?.replace("-", "_")
             ?.let { key -> TransitionStyle.entries.firstOrNull { it.name == key || it.label.equals(key.replace("_", " "), ignoreCase = true) } }
         val explicitLightingHint = lightingHints.joinToString(" ").trim()
+        val roleplayDirectiveRaw = roleplayHints.joinToString(" ").trim()
+        val explicitRoleplayPreset = if (roleplayDirectiveRaw.isNotEmpty()) {
+            RoleplayCatalog.findByKey(roleplayDirectiveRaw) ?: RoleplayCatalog.detectPreset(roleplayDirectiveRaw)
+        } else null
+        val cinemaDirectiveRaw = cinemaHints.joinToString(" ").trim().lowercase()
+        val graphDirectiveRaw = graphHints.joinToString(" ").trim().lowercase()
+        val markDirectiveRaw = markHints.joinToString(" ").trim().lowercase()
+        val revealDirectiveRaw = revealHints.joinToString(" ").trim().lowercase()
+        val verdictDirectiveRaw = verdictHints.joinToString(" ").trim().lowercase()
+        val promoDirectiveRaw = promoHints.joinToString(" ").trim()
+        val explicitPromoPreset = if (promoDirectiveRaw.isNotEmpty()) {
+            AdScenePreset.entries.firstOrNull {
+                it.key.equals(promoDirectiveRaw, ignoreCase = true) ||
+                    it.name.equals(promoDirectiveRaw, ignoreCase = true) ||
+                    it.keywords.any { kw -> promoDirectiveRaw.contains(kw, ignoreCase = true) }
+            }
+        } else null
+        val explicitMarkOverride = when {
+            markDirectiveRaw.isEmpty() -> ""
+            listOf("check", "tick", "চেক", "টিক", "সঠিক", "রাইট").any { markDirectiveRaw.contains(it) } -> "CHECK"
+            listOf("cross", "wrong", "ক্রস", "ভুল", "কাটা").any { markDirectiveRaw.contains(it) } -> "CROSS"
+            listOf("glow", "গ্লো", "উজ্জ্বল", "ঝলক").any { markDirectiveRaw.contains(it) } -> "GLOW"
+            listOf("highlight", "underline", "pointer", "mark", "দাগ", "আন্ডারলাইন", "পয়েন্টার", "পয়েন্টার", "হাইলাইট", "মার্ক", "কলম", "পেন").any { markDirectiveRaw.contains(it) } -> "HIGHLIGHT"
+            else -> ""
+        }
+        val explicitTextRevealOverride = when {
+            revealDirectiveRaw.contains("slide") || revealDirectiveRaw.contains("স্লাইড") -> TextRevealStyle.SLIDE_UP
+            revealDirectiveRaw.contains("zoom") || revealDirectiveRaw.contains("জুম") -> TextRevealStyle.ZOOM_IN
+            revealDirectiveRaw.contains("pen") || revealDirectiveRaw.contains("write") || revealDirectiveRaw.contains("পেন") ||
+                revealDirectiveRaw.contains("কলম") || revealDirectiveRaw.contains("দাগ") ||
+                markDirectiveRaw.contains("আন্ডারলাইন") || markDirectiveRaw.contains("underline") ||
+                markDirectiveRaw.contains("দাগ") || markDirectiveRaw.contains("কলম") || markDirectiveRaw.contains("pen") ->
+                TextRevealStyle.PEN_WRITE
+            else -> TextRevealStyle.PEN_WRITE
+        }
+        val explicitVerdictOverride = when {
+            verdictDirectiveRaw.isEmpty() -> FactCheckOverride.AUTO
+            listOf("wrong", "false", "ভুল", "ক্রস", "cross").any { verdictDirectiveRaw.contains(it) } -> FactCheckOverride.WRONG
+            listOf("right", "true", "সঠিক", "চেক", "check").any { verdictDirectiveRaw.contains(it) } -> FactCheckOverride.RIGHT
+            else -> FactCheckOverride.AUTO
+        }
         val visualDirectiveText = sceneVehicleHints.joinToString(" • ")
         val moodDirectiveLower = moodHints.joinToString(" ").lowercase()
         val castDirectiveLower = castHints.joinToString(" ").lowercase()
@@ -723,13 +821,15 @@ object KeywordMatcher {
         val phraseList = FactCheckEngine.splitPhrasesForVerdict(cleanText)
         val phraseVerdicts = FactCheckEngine.detectPhraseVerdicts(phraseList, FactCheckOverride.AUTO)
         val isContrast = phraseVerdicts.contains(VerdictType.WRONG) && phraseVerdicts.contains(VerdictType.RIGHT)
-        val highlightMark = when {
-            isContrast -> "GLOW"
-            phraseVerdicts.contains(VerdictType.WRONG) || hasScamCall -> "CROSS"
-            phraseVerdicts.contains(VerdictType.RIGHT) -> "CHECK"
-            isTwist -> "GLOW"
-            parsedPercent > 0 -> "HIGHLIGHT"
-            else -> ""
+        val highlightMark = explicitMarkOverride.ifBlank {
+            when {
+                isContrast -> "GLOW"
+                phraseVerdicts.contains(VerdictType.WRONG) || hasScamCall -> "CROSS"
+                phraseVerdicts.contains(VerdictType.RIGHT) -> "CHECK"
+                isTwist -> "GLOW"
+                parsedPercent > 0 -> "HIGHLIGHT"
+                else -> ""
+            }
         }
 
         // Mood-matched premium theme palette
@@ -769,8 +869,19 @@ object KeywordMatcher {
                 .firstOrNull { it.baseIcon == baseIcon && it.key !in usedIconKeys }?.key ?: iconKey
         }
 
+        val explicitGraphLayout = when {
+            graphDirectiveRaw.isEmpty() -> null
+            listOf("bar", "percent", "gauge", "curve", "line", "rising", "falling", "stats", "বার", "শতাংশ", "গ্রাফ", "চার্ট", "গেজ", "বৃদ্ধি", "হ্রাস", "হিসাব").any { graphDirectiveRaw.contains(it) } ->
+                SlideLayoutType.DATA_PROGRESS_STATS
+            listOf("verdict", "compare", "split", "vs", "তুলনা", "পার্থক্য", "সঠিক", "ভুল").any { graphDirectiveRaw.contains(it) } ->
+                SlideLayoutType.COMPARISON_CHECKLIST
+            listOf("flow", "step", "storyboard", "ফ্লো", "ধাপ").any { graphDirectiveRaw.contains(it) } ->
+                SlideLayoutType.STEP_CARDS
+            else -> SlideLayoutType.DATA_PROGRESS_STATS
+        }
+
         // Intelligent dynamic layout routing — falls back to ABSTRACT_KINETIC when no specific rule matches!
-        val chosenLayout = explicitLayoutOverride ?: when {
+        val chosenLayout = explicitLayoutOverride ?: explicitGraphLayout ?: when {
             hasScamCall && (containsKeyword(lower, "কল") || containsKeyword(lower, "call")) -> SlideLayoutType.PHONE_CALL_OVERLAY
             parsedPercent > 0 -> SlideLayoutType.DATA_PROGRESS_STATS
             locationHit != null -> SlideLayoutType.MAP_LOCATION_PIN
@@ -821,7 +932,8 @@ object KeywordMatcher {
 
         // Auto-alternate all 4 rich designer Card Box styles across slides
         val cardBoxStyle = when {
-            parsedPercent > 0 -> CardBoxStyle.PROGRESS_STAT
+            graphDirectiveRaw.isNotEmpty() && listOf("compare", "verdict", "split", "vs", "তুলনা", "পার্থক্য").any { graphDirectiveRaw.contains(it) } -> CardBoxStyle.SPLIT_COMPARISON
+            graphDirectiveRaw.isNotEmpty() || parsedPercent > 0 -> CardBoxStyle.PROGRESS_STAT
             chosenLayout == SlideLayoutType.COMPARISON_CHECKLIST -> CardBoxStyle.SPLIT_COMPARISON
             else -> CardBoxStyle.entries[index % CardBoxStyle.entries.size]
         }
@@ -925,6 +1037,7 @@ object KeywordMatcher {
             directiveMatchedRoles.size == 2 -> CastMode.DIALOGUE_2
             parsedDialogue.isDialogueLabeled && speakerLabel.isNotBlank() &&
                 !listOf("narrator", "উপস্থাপক", "বর্ণনাকারী").any { speakerLower.contains(it) } -> CastMode.DIALOGUE_2
+            explicitRoleplayPreset != null -> CastMode.DIALOGUE_2
             matchedRoles.size == 2 || hasDialogueCue -> CastMode.DIALOGUE_2
             else -> CastMode.SOLO
         }
@@ -937,7 +1050,8 @@ object KeywordMatcher {
         val primaryIsFemale = ScriptGenderGuard.isFemaleRoleId(resolvedRoleId)
 
         val secondaryRoleId = if (castMode == CastMode.DIALOGUE_2 || castMode == CastMode.GROUP_3) {
-            genderMatchedRoles.firstOrNull { it.id != resolvedRoleId }?.id
+            explicitRoleplayPreset?.defaultRightRole?.takeIf { it != resolvedRoleId }
+                ?: genderMatchedRoles.firstOrNull { it.id != resolvedRoleId }?.id
                 ?: when {
                     scriptGender == ExplicitGender.FEMALE_ONLY ->
                         ScriptGenderGuard.sameGenderFallback(true, setOf(resolvedRoleId))
@@ -998,14 +1112,30 @@ object KeywordMatcher {
             castMode == CastMode.DIALOGUE_2 -> CameraFraming.OVER_SHOULDER
             else -> CameraFraming.MEDIUM
         }
-        val autoCinemaModeKey = when {
-            listOf("ট্র্যাক", "হাঁটার সাথে", "follow", "track").any { dirLower.contains(it) } -> CinemaCameraMode.WALK_TRACKING_SHOT.key
-            listOf("হ্যান্ডহেল্ড", "কম্পন", "handheld", "shake").any { dirLower.contains(it) } -> CinemaCameraMode.HANDHELD_CINEMA.key
-            listOf("প্যান", "এদিক-ওদিক", "pan", "turn").any { dirLower.contains(it) } -> CinemaCameraMode.SPEAKER_FOCUS_PAN.key
-            listOf("ক্লোজ", "কাছ থেকে", "close").any { dirLower.contains(it) } -> CinemaCameraMode.DRAMATIC_CLOSEUP_ZOOM.key
-            listOf("ওয়াইড", "ওয়াইড", "wide").any { dirLower.contains(it) } -> CinemaCameraMode.WIDE_ESTABLISHING.key
-            listOf("পুশ", "জুম", "zoom", "push").any { dirLower.contains(it) } -> CinemaCameraMode.KEN_BURNS_PUSH_IN.key
-            else -> ""
+        val explicitCinemaModeKey = if (cinemaDirectiveRaw.isNotEmpty()) {
+            CinemaCameraMode.entries.firstOrNull {
+                it.key.equals(cinemaDirectiveRaw, ignoreCase = true) ||
+                    it.name.equals(cinemaDirectiveRaw, ignoreCase = true)
+            }?.key ?: when {
+                listOf("ট্র্যাক", "হাঁটার সাথে", "follow", "track").any { cinemaDirectiveRaw.contains(it) } -> CinemaCameraMode.WALK_TRACKING_SHOT.key
+                listOf("হ্যান্ডহেল্ড", "কম্পন", "handheld", "shake").any { cinemaDirectiveRaw.contains(it) } -> CinemaCameraMode.HANDHELD_CINEMA.key
+                listOf("প্যান", "স্পিকার", "pan", "speaker").any { cinemaDirectiveRaw.contains(it) } -> CinemaCameraMode.SPEAKER_FOCUS_PAN.key
+                listOf("ক্লোজ", "ড্রামাটিক", "close", "dramatic").any { cinemaDirectiveRaw.contains(it) } -> CinemaCameraMode.DRAMATIC_CLOSEUP_ZOOM.key
+                listOf("ওয়াইড", "ওয়াইড", "wide", "establish").any { cinemaDirectiveRaw.contains(it) } -> CinemaCameraMode.WIDE_ESTABLISHING.key
+                listOf("পুশ", "জুম", "push", "zoom").any { cinemaDirectiveRaw.contains(it) } -> CinemaCameraMode.KEN_BURNS_PUSH_IN.key
+                else -> CinemaCameraMode.AUTO.key
+            }
+        } else ""
+        val autoCinemaModeKey = explicitCinemaModeKey.ifBlank {
+            when {
+                listOf("ট্র্যাক", "হাঁটার সাথে", "follow", "track").any { dirLower.contains(it) } -> CinemaCameraMode.WALK_TRACKING_SHOT.key
+                listOf("হ্যান্ডহেল্ড", "কম্পন", "handheld", "shake").any { dirLower.contains(it) } -> CinemaCameraMode.HANDHELD_CINEMA.key
+                listOf("প্যান", "এদিক-ওদিক", "pan", "turn").any { dirLower.contains(it) } -> CinemaCameraMode.SPEAKER_FOCUS_PAN.key
+                listOf("ক্লোজ", "কাছ থেকে", "close").any { dirLower.contains(it) } -> CinemaCameraMode.DRAMATIC_CLOSEUP_ZOOM.key
+                listOf("ওয়াইড", "ওয়াইড", "wide").any { dirLower.contains(it) } -> CinemaCameraMode.WIDE_ESTABLISHING.key
+                listOf("পুশ", "জুম", "zoom", "push").any { dirLower.contains(it) } -> CinemaCameraMode.KEN_BURNS_PUSH_IN.key
+                else -> ""
+            }
         }
         val resolvedActionWork = explicitActionWork.ifBlank { inferActionWork(detectedPose, expression, movingProp, cleanText) }
         val resolvedDirection = explicitDirection.ifBlank { inferDirectionHint(detectedFraming, castMode, detectedPose) }
@@ -1082,7 +1212,7 @@ object KeywordMatcher {
             castMode = castMode,
             tertiaryCharacterRoleId = tertiaryRoleId,
             crowdType = crowdType,
-            factCheckOverride = FactCheckOverride.AUTO,
+            factCheckOverride = explicitVerdictOverride,
             speakerLabel = speakerLabel,
             socialPlatformKey = resolvedSocialKey,
             characterExpression = expression,
@@ -1093,7 +1223,7 @@ object KeywordMatcher {
             backdrop = contextualBackdrop,
             movingProp = movingProp,
             animation3D = explicitAnimation3D ?: bestRule?.animation3D ?: Animation3DStyle.FLOATING_BOUNCE,
-            textReveal = TextRevealStyle.PEN_WRITE,
+            textReveal = explicitTextRevealOverride,
             theme = chosenTheme,
             fontStyle = if (hasBengali) SlideFontStyle.HIND_SILIGURI else SlideFontStyle.MERRIWEATHER,
             sfxCue = moodSfx,
@@ -1125,7 +1255,9 @@ object KeywordMatcher {
             sfxHint = explicitSfxHint,
             bgmMoodKey = resolvedBgmMood.key,
             secondarySfxKey = secondarySfx?.name.orEmpty(),
-            explicitIconHint = explicitIconDirective
+            explicitIconHint = explicitIconDirective,
+            roleplayPresetKey = explicitRoleplayPreset?.key.orEmpty(),
+            promoScenePresetKey = explicitPromoPreset?.key.orEmpty()
         )
     }
 
