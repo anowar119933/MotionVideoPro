@@ -68,6 +68,7 @@ data class StudioUiState(
     val brandName: String = LocalDraftStore.DEFAULT_BRAND_NAME,
     val brandPhone: String = LocalDraftStore.DEFAULT_BRAND_PHONE,
     val showStudioWallLogo: Boolean = true,
+    val showCashflowCornerLogo: Boolean = true,
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.80f,
     val voiceVolume: Float = 1.0f,
@@ -147,6 +148,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             brandName = store.loadBrandName(),
             brandPhone = store.loadBrandPhone(),
             showStudioWallLogo = store.loadStudioWallLogoEnabled(),
+            showCashflowCornerLogo = store.loadCashflowCornerLogoEnabled(),
             sfxEnabled = store.loadSfxEnabled(),
             sfxVolume = store.loadSfxVolume(),
             voiceVolume = store.loadVoiceVolume(),
@@ -606,6 +608,21 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
             )
         }
+    }
+
+    fun setCashflowCornerLogoEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(showCashflowCornerLogo = enabled) }
+        store.saveCashflowCornerLogoEnabled(enabled)
+        _uiState.update {
+            it.copy(
+                statusBanner = if (enabled) {
+                    "ক্যাশফ্লো কর্নার লোগো ভিডিওতে চালু করা হয়েছে ✓"
+                } else {
+                    "ক্যাশফ্লো কর্নার লোগো ভিডিও থেকে বন্ধ করা হয়েছে ✓"
+                }
+            )
+        }
+        previewSfx(SfxCueType.BUBBLE_POP)
     }
 
     fun resetBrandIdentity() {
@@ -1096,6 +1113,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             brandName = store.loadBrandName(),
             brandPhone = store.loadBrandPhone(),
             showStudioWallLogo = store.loadStudioWallLogoEnabled(),
+            showCashflowCornerLogo = store.loadCashflowCornerLogoEnabled(),
             statusBanner = "Project restored! Ready for a brand-new video."
         )
     }
@@ -1152,6 +1170,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 brandName = state.brandName.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_NAME },
                 brandPhone = state.brandPhone.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_PHONE },
                 showStudioWallLogo = state.showStudioWallLogo,
+                showCashflowCornerLogo = state.showCashflowCornerLogo,
                 studioBgVersion = state.studioBgVersion,
                 exportFps = state.exportFps,
                 exportQuality = state.exportQuality,

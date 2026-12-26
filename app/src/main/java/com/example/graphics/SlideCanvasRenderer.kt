@@ -155,6 +155,7 @@ class SlideCanvasRenderer(context: Context) {
         brandName: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_NAME,
         brandPhone: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_PHONE,
         showStudioWallLogo: Boolean = true,
+        showCashflowCornerLogo: Boolean = true,
         studioBgVersion: Int = StudioBackgroundManager.currentVersion(),
         isPreview: Boolean = false,
         previousSlide: MotionSlide? = null
@@ -179,8 +180,12 @@ class SlideCanvasRenderer(context: Context) {
                 globalTimeSec = globalTimeSec,
                 tf = tf,
                 brandName = brandName,
-                showCharacters = showCharacters
+                showCharacters = showCharacters,
+                showCashflowCornerLogo = showCashflowCornerLogo
             )
+            if (showCashflowCornerLogo) {
+                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
+            }
             return
         }
 
@@ -198,8 +203,12 @@ class SlideCanvasRenderer(context: Context) {
                 globalTimeSec = globalTimeSec,
                 tf = tf,
                 brandName = brandName,
-                showCharacters = showCharacters
+                showCharacters = showCharacters,
+                showCashflowCornerLogo = showCashflowCornerLogo
             )
+            if (showCashflowCornerLogo) {
+                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
+            }
             return
         }
 
@@ -216,8 +225,12 @@ class SlideCanvasRenderer(context: Context) {
                 slideProgress = clampedProgress,
                 globalTimeSec = globalTimeSec,
                 tf = tf,
-                brandName = brandName
+                brandName = brandName,
+                showCashflowCornerLogo = showCashflowCornerLogo
             )
+            if (showCashflowCornerLogo) {
+                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
+            }
             return
         }
 
@@ -1087,6 +1100,11 @@ class SlideCanvasRenderer(context: Context) {
                 progress = clampedProgress,
                 t = globalTimeSec
             )
+        }
+
+        // Top-left animated Cashflow circular logo badge (can be toggled ON/OFF anytime)
+        if (showCashflowCornerLogo) {
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
         }
     }
 

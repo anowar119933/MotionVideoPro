@@ -117,6 +117,7 @@ fun StudioPreviewScreen(
     onToggleCharacters: (Boolean) -> Unit = {},
     onToggleDesignGraphics: (Boolean) -> Unit = {},
     onToggleCreatorDeskHost: (Boolean) -> Unit = {},
+    onToggleCashflowCornerLogo: (Boolean) -> Unit = {},
     onToggleSafeZone: (Boolean) -> Unit = {},
     onUpdateActiveSlide: (MotionSlide) -> Unit = {},
     onPreviewSfx: (SfxCueType) -> Unit = {},
@@ -254,7 +255,8 @@ fun StudioPreviewScreen(
         ) {
             listOf(
                 Triple("চরিত্র", uiState.showCharacters, onToggleCharacters) to "quick_toggle_characters",
-                Triple("লোগো/আইকন", uiState.showDesignGraphics, onToggleDesignGraphics) to "quick_toggle_graphics",
+                Triple("আইকন", uiState.showDesignGraphics, onToggleDesignGraphics) to "quick_toggle_graphics",
+                Triple("লোগো", uiState.showCashflowCornerLogo, onToggleCashflowCornerLogo) to "quick_toggle_cashflow_logo",
                 Triple("হোস্ট", uiState.showCreatorDeskHost, onToggleCreatorDeskHost) to "quick_toggle_host",
                 Triple("Safe", uiState.showFbSafeZone, onToggleSafeZone) to "quick_toggle_safe_zone"
             ).forEach { (item, tag) ->
@@ -349,6 +351,7 @@ fun StudioPreviewScreen(
                             brandName = uiState.brandName,
                             brandPhone = uiState.brandPhone,
                             showStudioWallLogo = uiState.showStudioWallLogo,
+                            showCashflowCornerLogo = uiState.showCashflowCornerLogo,
                             studioBgVersion = bgVer,
                             isPreview = true,
                             previousSlide = prevSlide

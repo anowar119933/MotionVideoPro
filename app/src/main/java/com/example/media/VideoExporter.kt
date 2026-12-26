@@ -129,6 +129,7 @@ class VideoExporter(private val context: Context) {
         brandName: String = "মো: আনোয়ার বকসী",
         brandPhone: String = "01601188166",
         showStudioWallLogo: Boolean = true,
+        showCashflowCornerLogo: Boolean = true,
         studioBgVersion: Int = 0,
         exportFps: Int = 30,
         exportQuality: ExportQuality = ExportQuality.FAST_HD,
@@ -237,6 +238,7 @@ class VideoExporter(private val context: Context) {
                     brandName = brandName,
                     brandPhone = brandPhone,
                     showStudioWallLogo = showStudioWallLogo,
+                    showCashflowCornerLogo = showCashflowCornerLogo,
                     studioBgVersion = studioBgVersion,
                     onProgress = onProgress
                 )
@@ -273,6 +275,7 @@ class VideoExporter(private val context: Context) {
                         brandName = brandName,
                         brandPhone = brandPhone,
                         showStudioWallLogo = showStudioWallLogo,
+                        showCashflowCornerLogo = showCashflowCornerLogo,
                         studioBgVersion = studioBgVersion,
                         onProgress = onProgress
                     )
@@ -386,6 +389,7 @@ class VideoExporter(private val context: Context) {
         brandName: String,
         brandPhone: String,
         showStudioWallLogo: Boolean,
+        showCashflowCornerLogo: Boolean = true,
         studioBgVersion: Int,
         onProgress: (Float, String) -> Unit
     ): Pair<Boolean, Boolean> {
@@ -558,6 +562,7 @@ class VideoExporter(private val context: Context) {
                             brandName = brandName,
                             brandPhone = brandPhone,
                             showStudioWallLogo = showStudioWallLogo,
+                            showCashflowCornerLogo = showCashflowCornerLogo,
                             studioBgVersion = studioBgVersion
                         )
 
@@ -665,6 +670,7 @@ class VideoExporter(private val context: Context) {
         brandName: String,
         brandPhone: String,
         showStudioWallLogo: Boolean,
+        showCashflowCornerLogo: Boolean = true,
         studioBgVersion: Int,
         onProgress: (Float, String) -> Unit
     ): Boolean {
@@ -792,6 +798,7 @@ class VideoExporter(private val context: Context) {
                     brandName = brandName,
                     brandPhone = brandPhone,
                     showStudioWallLogo = showStudioWallLogo,
+                    showCashflowCornerLogo = showCashflowCornerLogo,
                     studioBgVersion = studioBgVersion
                 )
 
@@ -1177,6 +1184,7 @@ class VideoExporter(private val context: Context) {
         brandName: String,
         brandPhone: String,
         showStudioWallLogo: Boolean,
+        showCashflowCornerLogo: Boolean = true,
         studioBgVersion: Int
     ) {
         val posMs = posMsDouble.toLong()
@@ -1217,6 +1225,7 @@ class VideoExporter(private val context: Context) {
             brandName = brandName,
             brandPhone = brandPhone,
             showStudioWallLogo = showStudioWallLogo,
+            showCashflowCornerLogo = showCashflowCornerLogo,
             studioBgVersion = studioBgVersion,
             previousSlide = prevSlide
         )

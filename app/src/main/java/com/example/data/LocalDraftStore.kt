@@ -199,10 +199,18 @@ class LocalDraftStore(context: Context) {
     fun loadStudioWallLogoEnabled(): Boolean =
         prefs.getBoolean(KEY_SHOW_STUDIO_WALL_LOGO, true)
 
+    fun saveCashflowCornerLogoEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_CASHFLOW_CORNER_LOGO, enabled).apply()
+    }
+
+    fun loadCashflowCornerLogoEnabled(): Boolean =
+        prefs.getBoolean(KEY_SHOW_CASHFLOW_CORNER_LOGO, true)
+
     fun clearAll() {
         val keepName = loadBrandName()
         val keepPhone = loadBrandPhone()
         val keepWallLogo = loadStudioWallLogoEnabled()
+        val keepCornerLogo = loadCashflowCornerLogoEnabled()
         runCatching {
             if (scriptFile.exists()) scriptFile.delete()
             File(appContext.filesDir, "$SCRIPT_FILE_NAME.tmp").delete()
@@ -211,6 +219,7 @@ class LocalDraftStore(context: Context) {
             .putString(KEY_BRAND_NAME, keepName)
             .putString(KEY_BRAND_PHONE, keepPhone)
             .putBoolean(KEY_SHOW_STUDIO_WALL_LOGO, keepWallLogo)
+            .putBoolean(KEY_SHOW_CASHFLOW_CORNER_LOGO, keepCornerLogo)
             .commit()
     }
 
@@ -239,6 +248,7 @@ class LocalDraftStore(context: Context) {
         private const val KEY_BRAND_NAME = "studio_brand_name_v1"
         private const val KEY_BRAND_PHONE = "studio_brand_phone_v1"
         private const val KEY_SHOW_STUDIO_WALL_LOGO = "show_studio_wall_logo_v1"
+        private const val KEY_SHOW_CASHFLOW_CORNER_LOGO = "show_cashflow_corner_logo_v1"
         const val DEFAULT_BRAND_NAME = "মো: আনোয়ার বকসী"
         const val DEFAULT_BRAND_PHONE = "01601188166"
     }

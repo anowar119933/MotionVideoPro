@@ -71,7 +71,8 @@ object NebulaPrisma2027DeckRenderer {
         globalTimeSec: Float,
         tf: Typeface,
         brandName: String = "",
-        showCharacters: Boolean = true
+        showCharacters: Boolean = true,
+        showCashflowCornerLogo: Boolean = true
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -84,7 +85,7 @@ object NebulaPrisma2027DeckRenderer {
         // 1. Original 2027 Volumetric Nebula Mesh + Grid + Floating Prism Hexagons
         drawPrismaBackdrop(canvas, w, h, mood, globalTimeSec)
 
-        // 2. Top-left Brand/Series Pill & Top-right EXACT Step Counter (never wrong!)
+        // 2. Top-left Brand/Series Pill (NO Anwar Bokshi text!) & Top-right EXACT Step Counter
         val exactStep = slide.stepNumberLabel.ifBlank {
             ScriptNumberExtractor.extractStepNumber(slide.text, zeroPad = false)
         }
@@ -93,7 +94,7 @@ object NebulaPrisma2027DeckRenderer {
             slide.brandLogoKey.ifBlank { slide.explicitIconHint }
         ) ?: ExactLogoResolver.resolve(slide.text, slide.explicitIconHint)
 
-        drawTopHeaderBar(canvas, w, h, minDim, mood, exactStep, resolvedBrand, brandName, tf, globalTimeSec)
+        drawTopHeaderBar(canvas, w, h, minDim, mood, exactStep, resolvedBrand, tf, globalTimeSec, showCashflowCornerLogo)
 
         // 3. Stage Safe Area (keeps header & subtitle clear in both 9:16 & 16:9!)
         val stageTop = h * (if (isPortrait) 0.125f else 0.145f)
@@ -203,22 +204,30 @@ object NebulaPrisma2027DeckRenderer {
     private fun drawTopHeaderBar(
         canvas: Canvas, w: Float, h: Float, minDim: Float,
         mood: PrismaColorMood, exactStep: String, brand: ResolvedIcon,
-        brandName: String, tf: Typeface, t: Float
+        tf: Typeface, t: Float, showCashflowCornerLogo: Boolean
     ) {
         val barH = minDim * 0.068f
         val barY = h * 0.036f
-        // Left pill: exact matched brand badge OR studio name
-        val leftLabel = if (brand.isExplicitBrand && brand.displayName.isNotBlank()) {
-            brand.displayName
-        } else brandName.ifBlank { "PRISMA 2027" }
-        tp.typeface = tf; tp.isFakeBoldText = true; tp.textSize = (minDim * 0.030f).coerceAtLeast(13f)
-        val pillW = (tp.measureText(leftLabel) + barH * 1.45f).coerceAtMost(w * 0.54f)
-        rect.set(w * 0.055f, barY, w * 0.055f + pillW, barY + barH)
-        drawPrismaGlassCard(canvas, rect, mood, radius = barH * 0.5f, activePulse = 0.25f, t = t)
-        ExactLogoResolver.drawResolvedIcon(canvas, brand, rect.left + barH * 0.54f, rect.centerY(), barH * 0.72f, tf, drawTileBg = false, t = t)
-        tp.color = 0xFFF4F8FF.toInt()
-        tp.textAlign = Paint.Align.LEFT
-        canvas.drawText(leftLabel.take(18), rect.left + barH * 1.04f, rect.centerY() + tp.textSize * 0.34f, tp)
+        // Left pill: ONLY shown when an explicit brand/tool is mentioned in the script.
+        // Never renders "মো: আনোয়ার বকসী" or any personal fallback name in the top-left corner!
+        if (brand.isExplicitBrand && brand.displayName.isNotBlank()) {
+            val leftLabel = brand.displayName
+            val leftX = if (showCashflowCornerLogo) {
+                CashflowCornerLogoOverlay.rightEdgeWithGap(w, h, 0.018f)
+            } else {
+                w * 0.055f
+            }
+            val rightLimit = if (exactStep.isNotBlank()) w * 0.68f else w * 0.92f
+            val maxPillW = (rightLimit - leftX).coerceAtLeast(barH * 1.8f)
+            tp.typeface = tf; tp.isFakeBoldText = true; tp.textSize = (minDim * 0.030f).coerceAtLeast(13f)
+            val pillW = (tp.measureText(leftLabel) + barH * 1.45f).coerceAtMost(maxPillW)
+            rect.set(leftX, barY, leftX + pillW, barY + barH)
+            drawPrismaGlassCard(canvas, rect, mood, radius = barH * 0.5f, activePulse = 0.25f, t = t)
+            ExactLogoResolver.drawResolvedIcon(canvas, brand, rect.left + barH * 0.54f, rect.centerY(), barH * 0.72f, tf, drawTileBg = false, t = t)
+            tp.color = 0xFFF4F8FF.toInt()
+            tp.textAlign = Paint.Align.LEFT
+            canvas.drawText(leftLabel.take(18), rect.left + barH * 1.04f, rect.centerY() + tp.textSize * 0.34f, tp)
+        }
 
         // Right pill: ONLY shown when an exact step number is spoken in the script (ZERO fake numbers!)
         if (exactStep.isNotBlank()) {

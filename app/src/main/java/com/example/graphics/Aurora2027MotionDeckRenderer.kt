@@ -87,7 +87,8 @@ object Aurora2027MotionDeckRenderer {
         globalTimeSec: Float,
         tf: Typeface,
         brandName: String = "",
-        showCharacters: Boolean = true
+        showCharacters: Boolean = true,
+        showCashflowCornerLogo: Boolean = true
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -106,8 +107,8 @@ object Aurora2027MotionDeckRenderer {
         val phrases = Aurora2027MotionCatalog.extractBulletPhrases(slide.text, 4)
         val headline = phrases.firstOrNull()?.take(36) ?: slide.text.take(36)
 
-        val topPad = if (isPortrait) h * 0.055f else h * 0.05f
-        drawHeaderBar(canvas, w, topPad, slide, resolvedIcon, headline, totalSlides, tf, pr, t, isPortrait)
+        val topPad = if (isPortrait) h * 0.048f else h * 0.045f
+        drawHeaderBar(canvas, w, h, topPad, slide, resolvedIcon, headline, totalSlides, tf, pr, t, isPortrait, showCashflowCornerLogo)
 
         val stageTop = topPad + (if (isPortrait) 64f else 58f)
         val subHeight = if (isPortrait) h * 0.165f else h * 0.185f
@@ -290,6 +291,7 @@ object Aurora2027MotionDeckRenderer {
     private fun drawHeaderBar(
         canvas: Canvas,
         w: Float,
+        h: Float,
         top: Float,
         slide: MotionSlide,
         resolvedIcon: ResolvedIcon,
@@ -298,11 +300,17 @@ object Aurora2027MotionDeckRenderer {
         tf: Typeface,
         pr: Float,
         t: Float,
-        isPortrait: Boolean
+        isPortrait: Boolean,
+        showCashflowCornerLogo: Boolean
     ) {
         val enter = easeOutCubic((pr / 0.16f).coerceIn(0f, 1f))
         val pillH = if (isPortrait) 50f else 46f
-        val leftX = w * 0.05f - (1f - enter) * 40f
+        val baseLeftX = if (showCashflowCornerLogo) {
+            CashflowCornerLogoOverlay.rightEdgeWithGap(w, h, 0.018f)
+        } else {
+            w * 0.05f
+        }
+        val leftX = baseLeftX - (1f - enter) * 28f
         val label = if (resolvedIcon.isExplicitBrand) {
             resolvedIcon.displayName
         } else {
@@ -313,7 +321,7 @@ object Aurora2027MotionDeckRenderer {
         p.typeface = tf
         p.isFakeBoldText = true
         p.textSize = if (isPortrait) 19f else 17f
-        val maxLabelW = w * 0.44f
+        val maxLabelW = (w * 0.58f - baseLeftX - 110f).coerceAtLeast(80f)
         var shownLabel = label
         while (shownLabel.length > 4 && p.measureText(shownLabel) > maxLabelW) {
             shownLabel = shownLabel.dropLast(2) + "…"

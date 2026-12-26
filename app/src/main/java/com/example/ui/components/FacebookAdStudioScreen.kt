@@ -104,6 +104,7 @@ fun FacebookAdStudioScreen(
     showCreatorDeskHost: Boolean,
     showLiveBdMap: Boolean,
     showStudioWallLogo: Boolean,
+    showCashflowCornerLogo: Boolean = true,
     studioBgVersion: Int,
     onUpdateDraft: ((FbAdStudioDraft) -> FbAdStudioDraft) -> Unit,
     onAddImages: (List<android.net.Uri>) -> Unit,
@@ -428,6 +429,7 @@ fun FacebookAdStudioScreen(
                                                 brandName = brandName,
                                                 brandPhone = brandPhone,
                                                 showStudioWallLogo = showStudioWallLogo,
+                                                showCashflowCornerLogo = showCashflowCornerLogo,
                                                 studioBgVersion = studioBgVersion,
                                                 isPreview = true
                                             )

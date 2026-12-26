@@ -128,6 +128,7 @@ fun ExportScreen(
     onBrandNameChange: (String) -> Unit = {},
     onBrandPhoneChange: (String) -> Unit = {},
     onToggleStudioWallLogo: (Boolean) -> Unit = {},
+    onToggleCashflowCornerLogo: (Boolean) -> Unit = {},
     onResetBrandIdentity: () -> Unit = {},
     onToggleSfx: (Boolean) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
@@ -557,6 +558,22 @@ fun ExportScreen(
                         checked = uiState.showDualSocialCta,
                         onCheckedChange = onToggleDualSocialCta,
                         tag = "toggle_dual_social_cta"
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    ToggleOptionRow(
+                        icon = Icons.Outlined.Badge,
+                        tint = EmeraldAccent,
+                        title = "Cashflow কর্নার লোগো (উপরের বাম কোনা)",
+                        subtitle = if (uiState.showCashflowCornerLogo) {
+                            "চালু আছে • ছোট অ্যানিমেটেড Cashflow লোগো দেখাবে"
+                        } else {
+                            "বন্ধ আছে • ভিডিওর বাম কোনায় কোনো লোগো দেখাবে না"
+                        },
+                        checked = uiState.showCashflowCornerLogo,
+                        onCheckedChange = onToggleCashflowCornerLogo,
+                        tag = "toggle_cashflow_corner_logo"
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))

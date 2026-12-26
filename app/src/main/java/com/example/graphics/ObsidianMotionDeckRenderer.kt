@@ -74,7 +74,8 @@ object ObsidianMotionDeckRenderer {
         slideProgress: Float,
         globalTimeSec: Float,
         tf: Typeface,
-        brandName: String = ""
+        brandName: String = "",
+        showCashflowCornerLogo: Boolean = true
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -97,21 +98,26 @@ object ObsidianMotionDeckRenderer {
         val displayTitle = if (resolvedIcon.isExplicitBrand) {
             resolvedIcon.displayName
         } else {
-            resolvedIcon.displayName.ifBlank { phrases.firstOrNull()?.take(22) ?: brandName.ifBlank { "Topic" } }
+            resolvedIcon.displayName.ifBlank { phrases.firstOrNull()?.take(22) ?: "Topic" }
         }
 
-        // Top-left header pill & top-right progress dots (exact video layout!)
+        // Top-left header pill & top-right progress dots (shifted right of Cashflow logo when enabled)
         val showHeaderPill = sceneKey !in setOf(
             "hero_year_ring", "dual_icon_marquee", "timeline_warnings",
             "earning_trio_coins", "range_slider_progress", "orbit_ring_outro"
         )
-        val topPad = if (isPortrait) h * 0.06f else h * 0.05f
+        val topPad = if (isPortrait) h * 0.048f else h * 0.045f
         val stageTop = if (showHeaderPill) topPad + (if (isPortrait) 64f else 54f) else topPad + 24f
         val subHeight = if (isPortrait) h * 0.18f else h * 0.21f
         val stageRect = RectF(w * 0.06f, stageTop, w * 0.94f, h - subHeight - h * 0.02f)
 
         if (showHeaderPill) {
-            drawTopHeaderPill(canvas, w * 0.05f, topPad, badgeNum, resolvedIcon, displayTitle, tf, pr)
+            val pillLeft = if (showCashflowCornerLogo) {
+                CashflowCornerLogoOverlay.rightEdgeWithGap(w, h, 0.018f)
+            } else {
+                w * 0.05f
+            }
+            drawTopHeaderPill(canvas, pillLeft, topPad, badgeNum, resolvedIcon, displayTitle, tf, pr)
         }
         drawTopProgressDots(canvas, w * 0.56f, w * 0.95f, topPad + 22f, slide.index, totalSlides.coerceAtLeast(1), t)
 
