@@ -405,12 +405,13 @@ fun ScriptEditorScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // 1-Click Copy Gemini Prompt Button
+                    // 1-Click Copy Master Gemini Prompt Button (100% Live App-Synced • Offline)
+                    val masterStats = remember { com.example.data.MasterGeminiPromptBuilder.getTagSummaryStats() }
                     Button(
                         onClick = {
                             val clipboard = context.getSystemService(ClipboardManager::class.java)
-                            val fullPrompt = "$geminiPrompt\n\n${com.example.data.CashflowTagRegistry.GEMINI_PROMPT_EXTENSION}\n\n${com.example.data.Aurora2027MotionCatalog.GEMINI_AURORA_PROMPT_EXTENSION}\n\n${com.example.data.ObsidianMotionCatalog.GEMINI_OBSIDIAN_PROMPT_EXTENSION}"
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("Gemini Prompt", fullPrompt))
+                            val fullPrompt = com.example.data.MasterGeminiPromptBuilder.buildFullPrompt(geminiPrompt)
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("MotionVideoPro Master Gemini Prompt", fullPrompt))
                             onPromptCopied()
                         },
                         modifier = Modifier
@@ -431,10 +432,16 @@ fun ScriptEditorScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.btn_copy_prompt),
+                            text = "${stringResource(R.string.btn_copy_prompt)} (${masterStats.totalRoles} রোল • ${masterStats.totalBrandLogos} লোগো)",
                             fontWeight = FontWeight.Bold
                         )
                     }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = masterStats.summaryBadgeBn,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary
+                    )
 
                     Spacer(modifier = Modifier.height(8.dp))
 

@@ -219,7 +219,7 @@ object ObsidianMotionCatalog {
         RegexOption.IGNORE_CASE
     )
     private val explicitIconTagRegex = Regex(
-        """\[\s*(?:icon|tool|টুল|আইকন)\s*[:=]\s*([^\]|]+)\s*]""",
+        """\[\s*(?:icon|logo|tool|টুল|আইকন|লোগো)\s*[:=]\s*([^\]|]+)\s*]""",
         RegexOption.IGNORE_CASE
     )
     private val leadingNumRegex = Regex("""^\s*([0-9০-৯]{1,2})\s*[.):\-–—]\s+""")

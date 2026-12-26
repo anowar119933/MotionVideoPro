@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.MasterGeminiPromptBuilder
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.GoldPrimary
@@ -76,6 +77,12 @@ fun GuidePageScreen(
 ) {
     val context = LocalContext.current
     val geminiPrompt = stringResource(R.string.gemini_prompt_text)
+    val fullMasterPrompt = androidx.compose.runtime.remember(geminiPrompt) {
+        MasterGeminiPromptBuilder.buildFullPrompt(geminiPrompt)
+    }
+    val promptPreview = androidx.compose.runtime.remember {
+        MasterGeminiPromptBuilder.buildPreviewText()
+    }
 
     Column(
         modifier = modifier
@@ -253,10 +260,10 @@ fun GuidePageScreen(
                         .padding(12.dp)
                 ) {
                     Text(
-                        text = geminiPrompt,
+                        text = promptPreview,
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted,
-                        maxLines = 5
+                        color = TextSecondary,
+                        lineHeight = 16.sp
                     )
                 }
 
@@ -267,7 +274,7 @@ fun GuidePageScreen(
                     Button(
                         onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("Gemini Prompt", geminiPrompt))
+                            cm?.setPrimaryClip(ClipData.newPlainText("MotionVideoPro Master Gemini Prompt", fullMasterPrompt))
                             onPromptCopied()
                         },
                         shape = RoundedCornerShape(12.dp),

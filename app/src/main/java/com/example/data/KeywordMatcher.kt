@@ -285,7 +285,7 @@ object KeywordMatcher {
         """^\s*\[?\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*\]?\s*[:|\-–—]?\s*(.+)$"""
     )
     private val visualDirectiveTagRegex = Regex(
-        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|scene|bg|background|location|place|vehicle|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm|রোল|অভিনেতা|role|পজিশন|স্টেজ|position|stage|staging|আইকন|ভিজ্যুয়াল|ভিজুয়াল|প্রপ|icon|visual|prop|এনিমেশন|অ্যানিমেশন|animation|anim|হাইলাইট|ব্যাজ|highlight|badge)\s*[:：\-–—]\s*([^\[\]]+?)\s*\]""",
+        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|প্রাণী|scene|bg|background|location|place|vehicle|animal|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm|রোল|অভিনেতা|role|পজিশন|স্টেজ|position|stage|staging|আইকন|লোগো|টুল|ভিজ্যুয়াল|ভিজুয়াল|প্রপ|icon|logo|tool|visual|prop|এনিমেশন|অ্যানিমেশন|animation|anim|হাইলাইট|ব্যাজ|highlight|badge|ইমোজি|emoji|থিম|theme|লেআউট|layout|ট্রানজিশন|transition|লাইটিং|আলো|lighting|aurora|obsidian|card|কার্ড|মডেল|স্লাইড)\s*[:：=＝\-–—]\s*([^\[\]]+?)\s*\]""",
         RegexOption.IGNORE_CASE
     )
 
@@ -446,16 +446,33 @@ object KeywordMatcher {
         val iconHints = mutableListOf<String>()
         val animationHints = mutableListOf<String>()
         val highlightHints = mutableListOf<String>()
+        val emojiHints = mutableListOf<String>()
+        val themeHints = mutableListOf<String>()
+        val layoutHints = mutableListOf<String>()
+        val transitionHints = mutableListOf<String>()
+        val lightingHints = mutableListOf<String>()
         visualDirectiveTagRegex.findAll(parsedDialogue.dialogueText).forEach { match ->
             val key = match.groupValues[1].trim().lowercase().replace(Regex("""\s+"""), " ")
             val value = match.groupValues[2].trim()
             if (value.isNotEmpty()) {
                 when {
+                    key in setOf("aurora", "obsidian", "card", "কার্ড", "মডেল", "স্লাইড") ->
+                        Unit // Handled by Aurora2027MotionCatalog / ObsidianMotionCatalog on raw line; stripped cleanly here.
+                    key in setOf("ইমোজি", "emoji") ->
+                        emojiHints.add(value)
+                    key in setOf("থিম", "theme") ->
+                        themeHints.add(value)
+                    key in setOf("লেআউট", "layout") ->
+                        layoutHints.add(value)
+                    key in setOf("ট্রানজিশন", "transition") ->
+                        transitionHints.add(value)
+                    key in setOf("লাইটিং", "আলো", "lighting") ->
+                        lightingHints.add(value)
                     key in setOf("রোল", "অভিনেতা", "role") ->
                         roleHints.add(value)
                     key in setOf("পজিশন", "স্টেজ", "position", "stage", "staging") ->
                         positionHints.add(value)
-                    key in setOf("আইকন", "ভিজ্যুয়াল", "ভিজুয়াল", "প্রপ", "icon", "visual", "prop") ->
+                    key in setOf("আইকন", "লোগো", "টুল", "ভিজ্যুয়াল", "ভিজুয়াল", "প্রপ", "icon", "logo", "tool", "visual", "prop") ->
                         iconHints.add(value)
                     key in setOf("এনিমেশন", "অ্যানিমেশন", "animation", "anim") ->
                         animationHints.add(value)
@@ -485,6 +502,14 @@ object KeywordMatcher {
         val explicitIconDirective = iconHints.joinToString(" • ").trim()
         val explicitAnimationDirective = animationHints.joinToString(" ").trim()
         val explicitHighlightBadge = highlightHints.joinToString(" • ").take(28).trim()
+        val explicitEmojiOverride = emojiHints.firstOrNull()?.trim().orEmpty()
+        val explicitThemeOverride = themeHints.firstOrNull()?.trim()?.uppercase()?.replace(" ", "_")?.replace("-", "_")
+            ?.let { key -> NewspaperTheme.entries.firstOrNull { it.name == key || it.label.equals(key.replace("_", " "), ignoreCase = true) } }
+        val explicitLayoutOverride = layoutHints.firstOrNull()?.trim()?.uppercase()?.replace(" ", "_")?.replace("-", "_")
+            ?.let { key -> SlideLayoutType.entries.firstOrNull { it.name == key || it.label.equals(key.replace("_", " "), ignoreCase = true) } }
+        val explicitTransitionOverride = transitionHints.firstOrNull()?.trim()?.uppercase()?.replace(" ", "_")?.replace("-", "_")
+            ?.let { key -> TransitionStyle.entries.firstOrNull { it.name == key || it.label.equals(key.replace("_", " "), ignoreCase = true) } }
+        val explicitLightingHint = lightingHints.joinToString(" ").trim()
         val visualDirectiveText = sceneVehicleHints.joinToString(" • ")
         val moodDirectiveLower = moodHints.joinToString(" ").lowercase()
         val castDirectiveLower = castHints.joinToString(" ").lowercase()
@@ -641,7 +666,7 @@ object KeywordMatcher {
         }
 
         val isTwist = listOf("সাবধান", "চমক", "ব্রেকিং", "অবশেষে", "জানেন কি", "কিন্তু", "twist", "breaking", "alert", "warning", "shock", "suddenly").any { containsKeyword(lower, it) }
-        val transition = when {
+        val transition = explicitTransitionOverride ?: when {
             isTwist -> listOf(TransitionStyle.WHIP_PAN, TransitionStyle.FLIP_3D, TransitionStyle.ZOOM_BURST)[index % 3]
             locationHit != null -> TransitionStyle.WHIP_PAN
             parsedPercent > 0 -> TransitionStyle.FLYING_LAYERS
@@ -698,18 +723,20 @@ object KeywordMatcher {
             NewspaperTheme.WARM_GOLDEN_STUDIO,
             NewspaperTheme.CLEAN_OFFWHITE_CANVAS
         )
-        val chosenTheme = bestRule?.theme ?: moodThemes[index % moodThemes.size]
+        val chosenTheme = explicitThemeOverride ?: bestRule?.theme ?: moodThemes[index % moodThemes.size]
 
         // Match 13-category universal Bengali/English emoji hits (animals, birds, insects, fruits, flowers, moods, flags)
         val universalHits = UniversalAssetCatalog.extractMatchingEmojis(lower, limit = 5)
-        // Pick non-repeating emoji preferring universal hit, then bestRule pool, then massive offline dictionary
-        val candidateEmoji = universalHits.firstOrNull { it !in usedEmojis }
-            ?: bestRule?.emojiPool?.firstOrNull { it !in usedEmojis }
-            ?: EmojiIconDatabase.searchEmojis(lower.split(" ").firstOrNull { it.length >= 3 } ?: "", AssetCategory.ALL)
-                .firstOrNull { it.emoji !in usedEmojis }?.emoji
-            ?: universalHits.firstOrNull()
-            ?: bestRule?.emojiPool?.getOrNull(index % bestRule.emojiPool.size)
-            ?: EmojiIconDatabase.allEmojis[index % EmojiIconDatabase.allEmojis.size].emoji
+        // Pick non-repeating emoji preferring explicit [ইমোজি:...] override, then universal hit, then bestRule pool, then massive offline dictionary
+        val candidateEmoji = explicitEmojiOverride.ifBlank {
+            universalHits.firstOrNull { it !in usedEmojis }
+                ?: bestRule?.emojiPool?.firstOrNull { it !in usedEmojis }
+                ?: EmojiIconDatabase.searchEmojis(lower.split(" ").firstOrNull { it.length >= 3 } ?: "", AssetCategory.ALL)
+                    .firstOrNull { it.emoji !in usedEmojis }?.emoji
+                ?: universalHits.firstOrNull()
+                ?: bestRule?.emojiPool?.getOrNull(index % bestRule.emojiPool.size)
+                ?: EmojiIconDatabase.allEmojis[index % EmojiIconDatabase.allEmojis.size].emoji
+        }
         val extraEmojis = (universalHits + EmojiIconDatabase.matchMultipleEmojis(text, candidateEmoji, limit = 3))
             .filter { it != candidateEmoji }
             .distinct()
@@ -726,7 +753,7 @@ object KeywordMatcher {
         }
 
         // Intelligent dynamic layout routing — falls back to ABSTRACT_KINETIC when no specific rule matches!
-        val chosenLayout = when {
+        val chosenLayout = explicitLayoutOverride ?: when {
             hasScamCall && (containsKeyword(lower, "কল") || containsKeyword(lower, "call")) -> SlideLayoutType.PHONE_CALL_OVERLAY
             parsedPercent > 0 -> SlideLayoutType.DATA_PROGRESS_STATS
             locationHit != null -> SlideLayoutType.MAP_LOCATION_PIN
@@ -1073,7 +1100,7 @@ object KeywordMatcher {
             interactionMode = resolvedInteraction,
             charactersList = resolvedCharacters,
             targetListenersList = resolvedListeners,
-            lighting = com.example.graphics.scenes.WorldSceneCatalog.detectLighting("$visualDirectiveText $cleanText"),
+            lighting = com.example.graphics.scenes.WorldSceneCatalog.detectLighting("$explicitLightingHint $visualDirectiveText $cleanText"),
             cinemaModeKey = autoCinemaModeKey,
             actionWork = resolvedActionWork,
             directionHint = resolvedDirection,

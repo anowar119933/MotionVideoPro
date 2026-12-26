@@ -134,6 +134,12 @@ object ExactLogoResolver {
         TopicRule("idea", "আইডিয়া", listOf("আইডিয়া", "আইডিয়া", "ধারণা", "চিন্তা", "পরিকল্পনা", "idea", "concept", "plan"))
     )
 
+    val ALL_EXTRA_BRAND_KEYS: List<String> get() = EXTRA_BRANDS.map { it.key }
+    val ALL_EXTRA_BRAND_DISPLAY: List<String> get() = EXTRA_BRANDS.map { "${it.key} (${it.displayName})" }
+    val ALL_STRICT_TOOL_KEYS: List<String> get() = STRICT_TOOL_BRANDS.map { it.key }
+    val ALL_TOPIC_ICON_KEYS: List<String> get() = TOPIC_RULES.map { "${it.key} (${it.label})" }
+
+
     private fun containsExactAlias(lower: String, alias: String): Boolean {
         val a = alias.lowercase().trim()
         if (a.isEmpty()) return false
