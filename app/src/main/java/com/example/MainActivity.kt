@@ -102,6 +102,7 @@ import com.example.ui.components.ScriptEditorScreen
 import com.example.ui.components.SlideCustomizerSheet
 import com.example.ui.components.SlidesGalleryScreen
 import com.example.ui.components.StudioPreviewScreen
+import com.example.ui.components.VisualPlanReviewDialog
 import com.example.ui.components.PremiumCompactBoxButton
 import com.example.ui.theme.BtnAmberGold
 import com.example.ui.theme.BtnAmberGoldDeep
@@ -376,7 +377,8 @@ private fun MotionVideoProApp(
                             onToggleSafeZone = viewModel::setFbSafeZoneVisible,
                             onUpdateActiveSlide = viewModel::updateSlideQuick,
                             onPreviewSfx = viewModel::previewSfx,
-                            onAutoRematchAll = viewModel::autoRematchAllSlides
+                            onAutoRematchAll = viewModel::autoRematchAllSlides,
+                            onOpenVisualPlanReview = viewModel::openVisualPlanReview
                         )
 
                         StudioTab.SCRIPT -> ScriptEditorScreen(
@@ -412,7 +414,8 @@ private fun MotionVideoProApp(
                             onAutoSyncAudio = viewModel::autoSyncSlidesToAudioPauses,
                             onQuickUpdateSlide = viewModel::updateSlideQuick,
                             onPreviewSfx = viewModel::previewSfx,
-                            onLoadDemo = viewModel::loadDemoScript
+                            onLoadDemo = viewModel::loadDemoScript,
+                            onOpenVisualPlanReview = viewModel::openVisualPlanReview
                         )
 
                         StudioTab.EXPORT -> ExportScreen(
@@ -483,6 +486,30 @@ private fun MotionVideoProApp(
             slide = editing,
             onDismiss = viewModel::closeSlideEditor,
             onSave = viewModel::updateSlide
+        )
+    }
+
+    // Offline Visual Plan Review & Edit Screen
+    if (uiState.showVisualPlanReview) {
+        VisualPlanReviewDialog(
+            slides = uiState.slides,
+            totalDurationMs = uiState.totalDurationMs,
+            onDismiss = viewModel::closeVisualPlanReview,
+            onUpdateSlideLocked = viewModel::updateSlideQuick,
+            onToggleLock = viewModel::toggleSlideLock,
+            onSetTiming = viewModel::setSlideTiming,
+            onNudgeTiming = viewModel::nudgeSlideTiming,
+            onAutoSyncAudio = viewModel::autoSyncSlidesToAudioPauses,
+            onRematchUnlocked = viewModel::autoRematchAllSlides,
+            onOpenFullEditor = { slide ->
+                viewModel.closeVisualPlanReview()
+                viewModel.openSlideEditor(slide)
+            },
+            onPreviewSlide = { slide ->
+                viewModel.closeVisualPlanReview()
+                viewModel.seekTo(slide.startMs)
+                viewModel.selectTab(StudioTab.STUDIO)
+            }
         )
     }
 

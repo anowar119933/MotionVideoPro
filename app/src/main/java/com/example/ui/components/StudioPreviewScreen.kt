@@ -91,6 +91,7 @@ import com.example.graphics.SlideCanvasRenderer
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.FactCheck
 import com.example.ui.StudioUiState
 import com.example.ui.theme.BtnAmberGold
 import com.example.ui.theme.BtnAmberGoldDeep
@@ -151,6 +152,7 @@ fun StudioPreviewScreen(
     onUpdateActiveSlide: (MotionSlide) -> Unit = {},
     onPreviewSfx: (SfxCueType) -> Unit = {},
     onAutoRematchAll: () -> Unit = {},
+    onOpenVisualPlanReview: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -518,6 +520,14 @@ fun StudioPreviewScreen(
                     accentEnd = BtnVioletDeep,
                     onClick = onAutoRematchAll,
                     modifier = Modifier.testTag("studio_auto_rematch_btn")
+                )
+                PremiumCompactBoxButton(
+                    text = "প্ল্যান রিভিউ",
+                    icon = Icons.Default.FactCheck,
+                    accentStart = BtnEmerald,
+                    accentEnd = BtnEmeraldDeep,
+                    onClick = onOpenVisualPlanReview,
+                    modifier = Modifier.testTag("studio_visual_plan_review_btn")
                 )
                 PremiumFilledBoxButton(
                     text = "Auto-Sync",

@@ -110,7 +110,8 @@ data class StudioUiState(
     val showAppScreenshotsDialog: Boolean = false,
     val showPromoteAppWarningDialog: Boolean = false,
     val pendingAppPromoCount: Int = 0,
-    val silenceSplitProposals: List<Long> = emptyList()
+    val silenceSplitProposals: List<Long> = emptyList(),
+    val showVisualPlanReview: Boolean = false
 ) {
     val scriptDurationMs: Long
         get() = (slides.maxOfOrNull { it.endMs } ?: 0L).coerceAtLeast(0L)
@@ -853,14 +854,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val rematched = withContext(Dispatchers.Default) {
                 KeywordMatcher.autoRematchAll(current).mapIndexed { i, s ->
                     val orig = current.getOrNull(i)
-                    if (orig != null && orig.isPoseManual) s.copy(pose = orig.pose, isPoseManual = true) else s
+                    when {
+                        orig != null && orig.isUserLocked -> orig.copy(index = i)
+                        orig != null && orig.isPoseManual -> s.copy(pose = orig.pose, isPoseManual = true)
+                        else -> s
+                    }
                 }
+            }
+            val lockedCount = rematched.count { it.isUserLocked }
+            val statusMsg = if (lockedCount > 0) {
+                "আনলক ${rematched.size - lockedCount}টি সিন ম্যাচ হয়েছে • লকড ${lockedCount}টি অপরিবর্তিত ✓"
+            } else {
+                "সব ${rematched.size}টি সিন, সাউন্ড ইফেক্ট ও মিউজিক অটো ম্যাচ হয়েছে ✓"
             }
             _uiState.update {
                 it.copy(
                     slides = rematched,
                     isGeneratingSlides = false,
-                    statusBanner = "সব ${rematched.size}টি সিন, সাউন্ড ইফেক্ট ও মিউজিক অটো ম্যাচ হয়েছে ✓"
+                    statusBanner = statusMsg
                 )
             }
             withContext(Dispatchers.IO) { store.saveSlides(rematched) }
@@ -1137,12 +1148,34 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(editingSlide = null) }
     }
 
+    fun openVisualPlanReview() {
+        _uiState.update { it.copy(showVisualPlanReview = true) }
+    }
+
+    fun closeVisualPlanReview() {
+        _uiState.update { it.copy(showVisualPlanReview = false) }
+    }
+
+    fun toggleSlideLock(slideId: String) {
+        val list = _uiState.value.slides.mapIndexed { idx, s ->
+            if (s.id == slideId) s.copy(isUserLocked = !s.isUserLocked, index = idx) else s.copy(index = idx)
+        }
+        val toggled = list.firstOrNull { it.id == slideId }
+        val banner = when {
+            toggled == null -> null
+            toggled.isUserLocked -> "স্লাইড #${toggled.index + 1} লক করা হয়েছে 🔒"
+            else -> "স্লাইড #${toggled.index + 1} আনলক করা হয়েছে 🔓"
+        }
+        _uiState.update { it.copy(slides = list, statusBanner = banner) }
+        viewModelScope.launch(Dispatchers.IO) { store.saveSlides(list) }
+    }
+
     fun updateSlide(updated: MotionSlide) {
         val list = _uiState.value.slides.mapIndexed { idx, s ->
-            if (s.id == updated.id) updated.copy(index = idx) else s.copy(index = idx)
+            if (s.id == updated.id) updated.copy(index = idx, isUserLocked = true) else s.copy(index = idx)
         }
         _uiState.update {
-            it.copy(slides = list, editingSlide = null, statusBanner = "Slide #${updated.index + 1} updated!")
+            it.copy(slides = list, editingSlide = null, statusBanner = "Slide #${updated.index + 1} updated & locked 🔒")
         }
         viewModelScope.launch(Dispatchers.IO) { store.saveSlides(list) }
         previewSfx(SfxCueType.BUBBLE_POP)
@@ -1150,7 +1183,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateSlideQuick(updated: MotionSlide) {
         val list = _uiState.value.slides.mapIndexed { idx, s ->
-            if (s.id == updated.id) updated.copy(index = idx) else s.copy(index = idx)
+            if (s.id == updated.id) updated.copy(index = idx, isUserLocked = true) else s.copy(index = idx)
         }
         _uiState.update { it.copy(slides = list) }
         viewModelScope.launch(Dispatchers.IO) { store.saveSlides(list) }
@@ -1174,7 +1207,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val newStart = (s.startMs + startDeltaMs).coerceAtLeast(0L)
         val newEnd = (s.endMs + endDeltaMs).coerceAtLeast(newStart + 500L)
         val updatedList = current.mapIndexed { i, item ->
-            if (i == idx) item.copy(startMs = newStart, endMs = newEnd, index = i) else item.copy(index = i)
+            if (i == idx) item.copy(startMs = newStart, endMs = newEnd, index = i, isUserLocked = true) else item.copy(index = i)
         }
         _uiState.update { it.copy(slides = updatedList) }
         viewModelScope.launch(Dispatchers.IO) { store.saveSlides(updatedList) }
@@ -1187,7 +1220,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val safeStart = startMs.coerceAtLeast(0L)
         val safeEnd = endMs.coerceAtLeast(safeStart + 500L)
         val oldEnd = current[idx].endMs
-        current[idx] = current[idx].copy(startMs = safeStart, endMs = safeEnd, index = idx)
+        current[idx] = current[idx].copy(startMs = safeStart, endMs = safeEnd, index = idx, isUserLocked = true)
         if (rippleNeighbors) {
             if (idx > 0 && current[idx - 1].endMs != safeStart) {
                 val prev = current[idx - 1]

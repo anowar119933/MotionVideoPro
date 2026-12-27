@@ -483,12 +483,15 @@ object SceneSchemaMapper {
             listOf("street_bazaar", "bazaar", "হাট").any { norm.contains(it) } -> SceneBackdrop.STREET_BAZAAR
             listOf("medical", "hospital", "clinic", "হাসপাতাল", "ডাক্তার").any { norm.contains(it) } -> SceneBackdrop.HOSPITAL_WARD
             listOf("court", "judge", "আদালত", "বিচার").any { norm.contains(it) } -> SceneBackdrop.COURTROOM
-            listOf("school", "college", "class", "স্কুল", "কলেজ").any { norm.contains(it) } -> SceneBackdrop.SCHOOL_COLLEGE
+            listOf("school", "college", "class", "স্কুল", "কলেজ", "মাদ্রাসা").any { norm.contains(it) } -> SceneBackdrop.SCHOOL_COLLEGE
             listOf("police", "thana", "থানা", "পুলিশ").any { norm.contains(it) } -> SceneBackdrop.POLICE_STATION
             listOf("mosque", "মসজিদ").any { norm.contains(it) } -> SceneBackdrop.MOSQUE_GROUNDS
             listOf("rally", "public", "জনসভা", "মিছিল").any { norm.contains(it) } -> SceneBackdrop.POLITICAL_RALLY
-            listOf("village", "home", "house", "গ্রাম", "ঘর").any { norm.contains(it) } -> SceneBackdrop.BANGLA_VILLAGE
-            else -> SceneBackdrop.MODERN_OFFICE
+            listOf("stadium", "স্টেডিয়াম", "গ্যালারি").any { norm.contains(it) } -> SceneBackdrop.STADIUM
+            listOf("village_field", "playground", "open_field", "খেলার মাঠ", "গ্রামের মাঠ", "মাঠ").any { norm.contains(it) } -> SceneBackdrop.LUSH_VILLAGE
+            listOf("road", "street", "highway", "রাস্তা", "সড়ক", "গলি").any { norm.contains(it) } -> SceneBackdrop.HIGHWAY_BRIDGE
+            listOf("village", "home", "house", "kitchen", "bedroom", "living_room", "গ্রাম", "ঘর", "বাসা", "বাড়ি", "বাড়ি", "রান্নাঘর").any { norm.contains(it) } -> SceneBackdrop.BANGLA_VILLAGE
+            else -> SceneBackdrop.WARM_CREAM
         }
     }
 

@@ -754,7 +754,9 @@ data class MotionSlide(
     val emotion: String = "",
     val motionStyle: String = "",
     val transition: String = "",
-    val promoImages: List<String> = emptyList()
+    val promoImages: List<String> = emptyList(),
+    val isUserLocked: Boolean = false,
+    val visualMatchReason: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
     val isAppPromo: Boolean get() = sceneType.trim().equals("app_promo", ignoreCase = true)
@@ -876,6 +878,8 @@ data class MotionSlide(
         put("motion_style", motionStyle)
         put("transition", transition)
         put("promo_images", JSONArray(promoImages))
+        put("isUserLocked", isUserLocked)
+        put("visualMatchReason", visualMatchReason)
     }
 
     companion object {
@@ -1036,7 +1040,9 @@ data class MotionSlide(
                 transition = obj.optString("transition", ""),
                 promoImages = (obj.optJSONArray("promo_images") ?: obj.optJSONArray("promoImages"))?.let { arr ->
                     (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
-                } ?: emptyList()
+                } ?: emptyList(),
+                isUserLocked = obj.optBoolean("isUserLocked", false),
+                visualMatchReason = obj.optString("visualMatchReason", "")
             )
         }
     }

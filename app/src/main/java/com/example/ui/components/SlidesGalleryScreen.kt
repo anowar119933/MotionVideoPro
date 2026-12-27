@@ -55,6 +55,7 @@ import com.example.data.VerdictType
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Person
@@ -76,6 +77,10 @@ import com.example.ui.theme.NotoSerifBengaliFamily
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioSurface
 import com.example.ui.theme.StudioSurfaceElevated
+import com.example.ui.theme.BtnEmerald
+import com.example.ui.theme.BtnEmeraldDeep
+import com.example.ui.theme.BtnSunsetOrange
+import com.example.ui.theme.BtnSunsetOrangeDeep
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -94,6 +99,7 @@ fun SlidesGalleryScreen(
     onQuickUpdateSlide: (MotionSlide) -> Unit,
     onPreviewSfx: (SfxCueType) -> Unit,
     onLoadDemo: () -> Unit,
+    onOpenVisualPlanReview: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var rolePickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
@@ -188,18 +194,31 @@ fun SlidesGalleryScreen(
                         color = CyanPrimary
                     )
                 }
-                Button(
-                    onClick = onAutoSyncAudio,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("auto_sync_audio_button"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = InkDark)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Auto-Sync to Audio Beats / Pauses", fontWeight = FontWeight.Bold)
+                    PremiumFilledBoxButton(
+                        text = "প্ল্যান রিভিউ",
+                        icon = Icons.Default.FactCheck,
+                        accentStart = BtnEmerald,
+                        accentEnd = BtnEmeraldDeep,
+                        onClick = onOpenVisualPlanReview,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("gallery_visual_plan_review_btn")
+                    )
+                    PremiumFilledBoxButton(
+                        text = "অডিও সিঙ্ক",
+                        icon = Icons.Default.AutoAwesome,
+                        accentStart = BtnSunsetOrange,
+                        accentEnd = BtnSunsetOrangeDeep,
+                        onClick = onAutoSyncAudio,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("auto_sync_audio_button")
+                    )
                 }
             }
         }

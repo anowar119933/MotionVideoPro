@@ -1265,7 +1265,7 @@ class SlideCanvasRenderer(context: Context) {
         val cy = barRect.centerY()
         val iconR = (h * 0.34f).coerceIn(10f, 16f)
 
-        // Left: tiny emoji or 3D icon badge
+        // Left: emoji or 3D icon badge ONLY when matched or user-chosen (no unrelated filler icons!)
         val leftCx = barRect.left + iconR + 10f
         if (slide.emoji.isNotBlank()) {
             paint.color = Color.argb(225, 15, 23, 42)
@@ -1275,7 +1275,7 @@ class SlideCanvasRenderer(context: Context) {
             canvas.drawCircle(leftCx, cy, iconR, strokePaint)
             emojiPaint.textSize = iconR * 1.18f
             canvas.drawText(slide.emoji, leftCx, cy + emojiPaint.textSize * 0.34f, emojiPaint)
-        } else {
+        } else if (slide.icon3DKey.isNotBlank()) {
             drawLivePhysicsIcon(canvas, slide, leftCx, cy, iconR, t, beat)
         }
 
@@ -1292,13 +1292,13 @@ class SlideCanvasRenderer(context: Context) {
             beat = beat
         )
 
-        // Center: compact payment/social logo pill (fits cleanly inside slim bar!)
-        val scanLower = "${slide.settingDetails} ${slide.text}".lowercase()
-        val paymentBrand = (if (slide.paymentBrandKey.isNotBlank()) {
+        // Center: compact payment/social logo pill ONLY when genuinely matched or manually set
+        val paymentBrand = if (slide.paymentBrandKey.isNotBlank()) {
             BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
-        } else null) ?: BangladeshiPaymentBadges.matchBrand(scanLower)
-        val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
-            ?: SocialPlatform.detectFromText(scanLower)
+        } else null
+        val socialPlatform = if (slide.socialPlatformKey.isNotBlank()) {
+            SocialPlatform.fromKey(slide.socialPlatformKey)
+        } else null
 
         val centerAvailW = (rightCx - leftCx - iconR * 2.8f).coerceAtLeast(0f)
         if (paymentBrand != null && centerAvailW >= 72f) {
@@ -1348,8 +1348,12 @@ class SlideCanvasRenderer(context: Context) {
         val minDim = min(zone.width(), zone.height())
         val iconR = (minDim * 0.32f).coerceIn(36f, 92f)
 
-        val paymentBrand = BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
-            ?: BangladeshiPaymentBadges.matchBrand(slide.text.lowercase())
+        val paymentBrand = if (slide.isUserLocked && slide.paymentBrandKey.isBlank()) {
+            null
+        } else {
+            BangladeshiPaymentBadges.findByKey(slide.paymentBrandKey)
+                ?: BangladeshiPaymentBadges.matchBrand(slide.text.lowercase())
+        }
         val socialPlatform = SocialPlatform.fromKey(slide.socialPlatformKey)
         val iconHint = slide.explicitIconHint.trim()
         val fullContext = "${slide.settingDetails} ${slide.text}"
@@ -1616,7 +1620,7 @@ class SlideCanvasRenderer(context: Context) {
                     if (slide.emoji.isNotBlank()) {
                         emojiPaint.textSize = ringR * 0.95f
                         canvas.drawText(slide.emoji, zone.centerX(), zone.centerY() + emojiPaint.textSize * 0.32f + sin(t * 3.1f) * 5f, emojiPaint)
-                    } else {
+                    } else if (slide.icon3DKey.isNotBlank()) {
                         drawLivePhysicsIcon(canvas, slide, zone.centerX(), zone.centerY(), ringR * 0.78f, t, beat)
                     }
                 }

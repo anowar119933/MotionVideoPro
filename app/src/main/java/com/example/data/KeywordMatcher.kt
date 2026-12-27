@@ -191,7 +191,7 @@ object KeywordMatcher {
             floatingCoins = false,
             confetti = false,
             keywords = listOf(
-                "স্বাস্থ্য", "ডাক্তার", "হাসপাতাল", "ওষুধ", "রোগ", "চিকিৎসা", "টিকা", "মা", "দাদি", "বয়স্ক",
+                "স্বাস্থ্য", "ডাক্তার", "হাসপাতাল", "ওষুধ", "রোগ", "চিকিৎসা", "টিকা", "হৃদরোগ", "অপারেশন",
                 "health", "doctor", "hospital", "medicine", "heart", "clinic", "vaccine", "care"
             )
         ),
@@ -515,11 +515,98 @@ object KeywordMatcher {
                     autoActionScene != null -> styledSlide.copy(motionStyle = ActionSceneCatalog.styleValueFor(autoActionScene.key))
                     else -> styledSlide
                 }
-                usedEmojis.add(finalSlide.emoji)
-                usedIconKeys.add(finalSlide.icon3DKey)
-                previousSfxCue = finalSlide.sfxCue
-                previousBackdrop = finalSlide.backdrop
-                result.add(finalSlide)
+                val scoredPlan = OfflineVisualPlanner.planSentence(
+                    text = cleanBodyText,
+                    existingMotionStyle = finalSlide.motionStyle,
+                    previous = OfflineVisualPlanner.PreviousSceneContext(
+                        backdrop = previousBackdrop,
+                        placeType = result.lastOrNull()?.placeType,
+                        motionStyle = result.lastOrNull()?.motionStyle.orEmpty(),
+                        settingDetails = result.lastOrNull()?.settingDetails.orEmpty()
+                    )
+                )
+                val plannedRoleSpec = FullBodyCharacterRig.findById(scoredPlan.primaryRoleId)
+                val hasExplicitTagOverride = shopSceneId.isNotEmpty() || homeTag.roomId.isNotEmpty() ||
+                    actionSceneKey.isNotEmpty() || styleTags.styleKey.isNotEmpty() ||
+                    finalSlide.roleplayPresetKey.isNotBlank() || finalSlide.isAppPromo
+                val shouldApplyWholeSentencePlan = !hasExplicitTagOverride &&
+                    (scoredPlan.hasDirectLocationMatch || scoredPlan.carriedForward || scoredPlan.totalScore >= 3)
+                val plannedSlide = if (shouldApplyWholeSentencePlan) {
+                    val plannedCharacters = listOfNotNull(
+                        scoredPlan.primaryRoleId,
+                        scoredPlan.secondaryRoleId.takeIf { it.isNotBlank() },
+                        scoredPlan.tertiaryRoleId.takeIf { it.isNotBlank() }
+                    ).distinct()
+                    val plannedListeners = plannedCharacters.drop(1)
+                    val plannedPos = when (scoredPlan.placeType) {
+                        PlaceType.SHOP_FRONT, PlaceType.STREET_BAZAAR, PlaceType.TEA_STALL -> ScenePositioning.STANDING_FRONT_OF_SHOP
+                        PlaceType.SCHOOL_CLASS, PlaceType.OFFICIAL_VENUE, PlaceType.COURTROOM -> ScenePositioning.SEATED_MEETING
+                        PlaceType.VILLAGE_HOME -> if (scoredPlan.castMode == CastMode.GROUP_3) ScenePositioning.GROUP_CIRCLE else ScenePositioning.FACE_TO_FACE_DESK
+                        else -> ScenePositioning.FACE_TO_FACE_DESK
+                    }
+                    val lowerClean = cleanBodyText.lowercase()
+                    val mentionsBusinessChart = listOf("ব্যবসা", "লাভ", "লোকসান", "দাম", "বৃদ্ধি", "চার্ট", "business", "profit", "chart", "market rate").any { lowerClean.contains(it) }
+                    val mentionsFarming = listOf("কৃষক", "ধান", "ফসল", "চাষ", "farmer", "rice", "crop").any { lowerClean.contains(it) }
+                    val mentionsHealth = listOf("ডাক্তার", "হাসপাতাল", "ওষুধ", "রোগ", "চিকিৎসা", "স্বাস্থ্য", "heart", "doctor", "hospital").any { lowerClean.contains(it) }
+                    val cleanIcon3D = when {
+                        finalSlide.icon3DKey.startsWith("chart_") && !mentionsBusinessChart -> ""
+                        finalSlide.icon3DKey.startsWith("heart_") && !mentionsHealth -> ""
+                        scoredPlan.intent == OfflineVisualPlanner.SceneIntent.HOME_KITCHEN && !mentionsHealth -> ""
+                        else -> finalSlide.icon3DKey
+                    }
+                    val cleanEmoji = when {
+                        cleanIcon3D.isBlank() && finalSlide.icon3DKey.isNotBlank() -> ""
+                        finalSlide.emoji == "🌾" && !mentionsFarming -> ""
+                        finalSlide.emoji == "📈" && !mentionsBusinessChart -> ""
+                        finalSlide.emoji == "❤️" && !mentionsHealth -> ""
+                        else -> finalSlide.emoji
+                    }
+                    val cleanBadge = when {
+                        cleanIcon3D.isBlank() && cleanEmoji.isBlank() && scoredPlan.intent in listOf(
+                            OfflineVisualPlanner.SceneIntent.HOME_KITCHEN,
+                            OfflineVisualPlanner.SceneIntent.MARKET,
+                            OfflineVisualPlanner.SceneIntent.VILLAGE_FIELD
+                        ) -> ""
+                        else -> finalSlide.badgeLabel
+                    }
+                    finalSlide.copy(
+                        backdrop = scoredPlan.backdrop,
+                        placeType = scoredPlan.placeType,
+                        locationKey = scoredPlan.placeType.key,
+                        motionStyle = if (scoredPlan.motionStyle.isNotBlank()) scoredPlan.motionStyle else finalSlide.motionStyle,
+                        characterRoleId = scoredPlan.primaryRoleId,
+                        characterScene = plannedRoleSpec.fallbackScene,
+                        secondaryCharacterRoleId = scoredPlan.secondaryRoleId,
+                        tertiaryCharacterRoleId = scoredPlan.tertiaryRoleId,
+                        castMode = scoredPlan.castMode,
+                        isDialogue = scoredPlan.castMode != CastMode.SOLO,
+                        charactersList = plannedCharacters,
+                        targetListenersList = plannedListeners,
+                        targetListener = plannedListeners.firstOrNull().orEmpty(),
+                        pose = scoredPlan.pose,
+                        isWalking = scoredPlan.pose == CharacterPose.WALKING,
+                        characterExpression = scoredPlan.expression,
+                        actionWork = scoredPlan.actionWork,
+                        positioning = plannedPos,
+                        interactionMode = if (scoredPlan.castMode == CastMode.GROUP_3) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE,
+                        settingDetails = scoredPlan.settingDetails.ifBlank { finalSlide.settingDetails },
+                        visualMatchReason = scoredPlan.matchReasonBn,
+                        icon3DKey = cleanIcon3D,
+                        emoji = cleanEmoji,
+                        extraEmojis = if (cleanEmoji.isBlank()) emptyList() else finalSlide.extraEmojis,
+                        badgeLabel = cleanBadge,
+                        // Never attach unrelated payment badge on generic money actions without brand name
+                        paymentBrandKey = if (listOf("বিকাশ", "নগদ", "রকেট", "উপায়", "bkash", "nagad", "rocket", "upay", "visa", "mastercard", "paypal").any { lowerClean.contains(it) }) finalSlide.paymentBrandKey else "",
+                        brandLogoKey = if (listOf("বিকাশ", "নগদ", "রকেট", "উপায়", "bkash", "nagad", "rocket", "upay", "visa", "mastercard", "paypal", "youtube", "facebook", "tiktok", "instagram", "whatsapp", "telegram", "ইউটিউব", "ফেসবুক", "টিকটক", "ইন্সটাগ্রাম", "হোয়াটসঅ্যাপ", "টেলিগ্রাম").any { lowerClean.contains(it) }) finalSlide.brandLogoKey else ""
+                    )
+                } else {
+                    finalSlide.copy(visualMatchReason = scoredPlan.matchReasonBn)
+                }
+                if (plannedSlide.emoji.isNotBlank()) usedEmojis.add(plannedSlide.emoji)
+                if (plannedSlide.icon3DKey.isNotBlank()) usedIconKeys.add(plannedSlide.icon3DKey)
+                previousSfxCue = plannedSlide.sfxCue
+                previousBackdrop = plannedSlide.backdrop
+                result.add(plannedSlide)
             }
         }
 
@@ -816,7 +903,8 @@ object KeywordMatcher {
             listOf("থানা", "পুলিশ স্টেশন", "হাজত", "ওসি", "police station", "jail").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.POLICE_STATION
             listOf("ব্যাংক", "বিকাশ এজেন্ট", "নগদ এজেন্ট", "এজেন্ট শপ", "bank", "atm", "agent shop").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.BANK_MFS_SHOP
             listOf("গার্মেন্টস", "কারখানা", "ফ্যাক্টরি", "শ্রমিক", "garments", "factory").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.FACTORY_GARMENTS
-            listOf("স্টেডিয়াম", "মাঠ", "ক্রিকেট মাঠ", "ফুটবল মাঠ", "stadium", "cricket field", "football field").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.STADIUM
+            listOf("স্টেডিয়াম", "স্টেডিয়ামে", "স্টেডিয়াম", "ক্রিকেট স্টেডিয়াম", "ফুটবল স্টেডিয়াম", "গ্যালারি", "stadium", "cricket stadium", "football stadium").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.STADIUM
+            listOf("গ্রামের মাঠ", "খেলার মাঠ", "মাঠে খেল", "খোলা মাঠ", "সবুজ মাঠ", "মাঠ", "মাঠে", "playground", "village field", "open field").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.LUSH_VILLAGE
             listOf("রেলস্টেশন", "স্টেশন", "ট্রেন স্টেশন", "railway station", "platform").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.RAILWAY_STATION
             listOf("বিমানবন্দর", "এয়ারপোর্ট", "ফ্লাইট", "airport", "terminal flight").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.AIRPORT
             listOf("লঞ্চঘাট", "লঞ্চ টার্মিনাল", "ফেরিঘাট", "launch terminal", "ghat").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.LAUNCH_TERMINAL
@@ -836,20 +924,23 @@ object KeywordMatcher {
             listOf("বিয়ের বাড়ি", "বিয়ের বাড়ি", "কমিউনিটি সেন্টার", "বিয়ের স্টেজ", "wedding hall").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.WEDDING_HALL
             listOf("মসজিদ", "নামাজ", "ঈদ", "রমজান", "mosque", "prayer").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.MOSQUE_GROUNDS
             listOf("বৃষ্টি", "বর্ষা", "rain", "monsoon").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.MONSOON_RAIN
-            listOf("রাত", "তারা", "জোনাকি", "night", "star", "firefly").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.STARRY_NIGHT_FIREFLIES
+            OfflineVisualPlanner.hasRealStarryNightContext(sceneScanLower) || listOf("রাত", "রাতে", "জোনাকি", "নক্ষত্র", "night", "firefly").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.STARRY_NIGHT_FIREFLIES
             listOf("সমুদ্র", "সাগর", "সৈকত", "beach", "sea", "ocean").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.SEA_BEACH
             listOf("ঝরনা", "পাহাড়", "পাহাড়", "কুয়াশা", "waterfall", "hill", "mist").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.MISTY_HILLS_WATERFALL
             listOf("সূর্যাস্ত", "সন্ধ্যা", "sunset", "evening").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.SUNSET_HORIZON
             listOf("ফুল", "বাগান", "flower", "garden").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.FLOWER_GARDEN
             listOf("ধান", "ফসল", "ক্ষেত", "paddy", "harvest").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.GOLDEN_PADDY_FIELD
             listOf("নদী", "নৌকা", "river", "boat", "padma", "পদ্মা").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.RIVER_SAILBOAT
-            listOf("মেট্রো", "ফ্লাইওভার", "হাইওয়ে", "হাইওয়ে", "ব্রিজ", "রেললাইন", "bridge", "highway", "flyover", "metro").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.HIGHWAY_BRIDGE
+            listOf("রাস্তা", "রাস্তায়", "রাস্তায়", "সড়ক", "সড়ক", "গলি", "পথ", "মেট্রো", "ফ্লাইওভার", "হাইওয়ে", "হাইওয়ে", "ব্রিজ", "রেললাইন", "road", "street", "bridge", "highway", "flyover", "metro").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.HIGHWAY_BRIDGE
             listOf("ইউনিয়ন", "পরিষদ", "চেয়ারম্যান", "union parishad", "parishad", "সরকারি অফিস").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.UNION_PARISHAD
             listOf("স্কুল", "কলেজ", "পরীক্ষা", "ছাত্র", "শিক্ষা", "school", "college", "university").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.SCHOOL_COLLEGE
+            listOf("বাসা", "বাসায়", "বাসায়", "বাড়ি", "বাড়ি", "বাড়িতে", "বাড়িতে", "ঘর", "ঘরে", "রান্নাঘর", "রান্না", "বেডরুম", "ড্রয়িং রুম", "ডাইনিং", "home", "house", "kitchen", "bedroom").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.BANGLA_VILLAGE
+            listOf("অফিস", "অফিসে", "কর্পোরেট", "মিটিং", "বোর্ডরুম", "office", "corporate", "meeting").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.MODERN_OFFICE
             listOf("গ্রাম", "village").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.LUSH_VILLAGE
-            listOf("বাজার", "দোকান", "শপ", "রেস্টুরেন্ট", "market", "shop").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.MARKET_SHOP
+            listOf("বাজার", "দোকান", "দোকানদার", "শপ", "রেস্টুরেন্ট", "market", "shop").any { containsKeyword(sceneScanLower, it) } -> SceneBackdrop.MARKET_SHOP
             isBusinessOrTechTopic -> SceneBackdrop.STUDIO_DARK
-            else -> SceneBackdrop.MODERN_OFFICE
+            previousBackdrop != null -> previousBackdrop
+            else -> SceneBackdrop.WARM_CREAM
         }
 
         val isTwist = listOf("সাবধান", "চমক", "ব্রেকিং", "অবশেষে", "জানেন কি", "কিন্তু", "twist", "breaking", "alert", "warning", "shock", "suddenly").any { containsKeyword(lower, it) }
@@ -914,29 +1005,27 @@ object KeywordMatcher {
         )
         val chosenTheme = explicitThemeOverride ?: bestRule?.theme ?: moodThemes[index % moodThemes.size]
 
-        // Match 13-category universal Bengali/English emoji hits (animals, birds, insects, fruits, flowers, moods, flags)
-        val universalHits = UniversalAssetCatalog.extractMatchingEmojis(lower, limit = 5)
-        // Pick non-repeating emoji preferring explicit [ইমোজি:...] override, then universal hit, then bestRule pool, then massive offline dictionary
-        val candidateEmoji = explicitEmojiOverride.ifBlank {
-            universalHits.firstOrNull { it !in usedEmojis }
-                ?: bestRule?.emojiPool?.firstOrNull { it !in usedEmojis }
-                ?: EmojiIconDatabase.searchEmojis(lower.split(" ").firstOrNull { it.length >= 3 } ?: "", AssetCategory.ALL)
-                    .firstOrNull { it.emoji !in usedEmojis }?.emoji
-                ?: universalHits.firstOrNull()
-                ?: bestRule?.emojiPool?.getOrNull(index % bestRule.emojiPool.size)
-                ?: EmojiIconDatabase.allEmojis[index % EmojiIconDatabase.allEmojis.size].emoji
+        // Match ONLY genuine emoji/icon hits — NEVER inject unrelated rotating icons when nothing matches!
+        val universalHits = UniversalAssetCatalog.extractMatchingEmojis(lower, limit = 4)
+        val hasGenuineMatch = explicitEmojiOverride.isNotBlank() || universalHits.isNotEmpty() || bestRule != null
+        val candidateEmoji = when {
+            explicitEmojiOverride.isNotBlank() -> explicitEmojiOverride
+            universalHits.isNotEmpty() -> universalHits.firstOrNull { it !in usedEmojis } ?: universalHits.first()
+            bestRule != null -> bestRule.emojiPool.firstOrNull { it !in usedEmojis } ?: bestRule.emojiPool.first()
+            else -> ""
         }
-        val extraEmojis = (universalHits + EmojiIconDatabase.matchMultipleEmojis(text, candidateEmoji, limit = 3))
-            .filter { it != candidateEmoji }
-            .distinct()
-            .take(5)
+        val extraEmojis = if (hasGenuineMatch) {
+            universalHits.filter { it != candidateEmoji }.distinct().take(3)
+        } else emptyList()
 
-        // Pick distinct 3D icon variant from our 600-variant registry
-        val baseIcon = bestRule?.icon3D ?: Icon3DType.entries[index % Icon3DType.entries.size]
-        val palette = bestRule?.iconPalette ?: "purple"
-        val finish = listOf("gloss", "neon", "pro")[index % 3]
-        var iconKey = "${baseIcon.name.lowercase()}_${palette}_$finish"
-        if (iconKey in usedIconKeys) {
+        // Pick 3D icon ONLY when a real keyword rule matched (never random rotation!)
+        val baseIcon = bestRule?.icon3D ?: Icon3DType.IDEA_BULB
+        var iconKey = if (bestRule != null) {
+            val palette = bestRule.iconPalette
+            val finish = listOf("gloss", "neon", "pro")[index % 3]
+            "${baseIcon.name.lowercase()}_${palette}_$finish"
+        } else ""
+        if (iconKey.isNotEmpty() && iconKey in usedIconKeys) {
             iconKey = EmojiIconDatabase.allIcons3D
                 .firstOrNull { it.baseIcon == baseIcon && it.key !in usedIconKeys }?.key ?: iconKey
         }
@@ -1338,10 +1427,15 @@ object KeywordMatcher {
      * action/work, direction, motion text, and camera framing while preserving user dialogue & timing.
      */
     fun autoRematchAll(slides: List<MotionSlide>): List<MotionSlide> {
+        val planned = OfflineVisualPlanner.replanSlidesPreservingLocks(slides)
         var prevSfx: SfxCueType? = null
-        return slides.mapIndexed { idx, s ->
+        return planned.mapIndexed { idx, s ->
+            if (s.isUserLocked) {
+                prevSfx = s.sfxCue
+                return@mapIndexed s
+            }
             val lower = s.text.lowercase()
-            val livePose = CharacterActionDetector.detectPose(
+            val livePose = if (s.isPoseManual) s.pose else CharacterActionDetector.detectPose(
                 text = "$lower ${s.actionWork}",
                 hint = s.actionWork,
                 fallback = s.pose
