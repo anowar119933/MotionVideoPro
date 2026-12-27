@@ -314,6 +314,60 @@ internal object SupplementRolesCatalog {
             hasMoustache = true,
             prop = PropType.BRIEFCASE,
             fallbackScene = CharacterScene.VILLAGE_CHECK_SHIRT_MEN
+        ),
+
+        // === বিদ্যমান ২৯টি RoleplayCatalog প্রিসেটের সামঞ্জস্যপূর্ণ চরিত্র ===
+        RoleSpec(
+            id = "guest",
+            displayLabel = "Guest / Visitor (মেহমান/অতিথি)",
+            keywords = listOf("মেহমান", "আগন্তুক", "বাসার অতিথি", "home guest", "visitor"),
+            topHex = 0xFF0284C7.toInt(),
+            bottomHex = 0xFF1E293B.toInt(),
+            accentHex = 0xFFFDE047.toInt(),
+            outfit = OutfitType.PANJABI_PAJAMA,
+            prop = PropType.TEA_CUP,
+            fallbackScene = CharacterScene.MODERN_EXPLAINER_MAN
+        ),
+        RoleSpec(
+            id = "elder_grandfather",
+            displayLabel = "Elder Grandfather (দাদা/মুরব্বি)",
+            keywords = listOf("বৃদ্ধ দাদা", "বয়স্ক দাদা", "elder grandfather"),
+            topHex = 0xFFF8FAFC.toInt(),
+            bottomHex = 0xFFCBD5E1.toInt(),
+            accentHex = 0xFF065F46.toInt(),
+            hairHex = 0xFF94A3B8.toInt(),
+            outfit = OutfitType.PANJABI_PAJAMA,
+            headgear = Headgear.TUPI,
+            prop = PropType.WALKING_STICK,
+            glasses = true,
+            beard = true,
+            hasShawl = true,
+            fallbackScene = CharacterScene.VILLAGE_PANJABI_MAN
+        ),
+        RoleSpec(
+            id = "husband",
+            displayLabel = "Husband (স্বামী)",
+            keywords = listOf("স্বামী", "বর সাহেব", "husband"),
+            topHex = 0xFF0369A1.toInt(),
+            bottomHex = 0xFF0F172A.toInt(),
+            accentHex = 0xFF38BDF8.toInt(),
+            outfit = OutfitType.SHIRT_PANT,
+            hasMoustache = true,
+            fallbackScene = CharacterScene.FATHER_MOTHER
+        ),
+        RoleSpec(
+            id = "wife",
+            displayLabel = "Wife (স্ত্রী/গৃহিণী)",
+            keywords = listOf("স্ত্রী", "বউ", "গৃহিণী", "wife", "homemaker"),
+            topHex = 0xFFDB2777.toInt(),
+            bottomHex = 0xFF831843.toInt(),
+            accentHex = 0xFFFDE047.toInt(),
+            outfit = OutfitType.SAREE,
+            headgear = Headgear.SAREE_PALLU,
+            hasBindi = true,
+            hasBangles = true,
+            isFemale = true,
+            fallbackScene = CharacterScene.ELDERLY_SAREE_WOMAN
         )
     )
 }

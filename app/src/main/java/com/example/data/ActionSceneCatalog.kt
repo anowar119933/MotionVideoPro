@@ -142,9 +142,10 @@ object ActionSceneCatalog {
             roleIds = listOf("patient"),
             animationAction = "resting_sick",
             backgroundId = "hospital_ward",
-            props = listOf("hospital_bed", "iv_drip", "monitor"),
-            keywordsBn = listOf("অসুস্থ রোগী", "হাসপাতালের বেড", "রোগী ভর্তি", "স্যালাইন"),
-            keywordsEn = listOf("hospital patient", "sick bed", "iv drip")
+            props = listOf("hospital_bed", "iv_drip", "wheelchair", "monitor"),
+            keywordsBn = listOf("অসুস্থ রোগী", "হাসপাতালের বেড", "রোগী ভর্তি", "স্যালাইন", "হুইলচেয়ার", "রোগীর সমস্যা"),
+            keywordsEn = listOf("hospital patient", "sick bed", "iv drip", "wheelchair"),
+            variantsBn = listOf("বেডে স্যালাইনসহ", "হুইলচেয়ারে", "চেম্বারে সমস্যা বলছে")
         ),
         ActionSceneSpec(
             number = 8, key = "doctor",
@@ -154,9 +155,9 @@ object ActionSceneCatalog {
             roleIds = listOf("doctor", "patient"),
             animationAction = "checkup_consult",
             backgroundId = "doctor_chamber",
-            props = listOf("desk", "stethoscope", "prescription"),
-            keywordsBn = listOf("ডাক্তার দেখানো", "চেম্বার", "প্রেসক্রিপশন", "চিকিৎসা পরামর্শ"),
-            keywordsEn = listOf("doctor checkup", "doctor chamber", "consultation")
+            props = listOf("desk", "stethoscope", "prescription", "xray"),
+            keywordsBn = listOf("ডাক্তার দেখানো", "ডাক্তারের চেম্বার", "প্রেসক্রিপশন", "চিকিৎসা পরামর্শ", "এক্স-রে", "স্টেথোস্কোপ"),
+            keywordsEn = listOf("doctor checkup", "doctor chamber", "consultation", "xray")
         ),
         ActionSceneSpec(
             number = 9, key = "nurse",
@@ -217,20 +218,20 @@ object ActionSceneCatalog {
             animationAction = "housewife_chores",
             backgroundId = "home_kitchen",
             props = listOf("stove_pot", "cutting_board", "sink", "broom"),
-            keywordsBn = listOf("রান্না", "সবজি কাটা", "বাসন ধোয়া", "ঘর ঝাড়ু", "গৃহিণীর কাজ", "রান্নাঘর"),
+            keywordsBn = listOf("রান্না", "সবজি কাটা", "তরকারি কাটা", "বাসন ধোয়া", "বাসন মাজা", "ঘর ঝাড়ু", "ঝাড়ু", "গৃহিণীর কাজ", "রান্নাঘর"),
             keywordsEn = listOf("cooking", "cutting veggies", "washing dishes", "sweeping", "housewife"),
-            variantsBn = listOf("রান্না করা", "সবজি কাটা", "বাসন ধোয়া", "ঘর ঝাড়ু দেওয়া")
+            variantsBn = listOf("রান্না করা", "তরকারি কাটা", "বাসন মাজা", "ঘর ঝাড়ু দেওয়া")
         ),
         ActionSceneSpec(
             number = 14, key = "family_dining",
             titleBn = "পরিবারের সাথে খাবার টেবিলে",
             category = ActionSceneCategory.HOME,
             castMode = ActionCastMode.TRIO_PLUS,
-            roleIds = listOf("father", "mother", "student", "teen_girl"),
+            roleIds = listOf("father", "mother", "student", "teen_girl", "grandfather", "grandmother"),
             animationAction = "family_meal",
             backgroundId = "dining_room",
             props = listOf("dining_table", "plates", "rice_bowl"),
-            keywordsBn = listOf("খাবার টেবিল", "পরিবারের খাবার", "রাতের খাবার", "একসাথে খাওয়া", "ডাইনিং"),
+            keywordsBn = listOf("খাবার টেবিল", "পরিবারের খাবার", "রাতের খাবার", "একসাথে খাওয়া", "ডাইনিং", "একসাথে গল্প"),
             keywordsEn = listOf("family dining", "dinner table", "eating together")
         ),
         ActionSceneSpec(
@@ -247,15 +248,16 @@ object ActionSceneCatalog {
         ),
         ActionSceneSpec(
             number = 16, key = "bedroom",
-            titleBn = "শোবার ঘরে বিশ্রাম ও ভাবনা",
+            titleBn = "শোবার ঘরে বিশ্রাম, ল্যাপটপ ও পড়া",
             category = ActionSceneCategory.HOME,
             castMode = ActionCastMode.SINGLE,
             roleIds = listOf("youth"),
             animationAction = "bedroom_rest",
             backgroundId = "home_bedroom",
-            props = listOf("bed", "lamp", "window"),
-            keywordsBn = listOf("শোবার ঘর", "বেডরুম", "বিছানা", "ঘুম", "রাতের ভাবনা"),
-            keywordsEn = listOf("bedroom", "sleeping", "night rest")
+            props = listOf("bed", "lamp", "window", "laptop", "book"),
+            keywordsBn = listOf("শোবার ঘর", "বেডরুম", "বিছানা", "ঘুম", "রাতের ভাবনা", "বই পড়া"),
+            keywordsEn = listOf("bedroom", "sleeping", "night rest", "reading book"),
+            variantsBn = listOf("ঘুম", "ল্যাপটপে কাজ", "বই পড়া")
         ),
 
         // === ১৭–২৪: রেস্তোরাঁ ও বাজার (Restaurant & Market) ===
@@ -309,15 +311,15 @@ object ActionSceneCatalog {
         ),
         ActionSceneSpec(
             number = 21, key = "grocer",
-            titleBn = "মুদি দোকানে বেচাকেনা",
+            titleBn = "মুদি দোকানে বেচাকেনা ও ওজন",
             category = ActionSceneCategory.RESTAURANT_MARKET,
             castMode = ActionCastMode.DUAL,
             roleIds = listOf("grocery_seller", "mother"),
             animationAction = "grocery_trade",
             backgroundId = "grocery_store",
-            props = listOf("shelves", "scale", "rice_sack"),
-            keywordsBn = listOf("মুদি দোকান", "চাল ডাল", "বাজার সদাই", "মুদি"),
-            keywordsEn = listOf("grocer", "grocery shop", "kirana store")
+            props = listOf("shelves", "scale", "digital_meter", "rice_sack"),
+            keywordsBn = listOf("মুদি দোকান", "চাল ডাল", "বাজার সদাই", "মুদি", "পাল্লা", "ডিজিটাল মিটার", "মাছ মাংস"),
+            keywordsEn = listOf("grocer", "grocery shop", "kirana store", "weighing scale")
         ),
         ActionSceneSpec(
             number = 22, key = "cloth_cosmetics",

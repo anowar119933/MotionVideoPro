@@ -218,10 +218,18 @@ object PipeScriptParser {
             } else {
                 baseFinalSlide
             }
-            val finalSlide = if (actionSceneKey.isNotEmpty()) {
-                styledSlide.copy(motionStyle = ActionSceneCatalog.styleValueFor(actionSceneKey))
-            } else {
-                styledSlide
+            val autoActionScene = if (
+                actionSceneKey.isEmpty() &&
+                styleTags.styleKey.isEmpty() &&
+                styledSlide.roleplayPresetKey.isBlank() &&
+                !styledSlide.isAppPromo
+            ) {
+                ActionSceneCatalog.detectFromText(spokenText, combinedHint)
+            } else null
+            val finalSlide = when {
+                actionSceneKey.isNotEmpty() -> styledSlide.copy(motionStyle = ActionSceneCatalog.styleValueFor(actionSceneKey))
+                autoActionScene != null -> styledSlide.copy(motionStyle = ActionSceneCatalog.styleValueFor(autoActionScene.key))
+                else -> styledSlide
             }
             previousSfx = finalSlide.sfxCue
             result.add(finalSlide)

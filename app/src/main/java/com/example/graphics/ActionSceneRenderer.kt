@@ -353,17 +353,33 @@ object ActionSceneRenderer {
                 canvas.drawRoundRect(w * 0.41f, floorY - unit * 0.13f, w * 0.60f, floorY - unit * 0.08f, 12f, 12f, paint)
             }
             "rickshaw_auto" -> {
-                // Colorful original rickshaw hood + wheels
-                paint.color = 0xFF059669.toInt()
-                canvas.drawArc(w * 0.24f, floorY - unit * 0.32f, w * 0.58f, floorY + unit * 0.02f, 180f, 180f, true, paint)
-                paint.color = 0xFFFACC15.toInt()
-                canvas.drawRect(w * 0.28f, floorY - unit * 0.12f, w * 0.55f, floorY - unit * 0.04f, paint)
-                drawWheel(canvas, w * 0.33f, floorY + unit * 0.01f, unit * 0.055f, t)
-                drawWheel(canvas, w * 0.64f, floorY + unit * 0.01f, unit * 0.048f, t)
+                val isAuto = subtitle.contains("অটো") || subtitle.contains("সিএনজি") || subtitle.lowercase().contains("cng")
+                if (isAuto) {
+                    // CNG / Auto rickshaw green body with front windshield
+                    paint.color = 0xFF047857.toInt()
+                    canvas.drawRoundRect(w * 0.24f, floorY - unit * 0.27f, w * 0.72f, floorY - unit * 0.03f, 20f, 20f, paint)
+                    paint.color = 0xFFBAE6FD.toInt()
+                    canvas.drawRoundRect(w * 0.56f, floorY - unit * 0.24f, w * 0.69f, floorY - unit * 0.14f, 8f, 8f, paint)
+                    drawWheel(canvas, w * 0.34f, floorY + unit * 0.01f, unit * 0.045f, t)
+                    drawWheel(canvas, w * 0.64f, floorY + unit * 0.01f, unit * 0.045f, t)
+                } else {
+                    // Colorful original rickshaw hood + wheels
+                    paint.color = 0xFF059669.toInt()
+                    canvas.drawArc(w * 0.24f, floorY - unit * 0.32f, w * 0.58f, floorY + unit * 0.02f, 180f, 180f, true, paint)
+                    paint.color = 0xFFFACC15.toInt()
+                    canvas.drawRect(w * 0.28f, floorY - unit * 0.12f, w * 0.55f, floorY - unit * 0.04f, paint)
+                    drawWheel(canvas, w * 0.33f, floorY + unit * 0.01f, unit * 0.055f, t)
+                    drawWheel(canvas, w * 0.64f, floorY + unit * 0.01f, unit * 0.048f, t)
+                }
             }
             "truck_pickup" -> {
                 paint.color = 0xFFD97706.toInt()
                 canvas.drawRoundRect(w * 0.15f, floorY - unit * 0.28f, w * 0.58f, floorY - unit * 0.02f, 10f, 10f, paint)
+                // Stacked cargo boxes inside truck
+                paint.color = 0xFFB45309.toInt()
+                canvas.drawRoundRect(w * 0.18f, floorY - unit * 0.36f, w * 0.34f, floorY - unit * 0.27f, 6f, 6f, paint)
+                paint.color = 0xFF92400E.toInt()
+                canvas.drawRoundRect(w * 0.36f, floorY - unit * 0.34f, w * 0.54f, floorY - unit * 0.27f, 6f, 6f, paint)
                 paint.color = 0xFF1D4ED8.toInt()
                 canvas.drawRoundRect(w * 0.59f, floorY - unit * 0.22f, w * 0.80f, floorY - unit * 0.02f, 12f, 12f, paint)
                 paint.color = 0xFFBAE6FD.toInt()
@@ -390,15 +406,80 @@ object ActionSceneRenderer {
                 }
             }
             "patient", "nurse" -> {
-                // Hospital bed + IV drip
-                paint.color = 0xFF94A3B8.toInt()
-                canvas.drawRect(w * 0.24f, floorY - unit * 0.14f, w * 0.76f, floorY - unit * 0.10f, paint)
-                paint.color = 0xFFFFFFFF.toInt()
-                canvas.drawRoundRect(w * 0.26f, floorY - unit * 0.19f, w * 0.74f, floorY - unit * 0.13f, 10f, 10f, paint)
-                paint.color = 0xFF06B6D4.toInt()
-                canvas.drawRect(w * 0.20f, floorY - unit * 0.36f, w * 0.215f, floorY, paint)
-                paint.color = 0xFFE0F2FE.toInt()
-                canvas.drawRoundRect(w * 0.18f, floorY - unit * 0.35f, w * 0.235f, floorY - unit * 0.28f, 8f, 8f, paint)
+                val isWheelchair = spec.key == "patient" && (subtitle.contains("হুইল") || subtitle.lowercase().contains("wheelchair"))
+                if (isWheelchair) {
+                    drawWheel(canvas, w * 0.46f, floorY - unit * 0.01f, unit * 0.065f, t * 0.3f)
+                    paint.color = 0xFF334155.toInt()
+                    canvas.drawRoundRect(w * 0.44f, floorY - unit * 0.16f, w * 0.56f, floorY - unit * 0.08f, 8f, 8f, paint)
+                } else {
+                    // Hospital bed + IV drip
+                    paint.color = 0xFF94A3B8.toInt()
+                    canvas.drawRect(w * 0.24f, floorY - unit * 0.14f, w * 0.76f, floorY - unit * 0.10f, paint)
+                    paint.color = 0xFFFFFFFF.toInt()
+                    canvas.drawRoundRect(w * 0.26f, floorY - unit * 0.19f, w * 0.74f, floorY - unit * 0.13f, 10f, 10f, paint)
+                    paint.color = 0xFF06B6D4.toInt()
+                    canvas.drawRect(w * 0.20f, floorY - unit * 0.36f, w * 0.215f, floorY, paint)
+                    paint.color = 0xFFE0F2FE.toInt()
+                    canvas.drawRoundRect(w * 0.18f, floorY - unit * 0.35f, w * 0.235f, floorY - unit * 0.28f, 8f, 8f, paint)
+                }
+            }
+            "doctor" -> {
+                // X-ray lightbox wall panel
+                paint.color = 0xFF0F172A.toInt()
+                canvas.drawRoundRect(w * 0.62f, floorY - unit * 0.44f, w * 0.86f, floorY - unit * 0.22f, 10f, 10f, paint)
+                paint.color = 0xFF38BDF8.toInt()
+                paint.alpha = 180
+                canvas.drawRoundRect(w * 0.64f, floorY - unit * 0.42f, w * 0.84f, floorY - unit * 0.24f, 8f, 8f, paint)
+                paint.alpha = 255
+                strokePaint.color = 0xFFE0F2FE.toInt()
+                strokePaint.strokeWidth = 3f
+                canvas.drawLine(w * 0.74f, floorY - unit * 0.40f, w * 0.74f, floorY - unit * 0.26f, strokePaint)
+                for (r in 0..2) {
+                    val ry = floorY - unit * (0.37f - r * 0.04f)
+                    canvas.drawLine(w * 0.69f, ry, w * 0.79f, ry, strokePaint)
+                }
+            }
+            "security_guard" -> {
+                // Iron gate bars + guard booth
+                paint.color = 0xFF334155.toInt()
+                for (b in 0..7) {
+                    val gx = w * (0.14f + b * 0.06f)
+                    canvas.drawRect(gx, floorY - unit * 0.36f, gx + 6f, floorY, paint)
+                }
+                paint.color = 0xFF0F172A.toInt()
+                canvas.drawRect(w * 0.12f, floorY - unit * 0.36f, w * 0.58f, floorY - unit * 0.34f, paint)
+                paint.color = 0xFF065F46.toInt()
+                canvas.drawRoundRect(w * 0.72f, floorY - unit * 0.32f, w * 0.90f, floorY, 10f, 10f, paint)
+            }
+            "drawing_room" -> {
+                // Sofa + wall TV screen
+                paint.color = 0xFF1E293B.toInt()
+                canvas.drawRoundRect(w * 0.30f, floorY - unit * 0.46f, w * 0.70f, floorY - unit * 0.26f, 10f, 10f, paint)
+                paint.color = 0xFF38BDF8.toInt()
+                paint.alpha = 140
+                canvas.drawRoundRect(w * 0.32f, floorY - unit * 0.44f, w * 0.68f, floorY - unit * 0.28f, 6f, 6f, paint)
+                paint.alpha = 255
+                paint.color = 0xFF92400E.toInt()
+                canvas.drawRoundRect(w * 0.16f, floorY - unit * 0.14f, w * 0.84f, floorY - unit * 0.03f, 14f, 14f, paint)
+            }
+            "bedroom" -> {
+                // Bed frame + lamp glow + variant laptop/book hint
+                paint.color = 0xFF78350F.toInt()
+                canvas.drawRoundRect(w * 0.18f, floorY - unit * 0.14f, w * 0.82f, floorY - unit * 0.04f, 10f, 10f, paint)
+                paint.color = 0xFFE0E7FF.toInt()
+                canvas.drawRoundRect(w * 0.22f, floorY - unit * 0.20f, w * 0.78f, floorY - unit * 0.12f, 12f, 12f, paint)
+                paint.color = 0xFFFDE047.toInt()
+                paint.alpha = 160
+                canvas.drawCircle(w * 0.86f, floorY - unit * 0.26f, unit * 0.045f, paint)
+                paint.alpha = 255
+            }
+            "chef" -> {
+                // Large cooking wok + animated flame glow
+                paint.color = 0xFF1F2937.toInt()
+                canvas.drawArc(w * 0.24f, floorY - unit * 0.22f, w * 0.76f, floorY - unit * 0.05f, 0f, 180f, true, paint)
+                val flameH = unit * (0.04f + 0.02f * abs(sin(t * 9f)))
+                paint.color = 0xFFF97316.toInt()
+                canvas.drawOval(w * 0.42f, floorY - unit * 0.06f - flameH, w * 0.58f, floorY - unit * 0.03f, paint)
             }
             "housewife_work" -> {
                 // Show chore variant hint (cooking / cutting veggies / washing dishes / sweeping)
@@ -457,7 +538,7 @@ object ActionSceneRenderer {
                 canvas.drawRoundRect(w * 0.82f, floorY - unit * 0.25f, w * 0.90f, floorY - unit * 0.12f, 6f, 6f, paint)
             }
             "fisher_boatman" -> {
-                // Gently rocking wooden boat on river
+                // Gently rocking wooden boat + curved fishing net arc
                 val bob = sin(t * 2.2f) * 6f
                 paint.color = 0xFF78350F.toInt()
                 path.reset()
@@ -467,13 +548,71 @@ object ActionSceneRenderer {
                 path.lineTo(w * 0.24f, floorY + unit * 0.04f + bob)
                 path.close()
                 canvas.drawPath(path, paint)
+                strokePaint.color = 0xCCFFFFFF.toInt()
+                strokePaint.strokeWidth = 2.5f
+                canvas.drawArc(w * 0.56f, floorY - unit * 0.14f + bob, w * 0.90f, floorY + unit * 0.12f + bob, 200f, 160f, false, strokePaint)
             }
-            "grocery_store", "pharmacy", "cloth_cosmetics" -> {
-                // Shelves backdrop
+            "farmer_work" -> {
+                // Golden paddy stalks + shimmering irrigation ripple
+                strokePaint.color = 0xFFFACC15.toInt()
+                strokePaint.strokeWidth = 3f
+                for (i in 0..9) {
+                    val sx = w * (0.08f + i * 0.09f)
+                    val sway = sin(t * 2.2f + i) * 5f
+                    canvas.drawLine(sx, floorY, sx + sway, floorY - unit * 0.09f, strokePaint)
+                }
+            }
+            "boss_meeting", "strategy_talk" -> {
+                // Presentation whiteboard with rising bar chart
+                paint.color = 0xFFF8FAFC.toInt()
+                canvas.drawRoundRect(w * 0.22f, floorY - unit * 0.46f, w * 0.78f, floorY - unit * 0.24f, 12f, 12f, paint)
+                strokePaint.color = 0xFF334155.toInt()
+                strokePaint.strokeWidth = 4f
+                canvas.drawRoundRect(w * 0.22f, floorY - unit * 0.46f, w * 0.78f, floorY - unit * 0.24f, 12f, 12f, strokePaint)
+                val bars = listOf(0.06f, 0.10f, 0.14f, 0.17f)
+                bars.forEachIndexed { idx, bh ->
+                    paint.color = if (idx == 3) 0xFF22C55E.toInt() else 0xFF4F46E5.toInt()
+                    val bx = w * (0.30f + idx * 0.105f)
+                    canvas.drawRoundRect(bx, floorY - unit * (0.26f + bh), bx + w * 0.07f, floorY - unit * 0.26f, 6f, 6f, paint)
+                }
+            }
+            "freelancer" -> {
+                // Glowing dual monitors on studio desk
+                paint.color = 0xFF0F172A.toInt()
+                canvas.drawRoundRect(w * 0.20f, floorY - unit * 0.24f, w * 0.47f, floorY - unit * 0.10f, 8f, 8f, paint)
+                canvas.drawRoundRect(w * 0.53f, floorY - unit * 0.24f, w * 0.80f, floorY - unit * 0.10f, 8f, 8f, paint)
+                paint.color = 0xFF38BDF8.toInt()
+                paint.alpha = 170
+                canvas.drawRoundRect(w * 0.22f, floorY - unit * 0.22f, w * 0.45f, floorY - unit * 0.12f, 5f, 5f, paint)
+                canvas.drawRoundRect(w * 0.55f, floorY - unit * 0.22f, w * 0.78f, floorY - unit * 0.12f, 5f, 5f, paint)
+                paint.alpha = 255
+            }
+            "grocer" -> {
+                // Shelves + hanging balance scale / digital meter + grain sack
                 paint.color = 0x330F172A
                 for (r in 0..2) {
                     val sy = floorY - unit * (0.20f + r * 0.09f)
                     canvas.drawRect(w * 0.08f, sy, w * 0.92f, sy + 6f, paint)
+                }
+                paint.color = 0xFFF5C451.toInt()
+                canvas.drawRoundRect(w * 0.43f, floorY - unit * 0.14f, w * 0.57f, floorY - unit * 0.07f, 6f, 6f, paint)
+                paint.color = 0xFF0F172A.toInt()
+                canvas.drawRect(w * 0.45f, floorY - unit * 0.125f, w * 0.55f, floorY - unit * 0.095f, paint)
+            }
+            "pharmacy", "cloth_cosmetics" -> {
+                // Shelves / garment rack backdrop
+                paint.color = 0x330F172A
+                for (r in 0..2) {
+                    val sy = floorY - unit * (0.20f + r * 0.09f)
+                    canvas.drawRect(w * 0.08f, sy, w * 0.92f, sy + 6f, paint)
+                }
+                if (spec.key == "cloth_cosmetics") {
+                    val clothColors = listOf(0xFFE11D48.toInt(), 0xFF4F46E5.toInt(), 0xFF059669.toInt(), 0xFFF59E0B.toInt())
+                    clothColors.forEachIndexed { idx, col ->
+                        paint.color = col
+                        val cx = w * (0.18f + idx * 0.17f)
+                        canvas.drawRoundRect(cx, floorY - unit * 0.36f, cx + w * 0.09f, floorY - unit * 0.24f, 6f, 6f, paint)
+                    }
                 }
             }
             "procession" -> {
@@ -518,19 +657,30 @@ object ActionSceneRenderer {
         portrait: Boolean,
         subtitle: String
     ) {
-        val roleIds = spec.roleIds.ifEmpty { listOf("narrator") }
-        val baseHeight = when (spec.castMode) {
-            ActionCastMode.SINGLE -> if (portrait) h * 0.31f else h * 0.44f
-            ActionCastMode.DUAL -> if (portrait) h * 0.27f else h * 0.40f
-            ActionCastMode.TRIO_PLUS -> if (portrait) h * 0.24f else h * 0.36f
-            ActionCastMode.CROWD -> if (portrait) h * 0.21f else h * 0.32f
+        // Dynamic script role binding: ANY character mentioned in the video script appears & acts!
+        val scriptMentionedIds = if (subtitle.isNotBlank()) {
+            FullBodyCharacterRig.matchAllRolesFromText(subtitle.lowercase()).map { it.id }
+        } else emptyList()
+        val roleIds = (scriptMentionedIds + spec.roleIds).distinct().ifEmpty { listOf("narrator") }
+        val maxSlots = when {
+            spec.key == "family_dining" -> 6
+            spec.castMode == ActionCastMode.SINGLE -> 1
+            spec.castMode == ActionCastMode.DUAL -> if (scriptMentionedIds.size >= 3) 3 else 2
+            else -> 4
+        }
+        val baseHeight = when {
+            maxSlots >= 5 -> if (portrait) h * 0.20f else h * 0.30f
+            spec.castMode == ActionCastMode.SINGLE -> if (portrait) h * 0.31f else h * 0.44f
+            spec.castMode == ActionCastMode.DUAL -> if (portrait) h * 0.27f else h * 0.40f
+            spec.castMode == ActionCastMode.TRIO_PLUS -> if (portrait) h * 0.24f else h * 0.36f
+            else -> if (portrait) h * 0.21f else h * 0.32f
         }
         val stageOffsetY = if (spec.key == "public_meeting") -min(w, h) * 0.11f else 0f
         val expression = pickExpression(spec)
         val pose = pickPose(spec, subtitle)
 
-        when (spec.castMode) {
-            ActionCastMode.SINGLE -> {
+        when {
+            maxSlots == 1 -> {
                 val role = FullBodyCharacterRig.findById(roleIds[0])
                 val bobX = if (spec.key == "housewife_work") sin(t * 2.2f) * w * 0.025f else 0f
                 FullBodyCharacterRig.drawFullBody(
@@ -547,7 +697,7 @@ object ActionSceneRenderer {
                     pose = pose
                 )
             }
-            ActionCastMode.DUAL -> {
+            maxSlots == 2 -> {
                 val left = FullBodyCharacterRig.findById(roleIds[0])
                 val right = FullBodyCharacterRig.findById(roleIds.getOrElse(1) { roleIds[0] })
                 val leftX = if (spec.key == "phone_talk") w * 0.25f else w * 0.32f
@@ -555,6 +705,7 @@ object ActionSceneRenderer {
                 FullBodyCharacterRig.drawFullBody(
                     canvas, left, leftX, floorY + stageOffsetY - baseHeight * 0.48f,
                     baseHeight, t, beat, expression, pose == CharacterPose.WALKING, true,
+                    raisedGreetingHand = spec.key == "security_guard" || spec.key == "outreach",
                     pose = pose, onPhoneCall = spec.key == "phone_talk"
                 )
                 FullBodyCharacterRig.drawFullBody(
@@ -564,25 +715,8 @@ object ActionSceneRenderer {
                     pose = pose, onPhoneCall = spec.key == "phone_talk"
                 )
             }
-            ActionCastMode.TRIO_PLUS -> {
-                val count = roleIds.size.coerceAtMost(4)
-                val span = if (portrait) 0.74f else 0.70f
-                val startX = (1f - span) * 0.5f
-                for (i in 0 until count) {
-                    val frac = if (count == 1) 0.5f else i.toFloat() / (count - 1).toFloat()
-                    val cx = w * (startX + frac * span)
-                    val role = FullBodyCharacterRig.findById(roleIds[i])
-                    val depthScale = if (i == 0 || i == count - 1) 0.94f else 1.02f
-                    FullBodyCharacterRig.drawFullBody(
-                        canvas, role, cx, floorY + stageOffsetY - baseHeight * depthScale * 0.48f,
-                        baseHeight * depthScale, t + i * 0.6f, beat,
-                        if (i == 0) expression else CharacterExpression.EXPLAINING,
-                        false, i == 0, pose = pose
-                    )
-                }
-            }
-            ActionCastMode.CROWD -> {
-                // Background crowd silhouettes for lively ভিড় depth
+            spec.castMode == ActionCastMode.CROWD -> {
+                // Background crowd silhouettes with cheering arm sway for public_meeting / procession
                 paint.color = 0x551E293B
                 val silCount = 8
                 for (i in 0 until silCount) {
@@ -591,8 +725,11 @@ object ActionSceneRenderer {
                     val sy = floorY - baseHeight * 0.72f
                     canvas.drawCircle(sx, sy, sr, paint)
                     canvas.drawRoundRect(sx - sr * 1.15f, sy + sr, sx + sr * 1.15f, floorY, 10f, 10f, paint)
+                    if (spec.key == "public_meeting" || spec.key == "procession") {
+                        val armLift = abs(sin(t * 5.2f + i)) * sr * 1.4f
+                        canvas.drawCircle(sx + sr * 1.1f, sy + sr * 0.3f - armLift, sr * 0.38f, paint)
+                    }
                 }
-                // Foreground named cast
                 val count = roleIds.size.coerceAtMost(4)
                 for (i in 0 until count) {
                     val frac = i.toFloat() / (count - 1).coerceAtLeast(1).toFloat()
@@ -604,7 +741,28 @@ object ActionSceneRenderer {
                         canvas, role, cx, floorY + cyOffset - baseHeight * 0.48f,
                         baseHeight, t + i * 0.5f, beat,
                         if (i == 0) expression else CharacterExpression.HAPPY,
-                        walkBob, i == 0, pose = if (walkBob) CharacterPose.WALKING else pose
+                        walkBob, i == 0,
+                        raisedGreetingHand = (spec.key == "procession" || spec.key == "public_meeting") && i == 0,
+                        pose = if (walkBob) CharacterPose.WALKING else pose
+                    )
+                }
+            }
+            else -> {
+                val count = roleIds.size.coerceAtMost(maxSlots)
+                val span = if (count >= 5) 0.84f else if (portrait) 0.74f else 0.70f
+                val startX = (1f - span) * 0.5f
+                for (i in 0 until count) {
+                    val frac = if (count == 1) 0.5f else i.toFloat() / (count - 1).toFloat()
+                    val cx = w * (startX + frac * span)
+                    val role = FullBodyCharacterRig.findById(roleIds[i])
+                    val depthScale = if (i == 0 || i == count - 1) 0.94f else 1.02f
+                    FullBodyCharacterRig.drawFullBody(
+                        canvas, role, cx, floorY + stageOffsetY - baseHeight * depthScale * 0.48f,
+                        baseHeight * depthScale, t + i * 0.6f, beat,
+                        if (i == 0) expression else CharacterExpression.EXPLAINING,
+                        false, i == 0,
+                        raisedGreetingHand = spec.key == "outreach" && i == 0,
+                        pose = pose
                     )
                 }
             }
