@@ -31,6 +31,9 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +64,16 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.formatTimeMs
 import com.example.ui.StudioUiState
+import com.example.ui.theme.BtnAmberGold
+import com.example.ui.theme.BtnAmberGoldDeep
+import com.example.ui.theme.BtnEmerald
+import com.example.ui.theme.BtnEmeraldDeep
+import com.example.ui.theme.BtnIndigo
+import com.example.ui.theme.BtnIndigoDeep
+import com.example.ui.theme.BtnRoyalBlue
+import com.example.ui.theme.BtnRoyalBlueDeep
+import com.example.ui.theme.BtnViolet
+import com.example.ui.theme.BtnVioletDeep
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.GoldPrimary
@@ -407,35 +420,20 @@ fun ScriptEditorScreen(
 
                     // 1-Click Copy Master Gemini Prompt Button (100% Live App-Synced • Offline)
                     val masterStats = remember { com.example.data.MasterGeminiPromptBuilder.getTagSummaryStats() }
-                    Button(
+                    PremiumBoxIconButton(
+                        text = stringResource(R.string.btn_copy_prompt),
+                        subtitle = "${masterStats.totalRoles} রোল • ${masterStats.totalBrandLogos} লোগো • অফলাইন",
+                        icon = Icons.Default.ContentCopy,
+                        accentStart = BtnAmberGold,
+                        accentEnd = BtnAmberGoldDeep,
                         onClick = {
                             val clipboard = context.getSystemService(ClipboardManager::class.java)
                             val fullPrompt = com.example.data.MasterGeminiPromptBuilder.buildFullPrompt(geminiPrompt)
                             clipboard?.setPrimaryClip(ClipData.newPlainText("MotionVideoPro Master Gemini Prompt", fullPrompt))
                             onPromptCopied()
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("copy_gemini_prompt_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = GoldPrimary.copy(alpha = 0.16f),
-                            contentColor = GoldPrimary
-                        ),
-                        border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ContentCopy,
-                            contentDescription = stringResource(R.string.cd_copy_prompt),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "${stringResource(R.string.btn_copy_prompt)} (${masterStats.totalRoles} রোল • ${masterStats.totalBrandLogos} লোগো)",
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                        modifier = Modifier.testTag("copy_gemini_prompt_button")
+                    )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = masterStats.summaryBadgeBn,
@@ -445,22 +443,15 @@ fun ScriptEditorScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    OutlinedButton(
+                    PremiumBoxIconButton(
+                        text = "Load Structured JSON Scene Schema",
+                        subtitle = "সিন JSON ফরম্যাট টেমপ্লেট লোড করুন",
+                        icon = Icons.Default.Code,
+                        accentStart = BtnRoyalBlue,
+                        accentEnd = BtnRoyalBlueDeep,
                         onClick = { onScriptChange(com.example.data.SceneEntry.SAMPLE_JSON_SCHEMA) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("load_json_schema_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.55f))
-                    ) {
-                        Text(
-                            text = "Load Structured JSON Scene Schema",
-                            color = CyanPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        )
-                    }
+                        modifier = Modifier.testTag("load_json_schema_button")
+                    )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -469,45 +460,28 @@ fun ScriptEditorScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        PremiumCompactBoxButton(
+                            text = "ক্যাশফ্লো প্রিসেট",
+                            icon = Icons.Default.TrendingUp,
+                            accentStart = BtnEmerald,
+                            accentEnd = BtnEmeraldDeep,
                             onClick = onLoadCashflowPreset,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
-                                .testTag("load_cashflow_preset_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = EmeraldAccent.copy(alpha = 0.18f),
-                                contentColor = EmeraldAccent
-                            ),
-                            border = BorderStroke(1.dp, EmeraldAccent.copy(alpha = 0.65f))
-                        ) {
-                            Text(
-                                text = "ক্যাশফ্লো প্রিসেট",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        OutlinedButton(
+                                .testTag("load_cashflow_preset_button")
+                        )
+                        PremiumCompactBoxButton(
+                            text = "ট্যাগ গাইড",
+                            icon = Icons.Default.MenuBook,
+                            accentStart = BtnViolet,
+                            accentEnd = BtnVioletDeep,
                             onClick = { showTagGuide = true },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
-                                .testTag("open_tag_guide_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
-                        ) {
-                            Text(
-                                text = "ট্যাগ গাইড",
-                                color = GoldPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                                .testTag("open_tag_guide_button")
+                        )
                     }
 
                     if (showTagGuide) {
@@ -700,20 +674,20 @@ fun ScriptEditorScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    Button(
-                        onClick = onGenerateSlides,
-                        enabled = !uiState.isGeneratingSlides,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("slide_generate_button"),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CyanPrimary,
-                            contentColor = InkDark
-                        )
-                    ) {
-                        if (uiState.isGeneratingSlides) {
+                    if (uiState.isGeneratingSlides) {
+                        Button(
+                            onClick = {},
+                            enabled = false,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("slide_generate_button"),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                disabledContainerColor = BtnIndigo.copy(alpha = 0.65f),
+                                disabledContentColor = InkDark
+                            )
+                        ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 color = InkDark,
@@ -726,19 +700,19 @@ fun ScriptEditorScreen(
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = stringResource(R.string.cd_generate_slides),
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.btn_generate_slides),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
                         }
+                    } else {
+                        PremiumFilledBoxButton(
+                            text = stringResource(R.string.btn_generate_slides),
+                            icon = Icons.Default.AutoAwesome,
+                            accentStart = BtnIndigo,
+                            accentEnd = BtnRoyalBlue,
+                            onClick = onGenerateSlides,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .testTag("slide_generate_button")
+                        )
                     }
                 }
             }

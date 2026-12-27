@@ -6,7 +6,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.graphics.Color as AndroidColor
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -100,6 +102,20 @@ import com.example.ui.components.ScriptEditorScreen
 import com.example.ui.components.SlideCustomizerSheet
 import com.example.ui.components.SlidesGalleryScreen
 import com.example.ui.components.StudioPreviewScreen
+import com.example.ui.components.PremiumCompactBoxButton
+import com.example.ui.theme.BtnAmberGold
+import com.example.ui.theme.BtnAmberGoldDeep
+import com.example.ui.theme.BtnEmerald
+import com.example.ui.theme.BtnEmeraldDeep
+import com.example.ui.theme.BtnIndigo
+import com.example.ui.theme.BtnOceanCyan
+import com.example.ui.theme.BtnRoseCrimson
+import com.example.ui.theme.BtnRoyalBlue
+import com.example.ui.theme.BtnRoyalBlueDeep
+import com.example.ui.theme.BtnSunsetOrange
+import com.example.ui.theme.BtnSunsetOrangeDeep
+import com.example.ui.theme.BtnViolet
+import com.example.ui.theme.BtnVioletDeep
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.GoldPrimary
@@ -113,7 +129,10 @@ import com.example.ui.theme.TextSecondary
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        )
         setContent {
             MotionVideoProTheme {
                 MotionVideoProApp()
@@ -630,138 +649,60 @@ private fun StudioTopHeader(
                     .weight(1f)
                     .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
             ) {
-                androidx.compose.material3.Surface(
+                PremiumCompactBoxButton(
+                    text = "Projects",
+                    icon = Icons.Default.FolderOpen,
+                    accentStart = BtnAmberGold,
+                    accentEnd = BtnAmberGoldDeep,
                     onClick = onProjectsClick,
-                    shape = RoundedCornerShape(10.dp),
-                    color = GoldPrimary.copy(alpha = 0.14f),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .border(1.dp, GoldPrimary.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                        .testTag("open_projects_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FolderOpen,
-                            contentDescription = "প্রজেক্ট ম্যানেজার",
-                            tint = GoldPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "Projects",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = GoldPrimary,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-                androidx.compose.material3.Surface(
+                    modifier = Modifier.testTag("open_projects_button")
+                )
+                PremiumCompactBoxButton(
+                    text = "FB Ad",
+                    icon = Icons.Default.Campaign,
+                    accentStart = BtnEmerald,
+                    accentEnd = BtnEmeraldDeep,
                     onClick = onFbAdClick,
-                    shape = RoundedCornerShape(10.dp),
-                    color = EmeraldAccent.copy(alpha = 0.16f),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .border(1.dp, EmeraldAccent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
-                        .testTag("open_fb_ad_studio_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Campaign,
-                            contentDescription = "Offline Facebook Ad Studio",
-                            tint = EmeraldAccent,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "FB Ad",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = EmeraldAccent,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-                androidx.compose.material3.Surface(
+                    modifier = Modifier.testTag("open_fb_ad_studio_button")
+                )
+                PremiumCompactBoxButton(
+                    text = "Map",
+                    icon = Icons.Default.Map,
+                    accentStart = BtnRoyalBlue,
+                    accentEnd = BtnRoyalBlueDeep,
                     onClick = onMapClick,
-                    shape = RoundedCornerShape(10.dp),
-                    color = CyanPrimary.copy(alpha = 0.14f),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .border(1.dp, CyanPrimary.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                        .testTag("open_bd_map_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Map,
-                            contentDescription = "বাংলাদেশ লাইভ ম্যাপ",
-                            tint = CyanPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "Map",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = CyanPrimary,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-                androidx.compose.material3.Surface(
+                    modifier = Modifier.testTag("open_bd_map_button")
+                )
+                PremiumCompactBoxButton(
+                    text = "New",
+                    icon = Icons.Default.Refresh,
+                    accentStart = BtnSunsetOrange,
+                    accentEnd = BtnSunsetOrangeDeep,
                     onClick = onRestoreClick,
-                    shape = RoundedCornerShape(10.dp),
-                    color = GoldPrimary.copy(alpha = 0.14f),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .border(1.dp, GoldPrimary.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                        .testTag("restore_new_project_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Restore / New Project",
-                            tint = GoldPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "New",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = GoldPrimary,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
+                    modifier = Modifier.testTag("restore_new_project_button")
+                )
                 IconButton(
                     onClick = onInfoClick,
                     modifier = Modifier.testTag("app_info_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = stringResource(R.string.cd_app_info),
-                        tint = CyanPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(30.dp)
+                            .background(
+                                Brush.linearGradient(listOf(BtnViolet, BtnVioletDeep)),
+                                RoundedCornerShape(9.dp)
+                            )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = stringResource(R.string.cd_app_info),
+                            tint = androidx.compose.ui.graphics.Color.White,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
             }
         }
@@ -782,6 +723,7 @@ private fun StudioBottomBar(
         StudioTab.entries.forEach { tab ->
             val selected = activeTab == tab
             val icon = tabIcon(tab, selected)
+            val tabColor = tabAccentColor(tab)
             NavigationBarItem(
                 selected = selected,
                 onClick = { onSelectTab(tab) },
@@ -789,7 +731,7 @@ private fun StudioBottomBar(
                 icon = {
                     if (tab == StudioTab.SLIDES && slideCount > 0) {
                         BadgedBox(badge = {
-                            Badge(containerColor = GoldPrimary, contentColor = InkDark) {
+                            Badge(containerColor = BtnRoseCrimson, contentColor = InkDark) {
                                 Text("$slideCount", fontWeight = FontWeight.Bold)
                             }
                         }) {
@@ -810,8 +752,8 @@ private fun StudioBottomBar(
                 },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = InkDark,
-                    selectedTextColor = CyanPrimary,
-                    indicatorColor = CyanPrimary,
+                    selectedTextColor = tabColor,
+                    indicatorColor = tabColor,
                     unselectedIconColor = TextSecondary,
                     unselectedTextColor = TextSecondary
                 )
@@ -837,13 +779,14 @@ private fun StudioSideRail(
         StudioTab.entries.forEach { tab ->
             val selected = activeTab == tab
             val icon = tabIcon(tab, selected)
+            val tabColor = tabAccentColor(tab)
             NavigationRailItem(
                 selected = selected,
                 onClick = { onSelectTab(tab) },
                 icon = {
                     if (tab == StudioTab.SLIDES && slideCount > 0) {
                         BadgedBox(badge = {
-                            Badge(containerColor = GoldPrimary, contentColor = InkDark) {
+                            Badge(containerColor = BtnRoseCrimson, contentColor = InkDark) {
                                 Text("$slideCount", fontWeight = FontWeight.Bold)
                             }
                         }) {
@@ -856,14 +799,22 @@ private fun StudioSideRail(
                 label = { Text(tab.label) },
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = InkDark,
-                    selectedTextColor = CyanPrimary,
-                    indicatorColor = CyanPrimary,
+                    selectedTextColor = tabColor,
+                    indicatorColor = tabColor,
                     unselectedIconColor = TextSecondary,
                     unselectedTextColor = TextSecondary
                 )
             )
         }
     }
+}
+
+private fun tabAccentColor(tab: StudioTab) = when (tab) {
+    StudioTab.STUDIO -> BtnRoyalBlue
+    StudioTab.SCRIPT -> BtnIndigo
+    StudioTab.SLIDES -> BtnViolet
+    StudioTab.EXPORT -> BtnEmerald
+    StudioTab.GUIDE -> BtnSunsetOrange
 }
 
 private fun tabIcon(tab: StudioTab, selected: Boolean) = when (tab) {

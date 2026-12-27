@@ -166,7 +166,7 @@ fun AppScreenshotsDialog(
                         onCheckedChange = onTogglePromoteApp,
                         modifier = Modifier.testTag("dialog_promote_app_switch"),
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.Black,
+                            checkedThumbColor = Color.White,
                             checkedTrackColor = EmeraldAccent
                         )
                     )
@@ -188,13 +188,13 @@ fun AppScreenshotsDialog(
                         Icon(
                             imageVector = Icons.Rounded.AddPhotoAlternate,
                             contentDescription = "স্ক্রিনশট ইমপোর্ট",
-                            tint = Color.Black,
+                            tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "স্ক্রিনশট ইমপোর্ট করুন",
-                            color = Color.Black,
+                            color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )

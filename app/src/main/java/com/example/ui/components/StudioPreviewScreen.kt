@@ -88,7 +88,28 @@ import com.example.data.SfxCueType
 import com.example.data.formatSlideRange
 import com.example.data.formatTimeMs
 import com.example.graphics.SlideCanvasRenderer
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.Tune
 import com.example.ui.StudioUiState
+import com.example.ui.theme.BtnAmberGold
+import com.example.ui.theme.BtnAmberGoldDeep
+import com.example.ui.theme.BtnEmerald
+import com.example.ui.theme.BtnEmeraldDeep
+import com.example.ui.theme.BtnIndigo
+import com.example.ui.theme.BtnIndigoDeep
+import com.example.ui.theme.BtnOceanCyan
+import com.example.ui.theme.BtnOceanCyanDeep
+import com.example.ui.theme.BtnRoseCrimson
+import com.example.ui.theme.BtnRoseCrimsonDeep
+import com.example.ui.theme.BtnRoyalBlue
+import com.example.ui.theme.BtnRoyalBlueDeep
+import com.example.ui.theme.BtnSunsetOrange
+import com.example.ui.theme.BtnSunsetOrangeDeep
+import com.example.ui.theme.BtnTeal
+import com.example.ui.theme.BtnTealDeep
+import com.example.ui.theme.BtnViolet
+import com.example.ui.theme.BtnVioletDeep
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.GoldPrimary
@@ -474,44 +495,38 @@ fun StudioPreviewScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
+                PremiumCompactBoxButton(
+                    text = "-0.5s",
+                    icon = Icons.Default.Replay,
+                    accentStart = BtnOceanCyan,
+                    accentEnd = BtnOceanCyanDeep,
                     onClick = { onNudgeActiveSlide(-500L, -500L) },
-                    modifier = Modifier.height(48.dp).testTag("studio_shift_early_btn"),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.55f))
-                ) {
-                    Text("-0.5s", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
-                }
-                OutlinedButton(
+                    modifier = Modifier.testTag("studio_shift_early_btn")
+                )
+                PremiumCompactBoxButton(
+                    text = "+0.5s",
+                    icon = Icons.Default.FastForward,
+                    accentStart = BtnTeal,
+                    accentEnd = BtnTealDeep,
                     onClick = { onNudgeActiveSlide(500L, 500L) },
-                    modifier = Modifier.height(48.dp).testTag("studio_shift_late_btn"),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.55f))
-                ) {
-                    Text("+0.5s", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
-                }
-                OutlinedButton(
+                    modifier = Modifier.testTag("studio_shift_late_btn")
+                )
+                PremiumCompactBoxButton(
+                    text = "অটো ম্যাচ",
+                    icon = Icons.Default.Tune,
+                    accentStart = BtnViolet,
+                    accentEnd = BtnVioletDeep,
                     onClick = onAutoRematchAll,
-                    modifier = Modifier.height(48.dp).testTag("studio_auto_rematch_btn"),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
-                ) {
-                    Text("অটো ম্যাচ", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1, softWrap = false)
-                }
-                Button(
+                    modifier = Modifier.testTag("studio_auto_rematch_btn")
+                )
+                PremiumFilledBoxButton(
+                    text = "Auto-Sync",
+                    icon = Icons.Default.AutoAwesome,
+                    accentStart = BtnSunsetOrange,
+                    accentEnd = BtnSunsetOrangeDeep,
                     onClick = onAutoSyncAudio,
-                    modifier = Modifier.height(48.dp).testTag("studio_auto_sync_btn"),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = InkDark)
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text("Auto-Sync", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1, softWrap = false)
-                }
+                    modifier = Modifier.testTag("studio_auto_sync_btn")
+                )
             }
         } else {
             // Empty state actions
@@ -521,33 +536,26 @@ fun StudioPreviewScreen(
                     .widthIn(max = 560.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Button(
+                PremiumFilledBoxButton(
+                    text = "Write Script",
+                    icon = Icons.Default.Edit,
+                    accentStart = BtnIndigo,
+                    accentEnd = BtnIndigoDeep,
                     onClick = onOpenScript,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
-                        .testTag("empty_open_script_button"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CyanPrimary, contentColor = InkDark)
-                ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Write Script", fontWeight = FontWeight.Bold)
-                }
-                OutlinedButton(
+                        .testTag("empty_open_script_button")
+                )
+                PremiumFilledBoxButton(
+                    text = "Demo Script",
+                    icon = Icons.Default.AutoAwesome,
+                    accentStart = BtnTeal,
+                    accentEnd = BtnTealDeep,
                     onClick = onLoadDemo,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
-                        .testTag("empty_load_demo_button"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldPrimary),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Demo Script", fontWeight = FontWeight.Bold)
-                }
+                        .testTag("empty_load_demo_button")
+                )
             }
         }
 
@@ -676,61 +684,35 @@ fun StudioPreviewScreen(
         Spacer(modifier = Modifier.height(10.dp))
 
         var showBankingSimulator by remember { mutableStateOf(false) }
-        OutlinedButton(
+        PremiumBoxIconButton(
+            text = "লাইভ ব্যাংকিং ও টাকার নোট প্রিভিউ",
+            subtitle = "নোট, লেনদেন ও পেমেন্ট ভিজ্যুয়াল",
+            icon = Icons.Default.AccountBalanceWallet,
+            accentStart = BtnAmberGold,
+            accentEnd = BtnAmberGoldDeep,
             onClick = { showBankingSimulator = true },
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = 560.dp)
-                .height(48.dp)
-                .testTag("open_live_banking_simulator_button"),
-            shape = RoundedCornerShape(14.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
-        ) {
-            Icon(
-                imageVector = Icons.Default.AccountBalanceWallet,
-                contentDescription = "লাইভ ব্যাংকিং ও টাকার নোট",
-                tint = GoldPrimary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "লাইভ ব্যাংকিং ও টাকার নোট প্রিভিউ",
-                color = GoldPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-        }
+                .testTag("open_live_banking_simulator_button")
+        )
         if (showBankingSimulator) {
             LiveBankingSimulatorDialog(onDismiss = { showBankingSimulator = false })
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         var showExtrasStudio by remember { mutableStateOf(false) }
-        OutlinedButton(
+        PremiumBoxIconButton(
+            text = "প্রপস, প্রাণী ও রোলপ্লে স্টুডিও",
+            subtitle = "দৃশ্য উপকরণ ও অ্যানিমেটেড প্রাণী",
+            icon = Icons.Default.Pets,
+            accentStart = BtnViolet,
+            accentEnd = BtnVioletDeep,
             onClick = { showExtrasStudio = true },
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = 560.dp)
-                .height(48.dp)
-                .testTag("open_props_animals_roleplay_button"),
-            shape = RoundedCornerShape(14.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.65f))
-        ) {
-            Icon(
-                imageVector = Icons.Default.Pets,
-                contentDescription = "প্রপস, প্রাণী ও রোলপ্লে স্টুডিও",
-                tint = CyanPrimary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "প্রপস, প্রাণী ও রোলপ্লে স্টুডিও",
-                color = CyanPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-        }
+                .testTag("open_props_animals_roleplay_button")
+        )
         if (showExtrasStudio) {
             PropsAnimalsRoleplayDialog(
                 activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
@@ -739,33 +721,20 @@ fun StudioPreviewScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         var showSfxStudio by remember { mutableStateOf(false) }
-        OutlinedButton(
+        PremiumBoxIconButton(
+            text = "সাউন্ড ইফেক্টস ও BGM স্টুডিও",
+            subtitle = "অফলাইন SFX, উইপ, পপ ও মিউজিক",
+            icon = Icons.Default.GraphicEq,
+            accentStart = BtnRoseCrimson,
+            accentEnd = BtnRoseCrimsonDeep,
             onClick = { showSfxStudio = true },
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = 560.dp)
-                .height(48.dp)
-                .testTag("open_sfx_bgm_studio_button"),
-            shape = RoundedCornerShape(14.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
-        ) {
-            Icon(
-                imageVector = Icons.Default.GraphicEq,
-                contentDescription = "সাউন্ড ইফেক্টস ও BGM স্টুডিও",
-                tint = GoldPrimary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "সাউন্ড ইফেক্টস ও BGM স্টুডিও",
-                color = GoldPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-        }
+                .testTag("open_sfx_bgm_studio_button")
+        )
         if (showSfxStudio) {
             SfxLibraryStudioDialog(
                 activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
@@ -775,33 +744,20 @@ fun StudioPreviewScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         var showCinemaPromoStudio by remember { mutableStateOf(false) }
-        OutlinedButton(
+        PremiumBoxIconButton(
+            text = "সিনেমা ক্যামেরা ও প্রোডাক্ট অফার স্টুডিও",
+            subtitle = "ক্যামেরা মুভমেন্ট ও প্রোমো ব্যাজ",
+            icon = Icons.Default.Videocam,
+            accentStart = BtnRoyalBlue,
+            accentEnd = BtnRoyalBlueDeep,
             onClick = { showCinemaPromoStudio = true },
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = 560.dp)
-                .height(48.dp)
-                .testTag("open_cinema_promo_studio_button"),
-            shape = RoundedCornerShape(14.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.7f))
-        ) {
-            Icon(
-                imageVector = Icons.Default.Videocam,
-                contentDescription = "সিনেমা ক্যামেরা ও প্রোডাক্ট অফার স্টুডিও",
-                tint = CyanPrimary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "সিনেমা ক্যামেরা ও প্রোডাক্ট অফার স্টুডিও",
-                color = CyanPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-        }
+                .testTag("open_cinema_promo_studio_button")
+        )
         if (showCinemaPromoStudio) {
             CinemaAndPromoStudioDialog(
                 activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
@@ -810,33 +766,20 @@ fun StudioPreviewScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         var showAgriSupplyStudio by remember { mutableStateOf(false) }
-        OutlinedButton(
+        PremiumBoxIconButton(
+            text = "কৃষি, খামার, উদ্যোক্তা ও সাপ্লাই স্টুডিও",
+            subtitle = "খামার, মাছ, গবাদিপশু ও ব্যবসা",
+            icon = Icons.Default.Agriculture,
+            accentStart = BtnEmerald,
+            accentEnd = BtnEmeraldDeep,
             onClick = { showAgriSupplyStudio = true },
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = 560.dp)
-                .height(48.dp)
-                .testTag("open_agri_supply_studio_button"),
-            shape = RoundedCornerShape(14.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF10B981).copy(alpha = 0.72f))
-        ) {
-            Icon(
-                imageVector = Icons.Default.Agriculture,
-                contentDescription = "কৃষি, খামার, উদ্যোক্তা ও সাপ্লাই চেইন স্টুডিও",
-                tint = androidx.compose.ui.graphics.Color(0xFF10B981),
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "কৃষি, খামার, উদ্যোক্তা ও সাপ্লাই স্টুডিও",
-                color = androidx.compose.ui.graphics.Color(0xFF10B981),
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-        }
+                .testTag("open_agri_supply_studio_button")
+        )
         if (showAgriSupplyStudio) {
             AgriAndSupplyStudioDialog(
                 activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
@@ -845,33 +788,20 @@ fun StudioPreviewScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         var showDailyLifeStudio by remember { mutableStateOf(false) }
-        OutlinedButton(
+        PremiumBoxIconButton(
+            text = "ঘরোয়া কাজ, ঘুম, খাওয়া ও আড্ডা স্টুডিও",
+            subtitle = "দৈনন্দিন জীবন ও গ্রামীণ দৃশ্য",
+            icon = Icons.Default.Home,
+            accentStart = BtnSunsetOrange,
+            accentEnd = BtnSunsetOrangeDeep,
             onClick = { showDailyLifeStudio = true },
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = 560.dp)
-                .height(48.dp)
-                .testTag("open_daily_life_studio_button"),
-            shape = RoundedCornerShape(14.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFFF59E0B).copy(alpha = 0.72f))
-        ) {
-            Icon(
-                imageVector = Icons.Default.Home,
-                contentDescription = "ঘরোয়া কাজ, ঘুম, খাওয়া ও আড্ডা স্টুডিও",
-                tint = androidx.compose.ui.graphics.Color(0xFFF59E0B),
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "ঘরোয়া কাজ, ঘুম, খাওয়া ও আড্ডা স্টুডিও",
-                color = androidx.compose.ui.graphics.Color(0xFFF59E0B),
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-        }
+                .testTag("open_daily_life_studio_button")
+        )
         if (showDailyLifeStudio) {
             DailyLifeStudioDialog(
                 activeSlide = uiState.slides.getOrNull(uiState.activeSlideIndex),
@@ -894,8 +824,8 @@ fun WaveformStrip(
         val count = waveform.size.coerceAtLeast(1)
         val step = size.width / count
         val barW = (step * 0.62f).coerceAtLeast(2f)
-        val activeBrush = Brush.verticalGradient(listOf(GoldPrimary, CyanPrimary))
-        val inactiveColor = Color(0xFF2B3B59)
+        val activeBrush = Brush.verticalGradient(listOf(BtnRoyalBlue, BtnViolet))
+        val inactiveColor = Color(0xFFCBD5E1)
         waveform.forEachIndexed { idx, amp ->
             val bh = (size.height * amp).coerceAtLeast(4f)
             val left = idx * step + (step - barW) / 2f

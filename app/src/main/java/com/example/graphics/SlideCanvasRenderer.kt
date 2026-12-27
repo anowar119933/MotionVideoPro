@@ -193,6 +193,28 @@ class SlideCanvasRenderer(context: Context) {
             return
         }
 
+        // 4 New Motion Styles (village_toon, redblack_cine, light_tutorial, darkgreen_pro)
+        if (com.example.graphics.styles.NewStyleKit.isNewStyle(slide.motionStyle)) {
+            com.example.graphics.styles.NewStyleKit.renderNewStyleFrame(
+                canvas = canvas,
+                context = appContext,
+                width = width,
+                height = height,
+                slide = slide,
+                totalSlides = totalSlides,
+                progress = clampedProgress,
+                t = globalTimeSec,
+                tf = tf,
+                beat = beatLevel,
+                showCharacters = showCharacters,
+                promoteApp = promoteApp
+            )
+            if (effectiveCornerLogo) {
+                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
+            }
+            return
+        }
+
         // Unified 10-template Motion Graphics Engine (shared identically between preview & MP4)
         if (MotionTemplateRenderer.isTemplateStyle(slide.motionStyle)) {
             MotionTemplateRenderer.renderTemplateFrame(

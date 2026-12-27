@@ -125,9 +125,11 @@ object PipeScriptParser {
             val moodRaw = cols[2]
             val bgRaw = cols[3]
             val propRaw = if (cols.size >= 6) cols[4] else ""
-            val spokenText = (if (cols.size >= 6) cols.drop(5).joinToString(" | ") else cols[4])
+            val rawSpokenText = (if (cols.size >= 6) cols.drop(5).joinToString(" | ") else cols[4])
                 .trim()
                 .ifEmpty { rawLine }
+            val styleTags = com.example.graphics.styles.NewStyleKit.extractScriptTags(rawSpokenText)
+            val spokenText = styleTags.cleanedText
 
             val estDur = KeywordMatcher.estimateSpokenDurationMs(spokenText)
             val (startMs, endMs, hasExplicitEnd) = parseTimeRangeOrFallback(cols[0], cursorMs, estDur)
@@ -182,7 +184,7 @@ object PipeScriptParser {
                 "live_writing_canvas",
                 "ad_promo_showcase"
             )
-            val finalSlide = when {
+            val baseFinalSlide = when {
                 prismaMatch?.explicitTriggered == true -> {
                     val p = NebulaPrisma2027Catalog.applyToSlide(slide, combinedHint)
                     p.copy(sfxCue = SemanticSfxMatcher.selectForPrismaScene(p.prismaSceneKey, previousSfx))
@@ -200,6 +202,21 @@ object PipeScriptParser {
                 }
                 auroraMatch != null -> Aurora2027MotionCatalog.applyToSlide(slide, combinedHint)
                 else -> slide
+            }
+            val finalSlide = if (styleTags.styleKey.isNotEmpty() || styleTags.titleTag.isNotEmpty()) {
+                val (styleSfx, secSfx) = if (styleTags.styleKey.isNotEmpty()) {
+                    com.example.graphics.styles.NewStyleKit.pickStyleSfx(styleTags.styleKey, spokenText, result.size)
+                } else {
+                    baseFinalSlide.sfxCue to null
+                }
+                baseFinalSlide.copy(
+                    headline = if (styleTags.titleTag.isNotEmpty()) styleTags.titleTag else baseFinalSlide.headline,
+                    motionStyle = if (styleTags.styleKey.isNotEmpty()) styleTags.styleKey else baseFinalSlide.motionStyle,
+                    sfxCue = styleSfx,
+                    secondarySfxKey = secSfx?.name ?: baseFinalSlide.secondarySfxKey
+                )
+            } else {
+                baseFinalSlide
             }
             previousSfx = finalSlide.sfxCue
             result.add(finalSlide)

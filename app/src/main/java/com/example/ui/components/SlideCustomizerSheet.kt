@@ -311,6 +311,7 @@ fun SlideCustomizerSheet(
                 color = TextSecondary
             )
             val activeStyleKey = MotionTemplateRenderer.normalizeStyleKey(draft.motionStyle)
+            val activeNewStyleKey = com.example.graphics.styles.NewStyleKit.normalizeStyleKey(draft.motionStyle)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -318,7 +319,7 @@ fun SlideCustomizerSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
-                    selected = activeStyleKey.isEmpty(),
+                    selected = activeStyleKey.isEmpty() && activeNewStyleKey.isEmpty(),
                     onClick = { draft = draft.copy(motionStyle = "") },
                     label = { Text("Auto / সাধারণ", fontSize = 12.sp) },
                     modifier = Modifier.heightIn(min = 48.dp).testTag("motion_style_auto"),
@@ -337,6 +338,44 @@ fun SlideCustomizerSheet(
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
                             selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+
+            // 4 New Dedicated Styles quick picker (village_toon, redblack_cine, light_tutorial, darkgreen_pro)
+            Text(
+                text = "নতুন ৪টি স্টাইল (Village / Red-Black / Light / Dark Green)",
+                style = MaterialTheme.typography.labelMedium,
+                color = GoldPrimary
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                com.example.graphics.styles.NewStyleKit.ALL_NEW_STYLES.forEach { (key, label) ->
+                    val isSelected = activeNewStyleKey == key
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            val (styleSfx, secSfx) = com.example.graphics.styles.NewStyleKit.pickStyleSfx(
+                                styleKey = key,
+                                text = draft.text,
+                                slideIndex = draft.index
+                            )
+                            draft = draft.copy(
+                                motionStyle = key,
+                                sfxCue = styleSfx,
+                                secondarySfxKey = secSfx?.name ?: draft.secondarySfxKey
+                            )
+                        },
+                        label = { Text(label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("new_style_$key"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.24f),
+                            selectedLabelColor = GoldPrimary
                         )
                     )
                 }

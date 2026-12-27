@@ -3,50 +3,51 @@ package com.example.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val MotionStudioColorScheme = darkColorScheme(
-    primary = CyanPrimary,
-    onPrimary = InkDark,
-    primaryContainer = ColorMix.CyanContainer,
-    onPrimaryContainer = CyanBright,
+private val MotionStudioColorScheme = lightColorScheme(
+    primary = ElectricBlue,
+    onPrimary = Color.White,
+    primaryContainer = ColorMix.BlueContainer,
+    onPrimaryContainer = BtnRoyalBlueDeep,
     secondary = GoldPrimary,
-    onSecondary = InkDark,
+    onSecondary = Color.White,
     secondaryContainer = ColorMix.GoldContainer,
-    onSecondaryContainer = GoldBright,
-    tertiary = CrimsonAccent,
-    onTertiary = TextPrimary,
+    onSecondaryContainer = GoldDeep,
+    tertiary = BtnViolet,
+    onTertiary = Color.White,
     background = StudioBg,
     onBackground = TextPrimary,
     surface = StudioSurface,
     onSurface = TextPrimary,
     surfaceVariant = StudioSurfaceVariant,
     onSurfaceVariant = TextSecondary,
-    surfaceContainerLowest = StudioBg,
-    surfaceContainerLow = StudioSurface,
-    surfaceContainer = StudioSurfaceElevated,
-    surfaceContainerHigh = StudioSurfaceVariant,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = StudioSurfaceElevated,
+    surfaceContainer = StudioSurfaceVariant,
+    surfaceContainerHigh = Color(0xFFE6ECF5),
     surfaceContainerHighest = StudioBorder,
-    outline = StudioBorder,
+    outline = Color(0xFFCBD5E1),
     outlineVariant = ColorMix.SoftBorder,
     error = CrimsonAccent,
-    onError = TextPrimary
+    onError = Color.White
 )
 
 private object ColorMix {
-    val CyanContainer = androidx.compose.ui.graphics.Color(0xFF0C2D3D)
-    val GoldContainer = androidx.compose.ui.graphics.Color(0xFF362609)
-    val SoftBorder = androidx.compose.ui.graphics.Color(0xFF1B2740)
+    val BlueContainer = Color(0xFFDBEAFE)
+    val GoldContainer = Color(0xFFFEF3C7)
+    val SoftBorder = Color(0xFFE2E8F0)
 }
 
 val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(26.dp)
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable

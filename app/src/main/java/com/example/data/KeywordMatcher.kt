@@ -400,7 +400,9 @@ object KeywordMatcher {
             if (text.isNotEmpty()) {
                 cursorMs = endMs
                 explicitEndFlags.add(hasExplicitEnd)
-                val rawSlide = buildAutoSlide(result.size, startMs, endMs, text, usedEmojis, usedIconKeys, previousSfxCue, previousBackdrop)
+                val styleTags = com.example.graphics.styles.NewStyleKit.extractScriptTags(text)
+                val cleanBodyText = styleTags.cleanedText
+                val rawSlide = buildAutoSlide(result.size, startMs, endMs, cleanBodyText, usedEmojis, usedIconKeys, previousSfxCue, previousBackdrop)
                 // Story Scene Continuity: ONLY carry forward lastStoryScene for genuine dramatic story lines
                 // that have no explicit scene directive, so a village/hospital/shop scene NEVER leaks into
                 // unrelated business/AI/SEO/marketing/explainer slides!
@@ -453,7 +455,22 @@ object KeywordMatcher {
                     }
                     slideWithScene
                 }
-                val finalSlide = applyModernMotionDeck(slide, line, previousSfxCue)
+                val baseFinalSlide = applyModernMotionDeck(slide, line, previousSfxCue)
+                val finalSlide = if (styleTags.styleKey.isNotEmpty() || styleTags.titleTag.isNotEmpty()) {
+                    val (styleSfx, secSfx) = if (styleTags.styleKey.isNotEmpty()) {
+                        com.example.graphics.styles.NewStyleKit.pickStyleSfx(styleTags.styleKey, cleanBodyText, result.size)
+                    } else {
+                        baseFinalSlide.sfxCue to null
+                    }
+                    baseFinalSlide.copy(
+                        headline = if (styleTags.titleTag.isNotEmpty()) styleTags.titleTag else baseFinalSlide.headline,
+                        motionStyle = if (styleTags.styleKey.isNotEmpty()) styleTags.styleKey else baseFinalSlide.motionStyle,
+                        sfxCue = styleSfx,
+                        secondarySfxKey = secSfx?.name ?: baseFinalSlide.secondarySfxKey
+                    )
+                } else {
+                    baseFinalSlide
+                }
                 usedEmojis.add(finalSlide.emoji)
                 usedIconKeys.add(finalSlide.icon3DKey)
                 previousSfxCue = finalSlide.sfxCue

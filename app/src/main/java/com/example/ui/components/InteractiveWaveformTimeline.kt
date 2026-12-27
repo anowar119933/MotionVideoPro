@@ -257,78 +257,44 @@ fun InteractiveWaveformTimeline(
         // Control buttons row: পরের সিন | SRT | বিরতি খুঁজুন
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Button(
-                onClick = onMarkNextScene,
+            PremiumFilledBoxButton(
+                text = "পরের সিন",
+                icon = Icons.Rounded.SkipNext,
+                accentStart = com.example.ui.theme.BtnAmberGold,
+                accentEnd = com.example.ui.theme.BtnAmberGoldDeep,
                 enabled = slides.size >= 2,
+                onClick = onMarkNextScene,
                 modifier = Modifier
                     .weight(1.25f)
-                    .height(48.dp)
-                    .testTag("next_scene_sync_button"),
-                colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.SkipNext,
-                    contentDescription = "পরের সিন",
-                    tint = Color.Black,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "পরের সিন",
-                    color = Color.Black,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+                    .testTag("next_scene_sync_button")
+            )
 
-            OutlinedButton(
+            PremiumCompactBoxButton(
+                text = "SRT",
+                icon = Icons.Rounded.Subtitles,
+                accentStart = com.example.ui.theme.BtnRoyalBlue,
+                accentEnd = com.example.ui.theme.BtnRoyalBlueDeep,
                 onClick = onImportSrt,
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(0.95f)
                     .height(48.dp)
-                    .testTag("import_srt_button"),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Subtitles,
-                    contentDescription = "SRT ইমপোর্ট",
-                    tint = CyanPrimary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "SRT",
-                    color = TextPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+                    .testTag("import_srt_button")
+            )
 
-            OutlinedButton(
+            PremiumCompactBoxButton(
+                text = "বিরতি",
+                icon = Icons.Rounded.AutoFixHigh,
+                accentStart = com.example.ui.theme.BtnViolet,
+                accentEnd = com.example.ui.theme.BtnVioletDeep,
                 onClick = onDetectSilence,
                 modifier = Modifier
-                    .weight(1.1f)
+                    .weight(1.05f)
                     .height(48.dp)
-                    .testTag("detect_silence_button"),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.AutoFixHigh,
-                    contentDescription = "বিরতি খুঁজুন",
-                    tint = EmeraldAccent,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "বিরতি",
-                    color = TextPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+                    .testTag("detect_silence_button")
+            )
         }
 
         // Proposed silence split confirmation strip
@@ -360,9 +326,9 @@ fun InteractiveWaveformTimeline(
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldAccent),
                             contentPadding = PaddingValues(horizontal = 10.dp)
                         ) {
-                            Icon(Icons.Rounded.Check, contentDescription = "প্রয়োগ করুন", tint = Color.Black, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.Check, contentDescription = "প্রয়োগ করুন", tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("প্রয়োগ", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("প্রয়োগ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = onDismissSilenceSplits,
