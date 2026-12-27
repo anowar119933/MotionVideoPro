@@ -31,7 +31,8 @@ data class SavedProjectData(
     val showCreatorDeskHost: Boolean,
     val showLiveBdMap: Boolean,
     val audioPath: String?,
-    val audioFileName: String
+    val audioFileName: String,
+    val promoteApp: Boolean = false
 )
 
 /**
@@ -81,7 +82,8 @@ class ProjectRepository(context: Context) {
         showLiveBdMap: Boolean,
         sourceAudioFile: File?,
         audioFileName: String,
-        existingId: String? = null
+        existingId: String? = null,
+        promoteApp: Boolean = false
     ): Result<SavedProjectSummary> = withContext(Dispatchers.IO) {
         runCatching {
             val id = existingId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
@@ -121,6 +123,7 @@ class ProjectRepository(context: Context) {
                 put("showLiveBdMap", showLiveBdMap)
                 put("audioPath", storedAudioPath)
                 put("audioFileName", if (storedAudioPath.isNotEmpty()) audioFileName else "")
+                put("promote_app", promoteApp)
             }
 
             val target = File(projectsDir, "$id.json")
@@ -172,7 +175,8 @@ class ProjectRepository(context: Context) {
                 showCreatorDeskHost = obj.optBoolean("showCreatorDeskHost", true),
                 showLiveBdMap = obj.optBoolean("showLiveBdMap", true),
                 audioPath = validAudioPath,
-                audioFileName = if (validAudioPath != null) obj.optString("audioFileName", "") else ""
+                audioFileName = if (validAudioPath != null) obj.optString("audioFileName", "") else "",
+                promoteApp = obj.optBoolean("promote_app", false)
             )
         }
     }

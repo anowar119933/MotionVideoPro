@@ -178,6 +178,8 @@ class VideoExporter(private val context: Context) {
         bgmVolume: Float = 0.55f,
         autoDuckingEnabled: Boolean = true,
         duckDepth: Float = 0.24f,
+        promoteApp: Boolean = false,
+        excludedAudioRangesMs: List<Pair<Long, Long>> = emptyList(),
         onProgress: (Float, String) -> Unit
     ): Result<ExportResult> = withContext(Dispatchers.IO) {
         runCatching {
@@ -252,7 +254,8 @@ class VideoExporter(private val context: Context) {
                             bgmEnabled = bgmEnabled,
                             bgmVolume = bgmVolume,
                             autoDuckingEnabled = autoDuckingEnabled,
-                            duckDepth = duckDepth
+                            duckDepth = duckDepth,
+                            excludedAudioRangesMs = excludedAudioRangesMs
                         )
                         val mixedPcm = mixed.first
                         val hasContent = mixed.second
@@ -299,6 +302,7 @@ class VideoExporter(private val context: Context) {
                     showStudioWallLogo = showStudioWallLogo,
                     showCashflowCornerLogo = showCashflowCornerLogo,
                     studioBgVersion = studioBgVersion,
+                    promoteApp = promoteApp,
                     onProgress = onProgress
                 )
 
@@ -336,6 +340,7 @@ class VideoExporter(private val context: Context) {
                         showStudioWallLogo = showStudioWallLogo,
                         showCashflowCornerLogo = showCashflowCornerLogo,
                         studioBgVersion = studioBgVersion,
+                        promoteApp = promoteApp,
                         onProgress = onProgress
                     )
                 }
@@ -457,6 +462,7 @@ class VideoExporter(private val context: Context) {
         showStudioWallLogo: Boolean,
         showCashflowCornerLogo: Boolean = true,
         studioBgVersion: Int,
+        promoteApp: Boolean = false,
         onProgress: (Float, String) -> Unit
     ): Pair<Boolean, Boolean> {
         val width = plan.width
@@ -629,7 +635,8 @@ class VideoExporter(private val context: Context) {
                             brandPhone = brandPhone,
                             showStudioWallLogo = showStudioWallLogo,
                             showCashflowCornerLogo = showCashflowCornerLogo,
-                            studioBgVersion = studioBgVersion
+                            studioBgVersion = studioBgVersion,
+                            promoteApp = promoteApp
                         )
 
                         val item = RenderedSlot(slot, frameIdx, isEos = false)
@@ -738,6 +745,7 @@ class VideoExporter(private val context: Context) {
         showStudioWallLogo: Boolean,
         showCashflowCornerLogo: Boolean = true,
         studioBgVersion: Int,
+        promoteApp: Boolean = false,
         onProgress: (Float, String) -> Unit
     ): Boolean {
         val width = plan.width
@@ -865,7 +873,8 @@ class VideoExporter(private val context: Context) {
                     brandPhone = brandPhone,
                     showStudioWallLogo = showStudioWallLogo,
                     showCashflowCornerLogo = showCashflowCornerLogo,
-                    studioBgVersion = studioBgVersion
+                    studioBgVersion = studioBgVersion,
+                    promoteApp = promoteApp
                 )
 
                 val sCanvas = try {
@@ -1251,7 +1260,8 @@ class VideoExporter(private val context: Context) {
         brandPhone: String,
         showStudioWallLogo: Boolean,
         showCashflowCornerLogo: Boolean = true,
-        studioBgVersion: Int
+        studioBgVersion: Int,
+        promoteApp: Boolean = false
     ) {
         val posMs = posMsDouble.toLong()
         val activeIdx = slides.indexOfFirst { posMs in it.startMs until it.endMs }
@@ -1293,7 +1303,8 @@ class VideoExporter(private val context: Context) {
             showStudioWallLogo = showStudioWallLogo,
             showCashflowCornerLogo = showCashflowCornerLogo,
             studioBgVersion = studioBgVersion,
-            previousSlide = prevSlide
+            previousSlide = prevSlide,
+            promoteApp = promoteApp
         )
     }
 
@@ -1496,7 +1507,8 @@ class VideoExporter(private val context: Context) {
         bgmEnabled: Boolean = true,
         bgmVolume: Float = 0.55f,
         autoDuckingEnabled: Boolean = true,
-        duckDepth: Float = 0.24f
+        duckDepth: Float = 0.24f,
+        excludedAudioRangesMs: List<Pair<Long, Long>> = emptyList()
     ): Pair<ShortArray, Boolean> {
         val totalSamples = (((durationMs / 1000.0) * targetSampleRate).toInt()).coerceAtLeast(targetSampleRate)
         val mixFloat = FloatArray(totalSamples)
@@ -1504,9 +1516,36 @@ class VideoExporter(private val context: Context) {
         var hasVoiceover = false
         var duckCurve = FloatArray(0)
 
-        // 1. Voiceover decoding, auto-boost loudness analysis & speech envelope extraction
+        // 1. Voiceover decoding, optional promo-segment PCM slicing, auto-boost & speech envelope extraction
         if (audioFile != null && audioFile.exists() && audioFile.length() > 0L) {
-            val decoded = decodeAudioFileToMonoPcm(audioFile, targetSampleRate, totalSamples)
+            val extraDecodeMs = excludedAudioRangesMs.sumOf { (it.second - it.first).coerceAtLeast(0L) }
+            val decodeMaxSamples = (((durationMs + extraDecodeMs + 2000L) / 1000.0) * targetSampleRate).toInt()
+                .coerceAtLeast(totalSamples)
+            val rawDecoded = decodeAudioFileToMonoPcm(audioFile, targetSampleRate, decodeMaxSamples)
+            val decoded = if (rawDecoded != null && excludedAudioRangesMs.isNotEmpty()) {
+                val origTotalMs = (rawDecoded.size.toLong() * 1000L) / targetSampleRate
+                val keptRanges = com.example.data.SceneStripHelper.computeKeptAudioRanges(origTotalMs, excludedAudioRangesMs)
+                val spliced = ShortArray(totalSamples)
+                val fadeSamples = (targetSampleRate * 12) / 1000 // 12ms anti-click splice fade
+                var writePos = 0
+                for ((rs, re) in keptRanges) {
+                    val sIdx = ((rs.toDouble() / 1000.0) * targetSampleRate).toInt().coerceIn(0, rawDecoded.size)
+                    val eIdx = ((re.toDouble() / 1000.0) * targetSampleRate).toInt().coerceIn(sIdx, rawDecoded.size)
+                    val segLen = min(eIdx - sIdx, totalSamples - writePos)
+                    if (segLen <= 0) break
+                    for (k in 0 until segLen) {
+                        var gain = 1f
+                        if (k < fadeSamples) gain = minOf(gain, k.toFloat() / fadeSamples.coerceAtLeast(1))
+                        if (segLen - 1 - k < fadeSamples) gain = minOf(gain, (segLen - 1 - k).toFloat() / fadeSamples.coerceAtLeast(1))
+                        spliced[writePos + k] = (rawDecoded[sIdx + k] * gain).toInt().coerceIn(-32768, 32767).toShort()
+                    }
+                    writePos += segLen
+                    if (writePos >= totalSamples) break
+                }
+                spliced
+            } else {
+                rawDecoded
+            }
             if (decoded != null && decoded.isNotEmpty()) {
                 val report = AudioMixProcessor.analyzeLoudness(decoded)
                 val autoMul = if (autoBoostVoice && report.isQuiet) report.recommendedBoostGain else 1.0f

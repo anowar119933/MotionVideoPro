@@ -27,7 +27,16 @@ data class SceneEntry(
     val target_listeners: List<String> = emptyList(),
     val dialogue_text: String = "",
     val camera_framing: String = "medium",
-    val brand_logo_key: String = ""
+    val brand_logo_key: String = "",
+    val scene_type: String = "content",
+    val headline: String = "",
+    val keywords: List<String> = emptyList(),
+    val icons: List<String> = emptyList(),
+    val character_action: String = "",
+    val emotion: String = "",
+    val motion_style: String = "",
+    val transition: String = "",
+    val promo_images: List<String> = emptyList()
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("scene_id", scene_id)
@@ -43,6 +52,15 @@ data class SceneEntry(
         put("dialogue_text", dialogue_text)
         put("camera_framing", camera_framing)
         put("brand_logo_key", brand_logo_key)
+        put("scene_type", scene_type)
+        if (headline.isNotBlank()) put("headline", headline)
+        if (keywords.isNotEmpty()) put("keywords", JSONArray(keywords))
+        if (icons.isNotEmpty()) put("icons", JSONArray(icons))
+        if (character_action.isNotBlank()) put("character_action", character_action)
+        if (emotion.isNotBlank()) put("emotion", emotion)
+        if (motion_style.isNotBlank()) put("motion_style", motion_style)
+        if (transition.isNotBlank()) put("transition", transition)
+        if (promo_images.isNotEmpty()) put("promo_images", JSONArray(promo_images))
     }
 
     fun toMotionSlide(index: Int): MotionSlide {
@@ -79,28 +97,44 @@ data class SceneEntry(
         val matchedSocial = SocialPlatform.fromKey(resolvedBrand)
         val matchedPayment = BangladeshiPaymentBadges.findByKey(resolvedBrand)
 
+        val normalizedSceneType = if (scene_type.trim().equals("app_promo", ignoreCase = true)) "app_promo" else "content"
+        val userPoseOverride = character_action.trim().takeIf { it.isNotEmpty() }?.let { resolvePoseFromAction(it) }
+        val effectivePose = userPoseOverride ?: resolvedPose
+        val userEmotionOverride = emotion.trim().takeIf { it.isNotEmpty() }?.let { resolveExpressionFromEmotion(it) }
+        val effectiveExpression = userEmotionOverride ?: CharacterExpression.EXPLAINING
+        val userMotionOverride = motion_style.trim().takeIf { it.isNotEmpty() }?.let { resolveAnimationFromMotionStyle(it) }
+        val userTransitionOverride = transition.trim().takeIf { it.isNotEmpty() }?.let { resolveTransitionFromName(it) }
+        val cleanKeywords = keywords.map { it.trim() }.filter { it.isNotEmpty() }
+        val cleanIcons = icons.map { it.trim() }.filter { it.isNotEmpty() }
+        val cleanPromoImages = promo_images.map { it.trim() }.filter { it.isNotEmpty() }
+
         return MotionSlide(
             index = index,
             startMs = safeStartMs,
             endMs = safeEndMs,
             text = dialogue_text.trim(),
+            highlightedKeywords = cleanKeywords,
             badgeLabel = "",
             statusPillLabel = "",
             stepNumberLabel = toBengaliDigits(index + 1),
             characterScene = speakerRole.fallbackScene,
+            characterExpression = effectiveExpression,
             characterRoleId = speakerRole.id,
             secondaryCharacterRoleId = listenerRoles.getOrNull(0)?.id ?: "",
             tertiaryCharacterRoleId = listenerRoles.getOrNull(1)?.id ?: "",
             castMode = castMode,
             isDialogue = listenerRoles.isNotEmpty(),
-            isWalking = false,
+            isWalking = effectivePose == CharacterPose.WALKING,
             backdrop = resolvedBackdrop,
+            animation3D = userMotionOverride ?: Animation3DStyle.FLOATING_BOUNCE,
+            transitionStyle = userTransitionOverride ?: TransitionStyle.NONE,
             speakerLabel = active_speaker.trim(),
             socialPlatformKey = matchedSocial?.key ?: "",
             paymentBrandKey = matchedPayment?.key ?: "",
             sceneId = scene_id.ifBlank { "scene_${index + 1}" },
             locationKey = place_type.ifBlank { resolvedBackdrop.name.lowercase() },
-            pose = resolvedPose,
+            pose = effectivePose,
+            isPoseManual = userPoseOverride != null,
             activeSpeaker = active_speaker.ifBlank { speakerRole.id },
             targetListener = listenerRoles.firstOrNull()?.id ?: "",
             cameraFraming = resolvedFraming,
@@ -116,25 +150,113 @@ data class SceneEntry(
                 }
             },
             targetListenersList = target_listeners.ifEmpty { listenerRoles.map { it.id } },
-            actionWork = KeywordMatcher.inferActionWork(resolvedPose, CharacterExpression.EXPLAINING, MovingPropType.NONE, dialogue_text),
-            directionHint = KeywordMatcher.inferDirectionHint(resolvedFraming, castMode, resolvedPose),
-            motionText = KeywordMatcher.inferMotionText(dialogue_text, emptyList(), false, emptyList()),
+            actionWork = character_action.ifBlank {
+                KeywordMatcher.inferActionWork(effectivePose, effectiveExpression, MovingPropType.NONE, dialogue_text)
+            },
+            directionHint = KeywordMatcher.inferDirectionHint(resolvedFraming, castMode, effectivePose),
+            motionText = motion_style.ifBlank {
+                KeywordMatcher.inferMotionText(dialogue_text, cleanKeywords, false, emptyList())
+            },
+            explicitIconHint = cleanIcons.firstOrNull().orEmpty(),
             bgmMoodKey = BgmAutoMatcher.detectMood(
                 text = dialogue_text,
                 backdrop = resolvedBackdrop
-            ).key
+            ).key,
+            sceneType = normalizedSceneType,
+            headline = headline.trim(),
+            icons = cleanIcons,
+            characterAction = character_action.trim(),
+            emotion = emotion.trim(),
+            motionStyle = motion_style.trim(),
+            transition = transition.trim(),
+            promoImages = cleanPromoImages
         ).let { base ->
             val matchedSfx = SemanticSfxMatcher.selectSfxForScene(
                 textLower = dialogue_text.lowercase(),
                 backdrop = resolvedBackdrop,
                 sceneTitleLower = setting_details.lowercase(),
-                pose = resolvedPose,
+                pose = effectivePose,
                 roleId = speakerRole.id,
                 hasPaymentBrand = matchedPayment != null,
                 slideIndex = index
             )
             val secondary = SemanticSfxMatcher.selectSecondarySfx(base, matchedSfx)
             base.copy(sfxCue = matchedSfx, secondarySfxKey = secondary?.name.orEmpty())
+        }
+    }
+
+    private fun resolvePoseFromAction(raw: String): CharacterPose? {
+        val norm = raw.trim().lowercase()
+        if (norm.isEmpty()) return null
+        return CharacterPose.entries.firstOrNull {
+            it.key.equals(norm, true) || it.name.equals(norm, true)
+        } ?: when {
+            listOf("walk", "হাঁট").any { norm.contains(it) } -> CharacterPose.WALKING
+            listOf("sit", "seat", "বস").any { norm.contains(it) } -> CharacterPose.SITTING
+            listOf("stand", "দাঁড়", "দাঁড়").any { norm.contains(it) } -> CharacterPose.STANDING
+            listOf("run", "দৌড়", "দৌড়").any { norm.contains(it) } -> CharacterPose.RUNNING
+            listOf("phone", "call", "ফোন", "কল").any { norm.contains(it) } -> CharacterPose.PHONE_CALL
+            listOf("pray", "মোনাজাত", "দোয়া", "দোয়া").any { norm.contains(it) } -> CharacterPose.PRAYING
+            listOf("fold", "greet", "সালাম", "হাতজোড়").any { norm.contains(it) } -> CharacterPose.FOLDED_HANDS
+            listOf("read", "type", "পড়", "পড়", "লেখ", "টাইপ").any { norm.contains(it) } -> CharacterPose.READING
+            listOf("money", "count", "টাকা", "গোন").any { norm.contains(it) } -> CharacterPose.COUNTING_MONEY
+            listOf("work", "farm", "কাজ", "চাষ").any { norm.contains(it) } -> CharacterPose.WORKING_FARM
+            listOf("tea", "চা").any { norm.contains(it) } -> CharacterPose.DRINKING_TEA
+            listOf("eat", "ভাত", "খা").any { norm.contains(it) } -> CharacterPose.EATING_RICE
+            listOf("cook", "রান্না").any { norm.contains(it) } -> CharacterPose.COOKING
+            listOf("sleep", "rest", "ঘুম", "বিশ্রাম").any { norm.contains(it) } -> CharacterPose.SLEEPING
+            else -> null
+        }
+    }
+
+    private fun resolveExpressionFromEmotion(raw: String): CharacterExpression? {
+        val norm = raw.trim().lowercase()
+        if (norm.isEmpty()) return null
+        return CharacterExpression.entries.firstOrNull {
+            it.name.equals(norm, true)
+        } ?: when {
+            listOf("happy", "joy", "smile", "খুশি", "আনন্দ").any { norm.contains(it) } -> CharacterExpression.HAPPY
+            listOf("sad", "cry", "দুঃখ", "কান্না").any { norm.contains(it) } -> CharacterExpression.SAD_CRYING
+            listOf("angry", "mad", "warn", "alert", "রাগ", "সতর্ক").any { norm.contains(it) } -> CharacterExpression.ANGRY_WARNING
+            listOf("shock", "surprise", "অবাক", "বিস্ময়").any { norm.contains(it) } -> CharacterExpression.SHOCKED
+            listOf("think", "confus", "চিন্তা", "ভাব").any { norm.contains(it) } -> CharacterExpression.THINKING_CONFUSED
+            listOf("serious", "গুরুত্ব", "গম্ভীর").any { norm.contains(it) } -> CharacterExpression.SERIOUS
+            listOf("pray", "dua", "দোয়া", "দোয়া").any { norm.contains(it) } -> CharacterExpression.DUA_PRAYER
+            listOf("work", "action", "কাজ").any { norm.contains(it) } -> CharacterExpression.WORKING_ACTION
+            listOf("victory", "triumph", "বিজয়", "বিজয়").any { norm.contains(it) } -> CharacterExpression.BUSINESS_VICTORY_TRIUMPH
+            listOf("explain", "talk", "speak", "বোঝা", "কথা").any { norm.contains(it) } -> CharacterExpression.EXPLAINING
+            else -> null
+        }
+    }
+
+    private fun resolveAnimationFromMotionStyle(raw: String): Animation3DStyle? {
+        val norm = raw.trim().lowercase().replace(" ", "_").replace("-", "_")
+        if (norm.isEmpty()) return null
+        return Animation3DStyle.entries.firstOrNull {
+            it.name.lowercase() == norm
+        } ?: when {
+            norm.contains("spin") || norm.contains("coin") -> Animation3DStyle.SPIN_3D_SPARKLE
+            norm.contains("bounce") || norm.contains("pop") -> Animation3DStyle.FLOATING_BOUNCE
+            norm.contains("zoom") || norm.contains("pulse") -> Animation3DStyle.PULSE_THROB
+            norm.contains("shake") || norm.contains("ring") -> Animation3DStyle.RING_SHAKE
+            norm.contains("wobble") || norm.contains("tilt") || norm.contains("3d") -> Animation3DStyle.PERSPECTIVE_WOBBLE
+            norm.contains("slide") || norm.contains("glide") -> Animation3DStyle.GLIDE_FORWARD
+            else -> null
+        }
+    }
+
+    private fun resolveTransitionFromName(raw: String): TransitionStyle? {
+        val norm = raw.trim().lowercase().replace(" ", "_").replace("-", "_")
+        if (norm.isEmpty()) return null
+        return TransitionStyle.entries.firstOrNull {
+            it.name.lowercase() == norm
+        } ?: when {
+            norm.contains("whip") || norm.contains("pan") || norm.contains("slide") -> TransitionStyle.WHIP_PAN
+            norm.contains("flip") || norm.contains("3d") -> TransitionStyle.FLIP_3D
+            norm.contains("zoom") -> TransitionStyle.ZOOM_BURST
+            norm.contains("fly") || norm.contains("layer") -> TransitionStyle.FLYING_LAYERS
+            norm.contains("none") || norm.contains("cut") || norm.contains("smooth") || norm.contains("fade") -> TransitionStyle.NONE
+            else -> null
         }
     }
 
@@ -162,6 +284,18 @@ data class SceneEntry(
                 (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
             } ?: obj.optString("target_listener", "").trim().takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: emptyList()
 
+            val rawSceneType = obj.optString("scene_type", "content").trim().lowercase()
+            val normSceneType = if (rawSceneType == "app_promo") "app_promo" else "content"
+            val kwList = obj.optJSONArray("keywords")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
+            } ?: emptyList()
+            val iconList = obj.optJSONArray("icons")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
+            } ?: emptyList()
+            val promoImgList = obj.optJSONArray("promo_images")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
+            } ?: emptyList()
+
             return SceneEntry(
                 scene_id = obj.optString("scene_id", "scene_${fallbackIndex + 1}"),
                 start_sec = if (start.isNaN()) fallbackIndex * 4.0 else start.coerceAtLeast(0.0),
@@ -175,7 +309,16 @@ data class SceneEntry(
                 target_listeners = listeners,
                 dialogue_text = obj.optString("dialogue_text", ""),
                 camera_framing = obj.optString("camera_framing", "medium"),
-                brand_logo_key = obj.optString("brand_logo_key", "")
+                brand_logo_key = obj.optString("brand_logo_key", ""),
+                scene_type = normSceneType,
+                headline = obj.optString("headline", ""),
+                keywords = kwList,
+                icons = iconList,
+                character_action = obj.optString("character_action", ""),
+                emotion = obj.optString("emotion", ""),
+                motion_style = obj.optString("motion_style", ""),
+                transition = obj.optString("transition", ""),
+                promo_images = promoImgList
             )
         }
 
@@ -202,7 +345,16 @@ data class SceneEntry(
             camera_framing = slide.cameraFraming.key,
             brand_logo_key = slide.brandLogoKey.ifBlank {
                 slide.socialPlatformKey.ifBlank { slide.paymentBrandKey }
-            }
+            },
+            scene_type = if (slide.isAppPromo) "app_promo" else "content",
+            headline = slide.headline,
+            keywords = slide.highlightedKeywords,
+            icons = slide.icons,
+            character_action = slide.characterAction,
+            emotion = slide.emotion,
+            motion_style = slide.motionStyle,
+            transition = slide.transition,
+            promo_images = slide.promoImages
         )
 
         /**

@@ -89,6 +89,7 @@ import com.example.data.ExportState
 import com.example.data.StudioTab
 import com.example.ui.StudioViewModel
 import com.example.ui.components.AppInfoDialog
+import com.example.ui.components.AppScreenshotsDialog
 import com.example.ui.components.BangladeshMapExplorerDialog
 import com.example.ui.components.ExportScreen
 import com.example.ui.components.FacebookAdStudioScreen
@@ -197,6 +198,24 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
         }
     }
 
+    // Zero-permission SAF SRT subtitle file picker
+    val srtPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.importSrtFromUri(uri)
+        }
+    }
+
+    // Zero-permission Android Photo Picker multi-select for 10+ app workflow screenshots
+    val appScreenshotsPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 30)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.addAppScreenshots(uris)
+        }
+    }
+
     // Zero-permission Android Photo Picker for manual Creator Desk Host photo replacement
     val hostPhotoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -300,6 +319,14 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onToggleDesignGraphics = viewModel::setDesignGraphicsEnabled,
                             onToggleCreatorDeskHost = viewModel::setCreatorDeskHostEnabled,
                             onToggleCashflowCornerLogo = viewModel::setCashflowCornerLogoEnabled,
+                            onTogglePromoteApp = viewModel::setPromoteApp,
+                            onOpenAppScreenshots = { viewModel.setAppScreenshotsDialogVisible(true) },
+                            onMarkNextScene = viewModel::markNextSceneBoundary,
+                            onDragBoundaryMs = viewModel::adjustBoundaryMs,
+                            onImportSrt = { srtPicker.launch(arrayOf("application/x-subrip", "text/plain", "*/*")) },
+                            onDetectSilence = viewModel::detectSilenceSplits,
+                            onApplySilenceSplits = viewModel::applySilenceSplits,
+                            onDismissSilenceSplits = viewModel::dismissSilenceSplits,
                             onToggleSafeZone = viewModel::setFbSafeZoneVisible,
                             onUpdateActiveSlide = viewModel::updateSlideQuick,
                             onPreviewSfx = viewModel::previewSfx,
@@ -367,6 +394,8 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onBrandPhoneChange = viewModel::updateBrandPhone,
                             onToggleStudioWallLogo = viewModel::setStudioWallLogoEnabled,
                             onToggleCashflowCornerLogo = viewModel::setCashflowCornerLogoEnabled,
+                            onTogglePromoteApp = viewModel::setPromoteApp,
+                            onOpenAppScreenshots = { viewModel.setAppScreenshotsDialogVisible(true) },
                             onResetBrandIdentity = viewModel::resetBrandIdentity,
                             onToggleSfx = viewModel::setSfxEnabled,
                             onSfxVolumeChange = viewModel::setSfxVolume,
@@ -501,6 +530,66 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                     onClick = { viewModel.setRestoreDialogVisible(false) }
                 ) {
                     Text("Cancel", color = TextSecondary)
+                }
+            }
+        )
+    }
+
+    // Dedicated App Workflow Screenshots Manager Dialog (10–30 screenshots)
+    if (uiState.showAppScreenshotsDialog) {
+        AppScreenshotsDialog(
+            screenshotIds = uiState.appScreenshotIds,
+            screenshotVersion = uiState.appScreenshotVersion,
+            promoteApp = uiState.promoteApp,
+            onTogglePromoteApp = viewModel::setPromoteApp,
+            onPickImages = {
+                appScreenshotsPicker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
+            onMoveUp = { id -> viewModel.moveAppScreenshot(id, -1) },
+            onMoveDown = { id -> viewModel.moveAppScreenshot(id, 1) },
+            onRemove = viewModel::removeAppScreenshot,
+            onClearAll = viewModel::clearAppScreenshots,
+            onDismiss = { viewModel.setAppScreenshotsDialogVisible(false) }
+        )
+    }
+
+    // Pre-export warning when promote_app == false but app_promo scenes exist
+    if (uiState.showPromoteAppWarningDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = viewModel::dismissPromoteAppWarning,
+            containerColor = StudioSurface,
+            title = {
+                Text(
+                    text = "সতর্কবার্তা: app_promo সিন পাওয়া গেছে",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "বর্তমানে promote_app বন্ধ আছে, কিন্তু প্রজেক্টে ${uiState.pendingAppPromoCount} টি app_promo সিন রয়েছে।\n\nঅনুমতি দিলে এক্সপোর্টের সময় ওই সিন এবং সংশ্লিষ্ট অডিওর অংশ দুটোই বাদ দিয়ে বাকি content ভিডিও এক্সপোর্ট করা হবে।",
+                    color = TextSecondary
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = viewModel::confirmExportStrippingAppPromo,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = GoldPrimary,
+                        contentColor = InkDark
+                    ),
+                    modifier = Modifier.testTag("confirm_strip_promo_export_button")
+                ) {
+                    Text("বাদ দিয়ে এক্সপোর্ট করুন", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = viewModel::dismissPromoteAppWarning,
+                    modifier = Modifier.testTag("cancel_strip_promo_export_button")
+                ) {
+                    Text("বাতিল", color = TextSecondary)
                 }
             }
         )

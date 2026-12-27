@@ -535,6 +535,53 @@ class AudioEngine(private val context: Context) {
         return boundaries
     }
 
+    fun getSpeechEnvelope(): FloatArray = cachedSpeechEnvelope
+
+    fun getDurationMs(): Long = cachedDurationMs
+
+    /**
+     * Detects natural speech pauses/silences from the real 50ms PCM energy envelope
+     * and returns proposed split timestamps (in ms) spaced by at least [minSegmentMs].
+     */
+    fun detectSilenceSplitsMs(
+        minSilenceMs: Long = 450L,
+        energyThreshold: Float = 0.14f,
+        minSegmentMs: Long = 1800L
+    ): List<Long> {
+        val env = cachedSpeechEnvelope
+        val totalMs = cachedDurationMs
+        if (env.isEmpty() || totalMs < minSegmentMs * 2L) return emptyList()
+
+        val frameMs = 50L
+        val minQuietFrames = (minSilenceMs / frameMs).toInt().coerceAtLeast(3)
+        val proposals = mutableListOf<Long>()
+        var quietStart = -1
+        var lastSplitMs = 0L
+
+        for (i in env.indices) {
+            val left = env[(i - 1).coerceAtLeast(0)]
+            val right = env[(i + 1).coerceAtMost(env.lastIndex)]
+            val smoothed = left * 0.25f + env[i] * 0.50f + right * 0.25f
+            if (smoothed <= energyThreshold) {
+                if (quietStart < 0) quietStart = i
+            } else {
+                if (quietStart >= 0) {
+                    val runLen = i - quietStart
+                    if (runLen >= minQuietFrames) {
+                        val midFrame = (quietStart + i) / 2
+                        val splitMs = ((midFrame.toDouble() / env.size.toDouble()) * totalMs).toLong()
+                        if (splitMs - lastSplitMs >= minSegmentMs && totalMs - splitMs >= minSegmentMs) {
+                            proposals.add(splitMs)
+                            lastSplitMs = splitMs
+                        }
+                    }
+                    quietStart = -1
+                }
+            }
+        }
+        return proposals
+    }
+
     fun release() {
         runCatching {
             loudnessEnhancer?.enabled = false

@@ -118,6 +118,14 @@ fun StudioPreviewScreen(
     onToggleDesignGraphics: (Boolean) -> Unit = {},
     onToggleCreatorDeskHost: (Boolean) -> Unit = {},
     onToggleCashflowCornerLogo: (Boolean) -> Unit = {},
+    onTogglePromoteApp: (Boolean) -> Unit = {},
+    onOpenAppScreenshots: () -> Unit = {},
+    onMarkNextScene: () -> Unit = {},
+    onDragBoundaryMs: (Int, Long) -> Unit = { _, _ -> },
+    onImportSrt: () -> Unit = {},
+    onDetectSilence: () -> Unit = {},
+    onApplySilenceSplits: () -> Unit = {},
+    onDismissSilenceSplits: () -> Unit = {},
     onToggleSafeZone: (Boolean) -> Unit = {},
     onUpdateActiveSlide: (MotionSlide) -> Unit = {},
     onPreviewSfx: (SfxCueType) -> Unit = {},
@@ -254,6 +262,8 @@ fun StudioPreviewScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             listOf(
+                Triple("প্রোমো", uiState.promoteApp, onTogglePromoteApp) to "quick_toggle_promote_app",
+                Triple("স্ক্রিনশট (${uiState.appScreenshotIds.size})", uiState.appScreenshotIds.isNotEmpty(), { _: Boolean -> onOpenAppScreenshots() }) to "quick_open_app_screenshots",
                 Triple("চরিত্র", uiState.showCharacters, onToggleCharacters) to "quick_toggle_characters",
                 Triple("আইকন", uiState.showDesignGraphics, onToggleDesignGraphics) to "quick_toggle_graphics",
                 Triple("লোগো", uiState.showCashflowCornerLogo, onToggleCashflowCornerLogo) to "quick_toggle_cashflow_logo",
@@ -317,17 +327,18 @@ fun StudioPreviewScreen(
                 .testTag("video_preview_canvas")
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                // Observe hostPhotoVersion, studioBgVersion & fbAdImageVersion so live preview refreshes immediately
+                // Observe hostPhotoVersion, studioBgVersion, fbAdImageVersion & appScreenshotVersion
                 val photoVer = uiState.hostPhotoVersion
                 val bgVer = uiState.studioBgVersion
                 val fbImgVer = uiState.fbAdImageVersion
+                val appShotVer = uiState.appScreenshotVersion
                 drawIntoCanvas { composeCanvas ->
                     val native = composeCanvas.nativeCanvas
                     val targetW = uiState.aspectRatio.widthPx
                     val targetH = uiState.aspectRatio.heightPx
                     val scaleX = size.width / targetW.toFloat()
                     val scaleY = size.height / targetH.toFloat()
-                    if (photoVer >= 0 && fbImgVer >= 0) {
+                    if (photoVer >= 0 && fbImgVer >= 0 && appShotVer >= 0) {
                         native.save()
                         native.scale(scaleX, scaleY)
                         val prevSlide = if (uiState.activeSlideIndex > 0) {
@@ -353,7 +364,8 @@ fun StudioPreviewScreen(
                             showCashflowCornerLogo = uiState.showCashflowCornerLogo,
                             studioBgVersion = bgVer,
                             isPreview = true,
-                            previousSlide = prevSlide
+                            previousSlide = prevSlide,
+                            promoteApp = uiState.promoteApp
                         )
                         native.restore()
                     }
@@ -555,14 +567,22 @@ fun StudioPreviewScreen(
                 val progressFraction = (uiState.playbackPositionMs.toFloat() / uiState.totalDurationMs.toFloat())
                     .coerceIn(0f, 1f)
 
-                if (waveform != null && waveform.isNotEmpty()) {
-                    WaveformStrip(
-                        waveform = waveform,
-                        progressFraction = progressFraction,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(34.dp)
+                if ((waveform != null && waveform.isNotEmpty()) || uiState.slides.size >= 2) {
+                    InteractiveWaveformTimeline(
+                        waveform = waveform ?: FloatArray(0),
+                        slides = uiState.slides,
+                        currentPositionMs = uiState.playbackPositionMs,
+                        totalDurationMs = uiState.totalDurationMs,
+                        silenceSplitProposals = uiState.silenceSplitProposals,
+                        onSeek = onSeek,
+                        onDragBoundaryMs = onDragBoundaryMs,
+                        onMarkNextScene = onMarkNextScene,
+                        onImportSrt = onImportSrt,
+                        onDetectSilence = onDetectSilence,
+                        onApplySilenceSplits = onApplySilenceSplits,
+                        onDismissSilenceSplits = onDismissSilenceSplits
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
 
                 Slider(

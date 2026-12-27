@@ -129,6 +129,8 @@ fun ExportScreen(
     onBrandPhoneChange: (String) -> Unit = {},
     onToggleStudioWallLogo: (Boolean) -> Unit = {},
     onToggleCashflowCornerLogo: (Boolean) -> Unit = {},
+    onTogglePromoteApp: (Boolean) -> Unit = {},
+    onOpenAppScreenshots: () -> Unit = {},
     onResetBrandIdentity: () -> Unit = {},
     onToggleSfx: (Boolean) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
@@ -167,6 +169,73 @@ fun ExportScreen(
                 .widthIn(max = 600.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Project-level promote_app Switch Card
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = StudioSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        1.dp,
+                        if (uiState.promoteApp) EmeraldAccent else StudioBorder,
+                        RoundedCornerShape(20.dp)
+                    )
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text(
+                                text = "promote_app (অ্যাপ প্রোমো)",
+                                color = TextPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (uiState.promoteApp) {
+                                    "চালু — কেবল app_promo সিনে অ্যাপের স্ক্রিনশট দেখাবে।"
+                                } else {
+                                    "বন্ধ — কোনো স্ক্রিনশট, লোগো, নাম বা 'ডাউনলোড করুন' দেখাবে না।"
+                                },
+                                color = if (uiState.promoteApp) EmeraldAccent else TextSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Switch(
+                            checked = uiState.promoteApp,
+                            onCheckedChange = onTogglePromoteApp,
+                            modifier = Modifier.testTag("export_promote_app_switch")
+                        )
+                    }
+                    val promoSlideCount = uiState.slides.count { it.isAppPromo }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "app_promo সিন: $promoSlideCount টি • স্ক্রিনশট: ${uiState.appScreenshotIds.size} টি",
+                            color = TextMuted,
+                            fontSize = 11.sp
+                        )
+                        OutlinedButton(
+                            onClick = onOpenAppScreenshots,
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("export_manage_screenshots_button")
+                        ) {
+                            Text("স্ক্রিনশট সাজান", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
             // Aspect Ratio Picker Cards
             Surface(
                 shape = RoundedCornerShape(20.dp),

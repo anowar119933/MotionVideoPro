@@ -64,7 +64,9 @@ class VideoExportService : Service() {
         val bgmEnabled: Boolean,
         val bgmVolume: Float,
         val autoDuckingEnabled: Boolean,
-        val duckDepth: Float
+        val duckDepth: Float,
+        val promoteApp: Boolean = false,
+        val excludedAudioRangesMs: List<Pair<Long, Long>> = emptyList()
     )
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -146,6 +148,8 @@ class VideoExportService : Service() {
                 bgmVolume = request.bgmVolume,
                 autoDuckingEnabled = request.autoDuckingEnabled,
                 duckDepth = request.duckDepth,
+                promoteApp = request.promoteApp,
+                excludedAudioRangesMs = request.excludedAudioRangesMs,
                 onProgress = { prog, msg ->
                     _exportState.value = ExportState.Rendering(prog, msg)
                     val pct = (prog * 100f).toInt().coerceIn(0, 100)

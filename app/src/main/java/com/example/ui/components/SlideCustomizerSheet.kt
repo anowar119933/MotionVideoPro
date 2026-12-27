@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -51,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -172,6 +174,178 @@ fun SlideCustomizerSheet(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().testTag("customizer_text_field")
             )
+
+            // Scene Type & Optional Override Controls
+            SectionLabel("সিনের ধরন ও ঐচ্ছিক মান (অটো-ম্যাচের চেয়ে অগ্রাধিকার)")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("content" to "content (মূল কনটেন্ট)", "app_promo" to "app_promo (অ্যাপ প্রোমো)").forEach { (typeKey, label) ->
+                    val selected = if (typeKey == "app_promo") draft.isAppPromo else !draft.isAppPromo
+                    Surface(
+                        onClick = { draft = draft.copy(sceneType = typeKey) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) (if (typeKey == "app_promo") GoldPrimary.copy(alpha = 0.25f) else CyanPrimary.copy(alpha = 0.22f)) else StudioSurfaceElevated,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .border(
+                                1.dp,
+                                if (selected) (if (typeKey == "app_promo") GoldPrimary else CyanPrimary) else StudioBorder,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .testTag("scene_type_$typeKey")
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) TextPrimary else TextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = draft.headline,
+                onValueChange = { draft = draft.copy(headline = it) },
+                label = { Text("headline (ঐচ্ছিক শিরোনাম)") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().testTag("schema_headline")
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = draft.highlightedKeywords.joinToString(", "),
+                    onValueChange = { raw ->
+                        draft = draft.copy(
+                            highlightedKeywords = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                        )
+                    },
+                    label = { Text("keywords (কমা দিয়ে)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("schema_keywords")
+                )
+                OutlinedTextField(
+                    value = draft.icons.joinToString(", "),
+                    onValueChange = { raw ->
+                        val parsed = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                        draft = draft.copy(
+                            icons = parsed,
+                            explicitIconHint = parsed.firstOrNull().orEmpty()
+                        )
+                    },
+                    label = { Text("icons (কমা দিয়ে)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("schema_icons")
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = draft.characterAction,
+                    onValueChange = { draft = draft.copy(characterAction = it, isPoseManual = it.isNotBlank()) },
+                    label = { Text("character_action") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("schema_character_action")
+                )
+                OutlinedTextField(
+                    value = draft.emotion,
+                    onValueChange = { draft = draft.copy(emotion = it) },
+                    label = { Text("emotion") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("schema_emotion")
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = draft.motionStyle,
+                    onValueChange = { draft = draft.copy(motionStyle = it) },
+                    label = { Text("motion_style") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("schema_motion_style")
+                )
+                OutlinedTextField(
+                    value = draft.transition,
+                    onValueChange = { draft = draft.copy(transition = it) },
+                    label = { Text("transition") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("schema_transition")
+                )
+            }
+
+            if (draft.isAppPromo) {
+                val context = LocalContext.current
+                val availableShotIds = remember(draft.id) { com.example.data.AppScreenshotManager.listIds(context) }
+                if (availableShotIds.isNotEmpty()) {
+                    Text(
+                        text = "promo_images নির্বাচন করুন (অর্ডার অনুযায়ী স্লাইড হবে):",
+                        fontSize = 12.sp,
+                        color = GoldPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        availableShotIds.forEachIndexed { idx, shotId ->
+                            val isPicked = draft.promoImages.contains(shotId)
+                            Surface(
+                                onClick = {
+                                    val next = if (isPicked) {
+                                        draft.promoImages - shotId
+                                    } else {
+                                        draft.promoImages + shotId
+                                    }
+                                    draft = draft.copy(promoImages = next)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isPicked) GoldPrimary.copy(alpha = 0.25f) else StudioSurfaceElevated,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .border(1.dp, if (isPicked) GoldPrimary else StudioBorder, RoundedCornerShape(10.dp))
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (isPicked) "✓ #${idx + 1}" else "#${idx + 1}",
+                                        fontSize = 12.sp,
+                                        color = if (isPicked) GoldPrimary else TextSecondary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             // Structured Scene & Form Schema Controls
             SectionLabel("Scene & Timeline Schema")

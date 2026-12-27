@@ -267,6 +267,13 @@ class LocalDraftStore(context: Context) {
     fun loadCashflowCornerLogoEnabled(): Boolean =
         prefs.getBoolean(KEY_SHOW_CASHFLOW_CORNER_LOGO, true)
 
+    fun savePromoteApp(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PROMOTE_APP, enabled).apply()
+    }
+
+    fun loadPromoteApp(): Boolean =
+        prefs.getBoolean(KEY_PROMOTE_APP, false)
+
     fun clearAll() {
         val keepName = loadBrandName()
         val keepPhone = loadBrandPhone()
@@ -318,6 +325,7 @@ class LocalDraftStore(context: Context) {
         private const val KEY_BRAND_PHONE = "studio_brand_phone_v1"
         private const val KEY_SHOW_STUDIO_WALL_LOGO = "show_studio_wall_logo_v1"
         private const val KEY_SHOW_CASHFLOW_CORNER_LOGO = "show_cashflow_corner_logo_v1"
+        private const val KEY_PROMOTE_APP = "promote_app_v1"
         const val DEFAULT_BRAND_NAME = "মো: আনোয়ার বকসী"
         const val DEFAULT_BRAND_PHONE = "01601188166"
     }

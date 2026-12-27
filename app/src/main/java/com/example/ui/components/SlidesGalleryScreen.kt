@@ -394,6 +394,19 @@ private fun SlideItemCard(
                         )
                     }
                     Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (slide.isAppPromo) GoldPrimary.copy(alpha = 0.22f) else CyanPrimary.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = if (slide.isAppPromo) "app_promo" else "content",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (slide.isAppPromo) GoldPrimary else CyanPrimary,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = slide.theme.label,
                         style = MaterialTheme.typography.labelSmall,

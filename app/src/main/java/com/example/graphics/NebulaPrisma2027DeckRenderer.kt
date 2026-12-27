@@ -72,7 +72,8 @@ object NebulaPrisma2027DeckRenderer {
         tf: Typeface,
         brandName: String = "",
         showCharacters: Boolean = true,
-        showCashflowCornerLogo: Boolean = true
+        showCashflowCornerLogo: Boolean = true,
+        promoteApp: Boolean = false
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -110,7 +111,7 @@ object NebulaPrisma2027DeckRenderer {
         when (sceneKey) {
             "form_fill_live" -> drawFormFillLive(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf)
             "search_command_live" -> drawSearchCommandLive(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf)
-            "app_store_install" -> drawAppStoreInstall(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf)
+            "app_store_install" -> drawAppStoreInstall(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf, promoteApp)
             "chat_prompt_builder" -> drawChatPromptBuilder(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf)
             "website_mockup_live" -> drawWebsiteMockupLive(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf)
             "step_number_showcase" -> drawStepNumberShowcase(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf, showCharacters)
@@ -490,7 +491,8 @@ object NebulaPrisma2027DeckRenderer {
     // === SCENE 3: MOBILE APP STORE INSTALL ===
     private fun drawAppStoreInstall(
         canvas: Canvas, area: RectF, slide: MotionSlide, mood: PrismaColorMood,
-        brand: ResolvedIcon, exactStep: String, prog: Float, t: Float, tf: Typeface
+        brand: ResolvedIcon, exactStep: String, prog: Float, t: Float, tf: Typeface,
+        promoteApp: Boolean = false
     ) {
         val phoneW = min(area.width() * 0.62f, area.height() * 0.54f)
         val phoneH = area.height() * 0.92f
@@ -526,7 +528,7 @@ object NebulaPrisma2027DeckRenderer {
         val fillRight = if (prog < 0.42f) btn.right else btn.left + btn.width() * dlP
         canvas.drawRoundRect(RectF(btn.left, btn.top, fillRight.coerceAtLeast(btn.left + 12f), btn.bottom), 22f, 22f, p); p.shader = null
         val btnLabel = when {
-            prog < 0.42f -> "Install / ডাউনলোড"
+            prog < 0.42f -> if (promoteApp) "Install / ডাউনলোড" else "Open / খুলুন"
             dlP < 0.99f -> "${ScriptNumberExtractor.toBengaliDigits(pct.toString())}%"
             else -> "✓ Open / খুলুন"
         }

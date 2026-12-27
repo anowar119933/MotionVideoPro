@@ -722,9 +722,18 @@ data class MotionSlide(
     val prismaSceneKey: String = "",
     val searchQueryHint: String = "",
     val formFieldsHint: String = "",
-    val stepCountTotal: Int = 0
+    val stepCountTotal: Int = 0,
+    val sceneType: String = "content", // "content" or "app_promo"
+    val headline: String = "",
+    val icons: List<String> = emptyList(),
+    val characterAction: String = "",
+    val emotion: String = "",
+    val motionStyle: String = "",
+    val transition: String = "",
+    val promoImages: List<String> = emptyList()
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
+    val isAppPromo: Boolean get() = sceneType.trim().equals("app_promo", ignoreCase = true)
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -835,6 +844,14 @@ data class MotionSlide(
         put("searchQueryHint", searchQueryHint)
         put("formFieldsHint", formFieldsHint)
         put("stepCountTotal", stepCountTotal)
+        put("scene_type", sceneType)
+        put("headline", headline)
+        put("icons", JSONArray(icons))
+        put("character_action", characterAction)
+        put("emotion", emotion)
+        put("motion_style", motionStyle)
+        put("transition", transition)
+        put("promo_images", JSONArray(promoImages))
     }
 
     companion object {
@@ -982,7 +999,20 @@ data class MotionSlide(
                 prismaSceneKey = obj.optString("prismaSceneKey", ""),
                 searchQueryHint = obj.optString("searchQueryHint", ""),
                 formFieldsHint = obj.optString("formFieldsHint", ""),
-                stepCountTotal = obj.optInt("stepCountTotal", 0)
+                stepCountTotal = obj.optInt("stepCountTotal", 0),
+                sceneType = obj.optString("scene_type", obj.optString("sceneType", "content"))
+                    .trim().lowercase().let { if (it == "app_promo") "app_promo" else "content" },
+                headline = obj.optString("headline", ""),
+                icons = obj.optJSONArray("icons")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
+                } ?: emptyList(),
+                characterAction = obj.optString("character_action", obj.optString("characterAction", "")),
+                emotion = obj.optString("emotion", ""),
+                motionStyle = obj.optString("motion_style", obj.optString("motionStyle", "")),
+                transition = obj.optString("transition", ""),
+                promoImages = (obj.optJSONArray("promo_images") ?: obj.optJSONArray("promoImages"))?.let { arr ->
+                    (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
+                } ?: emptyList()
             )
         }
     }

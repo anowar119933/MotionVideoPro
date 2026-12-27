@@ -25,6 +25,10 @@ import com.example.data.SfxCatalog
 import com.example.data.SfxCueType
 import com.example.data.StudioTab
 import com.example.data.TextRevealStyle
+import com.example.data.AppScreenshotManager
+import com.example.data.SceneStripHelper
+import com.example.data.SrtParser
+import com.example.data.toBengaliDigits
 import com.example.graphics.HostPhotoProcessor
 import com.example.graphics.SmartIconMatcher
 import com.example.graphics.SocialActionStep
@@ -99,7 +103,14 @@ data class StudioUiState(
     val activeProjectName: String = "",
     val isLowRamDevice: Boolean = false,
     val exportState: ExportState = ExportState.Idle,
-    val statusBanner: String? = null
+    val statusBanner: String? = null,
+    val promoteApp: Boolean = false,
+    val appScreenshotIds: List<String> = emptyList(),
+    val appScreenshotVersion: Int = 0,
+    val showAppScreenshotsDialog: Boolean = false,
+    val showPromoteAppWarningDialog: Boolean = false,
+    val pendingAppPromoCount: Int = 0,
+    val silenceSplitProposals: List<Long> = emptyList()
 ) {
     val scriptDurationMs: Long
         get() = (slides.maxOfOrNull { it.endMs } ?: 0L).coerceAtLeast(0L)
@@ -172,7 +183,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             activeProjectId = store.loadActiveProjectId(),
             activeProjectName = store.loadActiveProjectName(),
             isLowRamDevice = VideoExporter.isLowRamDevice(application),
-            exportState = VideoExportService.exportStateFlow.value
+            exportState = VideoExportService.exportStateFlow.value,
+            promoteApp = store.loadPromoteApp(),
+            appScreenshotIds = AppScreenshotManager.listIds(application),
+            appScreenshotVersion = AppScreenshotManager.currentVersion()
         )
     )
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
@@ -1299,7 +1313,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 showLiveBdMap = state.showLiveBdMap,
                 sourceAudioFile = audioEngine.cachedFile,
                 audioFileName = state.audioTrack?.fileName.orEmpty(),
-                existingId = existingId
+                existingId = existingId,
+                promoteApp = state.promoteApp
             )
             res.onSuccess { summary ->
                 withContext(Dispatchers.IO) { store.saveActiveProjectMeta(summary.id, summary.name) }
@@ -1333,6 +1348,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     store.saveDesignGraphicsEnabled(data.showDesignGraphics)
                     store.saveCreatorDeskHostEnabled(data.showCreatorDeskHost)
                     store.saveLiveBdMapEnabled(data.showLiveBdMap)
+                    store.savePromoteApp(data.promoteApp)
                     store.saveActiveProjectMeta(data.id, data.name)
                 }
 
@@ -1367,6 +1383,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         showDesignGraphics = data.showDesignGraphics,
                         showCreatorDeskHost = data.showCreatorDeskHost,
                         showLiveBdMap = data.showLiveBdMap,
+                        promoteApp = data.promoteApp,
                         audioTrack = loadedAudio,
                         playbackPositionMs = 0L,
                         activeProjectId = data.id,
@@ -1442,12 +1459,296 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(statusBanner = message) }
     }
 
+    fun setPromoteApp(enabled: Boolean) {
+        store.savePromoteApp(enabled)
+        _uiState.update {
+            it.copy(
+                promoteApp = enabled,
+                statusBanner = if (enabled) {
+                    "অ্যাপ প্রোমো চালু — কেবল app_promo সিনে স্ক্রিনশট দেখাবে।"
+                } else {
+                    "অ্যাপ প্রোমো বন্ধ — কোনো স্ক্রিনশট, লোগো, নাম বা ডাউনলোড লেখা দেখাবে না।"
+                }
+            )
+        }
+    }
+
+    fun setAppScreenshotsDialogVisible(visible: Boolean) {
+        if (visible) {
+            val ids = AppScreenshotManager.listIds(getApplication())
+            _uiState.update {
+                it.copy(
+                    showAppScreenshotsDialog = true,
+                    appScreenshotIds = ids,
+                    appScreenshotVersion = AppScreenshotManager.currentVersion()
+                )
+            }
+        } else {
+            _uiState.update { it.copy(showAppScreenshotsDialog = false) }
+        }
+    }
+
+    fun addAppScreenshots(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val added = AppScreenshotManager.addImages(getApplication(), uris)
+            val ids = AppScreenshotManager.listIds(getApplication())
+            _uiState.update {
+                it.copy(
+                    appScreenshotIds = ids,
+                    appScreenshotVersion = AppScreenshotManager.currentVersion(),
+                    statusBanner = if (added > 0) {
+                        "✓ $added টি অ্যাপ স্ক্রিনশট যোগ হয়েছে (মোট: ${ids.size}/${AppScreenshotManager.MAX_APP_SCREENSHOTS})"
+                    } else {
+                        "নতুন স্ক্রিনশট যোগ করা যায়নি (সর্বোচ্চ ${AppScreenshotManager.MAX_APP_SCREENSHOTS} টি)।"
+                    }
+                )
+            }
+        }
+    }
+
+    fun moveAppScreenshot(id: String, delta: Int) {
+        val ids = AppScreenshotManager.move(getApplication(), id, delta)
+        _uiState.update {
+            it.copy(
+                appScreenshotIds = ids,
+                appScreenshotVersion = AppScreenshotManager.currentVersion()
+            )
+        }
+    }
+
+    fun removeAppScreenshot(id: String) {
+        val ids = AppScreenshotManager.remove(getApplication(), id)
+        _uiState.update {
+            it.copy(
+                appScreenshotIds = ids,
+                appScreenshotVersion = AppScreenshotManager.currentVersion(),
+                statusBanner = "স্ক্রিনশট সরানো হয়েছে (বাকি: ${ids.size} টি)।"
+            )
+        }
+    }
+
+    fun clearAppScreenshots() {
+        AppScreenshotManager.clearAll(getApplication())
+        _uiState.update {
+            it.copy(
+                appScreenshotIds = emptyList(),
+                appScreenshotVersion = AppScreenshotManager.currentVersion(),
+                statusBanner = "সব অ্যাপ স্ক্রিনশট মুছে ফেলা হয়েছে।"
+            )
+        }
+    }
+
+    /**
+     * Live playback sync button ("পরের সিন"): cuts the boundary between the currently active
+     * slide and the next slide at the exact current playback position.
+     */
+    fun markNextSceneBoundary() {
+        val state = _uiState.value
+        val slides = state.slides
+        if (slides.size < 2) return
+        val curIdx = state.activeSlideIndex
+        if (curIdx >= slides.lastIndex) {
+            _uiState.update { it.copy(statusBanner = "শেষ সিনে আছেন — আর পরের সিন নেই।") }
+            return
+        }
+        val minStep = 500L
+        val rawPos = state.playbackPositionMs
+        val curSlide = slides[curIdx]
+        val nextSlide = slides[curIdx + 1]
+        val clampedPos = rawPos.coerceIn(
+            curSlide.startMs + minStep,
+            (nextSlide.endMs - minStep).coerceAtLeast(curSlide.startMs + minStep)
+        )
+        val updated = slides.toMutableList()
+        updated[curIdx] = curSlide.copy(endMs = clampedPos)
+        updated[curIdx + 1] = nextSlide.copy(startMs = clampedPos)
+        store.saveSlides(updated)
+        _uiState.update {
+            it.copy(
+                slides = updated,
+                statusBanner = "✓ সিন ${toBengaliDigits(curIdx + 1)} → ${toBengaliDigits(curIdx + 2)} কাটা হয়েছে (${String.format("%.1f", clampedPos / 1000f)}s)"
+            )
+        }
+    }
+
+    /**
+     * Adjusts the shared timing boundary between slide[leftIndex] and slide[leftIndex + 1]
+     * from a draggable handle on the waveform timeline.
+     */
+    fun adjustBoundaryMs(leftIndex: Int, newBoundaryMs: Long) {
+        val slides = _uiState.value.slides
+        if (leftIndex < 0 || leftIndex >= slides.lastIndex) return
+        val minStep = 400L
+        val left = slides[leftIndex]
+        val right = slides[leftIndex + 1]
+        val minAllowed = left.startMs + minStep
+        val maxAllowed = (right.endMs - minStep).coerceAtLeast(minAllowed)
+        val safeMs = newBoundaryMs.coerceIn(minAllowed, maxAllowed)
+        val updated = slides.toMutableList()
+        updated[leftIndex] = left.copy(endMs = safeMs)
+        updated[leftIndex + 1] = right.copy(startMs = safeMs)
+        store.saveSlides(updated)
+        _uiState.update { it.copy(slides = updated) }
+    }
+
+    /**
+     * Imports an offline `.srt` subtitle file via zero-permission SAF OpenDocument URI
+     * and applies its timestamps (and text if counts differ) automatically.
+     */
+    fun importSrtFromUri(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val content = getApplication<Application>().contentResolver.openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)
+                        ?.use { it.readText() }
+                        ?: error("SRT ফাইল পড়া যায়নি।")
+                    val cues = SrtParser.parse(content)
+                    require(cues.isNotEmpty()) { "SRT ফাইলে কোনো বৈধ টাইমস্ট্যাম্প পাওয়া যায়নি।" }
+                    cues
+                }
+            }
+            result.onSuccess { cues ->
+                val current = _uiState.value.slides
+                val updated = SrtParser.applyToSlides(cues, current)
+                store.saveSlides(updated)
+                val updatedScript = if (current.size != cues.size) {
+                    cues.joinToString("\n") { it.text }
+                } else {
+                    _uiState.value.scriptText
+                }
+                if (current.size != cues.size) store.saveScript(updatedScript)
+                _uiState.update {
+                    it.copy(
+                        slides = updated,
+                        scriptText = updatedScript,
+                        silenceSplitProposals = emptyList(),
+                        statusBanner = "✓ SRT থেকে ${cues.size} টি সিনের সময় স্বয়ংক্রিয়ভাবে বসানো হয়েছে!"
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(statusBanner = err.message ?: "SRT ইমপোর্ট ব্যর্থ হয়েছে।") }
+            }
+        }
+    }
+
+    /**
+     * Analyzes the loaded audio's real 50ms PCM speech envelope to propose silence-based split points.
+     */
+    fun detectSilenceSplits() {
+        val proposals = audioEngine.detectSilenceSplitsMs(
+            minSilenceMs = 450L,
+            energyThreshold = 0.14f,
+            minSegmentMs = 1800L
+        )
+        _uiState.update {
+            it.copy(
+                silenceSplitProposals = proposals,
+                statusBanner = if (proposals.isNotEmpty()) {
+                    "বিরতি পাওয়া গেছে: ${proposals.size} টি সিন ভাগের প্রস্তাব তৈরি!"
+                } else {
+                    "এই অডিওতে বড় কোনো বিরতি পাওয়া যায়নি।"
+                }
+            )
+        }
+    }
+
+    fun applySilenceSplits() {
+        val state = _uiState.value
+        val splits = state.silenceSplitProposals.sorted()
+        val totalMs = state.audioTrack?.durationMs ?: state.totalDurationMs
+        if (splits.isEmpty() || totalMs <= 0L) return
+
+        val boundaries = buildList {
+            add(0L)
+            splits.filter { it in 500L until (totalMs - 500L) }.forEach { add(it) }
+            add(totalMs)
+        }
+        if (boundaries.size < 2) return
+
+        val existing = state.slides
+        val targetSegs = boundaries.size - 1
+        val updated = (0 until targetSegs).map { i ->
+            val start = boundaries[i]
+            val end = boundaries[i + 1].coerceAtLeast(start + 500L)
+            val src = existing.getOrNull(i)
+            if (src != null) {
+                src.copy(index = i, startMs = start, endMs = end, stepNumberLabel = toBengaliDigits(i + 1))
+            } else {
+                MotionSlide(
+                    index = i,
+                    startMs = start,
+                    endMs = end,
+                    text = "সিন ${toBengaliDigits(i + 1)}",
+                    stepNumberLabel = toBengaliDigits(i + 1),
+                    sceneType = "content"
+                )
+            }
+        }
+        store.saveSlides(updated)
+        _uiState.update {
+            it.copy(
+                slides = updated,
+                silenceSplitProposals = emptyList(),
+                statusBanner = "✓ বিরতি অনুযায়ী ${updated.size} টি সিন ভাগ করা হয়েছে!"
+            )
+        }
+    }
+
+    fun dismissSilenceSplits() {
+        _uiState.update { it.copy(silenceSplitProposals = emptyList()) }
+    }
+
+    fun dismissPromoteAppWarning() {
+        _uiState.update { it.copy(showPromoteAppWarningDialog = false, pendingAppPromoCount = 0) }
+    }
+
+    fun confirmExportStrippingAppPromo() {
+        val state = _uiState.value
+        _uiState.update { it.copy(showPromoteAppWarningDialog = false, pendingAppPromoCount = 0) }
+        val plan = SceneStripHelper.stripAppPromoScenes(state.slides)
+        if (plan.keptSlides.isEmpty()) {
+            _uiState.update {
+                it.copy(exportState = ExportState.Error("সব সিনই app_promo — export করার মতো content সিন নেই।"))
+            }
+            return
+        }
+        dispatchExportRequest(
+            state = state,
+            exportSlides = plan.keptSlides,
+            excludedAudioRangesMs = plan.excludedAudioRangesMs
+        )
+    }
+
     fun startExport() {
         val state = _uiState.value
         if (state.slides.isEmpty()) {
             _uiState.update { it.copy(exportState = ExportState.Error("Generate at least one slide before exporting.")) }
             return
         }
+        val promoCount = state.slides.count { it.isAppPromo }
+        if (!state.promoteApp && promoCount > 0) {
+            _uiState.update {
+                it.copy(
+                    showPromoteAppWarningDialog = true,
+                    pendingAppPromoCount = promoCount
+                )
+            }
+            return
+        }
+        dispatchExportRequest(
+            state = state,
+            exportSlides = state.slides,
+            excludedAudioRangesMs = emptyList()
+        )
+    }
+
+    private fun dispatchExportRequest(
+        state: StudioUiState,
+        exportSlides: List<MotionSlide>,
+        excludedAudioRangesMs: List<Pair<Long, Long>>
+    ) {
         pausePlayback()
         AppAnalyticsTracker.logExportStarted(
             aspectRatio = state.aspectRatio.name,
@@ -1455,13 +1756,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             fps = state.exportFps,
             includesAudio = state.exportIncludeAudio
         )
-        val exportDurationMs = if (state.exportIncludeAudio) {
-            state.totalDurationMs
+        val slidesEndMs = exportSlides.maxOfOrNull { it.endMs } ?: 4000L
+        val exportDurationMs = if (excludedAudioRangesMs.isNotEmpty()) {
+            slidesEndMs.coerceAtLeast(1000L)
+        } else if (state.exportIncludeAudio) {
+            maxOf(slidesEndMs, state.audioTrack?.durationMs ?: 0L).coerceAtLeast(1000L)
         } else {
-            state.scriptDurationMs.takeIf { it > 500L } ?: state.totalDurationMs
+            slidesEndMs.coerceAtLeast(1000L)
         }
         val req = VideoExportService.ExportRequest(
-            slides = state.slides,
+            slides = exportSlides,
             aspectRatio = state.aspectRatio,
             audioFile = if (state.exportIncludeAudio) audioEngine.cachedFile else null,
             waveform = state.audioTrack?.waveform ?: FloatArray(0),
@@ -1487,7 +1791,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             bgmEnabled = state.exportIncludeAudio && state.bgmEnabled,
             bgmVolume = state.bgmVolume,
             autoDuckingEnabled = state.autoDuckingEnabled,
-            duckDepth = state.duckDepth
+            duckDepth = state.duckDepth,
+            promoteApp = state.promoteApp,
+            excludedAudioRangesMs = excludedAudioRangesMs
         )
         VideoExportService.start(getApplication(), req)
     }
