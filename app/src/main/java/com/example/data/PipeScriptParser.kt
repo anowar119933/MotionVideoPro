@@ -176,6 +176,12 @@ object PipeScriptParser {
             val prismaMatch = NebulaPrisma2027Catalog.matchLine(combinedHint, slide.settingDetails, slide.explicitIconHint)
             val obsMatch = ObsidianMotionCatalog.matchLine(combinedHint, slide.settingDetails, slide.explicitIconHint)
             val auroraMatch = Aurora2027MotionCatalog.matchLine(combinedHint, slide.settingDetails, slide.explicitIconHint)
+            val prismaPriorityScenes = setOf(
+                "ai_tools_showcase",
+                "cartoon_style_stage",
+                "live_writing_canvas",
+                "ad_promo_showcase"
+            )
             val finalSlide = when {
                 prismaMatch?.explicitTriggered == true -> {
                     val p = NebulaPrisma2027Catalog.applyToSlide(slide, combinedHint)
@@ -183,6 +189,10 @@ object PipeScriptParser {
                 }
                 obsMatch?.explicitTriggered == true -> ObsidianMotionCatalog.applyToSlide(slide, combinedHint)
                 auroraMatch?.explicitTriggered == true -> Aurora2027MotionCatalog.applyToSlide(slide, combinedHint)
+                prismaMatch != null && prismaMatch.sceneKey in prismaPriorityScenes -> {
+                    val p = NebulaPrisma2027Catalog.applyToSlide(slide, combinedHint)
+                    p.copy(sfxCue = SemanticSfxMatcher.selectForPrismaScene(p.prismaSceneKey, previousSfx))
+                }
                 obsMatch != null -> ObsidianMotionCatalog.applyToSlide(slide, combinedHint)
                 prismaMatch != null -> {
                     val p = NebulaPrisma2027Catalog.applyToSlide(slide, combinedHint)

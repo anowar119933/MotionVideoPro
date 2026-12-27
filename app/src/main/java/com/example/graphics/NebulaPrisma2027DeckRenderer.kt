@@ -124,6 +124,10 @@ object NebulaPrisma2027DeckRenderer {
             "crowd_filter_spotlight" -> NebulaPrisma2027ScenesExt.drawCrowdFilterSpotlight(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf)
             "pinned_storyboard_fan" -> NebulaPrisma2027ScenesExt.drawPinnedStoryboardFan(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf)
             "follow_cta_cursor" -> NebulaPrisma2027ScenesExt.drawFollowCtaCursor(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf, showCharacters)
+            "ai_tools_showcase" -> NebulaPrismaSpecialScenes.drawAiToolsShowcase(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf, showCharacters)
+            "cartoon_style_stage" -> NebulaPrismaSpecialScenes.drawCartoonStyleStage(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf, showCharacters)
+            "live_writing_canvas" -> NebulaPrismaSpecialScenes.drawLiveWritingCanvas(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf)
+            "ad_promo_showcase" -> NebulaPrismaSpecialScenes.drawAdPromoShowcase(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf, showCharacters)
             else -> drawStepNumberShowcase(canvas, stageRect, slide, mood, resolvedBrand, exactStep, prog, globalTimeSec, tf, showCharacters)
         }
         canvas.restore()

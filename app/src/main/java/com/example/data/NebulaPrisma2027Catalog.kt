@@ -147,10 +147,10 @@ object NebulaPrisma2027Catalog {
             listOf("হ্যাক", "হ্যাকার", "বিপজ্জনক", "সাবধান", "সুরক্ষিত", "গোপন তথ্য", "আমলনামা", "আইপি", "টেম্পোরারি", "নিরাপদ", "পাসওয়ার্ড", "স্ক্যাম", "প্রতারণা", "hack", "hacker", "confidential", "dossier", "temp mail", "temp-inbox", "warning", "security", "breach")
         ),
         PrismaSceneSpec(
-            "stopwatch_hook_timer", "Stopwatch Hook Countdown",
-            "সার্কেল স্টপওয়াচ ডায়াল, ডিজিটাল কাউন্টডাউন ও হুক ব্যাজ",
+            "stopwatch_hook_timer", "Explicit Seconds Stopwatch",
+            "স্ক্রিপ্টে নির্দিষ্ট সেকেন্ড বললে স্টপওয়াচ ডায়াল ও কাউন্টডাউন (ভুয়া HOOK ব্যাজ নেই)",
             PrismaColorMood.ALERT_CORAL,
-            listOf("তিন সেকেন্ড", "৩ সেকেন্ড", "৫ সেকেন্ড", "৩০ সেকেন্ড", "সেকেন্ডে", "হুক", "দেরি হয়", "সময় নষ্ট", "টাইমার", "stopwatch", "timer", "countdown", "hook", "seconds")
+            listOf("তিন সেকেন্ড", "৩ সেকেন্ড", "৫ সেকেন্ড", "১০ সেকেন্ড", "১৫ সেকেন্ড", "৩০ সেকেন্ড", "৬০ সেকেন্ড", "স্টপওয়াচ", "স্টপওয়াচ", "টাইমার", "stopwatch", "timer", "countdown")
         ),
         PrismaSceneSpec(
             "checklist_formula_cards", "3-Row Formula & Checklist",
@@ -187,6 +187,30 @@ object NebulaPrisma2027Catalog {
             "সঠিক লোগোসহ + ফলো / সেভ / কমেন্ট বাটনে কার্সর ক্লিক ও কনফেটি",
             PrismaColorMood.STRATEGY_VIOLET,
             listOf("ফলো", "ফলো করুন", "ফলো দিয়ে", "ফলো দিয়ে", "সেভ করে রাখো", "পাঠিয়ে দাও", "পাঠিয়ে দাও", "লাইক দিন", "কমেন্টে লেখো", "কমেন্টে লিখুন", "সাবস্ক্রাইব", "ধন্যবাদ", "follow", "save", "like", "subscribe", "comment", "share", "thank you")
+        ),
+        PrismaSceneSpec(
+            "ai_tools_showcase", "All AI Tools / Exact Tool Spotlight",
+            "এআই বললে সব AI টুলস গ্রিড, নির্দিষ্ট টুলের নাম বললে সেই টুলের স্পটলাইট",
+            PrismaColorMood.CYBER_MINT,
+            listOf("এআই", "এআই টুল", "এআই টুলস", "কৃত্রিম বুদ্ধিমত্তা", "আর্টিফিশিয়াল ইন্টেলিজেন্স", "ai tool", "ai tools", "artificial intelligence", "ai", "chatgpt", "gemini", "claude", "perplexity", "midjourney", "elevenlabs", "gamma", "lovable", "চ্যাটজিপিটি", "জেমিনাই", "জেমিনি", "ক্লড", "মিডজার্নি", "পারপ্লেক্সিটি")
+        ),
+        PrismaSceneSpec(
+            "cartoon_style_stage", "Multi-Style Animated Cartoon",
+            "কার্টুন বললে ৪ ভিন্ন অ্যানিমেটেড স্টাইল (2D সেল, কমিক পপ, চিবি, ফিল্মস্ট্রিপ)",
+            PrismaColorMood.STRATEGY_VIOLET,
+            listOf("কার্টুন", "কাটুন", "কার্টুন ভিডিও", "কার্টুন এনিমেশন", "টুডি কার্টুন", "থ্রিডি কার্টুন", "কমিক", "চিবি", "ম্যাসকট", "cartoon", "2d cartoon", "3d cartoon", "comic", "chibi", "anime", "mascot")
+        ),
+        PrismaSceneSpec(
+            "live_writing_canvas", "Live Pen-Write / Typewriter Stage",
+            "লেখা/টাইপিং বললে নোটবুকে কলমের অ্যানিমেশনসহ স্ক্রিপ্টের লেখা লাইভ উঠে আসবে",
+            PrismaColorMood.CYBER_MINT,
+            listOf("লেখা", "লিখা", "লিখে", "লেখে", "লিখুন", "লিখবেন", "টাইপ", "টাইপিং", "স্ক্রিপ্ট লেখা", "কনটেন্ট লেখা", "ব্লগ", "আর্টিকেল", "হাতে লেখা", "write", "writing", "writer", "blog", "article", "copywriting", "typewriter", "handwriting")
+        ),
+        PrismaSceneSpec(
+            "ad_promo_showcase", "Multi-Style Ad & Promotion Slides",
+            "বিজ্ঞাপন/অ্যাড/প্রমোশন বললে ৪ ভিন্ন কমার্শিয়াল স্লাইড স্টাইল",
+            PrismaColorMood.WEALTH_AMBER,
+            listOf("বিজ্ঞাপন", "এড", "অ্যাড", "প্রমোশন", "প্রমো", "মার্কেটিং", "ক্যাম্পেইন", "অফার", "ডিসকাউন্ট", "ছাড়", "ছাড়", "বিক্রি", "সেল", "advertisement", "promotion", "promo", "campaign", "offer", "discount", "sale", "ads", "ad")
         )
     )
 
@@ -245,22 +269,35 @@ object NebulaPrisma2027Catalog {
             )
         }
 
-        // Auto-match unmistakable digital/AI/tutorial/form/search/security/CTA lines
+        // Auto-match unmistakable digital/AI/tutorial/form/search/security/cartoon/writing/ad/CTA lines
         val strictBrand = ExactLogoResolver.matchStrictBrandOnly(combined, explicitIconHint)
-        val hasTechOrBizIntent = strictBrand != null ||
+        val hasShortAsciiTrigger = listOf("ai", "ad", "ads", "2d", "3d").any {
+            BengaliKeywordMatcher.containsSmartWord(lower, it)
+        }
+        val hasTechOrBizIntent = strictBrand != null || hasShortAsciiTrigger ||
             listOf(
-                "এআই", "ai", "ওয়েবসাইট", "ওয়েবসাইট", "অ্যাপ", "সার্চ", "ফর্ম", "লগইন", "সাইন আপ", "প্রম্পট",
+                "এআই", "কৃত্রিম বুদ্ধিমত্তা", "আর্টিফিশিয়াল ইন্টেলিজেন্স",
+                "কার্টুন", "কাটুন", "কমিক", "চিবি", "ম্যাসকট", "cartoon", "comic", "chibi", "anime",
+                "লেখা", "লিখা", "লিখে", "লেখে", "লিখুন", "লিখবেন", "টাইপ", "টাইপিং", "ব্লগ", "আর্টিকেল", "writing", "typewriter", "handwriting",
+                "বিজ্ঞাপন", "এড", "অ্যাড", "প্রমোশন", "প্রমো", "মার্কেটিং", "ক্যাম্পেইন", "অফার", "ডিসকাউন্ট", "ছাড়", "ছাড়", "advertisement", "promotion", "promo",
+                "ওয়েবসাইট", "ওয়েবসাইট", "অ্যাপ", "সার্চ", "ফর্ম", "লগইন", "সাইন আপ", "প্রম্পট",
                 "পাসওয়ার্ড", "পাসওয়ার্ড", "হ্যাক", "ডাউনলোড", "ইনস্টল", "প্লে স্টোর", "অ্যাপ স্টোর", "ফলো",
                 "সাবস্ক্রাইব", "লাখ টাকা", "মাসে আয়", "মাসে আয়", "মাস ১", "মাস ২", "মাস ৩", "তিন সেকেন্ড",
-                "৩ সেকেন্ড", "স্টোরিবোর্ড", "ক্যাপশন", "হ্যাশট্যাগ", "ব্রাউজার", "স্লাশ", "ক্লড", "চ্যাটজিপিটি",
-                "জেমিনাই", "ফেসবুক", "ইউটিউব", "গুগল", "ইনস্টাগ্রাম", "হোয়াটসঅ্যাপ", "সেভ করে রাখো", "কমেন্টে",
+                "৩ সেকেন্ড", "স্টপওয়াচ", "স্টপওয়াচ", "টাইমার", "স্টোরিবোর্ড", "ক্যাপশন", "হ্যাশট্যাগ", "ব্রাউজার", "স্লাশ", "ক্লড", "চ্যাটজিপিটি",
+                "জেমিনাই", "জেমিনি", "ফেসবুক", "ইউটিউব", "গুগল", "ইনস্টাগ্রাম", "হোয়াটসঅ্যাপ", "সেভ করে রাখো", "কমেন্টে",
                 "ধাপ ১", "ধাপ ২", "ধাপ ৩", "এক নম্বর", "দুই নম্বর", "তিন নম্বর", "চার নম্বর", "পাঁচ নম্বর"
             ).any { lower.contains(it) }
 
         if (!hasTechOrBizIntent) return null
 
+        val aiToolKeys = setOf(
+            "chatgpt", "gemini", "claude", "perplexity", "midjourney",
+            "canva", "elevenlabs", "gamma", "lovable", "turboscribe",
+            "gemini_notebook", "photopea", "capcut", "figma", "notion"
+        )
+
         // Score every scene by keyword hit count & specificity so best-fit scene ALWAYS wins!
-        val best = SCENES.mapNotNull { spec ->
+        val scored = SCENES.mapNotNull { spec ->
             var score = 0
             spec.tags.forEach { tag ->
                 val tl = tag.lowercase()
@@ -271,8 +308,19 @@ object NebulaPrisma2027Catalog {
                 }
                 if (hit) score += if (tl.length >= 6) 4 else 2
             }
+            if (spec.key == "ai_tools_showcase" && strictBrand != null && strictBrand.key in aiToolKeys) {
+                score += 5
+            }
             if (score > 0) spec to score else null
-        }.maxByOrNull { it.second }?.first ?: return null
+        }
+
+        val best = scored.maxByOrNull { it.second }?.first
+            ?: if (strictBrand != null && strictBrand.key in aiToolKeys) {
+                SCENES.firstOrNull { it.key == "ai_tools_showcase" }
+            } else {
+                null
+            }
+            ?: return null
 
         return PrismaMatchResult(
             sceneKey = best.key,

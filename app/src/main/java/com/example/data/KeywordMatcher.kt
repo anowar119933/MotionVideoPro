@@ -312,6 +312,13 @@ object KeywordMatcher {
         return (maxOf(wordMs, charMs) + pauseMs + 420L).coerceIn(2200L, 9000L)
     }
 
+    private val prismaPriorityScenes = setOf(
+        "ai_tools_showcase",
+        "cartoon_style_stage",
+        "live_writing_canvas",
+        "ad_promo_showcase"
+    )
+
     private fun applyModernMotionDeck(slide: MotionSlide, rawHint: String, previousSfx: SfxCueType? = null): MotionSlide {
         val prismaMatch = NebulaPrisma2027Catalog.matchLine(rawHint, slide.settingDetails, slide.explicitIconHint)
         val obsMatch = ObsidianMotionCatalog.matchLine(rawHint, slide.settingDetails, slide.explicitIconHint)
@@ -324,6 +331,10 @@ object KeywordMatcher {
             }
             obsMatch?.explicitTriggered == true -> ObsidianMotionCatalog.applyToSlide(slide, rawHint)
             auroraMatch?.explicitTriggered == true -> Aurora2027MotionCatalog.applyToSlide(slide, rawHint)
+            prismaMatch != null && prismaMatch.sceneKey in prismaPriorityScenes -> {
+                val applied = NebulaPrisma2027Catalog.applyToSlide(slide, rawHint)
+                applied.copy(sfxCue = SemanticSfxMatcher.selectForPrismaScene(applied.prismaSceneKey, previousSfx))
+            }
             obsMatch != null -> ObsidianMotionCatalog.applyToSlide(slide, rawHint)
             prismaMatch != null -> {
                 val applied = NebulaPrisma2027Catalog.applyToSlide(slide, rawHint)

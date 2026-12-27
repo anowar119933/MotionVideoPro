@@ -86,41 +86,78 @@ internal object NebulaPrisma2027ScenesExt {
         }
     }
 
-    // === SCENE 10: STOPWATCH HOOK TIMER ===
+    // === SCENE 10: EXPLICIT SECONDS TIMER (NO HARDCODED 'HOOK' OR FAKE '60s'!) ===
+    private val explicitSecondsRegex = Regex(
+        """([0-9০-৯]{1,3}|এক|দুই|তিন|চার|পাঁচ|দশ|পনেরো|বিশ|ত্রিশ|পঁয়তাল্লিশ|ষাট)\s*(?:সেকেন্ডে|সেকেন্ড|sec|secs|second|seconds)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private fun parseExplicitSecondsOrNull(text: String): Int? {
+        val m = explicitSecondsRegex.find(text) ?: return null
+        val tok = m.groupValues[1].trim().lowercase()
+        val mapped = when (tok) {
+            "এক" -> 1
+            "দুই" -> 2
+            "তিন" -> 3
+            "চার" -> 4
+            "পাঁচ" -> 5
+            "দশ" -> 10
+            "পনেরো" -> 15
+            "বিশ" -> 20
+            "ত্রিশ" -> 30
+            "পঁয়তাল্লিশ" -> 45
+            "ষাট" -> 60
+            else -> ScriptNumberExtractor.toEnglishDigits(tok).toIntOrNull()
+        }
+        return mapped?.coerceIn(1, 300)
+    }
+
     fun drawStopwatchHookTimer(
         canvas: Canvas, area: RectF, slide: MotionSlide, mood: PrismaColorMood,
         brand: ResolvedIcon, exactStep: String, prog: Float, t: Float, tf: Typeface
     ) {
         val w = area.width(); val h = area.height()
-        val dialR = min(w, h) * 0.28f
-        val dcx = area.left + w * 0.32f; val dcy = area.centerY()
+        val explicitSec = parseExplicitSecondsOrNull(slide.text)
+        val phrases = Aurora2027MotionCatalog.extractBulletPhrases(slide.text, maxCount = 2)
+        val scriptHeadline = phrases.firstOrNull()?.take(36)
+            ?: slide.text.replace(Regex("""\[[^\]]*]"""), "").trim().take(36)
 
-        // Stopwatch crown
-        p.shader = null; p.color = mood.accentPrimary
-        canvas.drawRoundRect(RectF(dcx - dialR * 0.22f, dcy - dialR * 1.24f, dcx + dialR * 0.22f, dcy - dialR * 0.96f), 8f, 8f, p)
-        // Dial body
-        p.color = 0xEE0B1430.toInt(); canvas.drawCircle(dcx, dcy, dialR, p)
-        sp.color = 0x33FFFFFF; sp.strokeWidth = 10f; canvas.drawCircle(dcx, dcy, dialR * 0.86f, sp)
-        // Sweeping arc
-        val maxSec = ScriptNumberExtractor.extractMoneyOrMetricCounter(slide.text)?.value?.toInt()?.coerceIn(3, 60) ?: 3
-        val curSec = (maxSec * prog).toInt().coerceIn(0, maxSec)
-        val sweep = (prog * 360f).coerceIn(10f, 360f)
-        sp.shader = LinearGradient(dcx - dialR, dcy - dialR, dcx + dialR, dcy + dialR, mood.accentPrimary, mood.accentSecondary, Shader.TileMode.CLAMP)
-        sp.strokeWidth = 12f
-        canvas.drawArc(RectF(dcx - dialR * 0.86f, dcy - dialR * 0.86f, dcx + dialR * 0.86f, dcy + dialR * 0.86f), -90f, sweep, false, sp)
-        sp.shader = null
-        // Hand
-        val ang = (-90f + sweep) * (PI / 180.0)
-        sp.color = Color.WHITE; sp.strokeWidth = 5f
-        canvas.drawLine(dcx, dcy, dcx + (cos(ang) * dialR * 0.7f).toFloat(), dcy + (sin(ang) * dialR * 0.7f).toFloat(), sp)
-        p.color = mood.accentSecondary; canvas.drawCircle(dcx, dcy, 10f, p)
+        if (explicitSec != null) {
+            val dialR = min(w, h) * 0.28f
+            val dcx = area.left + w * 0.30f; val dcy = area.centerY()
 
-        // Right digital countdown & hook badge
-        val rCard = RectF(area.left + w * 0.56f, area.centerY() - h * 0.28f, area.right - w * 0.04f, area.centerY() + h * 0.28f)
-        NebulaPrisma2027DeckRenderer.drawPrismaGlassCard(canvas, rCard, mood, radius = 26f, activePulse = 0.8f, t = t)
-        val timeLbl = "00:${curSec.toString().padStart(2, '0')}"
-        NebulaPrisma2027DeckRenderer.drawStaticText(canvas, ScriptNumberExtractor.toBengaliDigits(timeLbl), rCard.left + 16f, rCard.top + rCard.height() * 0.14f, rCard.width() - 32f, rCard.height() * 0.28f, mood.accentPrimary, tf, true, Layout.Alignment.ALIGN_CENTER, 1)
-        NebulaPrisma2027DeckRenderer.drawStaticText(canvas, "HOOK • ${ScriptNumberExtractor.toBengaliDigits(maxSec.toString())} সেকেন্ড", rCard.left + 16f, rCard.centerY() + 8f, rCard.width() - 32f, rCard.height() * 0.15f, mood.accentSecondary, tf, true, Layout.Alignment.ALIGN_CENTER, 1)
+            // Stopwatch crown
+            p.shader = null; p.color = mood.accentPrimary
+            canvas.drawRoundRect(RectF(dcx - dialR * 0.22f, dcy - dialR * 1.24f, dcx + dialR * 0.22f, dcy - dialR * 0.96f), 8f, 8f, p)
+            // Dial body
+            p.color = 0xEE0B1430.toInt(); canvas.drawCircle(dcx, dcy, dialR, p)
+            sp.color = 0x33FFFFFF; sp.strokeWidth = 10f; canvas.drawCircle(dcx, dcy, dialR * 0.86f, sp)
+            val curSec = (explicitSec * prog).toInt().coerceIn(0, explicitSec)
+            val sweep = (prog * 360f).coerceIn(10f, 360f)
+            sp.shader = LinearGradient(dcx - dialR, dcy - dialR, dcx + dialR, dcy + dialR, mood.accentPrimary, mood.accentSecondary, Shader.TileMode.CLAMP)
+            sp.strokeWidth = 12f
+            canvas.drawArc(RectF(dcx - dialR * 0.86f, dcy - dialR * 0.86f, dcx + dialR * 0.86f, dcy + dialR * 0.86f), -90f, sweep, false, sp)
+            sp.shader = null
+            val ang = (-90f + sweep) * (PI / 180.0)
+            sp.color = Color.WHITE; sp.strokeWidth = 5f
+            canvas.drawLine(dcx, dcy, dcx + (cos(ang) * dialR * 0.7f).toFloat(), dcy + (sin(ang) * dialR * 0.7f).toFloat(), sp)
+            p.color = mood.accentSecondary; canvas.drawCircle(dcx, dcy, 10f, p)
+
+            val rCard = RectF(area.left + w * 0.54f, area.centerY() - h * 0.30f, area.right - w * 0.04f, area.centerY() + h * 0.30f)
+            NebulaPrisma2027DeckRenderer.drawPrismaGlassCard(canvas, rCard, mood, radius = 26f, activePulse = 0.8f, t = t)
+            val mins = curSec / 60
+            val secs = curSec % 60
+            val timeLbl = "${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}"
+            NebulaPrisma2027DeckRenderer.drawStaticText(canvas, ScriptNumberExtractor.toBengaliDigits(timeLbl), rCard.left + 16f, rCard.top + rCard.height() * 0.14f, rCard.width() - 32f, rCard.height() * 0.28f, mood.accentPrimary, tf, true, Layout.Alignment.ALIGN_CENTER, 1)
+            NebulaPrisma2027DeckRenderer.drawStaticText(canvas, scriptHeadline, rCard.left + 18f, rCard.centerY() + 6f, rCard.width() - 36f, rCard.height() * 0.15f, 0xFFF8FAFC.toInt(), tf, true, Layout.Alignment.ALIGN_CENTER, 2)
+        } else {
+            // No explicit seconds spoken — show the spoken script cleanly with brand/topic icon (zero fake timer/HOOK!)
+            val cardW = w * 0.86f; val cardH = h * 0.58f
+            val card = RectF(area.centerX() - cardW / 2f, area.centerY() - cardH / 2f, area.centerX() + cardW / 2f, area.centerY() + cardH / 2f)
+            NebulaPrisma2027DeckRenderer.drawPrismaGlassCard(canvas, card, mood, radius = 30f, activePulse = 0.7f, t = t)
+            NebulaPrisma2027DeckRenderer.drawLogoWithNumberLockup(canvas, card.centerX(), card.top + cardH * 0.30f, min(cardW, cardH) * 0.34f, brand, exactStep, mood, tf, t)
+            NebulaPrisma2027DeckRenderer.drawStaticText(canvas, scriptHeadline, card.left + 24f, card.centerY() + cardH * 0.06f, cardW - 48f, cardH * 0.16f, 0xFFF8FAFC.toInt(), tf, true, Layout.Alignment.ALIGN_CENTER, 2)
+        }
         NebulaPrisma2027DeckRenderer.drawLogoWithNumberLockup(canvas, area.right - w * 0.10f, area.top + h * 0.11f, min(w, h) * 0.13f, brand, exactStep, mood, tf, t)
     }
 
