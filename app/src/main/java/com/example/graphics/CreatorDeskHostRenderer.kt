@@ -552,7 +552,7 @@ class CreatorDeskHostRenderer(private val context: Context) {
         textPaint.typeface = Typeface.create(bengaliTypeface, Typeface.BOLD)
         textPaint.textAlign = Paint.Align.CENTER
         textPaint.color = 0xFFFFFBEB.toInt()
-        textPaint.setShadowLayer(4f, 0f, 1.5f, Color.argb(220, 0, 0, 0))
+        textPaint.clearShadowLayer()
         val targetNameSize = (plateH * 0.37f).coerceIn(13f, 44f)
         val displayName = brandName.trim().ifBlank { HOST_NAME_BN }
         textPaint.textSize = fitTextSize(textPaint, displayName, plateW * 0.88f, targetNameSize)
@@ -581,7 +581,7 @@ class CreatorDeskHostRenderer(private val context: Context) {
         canvas.drawCircle(waStartX + dotR, waMidY, dotR * 0.42f, paint)
 
         textPaint.textAlign = Paint.Align.LEFT
-        textPaint.setShadowLayer(3f, 0f, 1f, Color.argb(200, 0, 0, 0))
+        textPaint.clearShadowLayer()
         canvas.drawText(displayWa, waStartX + dotR * 2f + gap, waTextY, textPaint)
         textPaint.clearShadowLayer()
     }

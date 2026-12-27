@@ -210,7 +210,7 @@ object ShopScenesRenderer {
         textPaint.textSize = (boardH * 0.44f).coerceAtLeast(16f)
         textPaint.color = accentHex
         textPaint.textAlign = Paint.Align.CENTER
-        textPaint.setShadowLayer(6f, 0f, 2f, 0xAA000000.toInt())
+        textPaint.clearShadowLayer()
         canvas.drawText(spec.signageBn, w * 0.5f, rect.centerY() + textPaint.textSize * 0.34f, textPaint)
         textPaint.clearShadowLayer()
         textPaint.textAlign = Paint.Align.LEFT

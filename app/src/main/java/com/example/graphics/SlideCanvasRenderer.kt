@@ -2544,23 +2544,31 @@ class SlideCanvasRenderer(context: Context) {
             path.addRoundRect(bRect, corner, corner, Path.Direction.CW)
             canvas.save()
             canvas.clipPath(path)
-            val boxLocalProgress = ((progress - idx * (0.72f / count)) / (0.80f / count)).coerceIn(0.25f, 1f)
-            if (slide.textReveal == TextRevealStyle.PEN_WRITE && count <= 2 && idx == 0) {
-                tp.color = withAlpha(baseInk, textAlpha)
-                drawPenWriteReveal(canvas, layout, ox, oy, availW.toFloat(), boxLocalProgress)
-            } else {
-                if (!design.isLightBg) {
-                    tp.setShadowLayer(4f, 0f, 2f, Color.argb((textAlpha * 0.55f).toInt(), 0, 0, 0))
-                } else {
-                    tp.clearShadowLayer()
-                }
-                canvas.save()
-                canvas.translate(ox, oy)
-                tp.color = withAlpha(baseInk, textAlpha)
-                layout.draw(canvas)
-                canvas.restore()
-                tp.clearShadowLayer()
-            }
+            // Shared search-bar typing engine: completes before slide ends (0.08..0.76) so full text holds cleanly.
+            // Full layout height & line wraps are pre-calculated above -> zero line jumping or overflow!
+            val totalTypeWindow = 0.68f
+            val perBoxSpan = totalTypeWindow / count
+            val boxStart = 0.08f + idx * perBoxSpan
+            val boxEnd = boxStart + perBoxSpan * (if (count == 1) 0.94f else 0.90f)
+            val typing = BengaliGraphemeHelper.computeTypingFrame(
+                fullText = phrase,
+                slideProgress = progress,
+                t = t,
+                startFrac = boxStart,
+                endFrac = boxEnd
+            )
+            // Keep alpha crisp & solid (zero shadow, zero glow, zero blur)
+            val crispTextColor = withAlpha(baseInk, if (typing.typedText.isNotEmpty() || typing.showCursor) 255 else textAlpha)
+            PremiumMotionEnhancements.drawSharedTypingLayout(
+                canvas = canvas,
+                fullText = phrase,
+                fullLayout = layout,
+                originX = ox,
+                originY = oy,
+                typing = typing,
+                textColor = crispTextColor,
+                cursorColor = baseInk
+            )
             canvas.restore()
 
             // Crisp animated Right (✅) / Wrong (❌) badge on right edge of phrase box

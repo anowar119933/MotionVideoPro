@@ -596,7 +596,7 @@ object TechStudioBackdropRenderer {
         // Dynamic Brand Name
         textPaint.typeface = Typeface.create(bengaliTypeface, Typeface.BOLD)
         textPaint.color = 0xFFFFFBEB.toInt()
-        textPaint.setShadowLayer(4f, 0f, 1.5f, Color.argb(180, 0, 0, 0))
+        textPaint.clearShadowLayer()
         textPaint.textSize = fitTextSize(textPaint, brandName, textMaxW, plaqueH * 0.34f)
         val nFm = textPaint.fontMetrics
         canvas.drawText(brandName, textCx, top + plaqueH * 0.38f - (nFm.ascent + nFm.descent) * 0.5f, textPaint)

@@ -76,8 +76,8 @@ object PremiumMotionEnhancements {
             size > 48
     }
 
-    private val titleLayoutCache = object : LinkedHashMap<String, Pair<StaticLayout, StaticLayout>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<StaticLayout, StaticLayout>>?): Boolean =
+    private val titleLayoutCache = object : LinkedHashMap<String, StaticLayout>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, StaticLayout>?): Boolean =
             size > 24
     }
 
@@ -95,7 +95,7 @@ object PremiumMotionEnhancements {
         Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
 
     // =========================================================================
-    // 1. PEN-WRITTEN BENGALI TITLE (grapheme-cluster safe)
+    // 1. PEN-WRITTEN BENGALI TITLE (grapheme-cluster safe, ZERO shadow/outline)
     // =========================================================================
 
     fun drawPenWrittenTitle(
@@ -110,18 +110,19 @@ object PremiumMotionEnhancements {
     ) {
         if (title.isBlank()) return
         val safeX = w * 0.055f
-        val safeW = (w - safeX * 2f).toInt().coerceAtLeast(100)
-        val topY = if (topYOverride >= 0f) topYOverride else if (portrait) h * 0.048f else h * 0.038f
+        val padH = (min(w, h) * 0.028f).coerceIn(14f, 28f)
+        val padV = (min(w, h) * 0.012f).coerceIn(8f, 16f)
+        val safeW = (w - safeX * 2f - padH * 2f).toInt().coerceAtLeast(100)
+        val topY = if (topYOverride >= 0f) topYOverride else if (portrait) h * 0.045f else h * 0.036f
         val boldTf = Typeface.create(tf ?: Typeface.DEFAULT, Typeface.BOLD)
-        val rawSize = if (portrait) w * 0.068f else h * 0.072f
-        val maxTitleH = if (portrait) h * 0.115f else h * 0.145f
+        val rawSize = if (portrait) w * 0.064f else h * 0.068f
+        val maxTitleH = if (portrait) h * 0.11f else h * 0.135f
 
         val cacheKey = "${boldTf.hashCode()}|$safeW|${rawSize.toInt()}|${maxTitleH.toInt()}|$title"
-        val (strokeLayout, fillLayout) = titleLayoutCache[cacheKey] ?: run {
+        val fillLayout = titleLayoutCache[cacheKey] ?: run {
             var fontSize = rawSize
             val minSize = (rawSize * 0.52f).coerceAtLeast(18f)
             var builtFill: StaticLayout
-            var builtStroke: StaticLayout
             val colored = buildMultiColorSpannable(title)
             while (true) {
                 fillLayoutPaint(boldTf, fontSize)
@@ -132,34 +133,34 @@ object PremiumMotionEnhancements {
                     .setMaxLines(2)
                     .setIncludePad(false)
                     .build()
-
-                outlinePaint.typeface = boldTf
-                outlinePaint.textSize = fontSize
-                outlinePaint.style = Paint.Style.STROKE
-                outlinePaint.strokeJoin = Paint.Join.ROUND
-                outlinePaint.strokeCap = Paint.Cap.ROUND
-                outlinePaint.strokeWidth = (fontSize * 0.15f).coerceAtLeast(5f)
-                outlinePaint.color = 0xFF080C18.toInt()
-                outlinePaint.isFakeBoldText = true
-
-                builtStroke = StaticLayout.Builder
-                    .obtain(title, 0, title.length, outlinePaint, safeW)
-                    .setAlignment(Layout.Alignment.ALIGN_CENTER)
-                    .setLineSpacing(fontSize * 0.08f, 1.0f)
-                    .setMaxLines(2)
-                    .setIncludePad(false)
-                    .build()
-
                 if (builtFill.height <= maxTitleH || fontSize <= minSize) break
                 fontSize -= 2f
             }
-            (builtStroke to builtFill).also { titleLayoutCache[cacheKey] = it }
+            builtFill.also { titleLayoutCache[cacheKey] = it }
         }
+
+        // Solid dark single-color bar behind title for ultra-crisp contrast (zero shadow/glow/blur/outline!)
+        val lineCount = fillLayout.lineCount.coerceAtLeast(1)
+        var maxLineW = 0f
+        for (i in 0 until lineCount) maxLineW = max(maxLineW, fillLayout.getLineWidth(i))
+        val pillW = (maxLineW + padH * 2f).coerceAtMost(w - safeX * 2f).coerceAtLeast(120f)
+        val pillH = fillLayout.height + padV * 2f
+        val pillLeft = (w - pillW) * 0.5f
+        rect.set(pillLeft, topY, pillLeft + pillW, topY + pillH)
+        val pillRadius = min(pillH * 0.28f, 22f)
+        paint.shader = null
+        paint.color = 0xFF0F172A.toInt()
+        canvas.drawRoundRect(rect, pillRadius, pillRadius, paint)
+        strokePaint.color = 0xFF334155.toInt()
+        strokePaint.strokeWidth = 2f
+        canvas.drawRoundRect(rect, pillRadius, pillRadius, strokePaint)
+
+        val textOriginX = safeX + padH
+        val textOriginY = topY + padV
 
         // Write progress spans first 0..0.62 of slide duration; completes cleanly and stays crisp
         val writeT = (progress / 0.62f).coerceIn(0f, 1f)
         val showPen = writeT in 0.005f..0.992f
-        val lineCount = fillLayout.lineCount.coerceAtLeast(1)
 
         // Precompute grapheme clusters of the title so reveal snaps strictly on conjunct boundaries
         val totalOffsets = BengaliGraphemeHelper.graphemeEndOffsets(title)
@@ -168,24 +169,24 @@ object PremiumMotionEnhancements {
         }
         val revealCharEnd = if (targetClusterIdx <= 0) 0 else totalOffsets[(targetClusterIdx - 1).coerceAtMost(totalOffsets.lastIndex)]
 
-        var penX = safeX
-        var penY = topY + fillLayout.getLineBaseline(0).toFloat()
+        var penX = textOriginX
+        var penY = textOriginY + fillLayout.getLineBaseline(0).toFloat()
 
+        fillLayout.paint.clearShadowLayer()
         for (i in 0 until lineCount) {
             val lStart = fillLayout.getLineStart(i)
             val lEnd = fillLayout.getLineEnd(i)
             if (revealCharEnd <= lStart && showPen) continue
 
-            val lTop = fillLayout.getLineTop(i).toFloat() - 10f
-            val lBottom = fillLayout.getLineBottom(i).toFloat() + 14f
+            val lTop = fillLayout.getLineTop(i).toFloat() - 8f
+            val lBottom = fillLayout.getLineBottom(i).toFloat() + 10f
             val lLeft = fillLayout.getLineLeft(i)
             val lRight = fillLayout.getLineRight(i)
 
             val clipRight: Float
             if (!showPen || revealCharEnd >= lEnd) {
-                clipRight = lRight + 16f
+                clipRight = lRight + 10f
             } else {
-                // Safe horizontal estimate bounded to full shaped line (conjuncts NEVER break!)
                 val lineText = title.substring(lStart, lEnd.coerceAtMost(title.length))
                 val lineOffsets = BengaliGraphemeHelper.graphemeEndOffsets(lineText)
                 val localCharEnd = (revealCharEnd - lStart).coerceIn(0, lineText.length)
@@ -193,20 +194,18 @@ object PremiumMotionEnhancements {
                 val clusterFrac = if (lineOffsets.isNotEmpty()) {
                     snappedCount.toFloat() / lineOffsets.size.toFloat()
                 } else 1f
-                // Blend measured primaryHorizontal with safe cluster fraction for Bengali RTL/ligature stability
                 val measuredX = runCatching {
                     fillLayout.getPrimaryHorizontal(revealCharEnd.coerceIn(lStart, lEnd))
                 }.getOrDefault(lLeft + (lRight - lLeft) * clusterFrac)
                 val fracX = lLeft + (lRight - lLeft) * clusterFrac
                 clipRight = max(lLeft, min(lRight, if (measuredX in lLeft..lRight && snappedCount > 0) measuredX else fracX))
-                penX = safeX + clipRight
-                penY = topY + fillLayout.getLineBaseline(i).toFloat() - 2f
+                penX = textOriginX + clipRight
+                penY = textOriginY + fillLayout.getLineBaseline(i).toFloat() - 2f
             }
 
             canvas.save()
-            canvas.translate(safeX, topY)
-            canvas.clipRect(lLeft - 14f, lTop, clipRight + 6f, lBottom)
-            strokeLayout.draw(canvas)
+            canvas.translate(textOriginX, textOriginY)
+            canvas.clipRect(lLeft - 8f, lTop, clipRight + 4f, lBottom)
             fillLayout.draw(canvas)
             canvas.restore()
         }
@@ -225,6 +224,7 @@ object PremiumMotionEnhancements {
         textPaint.style = Paint.Style.FILL
         textPaint.isFakeBoldText = true
         textPaint.color = Color.WHITE
+        textPaint.clearShadowLayer()
     }
 
     private fun buildMultiColorSpannable(text: String): SpannableString {
@@ -409,40 +409,147 @@ object PremiumMotionEnhancements {
         canvas.clipPath(clipPath)
 
         val textTop = cardRect.top + (cardRect.height() - layout.height) * 0.5f
-        layout.paint.color = withAlpha(design.textColorHex, a)
-        // Subtle shadow only on dark cards for crisp readability
-        if (!design.isLightBg) {
-            layout.paint.setShadowLayer(4f, 0f, 2f, Color.argb((a * 0.65f).toInt(), 0, 0, 0))
-        } else {
-            layout.paint.clearShadowLayer()
-        }
-        canvas.translate(textLeft, textTop)
-        layout.draw(canvas)
-        layout.paint.clearShadowLayer()
+        val typing = BengaliGraphemeHelper.computeTypingFrame(
+            fullText = subtitle,
+            slideProgress = progress,
+            t = t,
+            startFrac = 0.08f,
+            endFrac = 0.72f
+        )
+        drawSharedTypingLayout(
+            canvas = canvas,
+            fullText = subtitle,
+            fullLayout = layout,
+            originX = textLeft,
+            originY = textTop,
+            typing = typing,
+            textColor = withAlpha(design.textColorHex, a),
+            cursorColor = withAlpha(design.textColorHex, a)
+        )
         canvas.restore()
-
-        // Optional moving shimmer sheen on SHIMMER_SWEEP design
-        if (design.enterKind == CardEnterKind.SHIMMER_SWEEP && enterP > 0.35f) {
-            val sweepX = cardRect.left - cardRect.width() * 0.2f + ((progress * 1.4f) % 1.4f) * cardRect.width() * 1.1f
-            canvas.save()
-            canvas.clipPath(clipPath)
-            paint.shader = LinearGradient(
-                sweepX - 40f, cardRect.top, sweepX + 40f, cardRect.bottom,
-                intArrayOf(Color.TRANSPARENT, Color.argb(65, 255, 255, 255), Color.TRANSPARENT),
-                null, Shader.TileMode.CLAMP
-            )
-            canvas.drawRect(cardRect, paint)
-            paint.shader = null
-            canvas.restore()
-        }
 
         canvas.restore()
         return cardTop
     }
 
     /**
+     * Shared multi-line typing renderer using the EXACT same `BengaliGraphemeHelper.computeTypingFrame`
+     * engine as the search bar!
+     * - Full `StaticLayout` height and line wraps are already pre-calculated BEFORE typing starts,
+     *   so lines NEVER jump and boxes NEVER resize or overflow.
+     * - Completed lines draw directly from `fullLayout` (preserving any word highlights/spans).
+     * - The active typing line draws the intact grapheme-cluster substring via `drawText` so
+     *   Bengali conjuncts (যুক্তাক্ষর) and কার-চিহ্ন NEVER break mid-glyph, with a crisp blinking cursor.
+     * - Zero shadow, glow, blur, or fuzzy outline.
+     */
+    fun drawSharedTypingLayout(
+        canvas: Canvas,
+        fullText: String,
+        fullLayout: StaticLayout,
+        originX: Float,
+        originY: Float,
+        typing: BengaliGraphemeHelper.TypingFrame,
+        textColor: Int,
+        cursorColor: Int
+    ) {
+        val tp = fullLayout.paint
+        tp.clearShadowLayer()
+        tp.style = Paint.Style.FILL
+        tp.color = textColor
+
+        val typedLen = typing.typedText.length.coerceIn(0, fullText.length)
+        val lineCount = fullLayout.lineCount.coerceAtLeast(1)
+        val fontSize = tp.textSize.coerceAtLeast(12f)
+        val ascPad = fontSize * 0.25f
+        val descPad = fontSize * 0.30f
+
+        if (typing.isComplete || typedLen >= fullText.length) {
+            canvas.save()
+            canvas.translate(originX, originY)
+            fullLayout.draw(canvas)
+            canvas.restore()
+            return
+        }
+
+        // Before the first character appears, show crisp blinking cursor at line 0 start
+        if (typedLen == 0) {
+            if (typing.showCursor) {
+                val startX = originX + fullLayout.getLineLeft(0)
+                val lTop = originY + fullLayout.getLineTop(0)
+                val lBot = originY + fullLayout.getLineBaseline(0) + fontSize * 0.16f
+                drawCrispCursor(canvas, startX, lTop, lBot, cursorColor, fontSize)
+            }
+            return
+        }
+
+        var cursorX = originX + fullLayout.getLineLeft(0)
+        var cursorTop = originY + fullLayout.getLineTop(0)
+        var cursorBot = originY + fullLayout.getLineBaseline(0) + fontSize * 0.16f
+        var cursorPlaced = false
+
+        val savedAlign = tp.textAlign
+        tp.textAlign = Paint.Align.LEFT
+
+        for (i in 0 until lineCount) {
+            val lStart = fullLayout.getLineStart(i)
+            val lEnd = fullLayout.getLineEnd(i)
+            if (typedLen <= lStart) break
+
+            val lLeft = fullLayout.getLineLeft(i)
+            val lRight = fullLayout.getLineRight(i)
+            val lTop = fullLayout.getLineTop(i).toFloat()
+            val lBottom = fullLayout.getLineBottom(i).toFloat()
+            val lBaseline = fullLayout.getLineBaseline(i).toFloat()
+
+            if (typedLen >= lEnd) {
+                // Finished line: render directly from pre-shaped fullLayout (keeps word highlight spans!)
+                canvas.save()
+                canvas.translate(originX, originY)
+                canvas.clipRect(lLeft - 6f, lTop - ascPad, lRight + 10f, lBottom + descPad)
+                fullLayout.draw(canvas)
+                canvas.restore()
+                cursorX = originX + lRight + 2f
+                cursorTop = originY + lTop + fontSize * 0.05f
+                cursorBot = originY + lBaseline + fontSize * 0.16f
+            } else {
+                // Active typing line: render intact grapheme-cluster substring with zero mid-glyph chop
+                val activeSlice = fullText.substring(lStart, typedLen.coerceAtMost(fullText.length))
+                canvas.drawText(activeSlice, originX + lLeft, originY + lBaseline, tp)
+                val sliceW = tp.measureText(activeSlice)
+                cursorX = originX + lLeft + sliceW + 2f
+                cursorTop = originY + lTop + fontSize * 0.05f
+                cursorBot = originY + lBaseline + fontSize * 0.16f
+                cursorPlaced = true
+                break
+            }
+        }
+
+        tp.textAlign = savedAlign
+
+        if (typing.showCursor && (cursorPlaced || typedLen > 0)) {
+            drawCrispCursor(canvas, cursorX, cursorTop, cursorBot, cursorColor, fontSize)
+        }
+    }
+
+    private fun drawCrispCursor(
+        canvas: Canvas,
+        x: Float,
+        topY: Float,
+        bottomY: Float,
+        color: Int,
+        fontSize: Float
+    ) {
+        val cw = (fontSize * 0.11f).coerceIn(2.2f, 4.5f)
+        paint.shader = null
+        paint.color = color
+        tmpRect.set(x, topY, x + cw, bottomY)
+        canvas.drawRoundRect(tmpRect, cw * 0.5f, cw * 0.5f, paint)
+    }
+
+    /**
      * Draws one of 12 visibly distinct card surfaces (used by both full-width subtitle cards
      * AND split-stage speech cards in SlideCanvasRenderer!).
+     * Solid opaque dark or light single-color fill for crisp shadow-free readability.
      */
     fun drawStyledCardSurface(
         canvas: Canvas,
@@ -454,27 +561,10 @@ object PremiumMotionEnhancements {
         val a = alpha.coerceIn(0, 255)
         val cr = min(cardRect.height() * design.cornerFactor, 32f)
 
-        // Drop shadow
+        // Solid single-color opaque dark/light background (NO shadow, blur, gradient sheen, or haze!)
         paint.shader = null
-        paint.color = Color.argb((a * 0.42f).toInt(), 0, 0, 0)
-        rect.set(cardRect.left + 3f, cardRect.top + 6f, cardRect.right + 3f, cardRect.bottom + 8f)
-        canvas.drawRoundRect(rect, cr, cr, paint)
-
-        // Gradient body fill
-        paint.shader = LinearGradient(
-            cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
-            intArrayOf(withAlpha(design.bgStartHex, a), withAlpha(design.bgEndHex, a)),
-            null, Shader.TileMode.CLAMP
-        )
+        paint.color = withAlpha(design.bgStartHex, a)
         canvas.drawRoundRect(cardRect, cr, cr, paint)
-        paint.shader = null
-
-        // Top subtle specular sheen
-        if (!design.isLightBg) {
-            paint.color = Color.argb((a * 0.12f).toInt(), 255, 255, 255)
-            rect.set(cardRect.left + 12f, cardRect.top + 3f, cardRect.right - 12f, cardRect.top + cardRect.height() * 0.24f)
-            canvas.drawRoundRect(rect, cr * 0.55f, cr * 0.55f, paint)
-        }
 
         // Distinct border & accent geometry per design
         when (design.borderKind) {
@@ -736,18 +826,19 @@ object PremiumMotionEnhancements {
         isSpotlight: Boolean,
         pulse: Float
     ) {
-        // Luminous radial glow halo around highlighted brand
-        val glowR = size * (if (isSpotlight) 0.92f else 0.68f)
-        val glowAlpha = if (isSpotlight) (175 * pulse).toInt().coerceIn(80, 210) else 65
-        paint.shader = RadialGradient(
-            cx, cy, glowR,
-            intArrayOf(withAlpha(brand.brandColorHex, glowAlpha), Color.TRANSPARENT),
-            null, Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(cx, cy, glowR, paint)
-        paint.shader = null
-
         if (brand.hasLogo && brand.kind != null) {
+            // Subtle crisp ring highlight around spotlighted logo (no fuzzy text glow)
+            if (isSpotlight) {
+                val glowR = size * 0.80f
+                val glowAlpha = (130 * pulse).toInt().coerceIn(70, 165)
+                paint.shader = RadialGradient(
+                    cx, cy, glowR,
+                    intArrayOf(withAlpha(brand.brandColorHex, glowAlpha), Color.TRANSPARENT),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(cx, cy, glowR, paint)
+                paint.shader = null
+            }
             // 100% REUSE existing official-style vector logos in the app!
             val resolved = ResolvedIcon(brand.kind, brand.key, brand.displayName, isExplicitBrand = true)
             ExactLogoResolver.drawResolvedIcon(
@@ -761,14 +852,15 @@ object PremiumMotionEnhancements {
                 t = t
             )
             if (isSpotlight) {
-                strokePaint.color = withAlpha(0xFFFDE047.toInt(), (180 + 70 * sin(t * 7f)).toInt())
+                strokePaint.color = 0xFFFDE047.toInt()
                 strokePaint.strokeWidth = (size * 0.055f).coerceAtLeast(2.5f)
                 val half = size * 0.52f
                 rect.set(cx - half, cy - half, cx + half, cy + half)
                 canvas.drawRoundRect(rect, size * 0.26f, size * 0.26f, strokePaint)
             }
         } else {
-            // NO vector logo in app -> clean high-contrast NAME BADGE (NEVER a wrong logo!)
+            // NO vector logo in app -> clean high-contrast SOLID NAME BADGE (zero shadow/glow/outline on text!)
+            textPaint.clearShadowLayer()
             textPaint.typeface = Typeface.create(tf ?: Typeface.SANS_SERIF, Typeface.BOLD)
             textPaint.isFakeBoldText = true
             textPaint.textSize = (size * 0.28f).coerceIn(13f, 22f)
@@ -778,7 +870,7 @@ object PremiumMotionEnhancements {
             val badgeH = size * 0.62f
             rect.set(cx - badgeW * 0.5f, cy - badgeH * 0.5f, cx + badgeW * 0.5f, cy + badgeH * 0.5f)
             paint.shader = null
-            paint.color = brand.brandColorHex
+            paint.color = withAlpha(brand.brandColorHex, 255)
             canvas.drawRoundRect(rect, badgeH * 0.5f, badgeH * 0.5f, paint)
             strokePaint.color = if (isSpotlight) 0xFFFDE047.toInt() else Color.WHITE
             strokePaint.strokeWidth = if (isSpotlight) 3.8f else 2.2f
@@ -792,6 +884,7 @@ object PremiumMotionEnhancements {
         canvas: Canvas, cx: Float, cy: Float, label: String,
         textColor: Int, borderColor: Int, isActive: Boolean, tf: Typeface?, textSize: Float
     ) {
+        textPaint.clearShadowLayer()
         textPaint.typeface = Typeface.create(tf ?: Typeface.SANS_SERIF, Typeface.BOLD)
         textPaint.isFakeBoldText = true
         textPaint.textSize = textSize
@@ -800,10 +893,10 @@ object PremiumMotionEnhancements {
         val ph = textSize * 1.55f
         rect.set(cx - pw * 0.5f, cy - ph * 0.5f, cx + pw * 0.5f, cy + ph * 0.5f)
         paint.shader = null
-        paint.color = if (isActive) 0xEE0F172A.toInt() else 0xC80F172A.toInt()
+        paint.color = 0xFF0F172A.toInt()
         canvas.drawRoundRect(rect, ph * 0.5f, ph * 0.5f, paint)
-        strokePaint.color = withAlpha(borderColor, if (isActive) 240 else 140)
-        strokePaint.strokeWidth = if (isActive) 2.2f else 1.2f
+        strokePaint.color = if (isActive) borderColor else 0xFF475569.toInt()
+        strokePaint.strokeWidth = if (isActive) 2.2f else 1.4f
         canvas.drawRoundRect(rect, ph * 0.5f, ph * 0.5f, strokePaint)
         textPaint.color = textColor
         canvas.drawText(label, cx, cy + textSize * 0.34f, textPaint)
@@ -823,9 +916,9 @@ object PremiumMotionEnhancements {
 
         val isLightBar = intent.platformKey in setOf("google", "facebook", "playstore", "daraz", "instagram", "web_search", "comment_box")
         val barBg = when (intent.platformKey) {
-            "youtube", "tiktok" -> 0xF518181B.toInt()
-            "chatgpt", "gemini" -> 0xF50F172A.toInt()
-            else -> 0xFAFFFFFF.toInt()
+            "youtube", "tiktok" -> 0xFF18181B.toInt()
+            "chatgpt", "gemini" -> 0xFF0F172A.toInt()
+            else -> 0xFFFFFFFF.toInt()
         }
         val queryColor = if (isLightBar) 0xFF0F172A.toInt() else 0xFFF8FAFC.toInt()
         val accentHex = intent.brandColorHex
@@ -834,13 +927,8 @@ object PremiumMotionEnhancements {
         canvas.translate(0f, (1f - enterP) * 26f)
         canvas.scale(0.90f + 0.10f * enterP, 0.90f + 0.10f * enterP, barRect.centerX(), barRect.centerY())
 
-        // Outer luminous glow around search bar
+        // Solid crisp bar body (zero outer haze/glow/shadow)
         paint.shader = null
-        paint.color = withAlpha(accentHex, (55 + 25 * sin(t * 5f)).toInt())
-        rect.set(barRect.left - 6f, barRect.top - 6f, barRect.right + 6f, barRect.bottom + 8f)
-        canvas.drawRoundRect(rect, radius + 6f, radius + 6f, paint)
-
-        // Bar body
         paint.color = barBg
         canvas.drawRoundRect(barRect, radius, radius, paint)
 
@@ -896,8 +984,14 @@ object PremiumMotionEnhancements {
         }
 
         // Right slot: Search / Send button with press pulse when typing finishes!
-        val typeProgress = ((progress - 0.14f) / 0.56f).coerceIn(0f, 1f)
-        val finishedTyping = typeProgress >= 0.99f
+        val typing = BengaliGraphemeHelper.computeTypingFrame(
+            fullText = intent.query,
+            slideProgress = progress,
+            t = t,
+            startFrac = 0.14f,
+            endFrac = 0.70f
+        )
+        val finishedTyping = typing.isComplete
         val btnW = (h * 0.78f).coerceIn(36f, 62f)
         val btnH = h * 0.70f
         val btnRect = RectF(barRect.right - btnW - 10f, iconCy - btnH * 0.5f, barRect.right - 10f, iconCy + btnH * 0.5f)
@@ -909,12 +1003,8 @@ object PremiumMotionEnhancements {
         drawMagnifierIcon(canvas, btnRect.centerX(), btnRect.centerY(), btnH * 0.25f, Color.WHITE)
         canvas.restore()
 
-        // Verbatim grapheme-by-grapheme typing reveal (Bengali conjunct-safe!)
-        val typedText = BengaliGraphemeHelper.prefixForProgress(intent.query, typeProgress)
-        val caret = if (typeProgress < 1f && ((t * 4.5f).toInt() % 2 == 0)) "|" else ""
-        val displayStr = typedText + caret
-
         val textAvailW = (btnRect.left - textLeft - 10f).coerceAtLeast(60f)
+        textPaint.clearShadowLayer()
         textPaint.typeface = Typeface.create(tf ?: Typeface.SANS_SERIF, Typeface.BOLD)
         textPaint.isFakeBoldText = true
         textPaint.textAlign = Paint.Align.LEFT
@@ -930,7 +1020,12 @@ object PremiumMotionEnhancements {
         // Clip cleanly inside the search input field so long text never overflows
         canvas.save()
         canvas.clipRect(textLeft, barRect.top + 4f, btnRect.left - 6f, barRect.bottom - 4f)
-        canvas.drawText(displayStr, textLeft, iconCy + fontSize * 0.34f, textPaint)
+        val baselineY = iconCy + fontSize * 0.34f
+        canvas.drawText(typing.typedText, textLeft, baselineY, textPaint)
+        if (typing.showCursor) {
+            val cursorX = textLeft + textPaint.measureText(typing.typedText) + 2f
+            drawCrispCursor(canvas, cursorX, baselineY - fontSize * 0.88f, baselineY + fontSize * 0.16f, queryColor, fontSize)
+        }
         canvas.restore()
 
         canvas.restore()

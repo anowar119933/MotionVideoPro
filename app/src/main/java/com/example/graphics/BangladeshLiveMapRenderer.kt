@@ -267,13 +267,14 @@ object BangladeshLiveMapRenderer {
                 val lx = mapLeft + div.centerX * mapW
                 val ly = mapTop + div.centerY * mapH + (mapH * 0.055f)
                 textPaint.textSize = (mapW * (if (isSelected) 0.052f else 0.041f)).coerceIn(8.5f, 16f)
-                // Dark halo for crisp readability
-                textPaint.style = Paint.Style.STROKE
-                textPaint.strokeWidth = 3f
-                textPaint.color = 0xCC020617.toInt()
-                canvas.drawText(div.nameBn, lx, ly, textPaint)
                 textPaint.style = Paint.Style.FILL
-                textPaint.color = if (isSelected) 0xFFFFFFFF.toInt() else 0xCCF8FAFC.toInt()
+                textPaint.clearShadowLayer()
+                val labelW = textPaint.measureText(div.nameBn) + 10f
+                val labelH = textPaint.textSize * 1.38f
+                fill.color = if (isSelected) 0xFF0F172A.toInt() else 0xFF1E293B.toInt()
+                rect.set(lx - labelW * 0.5f, ly - textPaint.textSize * 0.96f, lx + labelW * 0.5f, ly - textPaint.textSize * 0.96f + labelH)
+                canvas.drawRoundRect(rect, labelH * 0.5f, labelH * 0.5f, fill)
+                textPaint.color = if (isSelected) 0xFFFFFFFF.toInt() else 0xFFF1F5F9.toInt()
                 canvas.drawText(div.nameBn, lx, ly, textPaint)
             }
         }

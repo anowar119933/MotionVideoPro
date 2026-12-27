@@ -120,4 +120,59 @@ class PremiumMotionEnhancementsTest {
         }
         assertEquals("All 12 designs should appear across slides", SubtitleCardDesign.entries.size, seen.size)
     }
+
+    @Test
+    fun testRequestedSentence_studentsHealthAndScience_typingPreservesAllConjuncts() {
+        val text = "শিক্ষার্থীরা স্বাস্থ্য ও বিজ্ঞান শিখছে"
+        val clusters = BengaliGraphemeHelper.splitGraphemes(text)
+        println("CLUSTERS_HEALTH_SCIENCE | count=${clusters.size} | ${clusters.joinToString(" | ")}")
+
+        // Rejoined clusters must equal exact verbatim string
+        assertEquals(text, clusters.joinToString(""))
+
+        // Every critical Bengali conjunct + vowel sign cluster must stay 100% intact
+        val expectedIntact = listOf("শি", "ক্ষা", "র্থী", "রা", "স্বা", "স্থ্য", "বি", "জ্ঞা", "ন", "ছে")
+        expectedIntact.forEach { cluster ->
+            assertTrue("Expected intact cluster '$cluster' in $clusters", clusters.contains(cluster))
+        }
+
+        // Sweep typing across entire slide timeline (0%..100%)
+        val progressSamples = (0..100).map { it / 100f }
+        var seenCursorOn = false
+        var seenCursorOff = false
+        progressSamples.forEach { p ->
+            val tOn = 0.05f // (0.05 * 4.5).toInt() == 0 -> even -> cursor ON
+            val frame = BengaliGraphemeHelper.computeTypingFrame(text, slideProgress = p, t = tOn)
+            assertFalse("Typed prefix must never end with dangling virama/hasant: '${frame.typedText}'", frame.typedText.endsWith('\u09CD'))
+            assertTrue("Typed prefix must be exact start of full text: '${frame.typedText}'", text.startsWith(frame.typedText))
+            if (!frame.isComplete && frame.showCursor) seenCursorOn = true
+            if (frame.isComplete && !frame.showCursor) seenCursorOff = true
+        }
+        assertTrue("Expected blinking cursor to appear while typing", seenCursorOn)
+        assertTrue("Expected cursor to hide cleanly after completion", seenCursorOff)
+
+        // Must finish typing before slide ends and hold full sentence for the remaining duration
+        val holdFrame = BengaliGraphemeHelper.computeTypingFrame(text, slideProgress = 0.80f, t = 2.0f)
+        assertTrue("Full text must finish before slide ends (at 80%)", holdFrame.isComplete)
+        assertEquals(text, holdFrame.typedText)
+        assertFalse(holdFrame.showCursor)
+
+        // Deterministic Pause/Seek parity: same (progress, t) must always yield identical frame
+        val seekA = BengaliGraphemeHelper.computeTypingFrame(text, slideProgress = 0.42f, t = 1.5f)
+        val seekB = BengaliGraphemeHelper.computeTypingFrame(text, slideProgress = 0.42f, t = 1.5f)
+        assertEquals(seekA, seekB)
+
+        // Verify cursor actually blinks between frames at the same typing progress
+        val blinkEven = BengaliGraphemeHelper.computeTypingFrame(text, slideProgress = 0.42f, t = 0.1f)
+        val blinkOdd = BengaliGraphemeHelper.computeTypingFrame(text, slideProgress = 0.42f, t = 0.3f)
+        assertNotEquals("Cursor should blink over time during typing", blinkEven.showCursor, blinkOdd.showCursor)
+    }
+
+    @Test
+    fun allSubtitleCardDesigns_haveSolidOpaqueSingleColorBackground() {
+        SubtitleCardDesign.entries.forEach { design ->
+            val alpha = (design.bgStartHex ushr 24) and 0xFF
+            assertEquals("Card ${design.id} background must be solid opaque (alpha=255)", 255, alpha)
+        }
+    }
 }

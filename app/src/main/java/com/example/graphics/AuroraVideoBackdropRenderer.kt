@@ -292,17 +292,14 @@ object AuroraVideoBackdropRenderer {
 
         val textColor = if (isLight) 0xFF111827.toInt() else 0xFFF8FAFC.toInt()
         val mutedColor = if (isLight) 0xFF374151.toInt() else 0xFFD1D8E6.toInt()
-        val panelBg = if (isLight) 0xCCFFFFFF.toInt() else 0x9E0B0F19.toInt()
-        val panelBorder = if (isLight) 0x1F111827 else 0x26FFFFFF
+        val panelBg = if (isLight) 0xFFFFFFFF.toInt() else 0xFF0B0F19.toInt()
+        val panelBorder = if (isLight) 0xFFCBD5E1.toInt() else 0xFF334155.toInt()
 
-        // Measure title & subtitle blocks cleanly for balanced centered glass panel
+        // Measure title & subtitle blocks cleanly for balanced centered solid card
         titlePaint.typeface = Typeface.create(titleTf ?: Typeface.DEFAULT, Typeface.BOLD)
         titlePaint.textSize = titleSize
         titlePaint.color = textColor
-        titlePaint.setShadowLayer(
-            if (isLight) 4f else 10f, 0f, 3f,
-            if (isLight) 0x18000000 else 0x66000000
-        )
+        titlePaint.clearShadowLayer()
 
         bodyPaint.typeface = bodyTf ?: Typeface.DEFAULT
         bodyPaint.textSize = subSize

@@ -1,7 +1,6 @@
 package com.example.graphics.styles
 
 import android.content.Context
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -434,9 +433,6 @@ object NewStyleKit {
             this.textSize = textSize
             isFakeBoldText = true
             color = baseColor
-            if (maxBlur > 0.6f) {
-                maskFilter = BlurMaskFilter(maxBlur.coerceAtMost(8f), BlurMaskFilter.Blur.NORMAL)
-            }
         }
 
         val layoutWidth = maxWidth.toInt().coerceAtLeast(80)
@@ -450,25 +446,6 @@ object NewStyleKit {
         val riseOffset = (1f - easeOutCubic((progress / 0.28f).coerceIn(0f, 1f))) * textSize * 0.28f
         canvas.save()
         canvas.translate(x, y + riseOffset)
-
-        if (outlineColor != null && avgAlpha > 0.15f) {
-            val op = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = boldTf
-                this.textSize = textSize
-                isFakeBoldText = true
-                style = Paint.Style.STROKE
-                strokeWidth = (textSize * 0.10f).coerceIn(2f, 8f)
-                strokeJoin = Paint.Join.ROUND
-                color = withAlpha(outlineColor, (255f * avgAlpha).toInt())
-            }
-            val outlineLayout = StaticLayout.Builder.obtain(sb.toString(), 0, sb.length, op, layoutWidth)
-                .setAlignment(align)
-                .setMaxLines(2)
-                .setLineSpacing(0f, 1.08f)
-                .setIncludePad(false)
-                .build()
-            outlineLayout.draw(canvas)
-        }
 
         layout.draw(canvas)
 

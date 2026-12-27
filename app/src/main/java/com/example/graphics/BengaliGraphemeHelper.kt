@@ -52,7 +52,7 @@ enum class SubtitleCardDesign(
     ),
     FROSTED_PEARL(
         "frosted_pearl", "ফ্রস্টেড পার্ল",
-        0xF5FFFFFF.toInt(), 0xF0E2E8F0.toInt(), 0xFF0EA5E9.toInt(), 0xFF0284C7.toInt(),
+        0xFFFFFFFF.toInt(), 0xFFE2E8F0.toInt(), 0xFF0EA5E9.toInt(), 0xFF0284C7.toInt(),
         0xFF0F172A.toInt(), iconOnRight = true, isLightBg = true,
         CardBorderKind.GLASS_HIGHLIGHT, CardEnterKind.RISE_SPRING, 0.28f, false, false
     ),
@@ -236,6 +236,44 @@ object BengaliGraphemeHelper {
         if (offsets.isEmpty()) return ""
         val count = (offsets.size * p).toInt().coerceIn(0, offsets.size)
         return if (count == 0) "" else text.substring(0, offsets[count - 1])
+    }
+
+    data class TypingFrame(
+        val typedText: String,
+        val typeProgress: Float,
+        val showCursor: Boolean,
+        val isComplete: Boolean
+    )
+
+    /**
+     * Single shared deterministic typing engine used by BOTH the search bar AND all
+     * subtitle cards / slide boxes. Synced strictly to slide progress (0..1) and `t`
+     * so Pause, Seek, and MP4 export always render the exact same text & cursor state.
+     * Finishes typing before the slide ends (default endFrac = 0.72f) so full text holds cleanly.
+     */
+    fun computeTypingFrame(
+        fullText: String,
+        slideProgress: Float,
+        t: Float,
+        startFrac: Float = 0.08f,
+        endFrac: Float = 0.72f
+    ): TypingFrame {
+        if (fullText.isEmpty()) {
+            return TypingFrame("", 1f, showCursor = false, isComplete = true)
+        }
+        val span = (endFrac - startFrac).coerceAtLeast(0.05f)
+        val typeProgress = ((slideProgress - startFrac) / span).coerceIn(0f, 1f)
+        val typedText = prefixForProgress(fullText, typeProgress)
+        val isComplete = typeProgress >= 0.999f
+        val blinkOn = ((t * 4.5f).toInt() % 2 == 0)
+        // Blink cursor while typing and stay hidden once the full sentence is settled
+        val showCursor = !isComplete && blinkOn
+        return TypingFrame(
+            typedText = typedText,
+            typeProgress = typeProgress,
+            showCursor = showCursor,
+            isComplete = isComplete
+        )
     }
 
     /**
