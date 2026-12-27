@@ -35,9 +35,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -139,6 +141,18 @@ fun PropsAnimalsRoleplayDialog(
         )
     }
 
+    var selectedShopCategory by remember { mutableStateOf<com.example.data.ShopCategory?>(null) }
+    var shopSearchQuery by remember { mutableStateOf("") }
+    var selectedShopId by remember {
+        mutableStateOf(
+            if (activeSlide != null && com.example.data.ShopScenesCatalog.isShopSceneStyle(activeSlide.motionStyle)) {
+                com.example.data.ShopScenesCatalog.normalizeId(activeSlide.motionStyle)
+            } else {
+                com.example.data.ShopScenesCatalog.ALL_SHOPS.first().sceneId
+            }
+        )
+    }
+
     val infinite = rememberInfiniteTransition(label = "extras_studio_anim")
     val animTimeSec by infinite.animateFloat(
         initialValue = 0f,
@@ -162,6 +176,36 @@ fun PropsAnimalsRoleplayDialog(
     val selectedActionScene = remember(selectedActionKey) {
         com.example.data.ActionSceneCatalog.findByKey(selectedActionKey)
             ?: com.example.data.ActionSceneCatalog.ALL_SCENES.first()
+    }
+    val selectedShopScene = remember(selectedShopId) {
+        com.example.data.ShopScenesCatalog.findById(selectedShopId)
+            ?: com.example.data.ShopScenesCatalog.ALL_SHOPS.first()
+    }
+
+    var homeSearchQuery by remember { mutableStateOf("") }
+    var selectedHomeRoomId by remember {
+        mutableStateOf(
+            if (activeSlide != null && com.example.data.HomeScenesCatalog.isHomeSceneStyle(activeSlide.motionStyle)) {
+                com.example.data.HomeScenesCatalog.parseStyleValue(activeSlide.motionStyle).first?.roomId
+                    ?: com.example.data.HomeScenesCatalog.ALL_ROOMS.first().roomId
+            } else {
+                com.example.data.HomeScenesCatalog.ALL_ROOMS.first().roomId
+            }
+        )
+    }
+    var selectedHomeAction by remember {
+        mutableStateOf(
+            if (activeSlide != null && com.example.data.HomeScenesCatalog.isHomeSceneStyle(activeSlide.motionStyle)) {
+                com.example.data.HomeScenesCatalog.parseStyleValue(activeSlide.motionStyle).second
+                    ?: com.example.data.HomeActionTag.DOOR_ACTION
+            } else {
+                com.example.data.HomeActionTag.DOOR_ACTION
+            }
+        )
+    }
+    val selectedHomeRoom = remember(selectedHomeRoomId) {
+        com.example.data.HomeScenesCatalog.findById(selectedHomeRoomId)
+            ?: com.example.data.HomeScenesCatalog.ALL_ROOMS.first()
     }
 
     Dialog(
@@ -221,12 +265,13 @@ fun PropsAnimalsRoleplayDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // 3-Tab Switcher
+                // Scrollable 5-Tab Switcher
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(StudioSurfaceElevated)
+                        .horizontalScroll(rememberScrollState())
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -234,37 +279,43 @@ fun PropsAnimalsRoleplayDialog(
                         label = "প্রপস",
                         icon = Icons.Default.Inventory2,
                         selected = activeTab == 0,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("extras_tab_props"),
+                        modifier = Modifier.testTag("extras_tab_props"),
                         onClick = { activeTab = 0 }
                     )
                     StudioTabPill(
                         label = "প্রাণী ও পাখি",
                         icon = Icons.Default.Pets,
                         selected = activeTab == 1,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("extras_tab_animals"),
+                        modifier = Modifier.testTag("extras_tab_animals"),
                         onClick = { activeTab = 1 }
                     )
                     StudioTabPill(
                         label = "রোলপ্লে",
                         icon = Icons.Default.Groups,
                         selected = activeTab == 2,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("extras_tab_roleplay"),
+                        modifier = Modifier.testTag("extras_tab_roleplay"),
                         onClick = { activeTab = 2 }
                     )
                     StudioTabPill(
                         label = "৩৭ সিন",
                         icon = Icons.Default.Groups,
                         selected = activeTab == 3,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("extras_tab_action_scenes"),
+                        modifier = Modifier.testTag("extras_tab_action_scenes"),
                         onClick = { activeTab = 3 }
+                    )
+                    StudioTabPill(
+                        label = "২৫ দোকান",
+                        icon = Icons.Default.Storefront,
+                        selected = activeTab == 4,
+                        modifier = Modifier.testTag("extras_tab_shop_scenes"),
+                        onClick = { activeTab = 4 }
+                    )
+                    StudioTabPill(
+                        label = "৭ রুম",
+                        icon = Icons.Default.Home,
+                        selected = activeTab == 5,
+                        modifier = Modifier.testTag("extras_tab_home_scenes"),
+                        onClick = { activeTab = 5 }
                     )
                 }
 
@@ -325,13 +376,46 @@ fun PropsAnimalsRoleplayDialog(
                                         beat = 0.25f
                                     )
                                 }
-                                else -> {
+                                3 -> {
                                     com.example.graphics.ActionSceneRenderer.renderScenePreview(
                                         canvas = nc,
                                         width = w.toInt().coerceAtLeast(1),
                                         height = h.toInt().coerceAtLeast(1),
                                         spec = selectedActionScene,
                                         headline = selectedActionScene.titleBn,
+                                        subtitle = "",
+                                        progress = 1f,
+                                        t = animTimeSec,
+                                        tf = bengaliTypeface,
+                                        beat = 0.25f,
+                                        showCharacters = true,
+                                        isCompactPreview = true
+                                    )
+                                }
+                                4 -> {
+                                    com.example.graphics.ShopScenesRenderer.renderShopPreview(
+                                        canvas = nc,
+                                        width = w.toInt().coerceAtLeast(1),
+                                        height = h.toInt().coerceAtLeast(1),
+                                        spec = selectedShopScene,
+                                        headline = selectedShopScene.titleBn,
+                                        subtitle = "",
+                                        progress = 1f,
+                                        t = animTimeSec,
+                                        tf = bengaliTypeface,
+                                        beat = 0.25f,
+                                        showCharacters = true,
+                                        isCompactPreview = true
+                                    )
+                                }
+                                else -> {
+                                    com.example.graphics.HomeScenesRenderer.renderHomePreview(
+                                        canvas = nc,
+                                        width = w.toInt().coerceAtLeast(1),
+                                        height = h.toInt().coerceAtLeast(1),
+                                        spec = selectedHomeRoom,
+                                        action = selectedHomeAction,
+                                        headline = selectedHomeRoom.titleBn,
                                         subtitle = "",
                                         progress = 1f,
                                         t = animTimeSec,
@@ -351,7 +435,7 @@ fun PropsAnimalsRoleplayDialog(
                             .align(Alignment.BottomStart)
                             .padding(10.dp),
                         shape = RoundedCornerShape(10.dp),
-                        color = InkDark.copy(alpha = 0.80f),
+                        color = Color(0xCC0D1126),
                         border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.45f))
                     ) {
                         Text(
@@ -359,7 +443,9 @@ fun PropsAnimalsRoleplayDialog(
                                 0 -> "${selectedProp.labelBn} • ${selectedProp.category.labelBn}"
                                 1 -> "${selectedAnimal.labelBn} • ${selectedAnimal.category.labelBn}"
                                 2 -> "${selectedRoleplay.labelBn} • ${selectedRoleplay.category.labelBn}"
-                                else -> "${selectedActionScene.titleBn} • ${selectedActionScene.castMode.labelBn} (${selectedActionScene.key})"
+                                3 -> "${selectedActionScene.titleBn} • ${selectedActionScene.castMode.labelBn} (${selectedActionScene.key})"
+                                4 -> "${selectedShopScene.titleBn} • ${selectedShopScene.sceneId}"
+                                else -> "${selectedHomeRoom.titleBn} • ${selectedHomeAction.tag}"
                             },
                             color = GoldPrimary,
                             fontSize = 11.sp,
@@ -409,13 +495,33 @@ fun PropsAnimalsRoleplayDialog(
                                 }
                             }
                         }
-                        else -> {
+                        3 -> {
                             CategoryChip("সব (${com.example.data.ActionSceneCatalog.ALL_SCENES.size})", selectedActionCategory == null) {
                                 selectedActionCategory = null
                             }
                             com.example.data.ActionSceneCategory.entries.forEach { cat ->
                                 CategoryChip(cat.titleBn, selectedActionCategory == cat) {
                                     selectedActionCategory = cat
+                                }
+                            }
+                        }
+                        4 -> {
+                            CategoryChip("সব (${com.example.data.ShopScenesCatalog.ALL_SHOPS.size})", selectedShopCategory == null) {
+                                selectedShopCategory = null
+                            }
+                            com.example.data.ShopCategory.entries.forEach { cat ->
+                                CategoryChip(cat.titleBn, selectedShopCategory == cat) {
+                                    selectedShopCategory = cat
+                                }
+                            }
+                        }
+                        else -> {
+                            com.example.data.HomeActionTag.entries.forEach { act ->
+                                CategoryChip("${act.titleBn} (${act.tag})", selectedHomeAction == act) {
+                                    selectedHomeAction = act
+                                    if (act !in selectedHomeRoom.supportedActions) {
+                                        selectedHomeRoomId = act.defaultRoomId
+                                    }
                                 }
                             }
                         }
@@ -477,7 +583,7 @@ fun PropsAnimalsRoleplayDialog(
                                     )
                                 }
                             }
-                            else -> {
+                            3 -> {
                                 androidx.compose.material3.OutlinedTextField(
                                     value = actionSearchQuery,
                                     onValueChange = { actionSearchQuery = it },
@@ -495,6 +601,51 @@ fun PropsAnimalsRoleplayDialog(
                                         selected = item.key == selectedActionKey,
                                         accentColor = GoldPrimary,
                                         onClick = { selectedActionKey = item.key }
+                                    )
+                                }
+                            }
+                            4 -> {
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = shopSearchQuery,
+                                    onValueChange = { shopSearchQuery = it },
+                                    singleLine = true,
+                                    placeholder = { Text("খুঁজুন (মুদি, ফুচকা, pharmacy, SHOP_GROCERY_01...)", fontSize = 12.sp) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp)
+                                        .testTag("shop_scene_search_input")
+                                )
+                                val list = com.example.data.ShopScenesCatalog.search(selectedShopCategory, shopSearchQuery)
+                                list.forEach { item ->
+                                    ItemSelectionChip(
+                                        label = "${item.number}. ${item.titleBn} (${item.sceneId})",
+                                        selected = item.sceneId == selectedShopId,
+                                        accentColor = GoldPrimary,
+                                        onClick = { selectedShopId = item.sceneId }
+                                    )
+                                }
+                            }
+                            else -> {
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = homeSearchQuery,
+                                    onValueChange = { homeSearchQuery = it },
+                                    singleLine = true,
+                                    placeholder = { Text("খুঁজুন (গেট, সোফা, ডাইনিং, খাট, রান্নাঘর, বাথরুম...)", fontSize = 12.sp) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp)
+                                        .testTag("home_scene_search_input")
+                                )
+                                val list = com.example.data.HomeScenesCatalog.search(homeSearchQuery)
+                                list.forEach { room ->
+                                    ItemSelectionChip(
+                                        label = "${room.number}. ${room.titleBn}",
+                                        selected = room.roomId == selectedHomeRoomId,
+                                        accentColor = CyanPrimary,
+                                        onClick = {
+                                            selectedHomeRoomId = room.roomId
+                                            selectedHomeAction = room.defaultAction
+                                        }
                                     )
                                 }
                             }
@@ -516,6 +667,8 @@ fun PropsAnimalsRoleplayDialog(
                                     0 -> activeSlide.copy(propKey = "")
                                     1 -> activeSlide.copy(animalKey = "")
                                     2 -> activeSlide.copy(roleplayPresetKey = "")
+                                    3 -> activeSlide.copy(motionStyle = "")
+                                    4 -> activeSlide.copy(motionStyle = "")
                                     else -> activeSlide.copy(motionStyle = "")
                                 }
                                 onApplySlideUpdate(cleared)
@@ -552,8 +705,17 @@ fun PropsAnimalsRoleplayDialog(
                                     0 -> activeSlide.copy(propKey = selectedPropKey)
                                     1 -> activeSlide.copy(animalKey = selectedAnimalKey)
                                     2 -> activeSlide.copy(roleplayPresetKey = selectedRoleplayKey)
-                                    else -> activeSlide.copy(
+                                    3 -> activeSlide.copy(
                                         motionStyle = com.example.data.ActionSceneCatalog.styleValueFor(selectedActionKey)
+                                    )
+                                    4 -> activeSlide.copy(
+                                        motionStyle = com.example.data.ShopScenesCatalog.styleValueFor(selectedShopId)
+                                    )
+                                    else -> activeSlide.copy(
+                                        motionStyle = com.example.data.HomeScenesCatalog.styleValueFor(
+                                            selectedHomeRoomId,
+                                            selectedHomeAction.tag
+                                        )
                                     )
                                 }
                                 onApplySlideUpdate(updated)
@@ -607,21 +769,20 @@ private fun StudioTabPill(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (selected) InkDark else TextSecondary,
+                tint = if (selected) Color(0xFF090D16) else TextSecondary,
                 modifier = Modifier.size(17.dp)
             )
             Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = label,
-                color = if (selected) InkDark else TextSecondary,
+                color = if (selected) Color(0xFF090D16) else TextSecondary,
                 fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                 maxLines = 1,

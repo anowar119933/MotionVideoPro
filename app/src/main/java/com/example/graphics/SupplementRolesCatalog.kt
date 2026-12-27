@@ -368,6 +368,56 @@ internal object SupplementRolesCatalog {
             hasBangles = true,
             isFemale = true,
             fallbackScene = CharacterScene.ELDERLY_SAREE_WOMAN
+        ),
+
+        // === ২৫টি দোকান ও ভ্রাম্যমাণ ভ্যানের নতুন ৪টি বিশেষ চরিত্র ===
+        RoleSpec(
+            id = "baker",
+            displayLabel = "Baker (বেকারি কর্মী/কেক কারিগর)",
+            keywords = listOf("বেকারি কর্মী", "বেকার", "কেক কারিগর", "baker", "pastry chef"),
+            topHex = 0xFFFFFFFF.toInt(),
+            bottomHex = 0xFF334155.toInt(),
+            accentHex = 0xFFF59E0B.toInt(),
+            outfit = OutfitType.COAT_LAB,
+            headgear = Headgear.CHEF_HAT,
+            prop = PropType.SERVING_TRAY,
+            fallbackScene = CharacterScene.MODERN_EXPLAINER_MAN
+        ),
+        RoleSpec(
+            id = "mobile_technician",
+            displayLabel = "Mobile Technician (মোবাইল টেকনিশিয়ান)",
+            keywords = listOf("মোবাইল টেকনিশিয়ান", "মোবাইল মেকার", "সার্ভিসিং টেকনিশিয়ান", "mobile technician", "phone repair"),
+            topHex = 0xFF0284C7.toInt(),
+            bottomHex = 0xFF0F172A.toInt(),
+            accentHex = 0xFF38BDF8.toInt(),
+            outfit = OutfitType.SHIRT_PANT,
+            glasses = true,
+            prop = PropType.MAGNIFYING_GLASS,
+            fallbackScene = CharacterScene.MODERN_EXPLAINER_MAN
+        ),
+        RoleSpec(
+            id = "barista",
+            displayLabel = "Barista (কফি শপ বারিস্তা)",
+            keywords = listOf("বারিস্তা", "কফি মেকার", "কফি শপ কর্মী", "barista", "coffee maker"),
+            topHex = 0xFF451A03.toInt(),
+            bottomHex = 0xFF1C1917.toInt(),
+            accentHex = 0xFFF59E0B.toInt(),
+            outfit = OutfitType.WORKER_VEST,
+            prop = PropType.TEA_CUP,
+            fallbackScene = CharacterScene.MODERN_EXPLAINER_MAN
+        ),
+        RoleSpec(
+            id = "cobbler",
+            displayLabel = "Cobbler (মুচি/জুতা সেলাইকারী)",
+            keywords = listOf("মুচি", "জুতা সেলাইকারী", "জুতা পালিশ", "cobbler", "shoemaker"),
+            topHex = 0xFF78350F.toInt(),
+            bottomHex = 0xFF1E3A5F.toInt(),
+            accentHex = 0xFFF59E0B.toInt(),
+            outfit = OutfitType.LUNGI_GAMCHA,
+            hasMoustache = true,
+            prop = PropType.WRENCH,
+            fallbackScene = CharacterScene.VILLAGE_CHECK_SHIRT_MEN
         )
     )
 }
+

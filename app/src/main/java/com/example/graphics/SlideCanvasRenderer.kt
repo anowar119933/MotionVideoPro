@@ -193,6 +193,44 @@ class SlideCanvasRenderer(context: Context) {
             return
         }
 
+        // 7 Complete Home Interior/Exterior Rooms + 7 Action Tags — preview == MP4 parity
+        if (com.example.data.HomeScenesCatalog.isHomeSceneStyle(slide.motionStyle)) {
+            HomeScenesRenderer.renderFrame(
+                canvas = canvas,
+                width = width,
+                height = height,
+                slide = slide,
+                progress = clampedProgress,
+                t = globalTimeSec,
+                tf = tf,
+                beat = beatLevel,
+                showCharacters = showCharacters
+            )
+            if (effectiveCornerLogo) {
+                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
+            }
+            return
+        }
+
+        // 25 Bangladeshi Shop & Street Vendor Cart Scenes (strict script-based) — preview == MP4 parity
+        if (com.example.data.ShopScenesCatalog.isShopSceneStyle(slide.motionStyle)) {
+            ShopScenesRenderer.renderFrame(
+                canvas = canvas,
+                width = width,
+                height = height,
+                slide = slide,
+                progress = clampedProgress,
+                t = globalTimeSec,
+                tf = tf,
+                beat = beatLevel,
+                showCharacters = showCharacters
+            )
+            if (effectiveCornerLogo) {
+                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
+            }
+            return
+        }
+
         // 37 Multi-Cast Action/Roleplay Scenes (1, 2, 3+, crowd) — preview == MP4 parity
         if (com.example.data.ActionSceneCatalog.isActionSceneStyle(slide.motionStyle)) {
             ActionSceneRenderer.renderFrame(

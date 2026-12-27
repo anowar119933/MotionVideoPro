@@ -401,7 +401,9 @@ object KeywordMatcher {
                 cursorMs = endMs
                 explicitEndFlags.add(hasExplicitEnd)
                 val styleTags = com.example.graphics.styles.NewStyleKit.extractScriptTags(text)
-                val (actionSceneKey, cleanBodyText) = ActionSceneCatalog.extractActionSceneTag(styleTags.cleanedText)
+                val (shopSceneId, afterShopTag) = ShopScenesCatalog.extractShopTag(styleTags.cleanedText)
+                val homeTag = HomeScenesCatalog.extractHomeTags(afterShopTag)
+                val (actionSceneKey, cleanBodyText) = ActionSceneCatalog.extractActionSceneTag(homeTag.cleanedText)
                 val rawSlide = buildAutoSlide(result.size, startMs, endMs, cleanBodyText, usedEmojis, usedIconKeys, previousSfxCue, previousBackdrop)
                 // Story Scene Continuity: ONLY carry forward lastStoryScene for genuine dramatic story lines
                 // that have no explicit scene directive, so a village/hospital/shop scene NEVER leaks into
@@ -471,7 +473,32 @@ object KeywordMatcher {
                 } else {
                     baseFinalSlide
                 }
+                val strictShopMatch = if (
+                    shopSceneId.isEmpty() &&
+                    homeTag.roomId.isEmpty() &&
+                    actionSceneKey.isEmpty() &&
+                    styleTags.styleKey.isEmpty() &&
+                    styledSlide.roleplayPresetKey.isBlank() &&
+                    !styledSlide.isAppPromo
+                ) {
+                    ShopScenesCatalog.detectStrictMatch(cleanBodyText, styledSlide.settingDetails)
+                } else null
+                val strictHomeMatch = if (
+                    shopSceneId.isEmpty() &&
+                    homeTag.roomId.isEmpty() &&
+                    strictShopMatch == null &&
+                    actionSceneKey.isEmpty() &&
+                    styleTags.styleKey.isEmpty() &&
+                    styledSlide.roleplayPresetKey.isBlank() &&
+                    !styledSlide.isAppPromo
+                ) {
+                    HomeScenesCatalog.detectStrictMatch(cleanBodyText, styledSlide.settingDetails)
+                } else null
                 val autoActionScene = if (
+                    shopSceneId.isEmpty() &&
+                    homeTag.roomId.isEmpty() &&
+                    strictShopMatch == null &&
+                    strictHomeMatch == null &&
                     actionSceneKey.isEmpty() &&
                     styleTags.styleKey.isEmpty() &&
                     styledSlide.roleplayPresetKey.isBlank() &&
@@ -480,7 +507,11 @@ object KeywordMatcher {
                     ActionSceneCatalog.detectFromText(cleanBodyText, styledSlide.settingDetails)
                 } else null
                 val finalSlide = when {
+                    shopSceneId.isNotEmpty() -> styledSlide.copy(motionStyle = ShopScenesCatalog.styleValueFor(shopSceneId))
+                    homeTag.roomId.isNotEmpty() -> styledSlide.copy(motionStyle = HomeScenesCatalog.styleValueFor(homeTag.roomId, homeTag.actionTag))
                     actionSceneKey.isNotEmpty() -> styledSlide.copy(motionStyle = ActionSceneCatalog.styleValueFor(actionSceneKey))
+                    strictShopMatch != null -> styledSlide.copy(motionStyle = ShopScenesCatalog.styleValueFor(strictShopMatch.sceneId))
+                    strictHomeMatch != null -> styledSlide.copy(motionStyle = HomeScenesCatalog.styleValueFor(strictHomeMatch.first.roomId, strictHomeMatch.second.tag))
                     autoActionScene != null -> styledSlide.copy(motionStyle = ActionSceneCatalog.styleValueFor(autoActionScene.key))
                     else -> styledSlide
                 }

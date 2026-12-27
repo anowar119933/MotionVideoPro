@@ -129,7 +129,9 @@ object PipeScriptParser {
                 .trim()
                 .ifEmpty { rawLine }
             val styleTags = com.example.graphics.styles.NewStyleKit.extractScriptTags(rawSpokenText)
-            val (actionSceneKey, spokenText) = ActionSceneCatalog.extractActionSceneTag(styleTags.cleanedText)
+            val (shopSceneId, afterShopTag) = ShopScenesCatalog.extractShopTag(styleTags.cleanedText)
+            val homeTag = HomeScenesCatalog.extractHomeTags(afterShopTag)
+            val (actionSceneKey, spokenText) = ActionSceneCatalog.extractActionSceneTag(homeTag.cleanedText)
 
             val estDur = KeywordMatcher.estimateSpokenDurationMs(spokenText)
             val (startMs, endMs, hasExplicitEnd) = parseTimeRangeOrFallback(cols[0], cursorMs, estDur)
@@ -218,7 +220,32 @@ object PipeScriptParser {
             } else {
                 baseFinalSlide
             }
+            val strictShopMatch = if (
+                shopSceneId.isEmpty() &&
+                homeTag.roomId.isEmpty() &&
+                actionSceneKey.isEmpty() &&
+                styleTags.styleKey.isEmpty() &&
+                styledSlide.roleplayPresetKey.isBlank() &&
+                !styledSlide.isAppPromo
+            ) {
+                ShopScenesCatalog.detectStrictMatch(spokenText, combinedHint)
+            } else null
+            val strictHomeMatch = if (
+                shopSceneId.isEmpty() &&
+                homeTag.roomId.isEmpty() &&
+                strictShopMatch == null &&
+                actionSceneKey.isEmpty() &&
+                styleTags.styleKey.isEmpty() &&
+                styledSlide.roleplayPresetKey.isBlank() &&
+                !styledSlide.isAppPromo
+            ) {
+                HomeScenesCatalog.detectStrictMatch(spokenText, combinedHint)
+            } else null
             val autoActionScene = if (
+                shopSceneId.isEmpty() &&
+                homeTag.roomId.isEmpty() &&
+                strictShopMatch == null &&
+                strictHomeMatch == null &&
                 actionSceneKey.isEmpty() &&
                 styleTags.styleKey.isEmpty() &&
                 styledSlide.roleplayPresetKey.isBlank() &&
@@ -227,7 +254,11 @@ object PipeScriptParser {
                 ActionSceneCatalog.detectFromText(spokenText, combinedHint)
             } else null
             val finalSlide = when {
+                shopSceneId.isNotEmpty() -> styledSlide.copy(motionStyle = ShopScenesCatalog.styleValueFor(shopSceneId))
+                homeTag.roomId.isNotEmpty() -> styledSlide.copy(motionStyle = HomeScenesCatalog.styleValueFor(homeTag.roomId, homeTag.actionTag))
                 actionSceneKey.isNotEmpty() -> styledSlide.copy(motionStyle = ActionSceneCatalog.styleValueFor(actionSceneKey))
+                strictShopMatch != null -> styledSlide.copy(motionStyle = ShopScenesCatalog.styleValueFor(strictShopMatch.sceneId))
+                strictHomeMatch != null -> styledSlide.copy(motionStyle = HomeScenesCatalog.styleValueFor(strictHomeMatch.first.roomId, strictHomeMatch.second.tag))
                 autoActionScene != null -> styledSlide.copy(motionStyle = ActionSceneCatalog.styleValueFor(autoActionScene.key))
                 else -> styledSlide
             }
