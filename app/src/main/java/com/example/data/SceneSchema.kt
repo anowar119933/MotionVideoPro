@@ -191,9 +191,14 @@ data class SceneEntry(
         return CharacterPose.entries.firstOrNull {
             it.key.equals(norm, true) || it.name.equals(norm, true)
         } ?: when {
+            listOf("laptop", "computer", "ল্যাপটপ", "কম্পিউটার", "কোডিং", "ফ্রিল্যান্স").any { norm.contains(it) } -> CharacterPose.LAPTOP_USE
+            listOf("sell", "shop", "বিক্রি", "দোকান", "কাস্টমার", "ব্যবসা").any { norm.contains(it) } -> CharacterPose.SELLING_SHOP
+            listOf("fish", "feed_fish", "মাছ", "জাল", "পুকুর").any { norm.contains(it) } -> CharacterPose.FISHING_FEEDING
+            listOf("cow", "goat", "livestock", "cattle", "গরু", "ছাগল", "মুরগি", "হাঁস", "গবাদি", "খামার").any { norm.contains(it) } -> CharacterPose.LIVESTOCK_CARE
+            listOf("pack", "box", "carton", "parcel", "প্যাকিং", "কার্টন", "পার্সেল").any { norm.contains(it) } -> CharacterPose.PACKING
             listOf("walk", "হাঁট").any { norm.contains(it) } -> CharacterPose.WALKING
             listOf("sit", "seat", "বস").any { norm.contains(it) } -> CharacterPose.SITTING
-            listOf("stand", "দাঁড়", "দাঁড়").any { norm.contains(it) } -> CharacterPose.STANDING
+            listOf("stand", "talk", "speak", "দাঁড়", "দাঁড়", "কথা").any { norm.contains(it) } -> CharacterPose.STANDING
             listOf("run", "দৌড়", "দৌড়").any { norm.contains(it) } -> CharacterPose.RUNNING
             listOf("phone", "call", "ফোন", "কল").any { norm.contains(it) } -> CharacterPose.PHONE_CALL
             listOf("pray", "মোনাজাত", "দোয়া", "দোয়া").any { norm.contains(it) } -> CharacterPose.PRAYING
@@ -215,11 +220,12 @@ data class SceneEntry(
         return CharacterExpression.entries.firstOrNull {
             it.name.equals(norm, true)
         } ?: when {
+            listOf("confident", "proud", "sure", "আত্মবিশ্বাস", "দৃঢ়", "দৃঢ়").any { norm.contains(it) } -> CharacterExpression.CONFIDENT
             listOf("happy", "joy", "smile", "খুশি", "আনন্দ").any { norm.contains(it) } -> CharacterExpression.HAPPY
-            listOf("sad", "cry", "দুঃখ", "কান্না").any { norm.contains(it) } -> CharacterExpression.SAD_CRYING
+            listOf("disappoint", "sad", "cry", "হতাশ", "দুঃখ", "কান্না").any { norm.contains(it) } -> CharacterExpression.SAD_CRYING
             listOf("angry", "mad", "warn", "alert", "রাগ", "সতর্ক").any { norm.contains(it) } -> CharacterExpression.ANGRY_WARNING
             listOf("shock", "surprise", "অবাক", "বিস্ময়").any { norm.contains(it) } -> CharacterExpression.SHOCKED
-            listOf("think", "confus", "চিন্তা", "ভাব").any { norm.contains(it) } -> CharacterExpression.THINKING_CONFUSED
+            listOf("worr", "think", "confus", "চিন্তিত", "চিন্তা", "ভাব").any { norm.contains(it) } -> CharacterExpression.THINKING_CONFUSED
             listOf("serious", "গুরুত্ব", "গম্ভীর").any { norm.contains(it) } -> CharacterExpression.SERIOUS
             listOf("pray", "dua", "দোয়া", "দোয়া").any { norm.contains(it) } -> CharacterExpression.DUA_PRAYER
             listOf("work", "action", "কাজ").any { norm.contains(it) } -> CharacterExpression.WORKING_ACTION
@@ -251,11 +257,15 @@ data class SceneEntry(
         return TransitionStyle.entries.firstOrNull {
             it.name.lowercase() == norm
         } ?: when {
-            norm.contains("whip") || norm.contains("pan") || norm.contains("slide") -> TransitionStyle.WHIP_PAN
+            norm == "fade" || norm.contains("fade") -> TransitionStyle.FADE
+            norm == "wipe" || norm.contains("wipe") -> TransitionStyle.WIPE
+            norm == "slide" -> TransitionStyle.SLIDE
+            norm == "zoom" -> TransitionStyle.ZOOM
+            norm.contains("whip") || norm.contains("pan") -> TransitionStyle.WHIP_PAN
             norm.contains("flip") || norm.contains("3d") -> TransitionStyle.FLIP_3D
             norm.contains("zoom") -> TransitionStyle.ZOOM_BURST
             norm.contains("fly") || norm.contains("layer") -> TransitionStyle.FLYING_LAYERS
-            norm.contains("none") || norm.contains("cut") || norm.contains("smooth") || norm.contains("fade") -> TransitionStyle.NONE
+            norm.contains("none") || norm.contains("cut") || norm.contains("smooth") -> TransitionStyle.NONE
             else -> null
         }
     }

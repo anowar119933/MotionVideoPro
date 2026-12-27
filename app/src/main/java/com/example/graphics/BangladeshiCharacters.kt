@@ -1371,7 +1371,8 @@ object BangladeshiCharacters {
                 canvas.drawLine(cx + eyeOff - s * 0.034f, eyeY - s * 0.064f, cx + eyeOff + s * 0.036f, eyeY - s * 0.038f, stroke)
             }
             CharacterExpression.BUSINESS_COMEBACK_IDEA,
-            CharacterExpression.BUSINESS_VICTORY_TRIUMPH -> {
+            CharacterExpression.BUSINESS_VICTORY_TRIUMPH,
+            CharacterExpression.CONFIDENT -> {
                 canvas.drawLine(cx - eyeOff - s * 0.036f, eyeY - s * 0.056f, cx - eyeOff + s * 0.036f, eyeY - s * 0.068f, stroke)
                 canvas.drawLine(cx + eyeOff - s * 0.036f, eyeY - s * 0.068f, cx + eyeOff + s * 0.036f, eyeY - s * 0.056f, stroke)
             }

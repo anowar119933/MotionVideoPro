@@ -167,6 +167,9 @@ class SlideCanvasRenderer(context: Context) {
         val clampedProgress = slideProgress.coerceIn(0f, 1f)
         val tf = typefaceFor(slide.fontStyle)
 
+        // Ensure offline custom transparent PNG character cutouts are ready for both preview & MP4
+        com.example.data.CustomCharacterManager.ensureInitialized(appContext)
+
         // Apply strict promote_app gating: never leak app/brand logo or app promo elements when false!
         val effectiveCornerLogo = promoteApp && showCashflowCornerLogo
         val effectiveWallLogo = promoteApp && showStudioWallLogo
@@ -187,6 +190,27 @@ class SlideCanvasRenderer(context: Context) {
                 tf = tf,
                 brandName = effectiveBrandName
             )
+            return
+        }
+
+        // Unified 10-template Motion Graphics Engine (shared identically between preview & MP4)
+        if (MotionTemplateRenderer.isTemplateStyle(slide.motionStyle)) {
+            MotionTemplateRenderer.renderTemplateFrame(
+                canvas = canvas,
+                context = appContext,
+                width = width,
+                height = height,
+                slide = slide,
+                progress = clampedProgress,
+                t = globalTimeSec,
+                tf = tf,
+                beat = beatLevel,
+                showCharacters = showCharacters,
+                promoteApp = promoteApp
+            )
+            if (effectiveCornerLogo) {
+                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
+            }
             return
         }
 
@@ -1864,23 +1888,11 @@ class SlideCanvasRenderer(context: Context) {
     }
 
     private fun applyTwistTransition(canvas: Canvas, w: Float, h: Float, style: TransitionStyle, progress: Float) {
-        if (style == TransitionStyle.NONE || progress >= 0.22f) return
-        val u = DynamicMotionWidgets.easeOutCubic((progress / 0.22f).coerceIn(0f, 1f))
-        when (style) {
-            TransitionStyle.WHIP_PAN -> canvas.translate((1f - u) * w * 0.65f, 0f)
-            TransitionStyle.FLIP_3D -> {
-                val sx = (0.15f + 0.85f * u).coerceIn(0.15f, 1f)
-                canvas.scale(sx, 1f, w * 0.5f, h * 0.5f)
-            }
-            TransitionStyle.ZOOM_BURST -> {
-                val sc = 1.28f - 0.28f * u
-                canvas.scale(sc, sc, w * 0.5f, h * 0.5f)
-            }
-            TransitionStyle.FLYING_LAYERS -> {
-                canvas.translate(0f, (1f - u) * h * 0.22f)
-                canvas.rotate((1f - u) * -4.5f, w * 0.5f, h * 0.5f)
-            }
-            TransitionStyle.NONE -> {}
+        val fadeKeep = MotionTemplateRenderer.applyTransition(canvas, w, h, style, progress)
+        if (fadeKeep < 0.995f) {
+            val veilAlpha = ((1f - fadeKeep).coerceIn(0f, 1f) * 235f).toInt()
+            paint.color = Color.argb(veilAlpha, 6, 12, 22)
+            canvas.drawRect(0f, 0f, w, h, paint)
         }
     }
 

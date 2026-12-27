@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +35,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
@@ -43,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,6 +75,7 @@ import com.example.data.CastMode
 import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
 import com.example.data.CharacterScene
+import com.example.data.CustomCharacterManager
 import com.example.data.EmojiIconDatabase
 import com.example.data.HumanMotionIcon
 import com.example.data.InteractionMode
@@ -91,6 +97,7 @@ import com.example.data.UniversalAssetCatalog
 import com.example.graphics.BangladeshiCharacters
 import com.example.graphics.BangladeshiPaymentBadges
 import com.example.graphics.FullBodyCharacterRig
+import com.example.graphics.MotionTemplateRenderer
 import com.example.graphics.PremiumIcons3D
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.GoldPrimary
@@ -295,6 +302,44 @@ fun SlideCustomizerSheet(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).testTag("schema_transition")
                 )
+            }
+
+            // 10 Motion Style Templates quick picker
+            Text(
+                text = "Motion Style টেমপ্লেট (১০টি)",
+                style = MaterialTheme.typography.labelMedium,
+                color = TextSecondary
+            )
+            val activeStyleKey = MotionTemplateRenderer.normalizeStyleKey(draft.motionStyle)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = activeStyleKey.isEmpty(),
+                    onClick = { draft = draft.copy(motionStyle = "") },
+                    label = { Text("Auto / সাধারণ", fontSize = 12.sp) },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("motion_style_auto"),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = GoldPrimary.copy(alpha = 0.22f),
+                        selectedLabelColor = GoldPrimary
+                    )
+                )
+                MotionTemplateRenderer.ALL_MOTION_STYLES.forEach { (key, label) ->
+                    val isSelected = activeStyleKey == key
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { draft = draft.copy(motionStyle = key) },
+                        label = { Text(label, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("motion_style_$key"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
             }
 
             if (draft.isAppPromo) {
@@ -510,6 +555,90 @@ fun SlideCustomizerSheet(
                             selectedLabelColor = CyanPrimary
                         )
                     )
+                }
+            }
+
+            // Optional custom transparent PNG character cutout import (per role + pose)
+            val charCtx = LocalContext.current
+            var customCharVersion by remember { mutableIntStateOf(CustomCharacterManager.currentVersion()) }
+            val hasCustomPose = remember(draft.characterRoleId, draft.pose.key, customCharVersion) {
+                CustomCharacterManager.hasCustomPose(charCtx, draft.characterRoleId, draft.pose.key)
+            }
+            val customPoseCount = remember(draft.characterRoleId, customCharVersion) {
+                CustomCharacterManager.listPosesForRole(charCtx, draft.characterRoleId).size
+            }
+            val customCharPicker = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    val imported = CustomCharacterManager.importPosePng(
+                        context = charCtx,
+                        roleId = draft.characterRoleId,
+                        poseKey = draft.pose.key,
+                        uri = uri
+                    )
+                    customCharVersion = CustomCharacterManager.currentVersion()
+                    val msg = if (imported) {
+                        "কাস্টম PNG চরিত্র যুক্ত হয়েছে (${draft.pose.label})"
+                    } else {
+                        "PNG ইমপোর্ট করা যায়নি। স্বচ্ছ PNG নির্বাচন করুন।"
+                    }
+                    Toast.makeText(charCtx, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = StudioSurfaceElevated,
+                border = androidx.compose.foundation.BorderStroke(1.dp, StudioBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (hasCustomPose) {
+                            "কাস্টম PNG চরিত্র সক্রিয় (${draft.pose.label}) • মোট ভঙ্গি: $customPoseCount"
+                        } else {
+                            "ঐচ্ছিক: নিজের স্বচ্ছ PNG চরিত্র ইমপোর্ট করুন (${draft.characterRoleId} / ${draft.pose.label})"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (hasCustomPose) CyanPrimary else TextSecondary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { customCharPicker.launch(arrayOf("image/png", "image/*")) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("custom_char_import_btn")
+                        ) {
+                            Text(
+                                text = if (hasCustomPose) "PNG পরিবর্তন" else "PNG চরিত্র যোগ",
+                                fontSize = 12.sp
+                            )
+                        }
+                        if (hasCustomPose) {
+                            OutlinedButton(
+                                onClick = {
+                                    CustomCharacterManager.deletePose(
+                                        charCtx,
+                                        draft.characterRoleId,
+                                        draft.pose.key
+                                    )
+                                    customCharVersion = CustomCharacterManager.currentVersion()
+                                    Toast.makeText(charCtx, "ডিফল্ট ভেক্টর চরিত্র ফিরিয়ে আনা হয়েছে", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("custom_char_delete_btn")
+                            ) {
+                                Text("রিসেট", fontSize = 12.sp, color = GoldPrimary)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1276,9 +1405,19 @@ fun SlideCustomizerSheet(
                 TransitionStyle.entries.forEach { tr ->
                     FilterChip(
                         selected = draft.transitionStyle == tr,
-                        onClick = { draft = draft.copy(transitionStyle = tr) },
+                        onClick = {
+                            draft = draft.copy(
+                                transitionStyle = tr,
+                                transition = if (
+                                    tr == TransitionStyle.FADE ||
+                                    tr == TransitionStyle.SLIDE ||
+                                    tr == TransitionStyle.ZOOM ||
+                                    tr == TransitionStyle.WIPE
+                                ) tr.name.lowercase() else draft.transition
+                            )
+                        },
                         label = { Text(tr.label, fontSize = 12.sp) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("transition_${tr.name.lowercase()}"),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = GoldPrimary.copy(alpha = 0.2f),
                             selectedLabelColor = GoldPrimary
@@ -1287,8 +1426,8 @@ fun SlideCustomizerSheet(
                 }
             }
 
-            // 5 Expression & Speaking Presets (Quick One-Tap)
-            SectionLabel("এক্সপ্রেশন ও কথা বলার প্রিসেট (৫টি)")
+            // 6 Expression & Speaking Presets (Quick One-Tap)
+            SectionLabel("এক্সপ্রেশন ও কথা বলার প্রিসেট (৬টি)")
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1298,6 +1437,7 @@ fun SlideCustomizerSheet(
                     Triple("preset_expr_angry", "রাগান্বিত ও চিৎকার", CharacterExpression.ANGRY_WARNING),
                     Triple("preset_expr_cry", "কান্না ও দুঃখ", CharacterExpression.SAD_CRYING),
                     Triple("preset_expr_happy", "হাসি ও আনন্দ", CharacterExpression.HAPPY),
+                    Triple("preset_expr_confident", "আত্মবিশ্বাসী", CharacterExpression.CONFIDENT),
                     Triple("preset_expr_speech", "রাজনৈতিক ভাষণ", CharacterExpression.SPEECH_RALLY)
                 ).forEach { (tag, label, expr) ->
                     val selected = draft.characterExpression == expr

@@ -808,6 +808,17 @@ internal object CartoonCharacterFeatures {
                 canvas.drawArc(RectF(-eyeOff - headR * 0.19f, browBaseY - lift - headR * 0.08f, -eyeOff + headR * 0.17f, browBaseY - lift + headR * 0.12f), 195f, 150f, false, stroke)
                 canvas.drawArc(RectF(eyeOff - headR * 0.17f, browBaseY - lift - headR * 0.08f, eyeOff + headR * 0.19f, browBaseY - lift + headR * 0.12f), 195f, 150f, false, stroke)
             }
+            CharacterExpression.CONFIDENT -> {
+                val lift = headR * 0.05f + browBounce * 0.4f
+                canvas.drawLine(-eyeOff - headR * 0.20f, browBaseY - lift + headR * 0.02f, -eyeOff + headR * 0.17f, browBaseY - lift - headR * 0.05f, stroke)
+                canvas.drawLine(eyeOff - headR * 0.17f, browBaseY - lift - headR * 0.05f, eyeOff + headR * 0.20f, browBaseY - lift + headR * 0.02f, stroke)
+                // Subtle golden confidence gleam on right side
+                val gl = 0.72f + 0.28f * abs(sin(t * 3.8f))
+                fillPaint.color = 0xCC10B981.toInt()
+                canvas.drawCircle(headR * 1.06f, -headR * 0.86f, headR * 0.09f * gl, fillPaint)
+                fillPaint.color = 0xFFFDE047.toInt()
+                canvas.drawCircle(headR * 1.20f, -headR * 0.68f, headR * 0.06f * gl, fillPaint)
+            }
             else -> {
                 val lift = browBounce * 0.6f
                 canvas.drawLine(-eyeOff - headR * 0.19f, browBaseY - lift, -eyeOff + headR * 0.16f, browBaseY - lift, stroke)
@@ -882,11 +893,15 @@ internal object CartoonCharacterFeatures {
         val prevW = ink.strokeWidth
         ink.strokeWidth = (headR * 0.085f).coerceAtLeast(1.6f)
 
-        val cadenceBeat = 0.26f + 0.58f * abs(sin(t * 7.2f)) * (0.65f + 0.35f * abs(sin(t * 2.9f)))
-        val activeBeat = if (isSpeaking) maxOf(beat, cadenceBeat) else 0.04f
-        val syllableOsc = 0.48f + 0.52f * abs(sin(t * 10.8f))
+        val cadenceBeat = 0.18f + 0.44f * abs(sin(t * 7.2f)) * (0.65f + 0.35f * abs(sin(t * 2.9f)))
+        // Real audio RMS amplitude drives lip-sync directly whenever audio energy is present
+        val audioDriven = beat.coerceIn(0f, 1f)
+        val activeBeat = if (isSpeaking) {
+            if (audioDriven > 0.08f) (audioDriven * 1.22f).coerceIn(0.14f, 1f) else cadenceBeat
+        } else 0.04f
+        val syllableOsc = 0.56f + 0.44f * abs(sin(t * 10.8f))
         val vowelCycle = (t * 5.2f) % 4f
-        val talk = if (activeBeat < 0.14f) 0.06f else (activeBeat * 1.15f * syllableOsc).coerceIn(0.10f, 1f)
+        val talk = if (activeBeat < 0.12f) 0.05f else (activeBeat * syllableOsc).coerceIn(0.08f, 1f)
 
         when {
             expression == CharacterExpression.SHOCKED -> {
@@ -920,6 +935,13 @@ internal object CartoonCharacterFeatures {
                 canvas.drawArc(
                     RectF(-headR * 0.28f, mY - headR * 0.18f, headR * 0.28f, mY + headR * 0.14f),
                     18f, 144f, false, ink
+                )
+            }
+            expression == CharacterExpression.CONFIDENT && (!isSpeaking || talk < 0.24f) -> {
+                // Assured slight upward confident smirk
+                canvas.drawArc(
+                    RectF(-headR * 0.26f, mY - headR * 0.18f, headR * 0.34f, mY + headR * 0.16f),
+                    8f, 138f, false, ink
                 )
             }
             !isSpeaking || (expression == CharacterExpression.HAPPY && talk < 0.28f) -> {

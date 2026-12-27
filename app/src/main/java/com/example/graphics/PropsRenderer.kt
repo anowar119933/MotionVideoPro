@@ -622,14 +622,6 @@ object PropsRenderer {
                 sp.color = 0xFF94A3B8.toInt(); sp.strokeWidth = 2f
                 for (i in 0..3) canvas.drawLine(-s * 0.15f, -s * 0.08f + i * s * 0.10f, s * 0.15f, -s * 0.08f + i * s * 0.10f, sp)
             }
-            "fishing_net" -> {
-                path.reset()
-                path.moveTo(-s * 0.38f, -s * 0.18f); path.lineTo(s * 0.38f, -s * 0.18f)
-                path.lineTo(s * 0.20f, s * 0.34f); path.lineTo(-s * 0.20f, s * 0.34f); path.close()
-                p.color = 0x8838BDF8.toInt(); canvas.drawPath(path, p); canvas.drawPath(path, ink)
-                sp.color = 0xFFE0F2FE.toInt(); sp.strokeWidth = 1.6f
-                for (i in -2..2) canvas.drawLine(i * s * 0.11f, -s * 0.18f, i * s * 0.06f, s * 0.34f, sp)
-            }
             "paddy_sheaf" -> {
                 path.reset()
                 path.moveTo(-s * 0.38f, s * 0.04f); path.quadTo(0f, -s * 0.36f, s * 0.38f, s * 0.04f)
@@ -777,6 +769,92 @@ object PropsRenderer {
                 strokeDiag(canvas, -s * 0.22f, s * 0.42f, 0f, s * 0.04f, 0xFF78350F.toInt(), s * 0.06f)
                 p.color = 0xFFEAB308.toInt(); canvas.drawCircle(s * 0.04f, -s * 0.10f, s * 0.28f, p)
                 p.color = 0xFFDC2626.toInt(); canvas.drawCircle(s * 0.04f, -s * 0.10f, s * 0.12f, p)
+            }
+            "digital_product_pack" -> {
+                drawBox(canvas, -s * 0.30f, -s * 0.36f, s * 0.30f, s * 0.32f, 8f, 0xFF6366F1.toInt())
+                drawBox(canvas, -s * 0.20f, -s * 0.24f, s * 0.20f, s * 0.10f, 4f, 0xFFFDE047.toInt())
+                p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER; p.textSize = s * 0.20f; p.isFakeBoldText = true
+                canvas.drawText("PDF", 0f, s * 0.24f, p)
+            }
+            "idea_lightbulb" -> {
+                p.color = 0x55FACC15; canvas.drawCircle(0f, -s * 0.08f, s * 0.40f, p)
+                p.color = 0xFFFACC15.toInt(); canvas.drawCircle(0f, -s * 0.10f, s * 0.26f, p); canvas.drawCircle(0f, -s * 0.10f, s * 0.26f, ink)
+                drawBox(canvas, -s * 0.12f, s * 0.14f, s * 0.12f, s * 0.32f, 4f, 0xFF94A3B8.toInt())
+            }
+            "seed_capital_bag" -> {
+                drawBox(canvas, -s * 0.30f, -s * 0.18f, s * 0.30f, s * 0.34f, s * 0.18f, 0xFF047857.toInt())
+                drawBox(canvas, -s * 0.14f, -s * 0.32f, s * 0.14f, -s * 0.16f, 4f, 0xFFFDE047.toInt())
+                p.color = 0xFFFDE047.toInt(); p.textAlign = Paint.Align.CENTER; p.textSize = s * 0.34f; p.isFakeBoldText = true
+                canvas.drawText("৳", 0f, s * 0.18f, p)
+            }
+            "buyer_cart" -> {
+                drawBox(canvas, -s * 0.32f, -s * 0.20f, s * 0.30f, s * 0.14f, 6f, 0xFF0284C7.toInt())
+                p.color = 0xFF0F172A.toInt()
+                canvas.drawCircle(-s * 0.18f, s * 0.26f, s * 0.09f, p)
+                canvas.drawCircle(s * 0.16f, s * 0.26f, s * 0.09f, p)
+                strokeDiag(canvas, -s * 0.32f, -s * 0.20f, -s * 0.42f, -s * 0.36f, 0xFFF59E0B.toInt(), s * 0.06f)
+            }
+            "plant_nursery_pot" -> {
+                drawBox(canvas, -s * 0.22f, s * 0.02f, s * 0.22f, s * 0.36f, 6f, 0xFFB45309.toInt())
+                strokeDiag(canvas, 0f, s * 0.02f, 0f, -s * 0.26f, 0xFF15803D.toInt(), s * 0.06f)
+                p.color = 0xFF22C55E.toInt()
+                canvas.drawOval(RectF(-s * 0.28f, -s * 0.28f, -s * 0.02f, -s * 0.08f), p)
+                canvas.drawOval(RectF(s * 0.02f, -s * 0.32f, s * 0.28f, -s * 0.12f), p)
+            }
+            "grocery_shelf_jar" -> {
+                drawBox(canvas, -s * 0.36f, -s * 0.30f, s * 0.36f, s * 0.32f, 6f, 0xFF78350F.toInt())
+                drawBox(canvas, -s * 0.28f, -s * 0.22f, -s * 0.06f, s * 0.02f, 4f, 0xFFF59E0B.toInt())
+                drawBox(canvas, s * 0.06f, -s * 0.22f, s * 0.28f, s * 0.02f, 4f, 0xFF10B981.toInt())
+                drawBox(canvas, -s * 0.26f, s * 0.08f, s * 0.26f, s * 0.24f, 4f, 0xFFEF4444.toInt())
+            }
+            "budget_planner" -> {
+                drawBox(canvas, -s * 0.30f, -s * 0.34f, s * 0.30f, s * 0.32f, 6f, 0xFF0EA5E9.toInt())
+                drawBox(canvas, -s * 0.22f, -s * 0.24f, s * 0.22f, s * 0.22f, 4f, 0xFFF8FAFC.toInt())
+                strokeDiag(canvas, -s * 0.14f, -s * 0.10f, s * 0.14f, -s * 0.10f, 0xFF10B981.toInt(), s * 0.04f)
+                strokeDiag(canvas, -s * 0.14f, s * 0.04f, s * 0.14f, s * 0.04f, 0xFFEF4444.toInt(), s * 0.04f)
+            }
+            "clay_piggy_bank" -> {
+                p.color = 0xFFC2410C.toInt(); canvas.drawOval(RectF(-s * 0.32f, -s * 0.22f, s * 0.32f, s * 0.30f), p); canvas.drawOval(RectF(-s * 0.32f, -s * 0.22f, s * 0.32f, s * 0.30f), ink)
+                drawBox(canvas, -s * 0.10f, -s * 0.20f, s * 0.10f, -s * 0.12f, 2f, 0xFF1B1410.toInt())
+                p.color = 0xFFFACC15.toInt(); canvas.drawCircle(0f, -s * 0.34f, s * 0.11f, p); canvas.drawCircle(0f, -s * 0.34f, s * 0.11f, ink)
+            }
+            "expense_pie_chart" -> {
+                p.color = 0xFF10B981.toInt(); canvas.drawCircle(0f, 0f, s * 0.30f, p)
+                p.color = 0xFFEF4444.toInt(); canvas.drawArc(RectF(-s * 0.30f, -s * 0.30f, s * 0.30f, s * 0.30f), -90f, 125f, true, p)
+                p.color = 0xFFF59E0B.toInt(); canvas.drawArc(RectF(-s * 0.30f, -s * 0.30f, s * 0.30f, s * 0.30f), 35f, 80f, true, p)
+                canvas.drawCircle(0f, 0f, s * 0.30f, ink)
+            }
+            "emergency_fund_box" -> {
+                drawBox(canvas, -s * 0.32f, -s * 0.22f, s * 0.32f, s * 0.28f, 8f, 0xFF059669.toInt())
+                p.color = 0xFFFDE047.toInt(); canvas.drawCircle(0f, s * 0.03f, s * 0.13f, p)
+                p.color = 0xFF065F46.toInt(); p.textAlign = Paint.Align.CENTER; p.textSize = s * 0.18f; p.isFakeBoldText = true
+                canvas.drawText("৳", 0f, s * 0.10f, p)
+            }
+            "goal_target_board" -> {
+                p.color = 0xFFDC2626.toInt(); canvas.drawCircle(0f, 0f, s * 0.32f, p); canvas.drawCircle(0f, 0f, s * 0.32f, ink)
+                p.color = Color.WHITE; canvas.drawCircle(0f, 0f, s * 0.21f, p)
+                p.color = 0xFFDC2626.toInt(); canvas.drawCircle(0f, 0f, s * 0.10f, p)
+                strokeDiag(canvas, s * 0.34f, -s * 0.34f, 0f, 0f, 0xFFFACC15.toInt(), s * 0.055f)
+            }
+            "daily_routine_clock" -> {
+                p.color = Color.WHITE; canvas.drawCircle(0f, 0f, s * 0.30f, p)
+                sp.color = 0xFF1D4ED8.toInt(); sp.strokeWidth = s * 0.07f; canvas.drawCircle(0f, 0f, s * 0.30f, sp)
+                strokeDiag(canvas, 0f, 0f, 0f, -s * 0.18f, 0xFF0F172A.toInt(), s * 0.05f)
+                strokeDiag(canvas, 0f, 0f, s * 0.14f, s * 0.08f, 0xFFEF4444.toInt(), s * 0.045f)
+            }
+            "skill_certificate" -> {
+                drawBox(canvas, -s * 0.34f, -s * 0.26f, s * 0.34f, s * 0.24f, 6f, 0xFFFEF3C7.toInt())
+                p.color = 0xFF7C3AED.toInt(); canvas.drawRect(-s * 0.26f, -s * 0.16f, s * 0.26f, -s * 0.08f, p)
+                p.color = 0xFFFACC15.toInt(); canvas.drawCircle(s * 0.18f, s * 0.12f, s * 0.10f, p); canvas.drawCircle(s * 0.18f, s * 0.12f, s * 0.10f, ink)
+            }
+            "growth_lesson_notebook" -> {
+                drawBox(canvas, -s * 0.28f, -s * 0.34f, s * 0.28f, s * 0.34f, 6f, 0xFF0F766E.toInt())
+                strokeDiag(canvas, -s * 0.14f, s * 0.12f, s * 0.16f, -s * 0.14f, 0xFFFACC15.toInt(), s * 0.065f)
+            }
+            "problem_solution_map" -> {
+                drawBox(canvas, -s * 0.40f, -s * 0.22f, -s * 0.08f, s * 0.22f, 6f, 0xFFEF4444.toInt())
+                strokeDiag(canvas, -s * 0.06f, 0f, s * 0.06f, 0f, 0xFFFDE047.toInt(), s * 0.06f)
+                drawBox(canvas, s * 0.08f, -s * 0.22f, s * 0.40f, s * 0.22f, 6f, 0xFF10B981.toInt())
             }
             else -> {
                 p.color = prop.primaryHex

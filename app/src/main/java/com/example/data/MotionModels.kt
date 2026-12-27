@@ -76,6 +76,10 @@ enum class CardEntranceStyle(val label: String) {
 
 enum class TransitionStyle(val label: String) {
     NONE("Smooth"),
+    FADE("Fade"),
+    SLIDE("Slide"),
+    ZOOM("Zoom"),
+    WIPE("Wipe"),
     WHIP_PAN("Whip Pan"),
     FLIP_3D("3D Flip"),
     ZOOM_BURST("Zoom Burst"),
@@ -99,7 +103,8 @@ enum class CharacterExpression(val label: String) {
     SILENT_SUFFERING("Regret / নীরব কষ্ট"),
     BUSINESS_LOSS_DESPAIR("Business Loss / লোকসান"),
     BUSINESS_COMEBACK_IDEA("Comeback Idea / ঘুরে দাঁড়ানো"),
-    BUSINESS_VICTORY_TRIUMPH("Victory / ব্যবসায়িক বিজয়")
+    BUSINESS_VICTORY_TRIUMPH("Victory / ব্যবসায়িক বিজয়"),
+    CONFIDENT("Confident / আত্মবিশ্বাসী")
 }
 
 enum class MovingPropType(val label: String) {
@@ -210,7 +215,12 @@ enum class CharacterPose(val key: String, val label: String) {
     READING("reading", "পড়া/লেখা"),
     PRAYING("praying", "নামাজ/দোয়া"),
     WORKING_FARM("working_farm", "কাজ/চাষাবাদ"),
-    COUNTING_MONEY("counting_money", "টাকা গোনা/দেওয়া");
+    COUNTING_MONEY("counting_money", "টাকা গোনা/দেওয়া"),
+    LAPTOP_USE("laptop_use", "ল্যাপটপ ব্যবহার"),
+    SELLING_SHOP("selling_shop", "দোকানে বিক্রি"),
+    FISHING_FEEDING("fishing_feeding", "মাছ ধরা/খাওয়ানো"),
+    LIVESTOCK_CARE("livestock_care", "গবাদিপশু পালন"),
+    PACKING("packing", "প্যাকিং করা");
 
     companion object {
         fun fromKey(raw: String): CharacterPose {
@@ -606,6 +616,20 @@ enum class NewspaperTheme(
         accentSecondaryHex = 0xFFFFB020.toInt(),
         highlightWordHex = 0xFFFF5C8A.toInt(),
         mastheadBgHex = 0xFF11214F.toInt(),
+        isDark = true,
+        isSpeechBubble = false
+    ),
+    CASHFLOW_2027(
+        label = "CashFlow 2027",
+        bgTopHex = 0xFF042F24.toInt(),
+        bgBottomHex = 0xFF020C09.toInt(),
+        cardBgHex = 0xEA06261E.toInt(),
+        inkColorHex = 0xFFF8FAFC.toInt(),
+        subInkHex = 0xFF9AE6C7.toInt(),
+        accentPrimaryHex = 0xFF10B981.toInt(),
+        accentSecondaryHex = 0xFFFACC15.toInt(),
+        highlightWordHex = 0xFFFDE047.toInt(),
+        mastheadBgHex = 0xFF065F46.toInt(),
         isDark = true,
         isSpeechBubble = false
     );

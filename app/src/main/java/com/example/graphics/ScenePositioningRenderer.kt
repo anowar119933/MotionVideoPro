@@ -185,6 +185,11 @@ object ScenePositioningRenderer {
         CharacterPose.FALLEN_DOWN -> "পড়ে গেছে"
         CharacterPose.LIMPING -> "খুঁড়িয়ে হাঁটছে"
         CharacterPose.STORMING_OFF -> "রেগে যাচ্ছে"
+        CharacterPose.LAPTOP_USE -> "ল্যাপটপে কাজ"
+        CharacterPose.SELLING_SHOP -> "বিক্রি করছে"
+        CharacterPose.FISHING_FEEDING -> "মাছ ধরা/খাওয়ানো"
+        CharacterPose.LIVESTOCK_CARE -> "খামার পরিচর্যা"
+        CharacterPose.PACKING -> "প্যাকিং করছে"
     }
 
     private fun listenerReactionShort(reaction: ListenerReaction?): String = when (reaction) {

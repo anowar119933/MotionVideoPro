@@ -2,15 +2,18 @@ package com.example.graphics
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
 import com.example.data.CharacterScene
+import com.example.data.CustomCharacterManager
 import com.example.data.PropsCatalog
 import com.example.data.PropsCatalog.PropAnchor
 import com.example.graphics.CartoonCharacterFeatures.INK
@@ -258,6 +261,27 @@ object FullBodyCharacterRig {
             }
         }
 
+        // Optional user-imported transparent PNG character pose cutout (100% offline, identical in preview & MP4)
+        val customBmp = CustomCharacterManager.getPoseBitmap(spec.id, effectivePose.key)
+        if (customBmp != null && !customBmp.isRecycled) {
+            val aspect = customBmp.width.toFloat() / customBmp.height.toFloat().coerceAtLeast(1f)
+            val drawH = h * 0.96f
+            val drawW = (drawH * aspect).coerceAtMost(h * 1.15f)
+            val top = groundY - drawH
+            canvas.save()
+            canvas.scale(1f + breathPhase * 0.006f, breathScaleY, 0f, groundY)
+            paint.isFilterBitmap = true
+            canvas.drawBitmap(
+                customBmp,
+                Rect(0, 0, customBmp.width, customBmp.height),
+                RectF(-drawW * 0.5f, top, drawW * 0.5f, groundY),
+                paint
+            )
+            canvas.restore()
+            canvas.restore()
+            return
+        }
+
         // Subtle warm speaking aura only for actively speaking lead character
         if (isSpeaking && beat > 0.16f) {
             paint.shader = RadialGradient(
@@ -413,6 +437,11 @@ object FullBodyCharacterRig {
                 effectivePose == CharacterPose.DRINKING_TEA && isRightArm -> elbowSign * (42f + sin(t * 2.8f) * 18f)
                 effectivePose == CharacterPose.FOLDED_HANDS || effectivePose == CharacterPose.PRAYING -> elbowSign * 40f
                 effectivePose == CharacterPose.READING -> elbowSign * 38f
+                effectivePose == CharacterPose.LAPTOP_USE -> elbowSign * (44f + sin(t * 7.5f) * 8f)
+                effectivePose == CharacterPose.SELLING_SHOP -> elbowSign * (if (isRightArm) 30f + sin(t * 3.8f) * 10f else 18f)
+                effectivePose == CharacterPose.FISHING_FEEDING -> elbowSign * (if (isRightArm) 34f + sin(t * 4.2f) * 16f else 16f)
+                effectivePose == CharacterPose.LIVESTOCK_CARE -> elbowSign * (32f + sin(t * 3.4f) * 10f)
+                effectivePose == CharacterPose.PACKING -> elbowSign * (42f + sin(t * 5.8f) * 12f)
                 effectivePose == CharacterPose.COUNTING_MONEY -> elbowSign * (28f + sin(t * 5.6f) * 10f)
                 effectivePose == CharacterPose.COOKING -> elbowSign * (26f + sin(t * 4.5f) * 16f)
                 effectivePose == CharacterPose.RUNNING -> elbowSign * (46f + sin(t * walkSpeed) * 14f)
@@ -420,6 +449,7 @@ object FullBodyCharacterRig {
                 raisedGreetingHand && !isRightArm -> elbowSign * (22f + sin(t * 5.5f) * 16f)
                 expression == CharacterExpression.SPEECH_RALLY || expression == CharacterExpression.ANGRY_WARNING ->
                     elbowSign * (24f + sin(t * 6.5f) * 12f)
+                expression == CharacterExpression.CONFIDENT -> elbowSign * (18f + sin(t * 2.4f) * 5f)
                 isSpeaking -> elbowSign * (20f + sin(t * 4.2f + if (isRightArm) 1.1f else 0f) * 14f)
                 else -> elbowSign * (10f + sin(t * 1.9f) * 4f)
             }
@@ -532,6 +562,43 @@ object FullBodyCharacterRig {
                         // Fanned real-looking Bangladesh Taka banknotes right in hand!
                         BangladeshTakaNotesRenderer.drawMiniNoteInHand(canvas, 0f, handY, h * 0.21f, 1000, t)
                     }
+                    effectivePose == CharacterPose.LAPTOP_USE -> {
+                        // Sleek open laptop with glowing screen
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.115f, handY - h * 0.088f, h * 0.115f, handY + h * 0.012f), 5f, 5f, 0xFF1E293B.toInt(), paint, ink)
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.098f, handY - h * 0.072f, h * 0.098f, handY - h * 0.002f), 3f, 3f, 0xFF38BDF8.toInt(), paint, ink)
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.130f, handY + h * 0.008f, h * 0.130f, handY + h * 0.032f), 3f, 3f, 0xFF64748B.toInt(), paint, ink)
+                    }
+                    effectivePose == CharacterPose.SELLING_SHOP -> {
+                        // Friendly shopping bag / product parcel offered across counter
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.072f, handY - h * 0.045f, h * 0.072f, handY + h * 0.095f), 5f, 5f, 0xFF10B981.toInt(), paint, ink)
+                        stroke.color = 0xFFFDE047.toInt()
+                        stroke.strokeWidth = (h * 0.010f).coerceAtLeast(1.6f)
+                        canvas.drawArc(RectF(-h * 0.036f, handY - h * 0.078f, h * 0.036f, handY - h * 0.020f), 180f, 180f, false, stroke)
+                    }
+                    effectivePose == CharacterPose.FISHING_FEEDING -> {
+                        // Bamboo fishing rod / casting fish feed pellets
+                        stroke.color = 0xFF92400E.toInt()
+                        stroke.strokeWidth = (h * 0.013f).coerceAtLeast(2f)
+                        canvas.drawLine(0f, handY + h * 0.02f, h * 0.22f, handY - h * 0.22f, stroke)
+                        stroke.color = 0xFFBAE6FD.toInt()
+                        stroke.strokeWidth = 1.4f
+                        canvas.drawLine(h * 0.22f, handY - h * 0.22f, h * 0.24f, handY + h * 0.06f, stroke)
+                        val dropP = (t * 2.4f) % 1f
+                        paint.color = 0xFFF59E0B.toInt()
+                        canvas.drawCircle(h * (0.06f + dropP * 0.08f), handY + dropP * h * 0.14f, h * 0.011f, paint)
+                        canvas.drawCircle(h * (0.10f + dropP * 0.06f), handY + dropP * h * 0.18f, h * 0.009f, paint)
+                    }
+                    effectivePose == CharacterPose.LIVESTOCK_CARE -> {
+                        // Lush green grass/fodder bundle for cattle & goats
+                        drawOutlinedOval(canvas, RectF(-h * 0.082f, handY - h * 0.042f, h * 0.082f, handY + h * 0.048f), 0xFF16A34A.toInt(), paint, ink)
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.022f, handY - h * 0.040f, h * 0.022f, handY + h * 0.046f), 2f, 2f, 0xFFD97706.toInt(), paint, ink)
+                    }
+                    effectivePose == CharacterPose.PACKING -> {
+                        // Sealed cardboard delivery box with yellow tape stripe
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.095f, handY - h * 0.055f, h * 0.095f, handY + h * 0.095f), 5f, 5f, 0xFFD97706.toInt(), paint, ink)
+                        paint.color = 0xFFFEF08A.toInt()
+                        canvas.drawRect(-h * 0.022f, handY - h * 0.055f, h * 0.022f, handY + h * 0.095f, paint)
+                    }
                     attachedProp != null && attachedProp.anchor == PropAnchor.HAND_FRONT -> {
                         PropsRenderer.drawProp(canvas, attachedProp, 0f, handY, h * 0.22f, t)
                     }
@@ -556,6 +623,11 @@ object FullBodyCharacterRig {
             effectivePose == CharacterPose.READING -> 74f + sin(t * 1.8f) * 3f
             effectivePose == CharacterPose.WORKING_FARM -> 62f + sin(t * 5.8f) * 26f
             effectivePose == CharacterPose.COUNTING_MONEY -> 84f + sin(t * 6.4f) * 14f
+            effectivePose == CharacterPose.LAPTOP_USE -> 78f + sin(t * 8.2f) * 6f
+            effectivePose == CharacterPose.SELLING_SHOP -> 46f + sin(t * 3.0f) * 8f
+            effectivePose == CharacterPose.FISHING_FEEDING -> 58f + sin(t * 4.2f) * 12f
+            effectivePose == CharacterPose.LIVESTOCK_CARE -> 66f + sin(t * 3.4f) * 12f
+            effectivePose == CharacterPose.PACKING -> 84f + sin(t * 5.4f) * 10f
             effectivePose == CharacterPose.SLEEPING -> 14f
             effectivePose == CharacterPose.RUNNING -> -stride * 38f
             raisedGreetingHand -> 136f + sin(t * 4.5f) * 12f
@@ -686,9 +758,11 @@ object FullBodyCharacterRig {
         canvas.drawOval(faceOval, paint)
         paint.shader = null
         canvas.drawOval(faceOval, ink)
-        // Soft glossy 3D forehead highlight
+        // Soft glossy 3D forehead highlight & subtle semi-realistic lower-jaw rim shadow
         paint.color = 0x26FFFFFF
         canvas.drawOval(RectF(-headR * 0.46f, -headR * 0.72f, headR * 0.16f, -headR * 0.36f), paint)
+        paint.color = 0x1F3B1F0F
+        canvas.drawArc(RectF(-headR * 0.90f, -headR * 0.20f, headR * 0.90f, headR * 0.96f), 18f, 144f, false, paint)
         drawFrontHairAndHeadgear(canvas, spec, headR, hairStyle, paint, ink, stroke, path, t)
 
         // Optional patient head bandage
@@ -739,6 +813,11 @@ object FullBodyCharacterRig {
             effectivePose == CharacterPose.READING -> -82f + sin(t * 1.6f) * 2.5f
             effectivePose == CharacterPose.WORKING_FARM -> -92f + sin(t * 5.8f) * 28f
             effectivePose == CharacterPose.COUNTING_MONEY -> -88f + sin(t * 5.4f) * 12f
+            effectivePose == CharacterPose.LAPTOP_USE -> -82f + sin(t * 8.0f) * 6f
+            effectivePose == CharacterPose.SELLING_SHOP -> -74f + sin(t * 3.6f) * 12f
+            effectivePose == CharacterPose.FISHING_FEEDING -> -86f + sin(t * 4.0f) * 20f
+            effectivePose == CharacterPose.LIVESTOCK_CARE -> -78f + sin(t * 3.6f) * 14f
+            effectivePose == CharacterPose.PACKING -> -86f + sin(t * 5.2f) * 10f
             effectivePose == CharacterPose.SLEEPING -> -18f
             effectivePose == CharacterPose.SLAPPING -> -108f + sin(t * 10.5f) * 34f
             effectivePose == CharacterPose.PUNCHING -> -92f + sin(t * 9.0f) * 28f
@@ -933,6 +1012,18 @@ object FullBodyCharacterRig {
                 }
             }
         }
+        // Subtle semi-realistic clothing fold & side shadow for natural depth
+        paint.shader = LinearGradient(
+            -torsoW * 0.50f, shoulderY, torsoW * 0.50f, hipY,
+            intArrayOf(0x20FFFFFF, Color.TRANSPARENT, 0x2E0F172A),
+            floatArrayOf(0f, 0.46f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRoundRect(
+            RectF(-torsoW * 0.49f, shoulderY + h * 0.01f, torsoW * 0.49f, hipY + h * 0.01f),
+            h * 0.04f, h * 0.04f, paint
+        )
+        paint.shader = null
     }
 
     private fun drawCollarAndButtons(
