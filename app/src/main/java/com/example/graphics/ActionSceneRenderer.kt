@@ -63,7 +63,10 @@ object ActionSceneRenderer {
             tf = tf,
             beat = beat,
             showCharacters = showCharacters,
-            isCompactPreview = false
+            isCompactPreview = false,
+            slideIndex = slide.index,
+            explicitIconHint = slide.icon3DKey,
+            explicitSearchQuery = slide.searchQueryHint
         )
     }
 
@@ -79,7 +82,10 @@ object ActionSceneRenderer {
         tf: Typeface?,
         beat: Float,
         showCharacters: Boolean = true,
-        isCompactPreview: Boolean = true
+        isCompactPreview: Boolean = true,
+        slideIndex: Int = 0,
+        explicitIconHint: String = "",
+        explicitSearchQuery: String = ""
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -111,7 +117,7 @@ object ActionSceneRenderer {
 
         // 6. Clean Bengali conjunct-safe headline & subtitle in safe zones
         if (!isCompactPreview) {
-            drawSceneOverlayText(canvas, w, h, portrait, spec, headline, subtitle, progress, tf)
+            drawSceneOverlayText(canvas, w, h, portrait, spec, headline, subtitle, progress, tf, slideIndex, t, explicitIconHint, explicitSearchQuery)
         } else {
             drawCompactBadge(canvas, w, h, spec, tf)
         }
@@ -755,11 +761,16 @@ object ActionSceneRenderer {
         headline: String,
         subtitle: String,
         progress: Float,
-        tf: Typeface?
+        tf: Typeface?,
+        slideIndex: Int = 0,
+        t: Float = 0f,
+        explicitIconHint: String = "",
+        explicitSearchQuery: String = ""
     ) {
         val cleanTitle = SceneTitleAndCastHelper.resolveCleanSlideTitle(headline, subtitle, spec.titleBn)
-        SceneTitleAndCastHelper.drawMultiColorBoldTitle(canvas, w, h, portrait, cleanTitle, progress, tf)
-        SceneTitleAndCastHelper.drawSubtitleCard(canvas, w, h, portrait, subtitle, progress, tf)
+        SceneTitleAndCastHelper.drawEnhancedSceneOverlays(
+            canvas, w, h, portrait, cleanTitle, subtitle, slideIndex, progress, t, tf, explicitIconHint, explicitSearchQuery
+        )
     }
 
     private fun drawCompactBadge(canvas: Canvas, w: Float, h: Float, spec: ActionSceneSpec, tf: Typeface?) {

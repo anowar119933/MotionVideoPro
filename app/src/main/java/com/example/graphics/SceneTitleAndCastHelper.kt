@@ -252,60 +252,20 @@ object SceneTitleAndCastHelper {
         progress: Float,
         tf: Typeface?
     ) {
-        if (title.isBlank()) return
-        val alpha = (progress * 4.0f).coerceIn(0f, 1f)
-        val alphaInt = (alpha * 255f).toInt().coerceIn(0, 255)
-        val safeX = w * 0.055f
-        val safeW = (w - safeX * 2f).toInt().coerceAtLeast(100)
-        val topY = if (portrait) h * 0.055f else h * 0.045f
-
-        val boldTf = Typeface.create(tf ?: Typeface.DEFAULT, Typeface.BOLD)
-        val textSizePx = if (portrait) w * 0.072f else h * 0.078f
-
-        // 1. Thick dark outer stroke pass for super punchy bold readability on ANY backdrop
-        outlinePaint.typeface = boldTf
-        outlinePaint.textSize = textSizePx
-        outlinePaint.style = Paint.Style.STROKE
-        outlinePaint.strokeJoin = Paint.Join.ROUND
-        outlinePaint.strokeWidth = (textSizePx * 0.16f).coerceAtLeast(6f)
-        outlinePaint.color = Color.argb(alphaInt, 8, 12, 24)
-        outlinePaint.isFakeBoldText = true
-        outlinePaint.setShadowLayer(14f, 0f, 5f, Color.argb((alpha * 210f).toInt(), 0, 0, 0))
-
-        val strokeLayout = StaticLayout.Builder
-            .obtain(title, 0, title.length, outlinePaint, safeW)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setMaxLines(2)
-            .build()
-
-        canvas.save()
-        canvas.translate(safeX, topY)
-        strokeLayout.draw(canvas)
-        canvas.restore()
-        outlinePaint.clearShadowLayer()
-
-        // 2. Per-letter / per-grapheme multi-color fill pass (Bengali conjunct-safe!)
-        val colored = buildMultiColorSpannable(title, alphaInt)
-        fillPaint.typeface = boldTf
-        fillPaint.textSize = textSizePx
-        fillPaint.style = Paint.Style.FILL
-        fillPaint.isFakeBoldText = true
-        fillPaint.color = Color.argb(alphaInt, 255, 255, 255)
-
-        val fillLayout = StaticLayout.Builder
-            .obtain(colored, 0, colored.length, fillPaint, safeW)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setMaxLines(2)
-            .build()
-
-        canvas.save()
-        canvas.translate(safeX, topY)
-        fillLayout.draw(canvas)
-        canvas.restore()
+        PremiumMotionEnhancements.drawPenWrittenTitle(
+            canvas = canvas,
+            w = w,
+            h = h,
+            portrait = portrait,
+            title = title,
+            progress = progress,
+            tf = tf
+        )
     }
 
     /**
-     * Draws clean frosted glass subtitle card at the bottom safe zone.
+     * Draws one of 12 distinct rotating premium subtitle cards at the bottom safe zone
+     * with a strict meaning-matched icon box (hidden completely when no match exists).
      */
     fun drawSubtitleCard(
         canvas: Canvas,
@@ -314,37 +274,79 @@ object SceneTitleAndCastHelper {
         portrait: Boolean,
         subtitle: String,
         progress: Float,
-        tf: Typeface?
+        tf: Typeface?,
+        slideIndex: Int = 0,
+        t: Float = 0f,
+        explicitIconHint: String = ""
     ) {
-        if (subtitle.isBlank()) return
-        val alpha = (progress * 3.8f).coerceIn(0f, 1f)
-        val safeX = w * 0.055f
-        val safeW = (w - safeX * 2f).toInt().coerceAtLeast(100)
-        val subSize = if (portrait) w * 0.036f else h * 0.041f
-        fillPaint.typeface = tf ?: Typeface.DEFAULT
-        fillPaint.isFakeBoldText = false
-        fillPaint.style = Paint.Style.FILL
-        fillPaint.textSize = subSize
-        fillPaint.color = Color.argb((alpha * 255).toInt(), 248, 250, 252)
-        val padH = 26f
-        val padV = 18f
-        val subLayout = StaticLayout.Builder
-            .obtain(subtitle, 0, subtitle.length, fillPaint, (safeW - padH * 2).toInt().coerceAtLeast(80))
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setMaxLines(3)
-            .build()
-        val cardH = subLayout.height + padV * 2
-        val cardBottom = h * 0.945f
-        rect.set(safeX, cardBottom - cardH, w - safeX, cardBottom)
-        bgPaint.color = Color.argb((alpha * 212).toInt(), 11, 15, 29)
-        canvas.drawRoundRect(rect, 22f, 22f, bgPaint)
-        borderPaint.color = Color.argb((alpha * 70).toInt(), 255, 255, 255)
-        borderPaint.strokeWidth = 2f
-        canvas.drawRoundRect(rect, 22f, 22f, borderPaint)
-        canvas.save()
-        canvas.translate(rect.left + padH, rect.top + padV)
-        subLayout.draw(canvas)
-        canvas.restore()
+        PremiumMotionEnhancements.drawPremiumSubtitleCard(
+            canvas = canvas,
+            w = w,
+            h = h,
+            portrait = portrait,
+            subtitle = subtitle,
+            slideIndex = slideIndex,
+            progress = progress,
+            t = t,
+            tf = tf,
+            explicitIconHint = explicitIconHint
+        )
+    }
+
+    /**
+     * Draws pen-written title, rotating premium subtitle card, AND non-overlapping
+     * multi-brand zoom/glow highlight + search typing overlays (used by Home/Shop/Action scenes).
+     */
+    fun drawEnhancedSceneOverlays(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        portrait: Boolean,
+        title: String,
+        subtitle: String,
+        slideIndex: Int,
+        progress: Float,
+        t: Float,
+        tf: Typeface?,
+        explicitIconHint: String = "",
+        explicitSearchQuery: String = ""
+    ) {
+        PremiumMotionEnhancements.drawPenWrittenTitle(
+            canvas = canvas,
+            w = w,
+            h = h,
+            portrait = portrait,
+            title = title,
+            progress = progress,
+            tf = tf
+        )
+        val cardTop = PremiumMotionEnhancements.drawPremiumSubtitleCard(
+            canvas = canvas,
+            w = w,
+            h = h,
+            portrait = portrait,
+            subtitle = subtitle,
+            slideIndex = slideIndex,
+            progress = progress,
+            t = t,
+            tf = tf,
+            explicitIconHint = explicitIconHint
+        )
+        val overlayH = (h * (if (portrait) 0.16f else 0.19f)).coerceIn(88f, 185f)
+        val safeTop = h * (if (portrait) 0.165f else 0.18f)
+        val safeBottom = (cardTop - 12f).coerceAtLeast(safeTop + 44f)
+        val bandTop = (safeBottom - overlayH).coerceAtLeast(safeTop)
+        val safeBand = RectF(w * 0.05f, bandTop, w * 0.95f, safeBottom)
+        PremiumMotionEnhancements.drawBrandAndSearchOverlays(
+            canvas = canvas,
+            scriptText = subtitle,
+            explicitSearchQuery = explicitSearchQuery,
+            safeBand = safeBand,
+            progress = progress,
+            t = t,
+            tf = tf,
+            isPortrait = portrait
+        )
     }
 
     /**

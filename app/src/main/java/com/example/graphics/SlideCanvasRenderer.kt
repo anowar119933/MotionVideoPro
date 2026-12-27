@@ -579,6 +579,10 @@ class SlideCanvasRenderer(context: Context) {
             slide.socialPlatformKey.ifBlank { slide.paymentBrandKey }
         }
 
+        val hasBrandOrSearch = BengaliGraphemeHelper.extractSearchIntent(slide.text, slide.searchQueryHint) != null ||
+            BengaliGraphemeHelper.detectAllBrands(slide.text, maxCount = 6).isNotEmpty()
+        var brandSearchBand: RectF? = null
+
         // Always use the clean alternating side-by-side layout (Text Slide + Animated Card Box)
         // whenever Characters OR Design Graphics are enabled.
         val useSideBySideCard = showCharacters || showDesignGraphics
@@ -587,11 +591,18 @@ class SlideCanvasRenderer(context: Context) {
             val availW = (stageRight - baseLeft).coerceAtLeast(200f)
             val contentW = (availW * if (isPortrait) 0.98f else 0.88f).coerceAtLeast(200f)
             val contentLeft = baseLeft + (availW - contentW) * 0.5f
-            val contentZone = RectF(contentLeft, stageTop, contentLeft + contentW, stageBottom)
+            val contentTop = if (hasBrandOrSearch) {
+                val bandH = (stageH * (if (isPortrait) 0.20f else 0.24f)).coerceIn(72f, 165f)
+                brandSearchBand = RectF(contentLeft, stageTop, contentLeft + contentW, stageTop + bandH)
+                stageTop + bandH + 12f
+            } else {
+                stageTop
+            }
+            val contentZone = RectF(contentLeft, contentTop, contentLeft + contentW, stageBottom)
             renderTextWithOptionalBrandLogo(
                 canvas = canvas,
                 zone = contentZone,
-                brandKey = activeBrandLogoKey,
+                brandKey = if (hasBrandOrSearch) "" else activeBrandLogoKey,
                 isPortrait = isPortrait,
                 tailPointLeft = true,
                 hasCharacter = false,
@@ -1080,11 +1091,18 @@ class SlideCanvasRenderer(context: Context) {
 
             canvas.restore() // #A: End scene entrance transform
 
-            val showInlineBrand = !showDesignGraphics && activeBrandLogoKey.isNotBlank() &&
+            val finalDialogueRect = if (hasBrandOrSearch && dialogueRect.height() >= 190f) {
+                val bandH = (dialogueRect.height() * (if (isPortrait) 0.30f else 0.28f)).coerceIn(66f, 156f)
+                brandSearchBand = RectF(dialogueRect.left, dialogueRect.top, dialogueRect.right, dialogueRect.top + bandH)
+                RectF(dialogueRect.left, dialogueRect.top + bandH + 10f, dialogueRect.right, dialogueRect.bottom)
+            } else {
+                dialogueRect
+            }
+            val showInlineBrand = !hasBrandOrSearch && !showDesignGraphics && activeBrandLogoKey.isNotBlank() &&
                 slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP
             renderTextWithOptionalBrandLogo(
                 canvas = canvas,
-                zone = dialogueRect,
+                zone = finalDialogueRect,
                 brandKey = if (showInlineBrand) activeBrandLogoKey else "",
                 isPortrait = isPortrait,
                 tailPointLeft = !isPortrait && charFirst,
@@ -1093,6 +1111,18 @@ class SlideCanvasRenderer(context: Context) {
                 progress = clampedProgress,
                 t = globalTimeSec,
                 beat = beatLevel
+            )
+        }
+        brandSearchBand?.let { band ->
+            PremiumMotionEnhancements.drawBrandAndSearchOverlays(
+                canvas = canvas,
+                scriptText = slide.text,
+                explicitSearchQuery = slide.searchQueryHint,
+                safeBand = band,
+                progress = clampedProgress,
+                t = globalTimeSec,
+                tf = hindSiliguri ?: tf,
+                isPortrait = isPortrait
             )
         }
         canvas.restore()
@@ -2220,18 +2250,10 @@ class SlideCanvasRenderer(context: Context) {
         val totalGap = gap * (count - 1)
         val boxH = ((cardRect.height() - totalGap) / count).coerceAtLeast(46f)
 
-        // 6 distinct ultra-premium rich card palettes (startColor, endColor, rimColor, accentStrip)
-        val premiumBoxPalettes = arrayOf(
-            intArrayOf(0xFF0F3D8A.toInt(), 0xFF1E40AF.toInt(), 0xFF38BDF8.toInt(), 0xFF60A5FA.toInt()), // Royal Sapphire
-            intArrayOf(0xFF065F46.toInt(), 0xFF047857.toInt(), 0xFF34D399.toInt(), 0xFF6EE7B7.toInt()), // Deep Emerald Luxe
-            intArrayOf(0xFF5B21B6.toInt(), 0xFF7E22CE.toInt(), 0xFFC084FC.toInt(), 0xFFE879F9.toInt()), // Imperial Violet
-            intArrayOf(0xFF881337.toInt(), 0xFFBE123C.toInt(), 0xFFFB7185.toInt(), 0xFFFDA4AF.toInt()), // Rich Crimson Ruby
-            intArrayOf(0xFF115E59.toInt(), 0xFF0E7490.toInt(), 0xFF22D3EE.toInt(), 0xFF67E8F9.toInt()), // Ocean Teal Cyan
-            intArrayOf(0xFF78350F.toInt(), 0xFFB45309.toInt(), 0xFFFBBF24.toInt(), 0xFFFDE68A.toInt())  // Warm Bronze Amber
-        )
 
         val tf = typefaceFor(slide.fontStyle)
         val usedIconKeys = mutableSetOf<String>()
+        var prevDesignOrd: Int? = null
 
         phrases.forEachIndexed { idx, phrase ->
             val topY = cardRect.top + idx * (boxH + gap)
@@ -2240,7 +2262,11 @@ class SlideCanvasRenderer(context: Context) {
             val insetR = if (idx % 2 == 0 && count >= 2) cardRect.width() * 0.025f else 0f
             val bRect = RectF(cardRect.left + insetL, topY, cardRect.right - insetR, bottomY)
 
-            // Sequential multi-directional entrance: each card box slides in from a distinct side!
+            // 12 distinct rotating card designs (NEVER repeating on consecutive slides or boxes!)
+            val design = BengaliGraphemeHelper.resolveCardDesign(slide.index + idx, prevDesignOrd)
+            prevDesignOrd = design.ordinal
+
+            // Sequential multi-directional entrance synced deterministically to progress (Pause/Seek safe)
             val staggerDelay = idx * 0.14f
             val rawEnter = ((progress - staggerDelay) / 0.30f).coerceIn(0f, 1f)
             val eased = DynamicMotionWidgets.easeOutCubic(rawEnter)
@@ -2249,36 +2275,54 @@ class SlideCanvasRenderer(context: Context) {
 
             var tx = 0f
             var ty = 0f
+            var sx = 1f
+            var sy = 1f
             var rot = 0f
-            val sc = 0.88f + 0.12f * bounce
-            val enterMode = (idx + slide.index) % 4
-            when (enterMode) {
-                0 -> {
-                    tx = -(1f - bounce) * (bRect.width() * 0.60f)
-                    rot = -(1f - eased) * 4.2f
+            when (design.enterKind) {
+                com.example.graphics.CardEnterKind.SLIDE_LEFT -> {
+                    tx = -(1f - bounce) * (bRect.width() * 0.48f); rot = -(1f - eased) * 3.5f
                 }
-                1 -> {
-                    tx = (1f - bounce) * (bRect.width() * 0.60f)
-                    rot = (1f - eased) * 4.2f
+                com.example.graphics.CardEnterKind.SLIDE_RIGHT -> {
+                    tx = (1f - bounce) * (bRect.width() * 0.48f); rot = (1f - eased) * 3.5f
                 }
-                2 -> {
-                    ty = -(1f - bounce) * (cardRect.height() * 0.38f).coerceAtLeast(bRect.height() * 0.78f)
-                    rot = -(1f - eased) * 3.0f
+                com.example.graphics.CardEnterKind.DROP_BOUNCE -> {
+                    ty = -(1f - bounce) * (bRect.height() * 0.65f)
                 }
-                else -> {
-                    ty = (1f - bounce) * (cardRect.height() * 0.38f).coerceAtLeast(bRect.height() * 0.78f)
-                    rot = (1f - eased) * 3.0f
+                com.example.graphics.CardEnterKind.SCALE_POP -> {
+                    val sc = 0.80f + 0.20f * bounce; sx = sc; sy = sc
+                }
+                com.example.graphics.CardEnterKind.RISE_SPRING -> {
+                    ty = (1f - bounce) * (bRect.height() * 0.65f)
+                }
+                com.example.graphics.CardEnterKind.FLIP_TILT -> {
+                    sy = 0.62f + 0.38f * bounce; rot = (1f - eased) * 4.5f
+                }
+                com.example.graphics.CardEnterKind.CURTAIN_WIPE -> {
+                    sx = 0.35f + 0.65f * eased
+                }
+                com.example.graphics.CardEnterKind.SHIMMER_SWEEP -> {
+                    ty = (1f - eased) * 26f
+                }
+                com.example.graphics.CardEnterKind.STAMP_SETTLE -> {
+                    val sc = 1.14f - 0.14f * eased; sx = sc; sy = sc
+                }
+                com.example.graphics.CardEnterKind.ELASTIC_ZOOM -> {
+                    val sc = 0.86f + 0.14f * bounce; sx = sc; sy = sc; rot = -(1f - eased) * 2.2f
+                }
+                com.example.graphics.CardEnterKind.FADE_GLIDE -> {
+                    ty = (1f - eased) * 28f
+                }
+                com.example.graphics.CardEnterKind.SLIDE_UP_BOUNCE -> {
+                    ty = (1f - bounce) * (bRect.height() * 0.72f); sx = 0.94f + 0.06f * eased
                 }
             }
 
             canvas.save()
             canvas.translate(tx, ty)
             canvas.rotate(rot, bRect.centerX(), bRect.centerY())
-            canvas.scale(sc, sc, bRect.centerX(), bRect.centerY())
+            canvas.scale(sx, sy, bRect.centerX(), bRect.centerY())
 
-            val palIdx = (idx + slide.index * 2) % premiumBoxPalettes.size
-            val pal = premiumBoxPalettes[palIdx]
-            val corner = min(bRect.height() * 0.26f, 24f)
+            val corner = min(bRect.height() * design.cornerFactor, 28f)
 
             // Optional speech-bubble tail pointing toward the adjacent stage
             if (idx == 0 && hasCharacter && slide.theme.isSpeechBubble) {
@@ -2294,91 +2338,88 @@ class SlideCanvasRenderer(context: Context) {
                     path.lineTo(bRect.right - 4f, tipY + 14f)
                 }
                 path.close()
-                paint.color = withAlpha(pal[0], alpha)
+                paint.color = withAlpha(design.bgStartHex, alpha)
                 canvas.drawPath(path, paint)
-                strokePaint.color = withAlpha(pal[2], alpha)
+                strokePaint.color = withAlpha(design.borderHex, alpha)
                 strokePaint.strokeWidth = 3f
                 canvas.drawPath(path, strokePaint)
             }
 
-            // Soft elevation shadow
-            paint.color = Color.argb((alpha * 0.42f).toInt(), 0, 0, 0)
-            rect.set(bRect.left + 3f, bRect.top + 6f, bRect.right + 3f, bRect.bottom + 8f)
-            canvas.drawRoundRect(rect, corner, corner, paint)
-
-            // Rich distinct premium gradient card fill
-            paint.shader = LinearGradient(
-                bRect.left, bRect.top, bRect.right, bRect.bottom,
-                intArrayOf(withAlpha(pal[0], alpha), withAlpha(pal[1], alpha)),
-                null, Shader.TileMode.CLAMP
-            )
-            canvas.drawRoundRect(bRect, corner, corner, paint)
-            paint.shader = null
-
-            // Left crisp accent stripe for high-end editorial look
-            paint.color = withAlpha(pal[3], alpha)
-            rect.set(bRect.left, bRect.top + corner * 0.35f, bRect.left + 9f, bRect.bottom - corner * 0.35f)
-            canvas.drawRoundRect(rect, 5f, 5f, paint)
-
-            // Top glossy sheen highlight
-            paint.color = Color.argb((alpha * 0.14f).toInt(), 255, 255, 255)
-            rect.set(bRect.left + 12f, bRect.top + 3f, bRect.right - 12f, bRect.top + bRect.height() * 0.24f)
-            canvas.drawRoundRect(rect, corner * 0.6f, corner * 0.6f, paint)
-
-            // Luminous crisp border
-            strokePaint.color = withAlpha(pal[2], alpha)
-            strokePaint.strokeWidth = 3.5f
-            canvas.drawRoundRect(bRect, corner, corner, strokePaint)
+            // Distinct premium card surface (gradient + unique border geometry + specular/glow)
+            PremiumMotionEnhancements.drawStyledCardSurface(canvas, bRect, design, alpha, t)
 
             // Determine verdict BEFORE icon matching so Right/Wrong phrases align with their badge!
             val verdict = phraseVerdicts.getOrElse(idx) { VerdictType.NONE }
             val hasVerdictBorder = verdict != VerdictType.NONE
 
-            // Determine active phrase index so text appears phrase-by-phrase and highlights the spoken part!
+            // Active phrase index synced to audio/slide progress
             val activePhraseIdx = (progress * count).toInt().coerceIn(0, count - 1)
             val isActivePhrase = idx == activePhraseIdx
             val isAlreadySpoken = idx < activePhraseIdx
             val phraseStartProg = idx.toFloat() / count
             val phraseLocalProg = ((progress - phraseStartProg) * count).coerceIn(0f, 1f)
 
-            // User-specified icons take strict priority over auto-matching
+            // STRICT icon matching: show separate mini icon box ONLY when a real meaning match exists!
+            // If no match is found (and no verdict / user hint), HIDE the icon box completely!
             val userIconHint = slide.icons.getOrNull(idx)?.trim().orEmpty()
-            val matchedIcon = (if (userIconHint.isNotEmpty()) SmartIconMatcher.matchStrict(userIconHint) else null)
-                ?: SmartIconMatcher.matchForPhrase(
-                    phrase = phrase,
-                    slideContext = slide.text,
-                    verdict = verdict,
-                    seed = slide.index * 7 + idx,
-                    usedKeys = usedIconKeys
-                )
-            usedIconKeys.add(matchedIcon.key)
-            val iconLeft = bRect.left + 18f
-            val iconBoxSize = min(bRect.height() * 0.76f, bRect.width() * 0.24f).coerceIn(38f, 114f)
-            val iconCx = iconLeft + iconBoxSize * 0.5f
-            val iconCy = bRect.centerY()
-            val iconTextGap = (bRect.width() * 0.028f).coerceIn(12f, 22f)
-            PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
-                canvas = canvas,
-                icon = matchedIcon,
-                cx = iconCx,
-                cy = iconCy,
-                boxSize = iconBoxSize,
-                t = t,
-                beat = if (isActivePhrase) maxOf(beat, 0.55f) else beat,
-                showBadgePill = iconBoxSize >= 60f,
-                phaseOffset = idx * 0.65f + slide.index * 0.4f,
-                badgeTypeface = hindSiliguri ?: tf
-            )
+            val matchedIcon: MatchedIcon? = when {
+                userIconHint.isNotEmpty() -> SmartIconMatcher.matchStrict(userIconHint)
+                verdict == VerdictType.RIGHT -> MatchedIcon.Universal(UniversalIconCatalog.get(UniversalIconId.DAY_CHECK_RIGHT))
+                verdict == VerdictType.WRONG -> MatchedIcon.Universal(UniversalIconCatalog.get(UniversalIconId.DAY_CROSS_WRONG))
+                else -> SmartIconMatcher.matchStrict(phrase)
+            }
+            val showIconBox = matchedIcon != null
+            val iconBoxSize = if (showIconBox) min(bRect.height() * 0.74f, bRect.width() * 0.22f).coerceIn(38f, 106f) else 0f
+            val iconTextGap = if (showIconBox) (bRect.width() * 0.028f).coerceIn(10f, 20f) else 0f
+            val sidePad = (bRect.width() * 0.042f).coerceAtLeast(14f)
 
-            // Highlight rim glow on the currently spoken phrase box
-            if (isActivePhrase && !hasVerdictBorder) {
-                strokePaint.color = withAlpha(0xFFFDE047.toInt(), (195 + 55 * sin(t * 7f)).toInt())
-                strokePaint.strokeWidth = 5.0f
-                canvas.drawRoundRect(bRect, corner, corner, strokePaint)
+            val contentLeftPad: Float
+            val contentRightPad: Float
+            if (showIconBox && matchedIcon != null) {
+                usedIconKeys.add(matchedIcon.key)
+                val iconCx: Float
+                if (design.iconOnRight && !hasVerdictBorder) {
+                    iconCx = bRect.right - sidePad - iconBoxSize * 0.5f
+                    contentLeftPad = sidePad
+                    contentRightPad = sidePad + iconBoxSize + iconTextGap
+                } else {
+                    iconCx = bRect.left + sidePad + iconBoxSize * 0.5f
+                    contentLeftPad = sidePad + iconBoxSize + iconTextGap
+                    contentRightPad = sidePad
+                }
+                val iconCy = bRect.centerY()
+                val iconHalf = iconBoxSize * 0.5f
+                rect.set(iconCx - iconHalf, iconCy - iconHalf, iconCx + iconHalf, iconCy + iconHalf)
+                paint.shader = null
+                paint.color = if (design.isLightBg) withAlpha(design.borderHex, (alpha * 0.14f).toInt()) else Color.argb((alpha * 0.55f).toInt(), 2, 6, 23)
+                canvas.drawRoundRect(rect, iconBoxSize * 0.24f, iconBoxSize * 0.24f, paint)
+                strokePaint.color = withAlpha(design.accentHex, (alpha * 0.9f).toInt())
+                strokePaint.strokeWidth = 2.4f
+                canvas.drawRoundRect(rect, iconBoxSize * 0.24f, iconBoxSize * 0.24f, strokePaint)
+
+                PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
+                    canvas = canvas,
+                    icon = matchedIcon,
+                    cx = iconCx,
+                    cy = iconCy,
+                    boxSize = iconBoxSize * 0.86f,
+                    t = t,
+                    beat = if (isActivePhrase) maxOf(beat, 0.55f) else beat,
+                    showBadgePill = false,
+                    phaseOffset = idx * 0.65f + slide.index * 0.4f,
+                    badgeTypeface = hindSiliguri ?: tf
+                )
+            } else {
+                contentLeftPad = sidePad
+                contentRightPad = sidePad
             }
 
-            val contentLeftPad = (iconLeft - bRect.left) + iconBoxSize + iconTextGap
-            val contentRightPad = (bRect.width() * 0.042f).coerceAtLeast(14f)
+            // Highlight rim glow on the currently spoken phrase box
+            if (isActivePhrase && !hasVerdictBorder && count >= 2) {
+                strokePaint.color = withAlpha(0xFFFDE047.toInt(), (195 + 55 * sin(t * 7f)).toInt())
+                strokePaint.strokeWidth = 4.6f
+                canvas.drawRoundRect(bRect, corner, corner, strokePaint)
+            }
 
             // Automatic Right/Wrong Fact-Check Visual Styling (Green Tick / Red Cross per box!)
             if (hasVerdictBorder) {
@@ -2389,7 +2430,6 @@ class SlideCanvasRenderer(context: Context) {
                 strokePaint.strokeWidth = 5.5f + glowPulse * 2.0f
                 canvas.drawRoundRect(bRect, corner, corner, strokePaint)
 
-                // Compact status pill ("সঠিক" or "ভুল") aligned above text, clear of left boxed icon
                 val tagText = if (isRight) "✓ সঠিক" else "✕ ভুল"
                 paint.typeface = hindSiliguri ?: Typeface.SANS_SERIF
                 paint.isFakeBoldText = true
@@ -2406,17 +2446,22 @@ class SlideCanvasRenderer(context: Context) {
                 canvas.drawText(tagText, tRect.centerX(), tRect.centerY() + paint.textSize * 0.34f, paint)
             }
 
-            // Phrase-by-phrase kinetic text with spoken word highlight synced to progress
+            // Verbatim phrase-by-phrase kinetic text with spoken word highlight (never overflows box!)
             val badgeReserve = if (hasVerdictBorder) min(bRect.height() * 0.44f, 48f) else 0f
             val availW = (bRect.width() - contentLeftPad - contentRightPad - badgeReserve).toInt().coerceAtLeast(80)
             val topTextReserve = if (hasVerdictBorder && idx == 0) (bRect.height() * 0.16f).coerceIn(16f, 26f) else 0f
-            val availH = (bRect.height() - 22f - topTextReserve).coerceAtLeast(28f)
-            val maxFontSize = min(availH * 0.44f, if (isPortrait) bRect.width() * 0.088f else bRect.width() * 0.070f)
+            val availH = (bRect.height() - 18f - topTextReserve).coerceAtLeast(24f)
+            val maxFontSize = min(availH * 0.44f, if (isPortrait) bRect.width() * 0.084f else bRect.width() * 0.068f)
             val words = phrase.split(Regex("\\s+")).filter { it.isNotEmpty() }
             val activeWordIdx = if (isActivePhrase && words.isNotEmpty()) {
                 (phraseLocalProg * words.size).toInt().coerceIn(0, words.lastIndex)
             } else -1
-            val cacheKey = "${slide.fontStyle.ordinal}|${availW}|${availH.toInt()}|${maxFontSize.toInt()}|$activeWordIdx|$isAlreadySpoken|$phrase"
+            val baseInk = design.textColorHex
+            val mutedInk = withAlpha(baseInk, if (design.isLightBg) 170 else 185)
+            val activeWordColor = if (design.isLightBg) 0xFFB45309.toInt() else 0xFFFDE047.toInt()
+            val activeWordBg = if (design.isLightBg) 0x44F59E0B else 0x55FBBF24
+            val align = if (design.alignCenter && !showIconBox && !hasVerdictBorder) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL
+            val cacheKey = "${design.id}|${slide.fontStyle.ordinal}|$availW|${availH.toInt()}|${maxFontSize.toInt()}|$activeWordIdx|$isAlreadySpoken|${align.ordinal}|$phrase"
 
             val cached = layoutCache[cacheKey] ?: run {
                 val spannable = SpannableString(phrase)
@@ -2431,21 +2476,21 @@ class SlideCanvasRenderer(context: Context) {
                             if (we > ws) {
                                 if (wIdx == activeWordIdx) {
                                     spannable.setSpan(
-                                        android.text.style.ForegroundColorSpan(0xFFFDE047.toInt()),
+                                        android.text.style.ForegroundColorSpan(activeWordColor),
                                         ws, we, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
                                     )
                                     spannable.setSpan(
-                                        android.text.style.BackgroundColorSpan(0x55FBBF24),
+                                        android.text.style.BackgroundColorSpan(activeWordBg),
                                         ws, we, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
                                     )
                                 } else if (wIdx < activeWordIdx) {
                                     spannable.setSpan(
-                                        android.text.style.ForegroundColorSpan(0xFFFFFFFF.toInt()),
+                                        android.text.style.ForegroundColorSpan(baseInk),
                                         ws, we, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
                                     )
                                 } else {
                                     spannable.setSpan(
-                                        android.text.style.ForegroundColorSpan(0xBBFFFFFF.toInt()),
+                                        android.text.style.ForegroundColorSpan(mutedInk),
                                         ws, we, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
                                     )
                                 }
@@ -2453,7 +2498,12 @@ class SlideCanvasRenderer(context: Context) {
                         }
                     } else if (!isAlreadySpoken && !isActivePhrase) {
                         spannable.setSpan(
-                            android.text.style.ForegroundColorSpan(0x99FFFFFF.toInt()),
+                            android.text.style.ForegroundColorSpan(withAlpha(baseInk, 165)),
+                            0, phrase.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                    } else {
+                        spannable.setSpan(
+                            android.text.style.ForegroundColorSpan(baseInk),
                             0, phrase.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
                         )
                     }
@@ -2461,20 +2511,20 @@ class SlideCanvasRenderer(context: Context) {
                 val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     typeface = tf
                     isFakeBoldText = true
-                    color = Color.WHITE
+                    color = baseInk
                 }
                 var fontSize = maxFontSize
-                val minFontSize = (fontSize * 0.48f).coerceAtLeast(18f)
+                val minFontSize = (fontSize * 0.45f).coerceAtLeast(13f)
                 var built: StaticLayout
                 while (true) {
                     tp.textSize = fontSize
                     built = StaticLayout.Builder.obtain(spannable, 0, spannable.length, tp, availW)
-                        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                        .setAlignment(align)
                         .setLineSpacing(fontSize * 0.14f, 1.0f)
                         .setIncludePad(false)
                         .build()
                     if (built.height <= availH || fontSize <= minFontSize) break
-                    fontSize -= 2f
+                    fontSize -= 1.5f
                 }
                 CachedTextLayout(built, tp).also { layoutCache[cacheKey] = it }
             }
@@ -2482,28 +2532,36 @@ class SlideCanvasRenderer(context: Context) {
             val layout = cached.layout
             val tp = cached.paint
             val ox = bRect.left + contentLeftPad
-            val oy = bRect.top + topTextReserve + ((bRect.height() - topTextReserve - layout.height) * 0.5f).coerceAtLeast(8f)
+            val oy = bRect.top + topTextReserve + ((bRect.height() - topTextReserve - layout.height) * 0.5f).coerceAtLeast(6f)
 
-            // Subtle opacity emphasis so upcoming phrase boxes wait gently until spoken
             val textAlpha = when {
                 isActivePhrase -> 255
                 isAlreadySpoken -> (alpha * 0.96f).toInt().coerceIn(200, 255)
-                else -> (alpha * 0.72f).toInt().coerceIn(130, 210)
+                else -> (alpha * 0.78f).toInt().coerceIn(145, 220)
             }
+            // Clip strictly inside the rounded card so Bengali text NEVER escapes box edges
+            path.reset()
+            path.addRoundRect(bRect, corner, corner, Path.Direction.CW)
+            canvas.save()
+            canvas.clipPath(path)
             val boxLocalProgress = ((progress - idx * (0.72f / count)) / (0.80f / count)).coerceIn(0.25f, 1f)
             if (slide.textReveal == TextRevealStyle.PEN_WRITE && count <= 2 && idx == 0) {
-                tp.color = Color.argb(textAlpha, 255, 255, 255)
+                tp.color = withAlpha(baseInk, textAlpha)
                 drawPenWriteReveal(canvas, layout, ox, oy, availW.toFloat(), boxLocalProgress)
             } else {
-                tp.color = Color.argb((textAlpha * 0.58f).toInt(), 0, 0, 0)
+                if (!design.isLightBg) {
+                    tp.setShadowLayer(4f, 0f, 2f, Color.argb((textAlpha * 0.55f).toInt(), 0, 0, 0))
+                } else {
+                    tp.clearShadowLayer()
+                }
                 canvas.save()
-                canvas.translate(ox, oy + 2f)
-                layout.draw(canvas)
-                canvas.translate(0f, -2f)
-                tp.color = Color.argb(textAlpha, 255, 255, 255)
+                canvas.translate(ox, oy)
+                tp.color = withAlpha(baseInk, textAlpha)
                 layout.draw(canvas)
                 canvas.restore()
+                tp.clearShadowLayer()
             }
+            canvas.restore()
 
             // Crisp animated Right (✅) / Wrong (❌) badge on right edge of phrase box
             if (hasVerdictBorder) {
