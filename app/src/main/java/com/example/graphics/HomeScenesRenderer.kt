@@ -53,7 +53,7 @@ object HomeScenesRenderer {
             height = height,
             spec = spec,
             action = action,
-            headline = slide.headline.ifBlank { spec.titleBn },
+            headline = slide.headline,
             subtitle = slide.text,
             progress = progress,
             t = t,
@@ -135,23 +135,25 @@ object HomeScenesRenderer {
         subLower: String
     ) {
         val unit = min(w, h)
-        val matched = FullBodyCharacterRig.matchAllRolesFromText(subLower).map { it.id }.distinct()
-        val castIds = (matched + spec.roleIds).distinct().take(if (portrait) 3 else 4)
-        val count = castIds.size.coerceAtLeast(1)
-        val baseHeight = if (portrait) unit * 0.49f else unit * 0.47f
-
-        val positions: List<Float> = when (count) {
-            1 -> listOf(w * 0.48f)
-            2 -> listOf(w * 0.34f, w * 0.65f)
-            3 -> listOf(w * 0.24f, w * 0.50f, w * 0.76f)
-            else -> listOf(w * 0.20f, w * 0.40f, w * 0.60f, w * 0.80f)
+        val smartPlan = SceneTitleAndCastHelper.resolveSmartCast(
+            subtitle = subLower,
+            headline = "",
+            fallbackRoleIds = spec.roleIds,
+            maxOthers = if (portrait) 2 else 3
+        )
+        val castLayout = SceneTitleAndCastHelper.computeCastPositions(smartPlan, w, portrait)
+        val count = castLayout.size.coerceAtLeast(1)
+        val baseHeight = when (smartPlan.mode) {
+            SceneTitleAndCastHelper.CastLayoutMode.SINGLE_HERO -> if (portrait) unit * 0.55f else unit * 0.51f
+            SceneTitleAndCastHelper.CastLayoutMode.DUAL_SPLIT -> if (portrait) unit * 0.49f else unit * 0.47f
+            SceneTitleAndCastHelper.CastLayoutMode.MAIN_LEFT_GROUP_RIGHT -> if (portrait) unit * 0.43f else unit * 0.43f
         }
 
         val (defaultPose, defaultExpr) = resolveActionPoseAndExpr(spec, action, subLower)
 
         for (i in 0 until count) {
-            val role = FullBodyCharacterRig.findById(castIds[i])
-            val cx = positions[i]
+            val (roleId, cx) = castLayout[i]
+            val role = FullBodyCharacterRig.findById(roleId)
             val actorPose = when {
                 spec.roomId == "HOME_DINING_03" -> CharacterPose.EATING_RICE
                 spec.roomId == "HOME_KITCHEN_06" && i == 0 -> CharacterPose.COOKING
@@ -215,68 +217,9 @@ object HomeScenesRenderer {
         progress: Float,
         tf: Typeface?
     ) {
-        val safeX = w * 0.055f
-        val safeW = (w - safeX * 2f).toInt().coerceAtLeast(100)
-        val alpha = (progress * 3.8f).coerceIn(0f, 1f)
-
-        // Room + Quick Action Tag badge
-        val pillTop = if (portrait) h * 0.048f else h * 0.040f
-        val pillText = "${spec.roomId} • ${action.tag}"
-        textPaint.typeface = tf ?: Typeface.DEFAULT_BOLD
-        textPaint.textSize = min(w, h) * 0.025f
-        val pillW = textPaint.measureText(pillText) + 34f
-        val pillH = textPaint.textSize * 1.95f
-        rect.set(safeX, pillTop, safeX + pillW, pillTop + pillH)
-        paint.color = Color.argb((alpha * 225).toInt(), 13, 17, 38)
-        canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, paint)
-        strokePaint.color = Color.argb((alpha * 165).toInt(), 56, 189, 248)
-        strokePaint.strokeWidth = 2f
-        canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, strokePaint)
-        textPaint.color = Color.argb((alpha * 255).toInt(), 56, 189, 248)
-        canvas.drawText(pillText, rect.left + 17f, rect.centerY() + textPaint.textSize * 0.34f, textPaint)
-
-        // Conjunct-safe Headline
-        textPaint.typeface = Typeface.create(tf ?: Typeface.DEFAULT, Typeface.BOLD)
-        textPaint.textSize = if (portrait) w * 0.056f else h * 0.058f
-        textPaint.color = Color.argb((alpha * 255).toInt(), 248, 250, 252)
-        textPaint.setShadowLayer(12f, 0f, 4f, Color.argb((alpha * 190).toInt(), 0, 0, 0))
-        val headLayout = StaticLayout.Builder
-            .obtain(headline, 0, headline.length, textPaint, safeW)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setMaxLines(2)
-            .build()
-        canvas.save()
-        canvas.translate(safeX, pillTop + pillH + 10f)
-        headLayout.draw(canvas)
-        canvas.restore()
-        textPaint.clearShadowLayer()
-
-        // Frosted glass subtitle card
-        if (subtitle.isNotBlank()) {
-            val subSize = if (portrait) w * 0.036f else h * 0.041f
-            textPaint.typeface = tf ?: Typeface.DEFAULT
-            textPaint.textSize = subSize
-            textPaint.color = Color.argb((alpha * 255).toInt(), 248, 250, 252)
-            val padH = 26f
-            val padV = 18f
-            val subLayout = StaticLayout.Builder
-                .obtain(subtitle, 0, subtitle.length, textPaint, (safeW - padH * 2).toInt().coerceAtLeast(80))
-                .setAlignment(Layout.Alignment.ALIGN_CENTER)
-                .setMaxLines(3)
-                .build()
-            val cardH = subLayout.height + padV * 2
-            val cardBottom = h * 0.945f
-            rect.set(safeX, cardBottom - cardH, w - safeX, cardBottom)
-            paint.color = Color.argb((alpha * 212).toInt(), 11, 15, 29)
-            canvas.drawRoundRect(rect, 22f, 22f, paint)
-            strokePaint.color = Color.argb((alpha * 70).toInt(), 255, 255, 255)
-            strokePaint.strokeWidth = 2f
-            canvas.drawRoundRect(rect, 22f, 22f, strokePaint)
-            canvas.save()
-            canvas.translate(rect.left + padH, rect.top + padV)
-            subLayout.draw(canvas)
-            canvas.restore()
-        }
+        val cleanTitle = SceneTitleAndCastHelper.resolveCleanSlideTitle(headline, subtitle, spec.titleBn)
+        SceneTitleAndCastHelper.drawMultiColorBoldTitle(canvas, w, h, portrait, cleanTitle, progress, tf)
+        SceneTitleAndCastHelper.drawSubtitleCard(canvas, w, h, portrait, subtitle, progress, tf)
     }
 
     private fun drawCompactBadge(canvas: Canvas, w: Float, h: Float, spec: HomeRoomSpec, action: HomeActionTag, tf: Typeface?) {

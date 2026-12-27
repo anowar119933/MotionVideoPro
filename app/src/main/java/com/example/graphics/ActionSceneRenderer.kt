@@ -56,7 +56,7 @@ object ActionSceneRenderer {
             width = width,
             height = height,
             spec = spec,
-            headline = slide.headline.ifBlank { spec.titleBn },
+            headline = slide.headline,
             subtitle = slide.text,
             progress = progress,
             t = t,
@@ -657,115 +657,64 @@ object ActionSceneRenderer {
         portrait: Boolean,
         subtitle: String
     ) {
-        // Dynamic script role binding: ANY character mentioned in the video script appears & acts!
-        val scriptMentionedIds = if (subtitle.isNotBlank()) {
-            FullBodyCharacterRig.matchAllRolesFromText(subtitle.lowercase()).map { it.id }
-        } else emptyList()
-        val roleIds = (scriptMentionedIds + spec.roleIds).distinct().ifEmpty { listOf("narrator") }
-        val maxSlots = when {
-            spec.key == "family_dining" -> 6
-            spec.castMode == ActionCastMode.SINGLE -> 1
-            spec.castMode == ActionCastMode.DUAL -> if (scriptMentionedIds.size >= 3) 3 else 2
-            else -> 4
-        }
-        val baseHeight = when {
-            maxSlots >= 5 -> if (portrait) h * 0.20f else h * 0.30f
-            spec.castMode == ActionCastMode.SINGLE -> if (portrait) h * 0.31f else h * 0.44f
-            spec.castMode == ActionCastMode.DUAL -> if (portrait) h * 0.27f else h * 0.40f
-            spec.castMode == ActionCastMode.TRIO_PLUS -> if (portrait) h * 0.24f else h * 0.36f
-            else -> if (portrait) h * 0.21f else h * 0.32f
+        val smartPlan = SceneTitleAndCastHelper.resolveSmartCast(
+            subtitle = subtitle,
+            headline = "",
+            fallbackRoleIds = spec.roleIds.ifEmpty { listOf("narrator") },
+            maxOthers = if (spec.key == "family_dining") 4 else 3
+        )
+        val castLayout = SceneTitleAndCastHelper.computeCastPositions(smartPlan, w, portrait)
+        val baseHeight = when (smartPlan.mode) {
+            SceneTitleAndCastHelper.CastLayoutMode.SINGLE_HERO -> if (portrait) h * 0.31f else h * 0.44f
+            SceneTitleAndCastHelper.CastLayoutMode.DUAL_SPLIT -> if (portrait) h * 0.27f else h * 0.40f
+            SceneTitleAndCastHelper.CastLayoutMode.MAIN_LEFT_GROUP_RIGHT -> {
+                if (castLayout.size >= 4) {
+                    if (portrait) h * 0.22f else h * 0.33f
+                } else {
+                    if (portrait) h * 0.25f else h * 0.37f
+                }
+            }
         }
         val stageOffsetY = if (spec.key == "public_meeting") -min(w, h) * 0.11f else 0f
         val expression = pickExpression(spec)
         val pose = pickPose(spec, subtitle)
 
-        when {
-            maxSlots == 1 -> {
-                val role = FullBodyCharacterRig.findById(roleIds[0])
-                val bobX = if (spec.key == "housewife_work") sin(t * 2.2f) * w * 0.025f else 0f
-                FullBodyCharacterRig.drawFullBody(
-                    canvas = canvas,
-                    spec = role,
-                    cx = w * 0.50f + bobX,
-                    cy = floorY + stageOffsetY - baseHeight * 0.48f,
-                    totalHeight = baseHeight,
-                    t = t,
-                    beat = beat,
-                    expression = expression,
-                    isWalking = pose == CharacterPose.WALKING,
-                    isSpeaking = true,
-                    pose = pose
-                )
+        if (spec.castMode == ActionCastMode.CROWD && smartPlan.mode != SceneTitleAndCastHelper.CastLayoutMode.SINGLE_HERO) {
+            // Preserve crowd silhouettes behind main-left vs group-right cast
+            paint.color = 0x551E293B
+            val silCount = 8
+            for (i in 0 until silCount) {
+                val sx = w * (0.52f + i * 0.062f) + sin(t * 2.5f + i) * 3f
+                val sr = min(w, h) * 0.023f
+                val sy = floorY - baseHeight * 0.72f
+                canvas.drawCircle(sx, sy, sr, paint)
+                canvas.drawRoundRect(sx - sr * 1.1f, sy + sr, sx + sr * 1.1f, floorY, 10f, 10f, paint)
             }
-            maxSlots == 2 -> {
-                val left = FullBodyCharacterRig.findById(roleIds[0])
-                val right = FullBodyCharacterRig.findById(roleIds.getOrElse(1) { roleIds[0] })
-                val leftX = if (spec.key == "phone_talk") w * 0.25f else w * 0.32f
-                val rightX = if (spec.key == "phone_talk") w * 0.75f else w * 0.68f
-                FullBodyCharacterRig.drawFullBody(
-                    canvas, left, leftX, floorY + stageOffsetY - baseHeight * 0.48f,
-                    baseHeight, t, beat, expression, pose == CharacterPose.WALKING, true,
-                    raisedGreetingHand = spec.key == "security_guard" || spec.key == "outreach",
-                    pose = pose, onPhoneCall = spec.key == "phone_talk"
-                )
-                FullBodyCharacterRig.drawFullBody(
-                    canvas, right, rightX, floorY + stageOffsetY - baseHeight * 0.48f,
-                    baseHeight, t + 0.9f, beat, CharacterExpression.EXPLAINING,
-                    pose == CharacterPose.WALKING, false,
-                    pose = pose, onPhoneCall = spec.key == "phone_talk"
-                )
-            }
-            spec.castMode == ActionCastMode.CROWD -> {
-                // Background crowd silhouettes with cheering arm sway for public_meeting / procession
-                paint.color = 0x551E293B
-                val silCount = 8
-                for (i in 0 until silCount) {
-                    val sx = w * (0.08f + i * 0.12f) + sin(t * 2.5f + i) * 4f
-                    val sr = min(w, h) * 0.025f
-                    val sy = floorY - baseHeight * 0.72f
-                    canvas.drawCircle(sx, sy, sr, paint)
-                    canvas.drawRoundRect(sx - sr * 1.15f, sy + sr, sx + sr * 1.15f, floorY, 10f, 10f, paint)
-                    if (spec.key == "public_meeting" || spec.key == "procession") {
-                        val armLift = abs(sin(t * 5.2f + i)) * sr * 1.4f
-                        canvas.drawCircle(sx + sr * 1.1f, sy + sr * 0.3f - armLift, sr * 0.38f, paint)
-                    }
-                }
-                val count = roleIds.size.coerceAtMost(4)
-                for (i in 0 until count) {
-                    val frac = i.toFloat() / (count - 1).coerceAtLeast(1).toFloat()
-                    val cx = w * (0.17f + frac * 0.66f)
-                    val role = FullBodyCharacterRig.findById(roleIds[i])
-                    val cyOffset = if (spec.key == "public_meeting" && i == 0) -min(w, h) * 0.11f else 0f
-                    val walkBob = spec.key == "procession"
-                    FullBodyCharacterRig.drawFullBody(
-                        canvas, role, cx, floorY + cyOffset - baseHeight * 0.48f,
-                        baseHeight, t + i * 0.5f, beat,
-                        if (i == 0) expression else CharacterExpression.HAPPY,
-                        walkBob, i == 0,
-                        raisedGreetingHand = (spec.key == "procession" || spec.key == "public_meeting") && i == 0,
-                        pose = if (walkBob) CharacterPose.WALKING else pose
-                    )
-                }
-            }
-            else -> {
-                val count = roleIds.size.coerceAtMost(maxSlots)
-                val span = if (count >= 5) 0.84f else if (portrait) 0.74f else 0.70f
-                val startX = (1f - span) * 0.5f
-                for (i in 0 until count) {
-                    val frac = if (count == 1) 0.5f else i.toFloat() / (count - 1).toFloat()
-                    val cx = w * (startX + frac * span)
-                    val role = FullBodyCharacterRig.findById(roleIds[i])
-                    val depthScale = if (i == 0 || i == count - 1) 0.94f else 1.02f
-                    FullBodyCharacterRig.drawFullBody(
-                        canvas, role, cx, floorY + stageOffsetY - baseHeight * depthScale * 0.48f,
-                        baseHeight * depthScale, t + i * 0.6f, beat,
-                        if (i == 0) expression else CharacterExpression.EXPLAINING,
-                        false, i == 0,
-                        raisedGreetingHand = spec.key == "outreach" && i == 0,
-                        pose = pose
-                    )
-                }
-            }
+        }
+
+        for (i in castLayout.indices) {
+            val (roleId, cx) = castLayout[i]
+            val isMain = i == 0
+            val role = FullBodyCharacterRig.findById(roleId)
+            val bobX = if (spec.key == "housewife_work" && isMain) sin(t * 2.2f) * w * 0.02f else 0f
+            val mainBoost = if (isMain && smartPlan.mode == SceneTitleAndCastHelper.CastLayoutMode.MAIN_LEFT_GROUP_RIGHT) 1.07f else 1.0f
+            val cyOffset = if (spec.key == "public_meeting" && isMain) -min(w, h) * 0.11f else stageOffsetY
+            val walkBob = spec.key == "procession" || pose == CharacterPose.WALKING
+            FullBodyCharacterRig.drawFullBody(
+                canvas = canvas,
+                spec = role,
+                cx = cx + bobX,
+                cy = floorY + cyOffset - baseHeight * mainBoost * 0.48f,
+                totalHeight = baseHeight * mainBoost,
+                t = t + i * 0.55f,
+                beat = beat,
+                expression = if (isMain) expression else CharacterExpression.HAPPY,
+                isWalking = walkBob,
+                isSpeaking = isMain,
+                raisedGreetingHand = (spec.key == "procession" || spec.key == "public_meeting" || spec.key == "outreach") && isMain,
+                pose = if (spec.key == "procession") CharacterPose.WALKING else pose,
+                onPhoneCall = spec.key == "phone_talk"
+            )
         }
     }
 
@@ -808,65 +757,9 @@ object ActionSceneRenderer {
         progress: Float,
         tf: Typeface?
     ) {
-        val safeX = w * 0.06f
-        val safeW = (w - safeX * 2f).toInt().coerceAtLeast(100)
-        val alpha = (progress * 3.5f).coerceIn(0f, 1f)
-
-        // Category + Cast size pill
-        paint.color = Color.argb((alpha * 220).toInt(), 15, 23, 42)
-        val pillTop = if (portrait) h * 0.055f else h * 0.05f
-        val pillText = "${spec.category.titleBn} • ${spec.castMode.labelBn}"
-        textPaint.typeface = tf ?: Typeface.DEFAULT_BOLD
-        textPaint.textSize = min(w, h) * 0.029f
-        textPaint.color = Color.argb((alpha * 255).toInt(), 245, 196, 81)
-        val pillW = textPaint.measureText(pillText) + 38f
-        val pillH = textPaint.textSize * 1.95f
-        rect.set(safeX, pillTop, safeX + pillW, pillTop + pillH)
-        canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, paint)
-        canvas.drawText(pillText, rect.left + 19f, rect.centerY() + textPaint.textSize * 0.34f, textPaint)
-
-        // Headline
-        textPaint.typeface = Typeface.create(tf ?: Typeface.DEFAULT, Typeface.BOLD)
-        textPaint.textSize = if (portrait) w * 0.060f else h * 0.068f
-        textPaint.color = Color.argb((alpha * 255).toInt(), 248, 250, 252)
-        textPaint.setShadowLayer(12f, 0f, 4f, Color.argb((alpha * 170).toInt(), 0, 0, 0))
-        val headLayout = StaticLayout.Builder
-            .obtain(headline, 0, headline.length, textPaint, safeW)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setMaxLines(2)
-            .build()
-        canvas.save()
-        canvas.translate(safeX, pillTop + pillH + 14f)
-        headLayout.draw(canvas)
-        canvas.restore()
-        textPaint.clearShadowLayer()
-
-        // Subtitle glass card at bottom safe zone
-        if (subtitle.isNotBlank()) {
-            val subSize = if (portrait) w * 0.036f else h * 0.042f
-            textPaint.typeface = tf ?: Typeface.DEFAULT
-            textPaint.textSize = subSize
-            textPaint.color = Color.argb((alpha * 255).toInt(), 248, 250, 252)
-            val padH = 26f
-            val padV = 18f
-            val subLayout = StaticLayout.Builder
-                .obtain(subtitle, 0, subtitle.length, textPaint, (safeW - padH * 2).toInt().coerceAtLeast(80))
-                .setAlignment(Layout.Alignment.ALIGN_CENTER)
-                .setMaxLines(3)
-                .build()
-            val cardH = subLayout.height + padV * 2
-            val cardBottom = h * 0.94f
-            rect.set(safeX, cardBottom - cardH, w - safeX, cardBottom)
-            paint.color = Color.argb((alpha * 205).toInt(), 11, 15, 25)
-            canvas.drawRoundRect(rect, 22f, 22f, paint)
-            strokePaint.color = Color.argb((alpha * 60).toInt(), 255, 255, 255)
-            strokePaint.strokeWidth = 2f
-            canvas.drawRoundRect(rect, 22f, 22f, strokePaint)
-            canvas.save()
-            canvas.translate(rect.left + padH, rect.top + padV)
-            subLayout.draw(canvas)
-            canvas.restore()
-        }
+        val cleanTitle = SceneTitleAndCastHelper.resolveCleanSlideTitle(headline, subtitle, spec.titleBn)
+        SceneTitleAndCastHelper.drawMultiColorBoldTitle(canvas, w, h, portrait, cleanTitle, progress, tf)
+        SceneTitleAndCastHelper.drawSubtitleCard(canvas, w, h, portrait, subtitle, progress, tf)
     }
 
     private fun drawCompactBadge(canvas: Canvas, w: Float, h: Float, spec: ActionSceneSpec, tf: Typeface?) {
