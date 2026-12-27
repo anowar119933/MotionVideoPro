@@ -529,5 +529,5 @@ internal object CharacterRolesCatalog {
         RoleSpec("narrator", "Narrator / Presenter (উপস্থাপক)", listOf("উপস্থাপক", "বর্ণনাকারী", "তথ্য", "narrator", "presenter", "host"),
             0xFF0EA5E9.toInt(), 0xFF1E293B.toInt(), 0xFFFFE600.toInt(),
             outfit = OutfitType.SUIT_TIE, prop = PropType.MIC, fallbackScene = CharacterScene.MODERN_EXPLAINER_MAN)
-    ) + ExtendedRolesCatalog.EXTENDED_ROLES + CashflowRolesCatalog.CASHFLOW_ROLES
+    ) + ExtendedRolesCatalog.EXTENDED_ROLES + CashflowRolesCatalog.CASHFLOW_ROLES + SupplementRolesCatalog.ROLES
 }

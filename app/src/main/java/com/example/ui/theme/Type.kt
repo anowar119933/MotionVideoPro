@@ -9,6 +9,13 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 
 // Locally bundled Newspaper & Explainer Bengali/English fonts via font-util
+val AnekBanglaFamily = FontFamily(
+    Font(R.font.anek_bangla, FontWeight.Normal),
+    Font(R.font.anek_bangla, FontWeight.Medium),
+    Font(R.font.anek_bangla, FontWeight.SemiBold),
+    Font(R.font.anek_bangla, FontWeight.Bold)
+)
+
 val HindSiliguriFamily = FontFamily(
     Font(R.font.hind_siliguri, FontWeight.Normal),
     Font(R.font.hind_siliguri, FontWeight.Medium),

@@ -127,6 +127,18 @@ fun PropsAnimalsRoleplayDialog(
         )
     }
 
+    var selectedActionCategory by remember { mutableStateOf<com.example.data.ActionSceneCategory?>(null) }
+    var actionSearchQuery by remember { mutableStateOf("") }
+    var selectedActionKey by remember {
+        mutableStateOf(
+            if (activeSlide != null && com.example.data.ActionSceneCatalog.isActionSceneStyle(activeSlide.motionStyle)) {
+                com.example.data.ActionSceneCatalog.normalizeKey(activeSlide.motionStyle)
+            } else {
+                com.example.data.ActionSceneCatalog.ALL_SCENES.first().key
+            }
+        )
+    }
+
     val infinite = rememberInfiniteTransition(label = "extras_studio_anim")
     val animTimeSec by infinite.animateFloat(
         initialValue = 0f,
@@ -146,6 +158,10 @@ fun PropsAnimalsRoleplayDialog(
     }
     val selectedRoleplay = remember(selectedRoleplayKey) {
         RoleplayCatalog.findByKey(selectedRoleplayKey) ?: RoleplayCatalog.RoleplayPresetId.entries.first()
+    }
+    val selectedActionScene = remember(selectedActionKey) {
+        com.example.data.ActionSceneCatalog.findByKey(selectedActionKey)
+            ?: com.example.data.ActionSceneCatalog.ALL_SCENES.first()
     }
 
     Dialog(
@@ -241,6 +257,15 @@ fun PropsAnimalsRoleplayDialog(
                             .testTag("extras_tab_roleplay"),
                         onClick = { activeTab = 2 }
                     )
+                    StudioTabPill(
+                        label = "৩৭ সিন",
+                        icon = Icons.Default.Groups,
+                        selected = activeTab == 3,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("extras_tab_action_scenes"),
+                        onClick = { activeTab = 3 }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -283,7 +308,7 @@ fun PropsAnimalsRoleplayDialog(
                                         t = animTimeSec
                                     )
                                 }
-                                else -> {
+                                2 -> {
                                     val zone = RectF(12f, 10f, w - 12f, h - 8f)
                                     val previewSlide = (activeSlide ?: MotionSlide()).copy(
                                         roleplayPresetKey = selectedRoleplay.key,
@@ -298,6 +323,22 @@ fun PropsAnimalsRoleplayDialog(
                                         tf = bengaliTypeface,
                                         t = animTimeSec,
                                         beat = 0.25f
+                                    )
+                                }
+                                else -> {
+                                    com.example.graphics.ActionSceneRenderer.renderScenePreview(
+                                        canvas = nc,
+                                        width = w.toInt().coerceAtLeast(1),
+                                        height = h.toInt().coerceAtLeast(1),
+                                        spec = selectedActionScene,
+                                        headline = selectedActionScene.titleBn,
+                                        subtitle = "",
+                                        progress = 1f,
+                                        t = animTimeSec,
+                                        tf = bengaliTypeface,
+                                        beat = 0.25f,
+                                        showCharacters = true,
+                                        isCompactPreview = true
                                     )
                                 }
                             }
@@ -317,7 +358,8 @@ fun PropsAnimalsRoleplayDialog(
                             text = when (activeTab) {
                                 0 -> "${selectedProp.labelBn} • ${selectedProp.category.labelBn}"
                                 1 -> "${selectedAnimal.labelBn} • ${selectedAnimal.category.labelBn}"
-                                else -> "${selectedRoleplay.labelBn} • ${selectedRoleplay.category.labelBn}"
+                                2 -> "${selectedRoleplay.labelBn} • ${selectedRoleplay.category.labelBn}"
+                                else -> "${selectedActionScene.titleBn} • ${selectedActionScene.castMode.labelBn} (${selectedActionScene.key})"
                             },
                             color = GoldPrimary,
                             fontSize = 11.sp,
@@ -357,13 +399,23 @@ fun PropsAnimalsRoleplayDialog(
                                 }
                             }
                         }
-                        else -> {
+                        2 -> {
                             CategoryChip("সব (${RoleplayCatalog.RoleplayPresetId.entries.size})", selectedRoleplayCategory == null) {
                                 selectedRoleplayCategory = null
                             }
                             RoleplayCatalog.RoleplayCategory.entries.forEach { cat ->
                                 CategoryChip(cat.labelBn, selectedRoleplayCategory == cat) {
                                     selectedRoleplayCategory = cat
+                                }
+                            }
+                        }
+                        else -> {
+                            CategoryChip("সব (${com.example.data.ActionSceneCatalog.ALL_SCENES.size})", selectedActionCategory == null) {
+                                selectedActionCategory = null
+                            }
+                            com.example.data.ActionSceneCategory.entries.forEach { cat ->
+                                CategoryChip(cat.titleBn, selectedActionCategory == cat) {
+                                    selectedActionCategory = cat
                                 }
                             }
                         }
@@ -412,7 +464,7 @@ fun PropsAnimalsRoleplayDialog(
                                     )
                                 }
                             }
-                            else -> {
+                            2 -> {
                                 val list = RoleplayCatalog.RoleplayPresetId.entries.filter {
                                     selectedRoleplayCategory == null || it.category == selectedRoleplayCategory
                                 }
@@ -422,6 +474,27 @@ fun PropsAnimalsRoleplayDialog(
                                         selected = item.key == selectedRoleplayKey,
                                         accentColor = CyanPrimary,
                                         onClick = { selectedRoleplayKey = item.key }
+                                    )
+                                }
+                            }
+                            else -> {
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = actionSearchQuery,
+                                    onValueChange = { actionSearchQuery = it },
+                                    singleLine = true,
+                                    placeholder = { Text("খুঁজুন (বাস, ডাক্তার, বাজার, podcast...)", fontSize = 12.sp) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp)
+                                        .testTag("action_scene_search_input")
+                                )
+                                val list = com.example.data.ActionSceneCatalog.search(selectedActionCategory, actionSearchQuery)
+                                list.forEach { item ->
+                                    ItemSelectionChip(
+                                        label = "${item.number}. ${item.titleBn} (${item.castMode.labelBn})",
+                                        selected = item.key == selectedActionKey,
+                                        accentColor = GoldPrimary,
+                                        onClick = { selectedActionKey = item.key }
                                     )
                                 }
                             }
@@ -442,7 +515,8 @@ fun PropsAnimalsRoleplayDialog(
                                 val cleared = when (activeTab) {
                                     0 -> activeSlide.copy(propKey = "")
                                     1 -> activeSlide.copy(animalKey = "")
-                                    else -> activeSlide.copy(roleplayPresetKey = "")
+                                    2 -> activeSlide.copy(roleplayPresetKey = "")
+                                    else -> activeSlide.copy(motionStyle = "")
                                 }
                                 onApplySlideUpdate(cleared)
                             }
@@ -477,7 +551,10 @@ fun PropsAnimalsRoleplayDialog(
                                 val updated = when (activeTab) {
                                     0 -> activeSlide.copy(propKey = selectedPropKey)
                                     1 -> activeSlide.copy(animalKey = selectedAnimalKey)
-                                    else -> activeSlide.copy(roleplayPresetKey = selectedRoleplayKey)
+                                    2 -> activeSlide.copy(roleplayPresetKey = selectedRoleplayKey)
+                                    else -> activeSlide.copy(
+                                        motionStyle = com.example.data.ActionSceneCatalog.styleValueFor(selectedActionKey)
+                                    )
                                 }
                                 onApplySlideUpdate(updated)
                             }

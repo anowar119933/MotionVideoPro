@@ -129,7 +129,7 @@ object PipeScriptParser {
                 .trim()
                 .ifEmpty { rawLine }
             val styleTags = com.example.graphics.styles.NewStyleKit.extractScriptTags(rawSpokenText)
-            val spokenText = styleTags.cleanedText
+            val (actionSceneKey, spokenText) = ActionSceneCatalog.extractActionSceneTag(styleTags.cleanedText)
 
             val estDur = KeywordMatcher.estimateSpokenDurationMs(spokenText)
             val (startMs, endMs, hasExplicitEnd) = parseTimeRangeOrFallback(cols[0], cursorMs, estDur)
@@ -203,7 +203,7 @@ object PipeScriptParser {
                 auroraMatch != null -> Aurora2027MotionCatalog.applyToSlide(slide, combinedHint)
                 else -> slide
             }
-            val finalSlide = if (styleTags.styleKey.isNotEmpty() || styleTags.titleTag.isNotEmpty()) {
+            val styledSlide = if (styleTags.styleKey.isNotEmpty() || styleTags.titleTag.isNotEmpty()) {
                 val (styleSfx, secSfx) = if (styleTags.styleKey.isNotEmpty()) {
                     com.example.graphics.styles.NewStyleKit.pickStyleSfx(styleTags.styleKey, spokenText, result.size)
                 } else {
@@ -217,6 +217,11 @@ object PipeScriptParser {
                 )
             } else {
                 baseFinalSlide
+            }
+            val finalSlide = if (actionSceneKey.isNotEmpty()) {
+                styledSlide.copy(motionStyle = ActionSceneCatalog.styleValueFor(actionSceneKey))
+            } else {
+                styledSlide
             }
             previousSfx = finalSlide.sfxCue
             result.add(finalSlide)

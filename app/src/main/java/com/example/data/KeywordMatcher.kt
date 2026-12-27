@@ -401,7 +401,7 @@ object KeywordMatcher {
                 cursorMs = endMs
                 explicitEndFlags.add(hasExplicitEnd)
                 val styleTags = com.example.graphics.styles.NewStyleKit.extractScriptTags(text)
-                val cleanBodyText = styleTags.cleanedText
+                val (actionSceneKey, cleanBodyText) = ActionSceneCatalog.extractActionSceneTag(styleTags.cleanedText)
                 val rawSlide = buildAutoSlide(result.size, startMs, endMs, cleanBodyText, usedEmojis, usedIconKeys, previousSfxCue, previousBackdrop)
                 // Story Scene Continuity: ONLY carry forward lastStoryScene for genuine dramatic story lines
                 // that have no explicit scene directive, so a village/hospital/shop scene NEVER leaks into
@@ -456,7 +456,7 @@ object KeywordMatcher {
                     slideWithScene
                 }
                 val baseFinalSlide = applyModernMotionDeck(slide, line, previousSfxCue)
-                val finalSlide = if (styleTags.styleKey.isNotEmpty() || styleTags.titleTag.isNotEmpty()) {
+                val styledSlide = if (styleTags.styleKey.isNotEmpty() || styleTags.titleTag.isNotEmpty()) {
                     val (styleSfx, secSfx) = if (styleTags.styleKey.isNotEmpty()) {
                         com.example.graphics.styles.NewStyleKit.pickStyleSfx(styleTags.styleKey, cleanBodyText, result.size)
                     } else {
@@ -470,6 +470,11 @@ object KeywordMatcher {
                     )
                 } else {
                     baseFinalSlide
+                }
+                val finalSlide = if (actionSceneKey.isNotEmpty()) {
+                    styledSlide.copy(motionStyle = ActionSceneCatalog.styleValueFor(actionSceneKey))
+                } else {
+                    styledSlide
                 }
                 usedEmojis.add(finalSlide.emoji)
                 usedIconKeys.add(finalSlide.icon3DKey)

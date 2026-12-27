@@ -134,8 +134,20 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         )
         setContent {
-            MotionVideoProTheme {
-                MotionVideoProApp()
+            val prefs = remember { getSharedPreferences("motion_ui_prefs", MODE_PRIVATE) }
+            val uiThemeModeState = remember {
+                mutableStateOf(
+                    com.example.ui.theme.AppUiThemeMode.fromPref(prefs.getString("ui_theme_mode", null))
+                )
+            }
+            MotionVideoProTheme(themeMode = uiThemeModeState.value) {
+                MotionVideoProApp(
+                    uiThemeMode = uiThemeModeState.value,
+                    onSelectUiThemeMode = { mode ->
+                        uiThemeModeState.value = mode
+                        prefs.edit().putString("ui_theme_mode", mode.prefValue).apply()
+                    }
+                )
             }
         }
         window.decorView.post {
@@ -147,7 +159,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
+private fun MotionVideoProApp(
+    viewModel: StudioViewModel = viewModel(),
+    uiThemeMode: com.example.ui.theme.AppUiThemeMode = com.example.ui.theme.AppUiThemeMode.CLASSIC,
+    onSelectUiThemeMode: (com.example.ui.theme.AppUiThemeMode) -> Unit = {}
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val copiedPromptMsg = stringResource(R.string.btn_copied_prompt)
@@ -461,7 +477,11 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
 
     // App Info Modal Dialog (displays package ID com.digitalit24.motionvideopro)
     if (uiState.showAppInfo) {
-        AppInfoDialog(onDismiss = { viewModel.setAppInfoVisible(false) })
+        AppInfoDialog(
+            currentThemeMode = uiThemeMode,
+            onSelectThemeMode = onSelectUiThemeMode,
+            onDismiss = { viewModel.setAppInfoVisible(false) }
+        )
     }
 
     // Complete Bangladesh Live Map & Division/District/Thana Directory Dialog

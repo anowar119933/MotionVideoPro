@@ -193,6 +193,43 @@ class SlideCanvasRenderer(context: Context) {
             return
         }
 
+        // 37 Multi-Cast Action/Roleplay Scenes (1, 2, 3+, crowd) — preview == MP4 parity
+        if (com.example.data.ActionSceneCatalog.isActionSceneStyle(slide.motionStyle)) {
+            ActionSceneRenderer.renderFrame(
+                canvas = canvas,
+                width = width,
+                height = height,
+                slide = slide,
+                progress = clampedProgress,
+                t = globalTimeSec,
+                tf = tf,
+                beat = beatLevel,
+                showCharacters = showCharacters
+            )
+            if (effectiveCornerLogo) {
+                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
+            }
+            return
+        }
+
+        // 6 Aurora Premium 2027 Seamless Looping Video Backdrops
+        if (AuroraVideoBackdropRenderer.isAuroraBackdrop(slide.motionStyle)) {
+            AuroraVideoBackdropRenderer.renderFrame(
+                canvas = canvas,
+                width = width,
+                height = height,
+                slide = slide,
+                progress = clampedProgress,
+                t = globalTimeSec,
+                titleTf = cachedFont(appContext, R.font.anek_bangla) ?: tf,
+                bodyTf = hindSiliguri ?: tf
+            )
+            if (effectiveCornerLogo) {
+                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
+            }
+            return
+        }
+
         // 4 New Motion Styles (village_toon, redblack_cine, light_tutorial, darkgreen_pro)
         if (com.example.graphics.styles.NewStyleKit.isNewStyle(slide.motionStyle)) {
             com.example.graphics.styles.NewStyleKit.renderNewStyleFrame(

@@ -381,6 +381,34 @@ fun SlideCustomizerSheet(
                 }
             }
 
+            // 6 Aurora Premium 2027 Animated Video Backdrops
+            Text(
+                text = "Aurora Premium 2027 ব্যাকড্রপ (৬টি অ্যানিমেটেড লুপ)",
+                style = MaterialTheme.typography.labelMedium,
+                color = CyanPrimary
+            )
+            val activeAuroraKey = com.example.graphics.AuroraVideoBackdropRenderer.normalizeKey(draft.motionStyle)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                com.example.graphics.AuroraVideoBackdropRenderer.BACKDROPS.forEach { bg ->
+                    val isSelected = activeAuroraKey == bg.key
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { draft = draft.copy(motionStyle = bg.key) },
+                        label = { Text(bg.labelBn, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("aurora_bg_${bg.key}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = com.example.ui.theme.AuroraDesignTokens.IndigoStart.copy(alpha = 0.20f),
+                            selectedLabelColor = com.example.ui.theme.AuroraDesignTokens.IndigoStart
+                        )
+                    )
+                }
+            }
+
             if (draft.isAppPromo) {
                 val context = LocalContext.current
                 val availableShotIds = remember(draft.id) { com.example.data.AppScreenshotManager.listIds(context) }

@@ -48,14 +48,18 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 @Composable
-fun AppInfoDialog(onDismiss: () -> Unit) {
+fun AppInfoDialog(
+    currentThemeMode: com.example.ui.theme.AppUiThemeMode = com.example.ui.theme.AppUiThemeMode.CLASSIC,
+    onSelectThemeMode: (com.example.ui.theme.AppUiThemeMode) -> Unit = {},
+    onDismiss: () -> Unit
+) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, StudioBorder, RoundedCornerShape(24.dp)),
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp)),
             shape = RoundedCornerShape(24.dp),
-            color = StudioSurface
+            color = MaterialTheme.colorScheme.surface
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Row(
@@ -71,7 +75,7 @@ fun AppInfoDialog(onDismiss: () -> Unit) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = stringResource(R.string.cd_close),
-                            tint = TextSecondary
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -81,8 +85,8 @@ fun AppInfoDialog(onDismiss: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(StudioSurfaceElevated, RoundedCornerShape(14.dp))
-                        .border(1.dp, StudioBorder, RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
                         .padding(14.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -101,8 +105,52 @@ fun AppInfoDialog(onDismiss: () -> Unit) {
                         Text(
                             text = "Version 1.0 • প্রিমিয়াম ভার্সন • Offline Render Engine",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Theme switcher: Classic / Aurora Dark / Aurora Light
+                Text(
+                    text = "অ্যাপ থিম (UI Theme)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    com.example.ui.theme.AppUiThemeMode.entries.forEach { mode ->
+                        val selected = currentThemeMode == mode
+                        Surface(
+                            onClick = { onSelectThemeMode(mode) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) {
+                                com.example.ui.theme.AuroraDesignTokens.IndigoStart
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                if (selected) com.example.ui.theme.AuroraDesignTokens.VioletEnd else MaterialTheme.colorScheme.outline
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("theme_mode_${mode.prefValue}")
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                                Text(
+                                    text = mode.labelBn,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                     }
                 }
 
