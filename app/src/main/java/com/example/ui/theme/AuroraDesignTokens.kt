@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.sp
  * AURORA_DARK & AURORA_LIGHT introduce the Aurora Premium 2027 design system.
  */
 enum class AppUiThemeMode(val prefValue: String, val labelBn: String) {
-    CLASSIC("classic", "Classic"),
+    CLASSIC("classic", "Royal Dark"),
     AURORA_DARK("aurora_dark", "Aurora Dark"),
     AURORA_LIGHT("aurora_light", "Aurora Light");
 

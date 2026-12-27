@@ -17,15 +17,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
-private val MotionStudioColorScheme = lightColorScheme(
+private val MotionStudioColorScheme = darkColorScheme(
     primary = ElectricBlue,
     onPrimary = Color.White,
     primaryContainer = ColorMix.BlueContainer,
-    onPrimaryContainer = BtnRoyalBlueDeep,
+    onPrimaryContainer = CyanBright,
     secondary = GoldPrimary,
-    onSecondary = Color.White,
+    onSecondary = Color(0xFF111827),
     secondaryContainer = ColorMix.GoldContainer,
-    onSecondaryContainer = GoldDeep,
+    onSecondaryContainer = GoldBright,
     tertiary = BtnViolet,
     onTertiary = Color.White,
     background = StudioBg,
@@ -34,12 +34,12 @@ private val MotionStudioColorScheme = lightColorScheme(
     onSurface = TextPrimary,
     surfaceVariant = StudioSurfaceVariant,
     onSurfaceVariant = TextSecondary,
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = StudioSurfaceElevated,
-    surfaceContainer = StudioSurfaceVariant,
-    surfaceContainerHigh = Color(0xFFE6ECF5),
+    surfaceContainerLowest = StudioBg,
+    surfaceContainerLow = StudioSurface,
+    surfaceContainer = StudioSurfaceElevated,
+    surfaceContainerHigh = StudioSurfaceVariant,
     surfaceContainerHighest = StudioBorder,
-    outline = Color(0xFFCBD5E1),
+    outline = StudioBorder,
     outlineVariant = ColorMix.SoftBorder,
     error = CrimsonAccent,
     onError = Color.White
@@ -111,9 +111,9 @@ private val AuroraTypography = AppTypography.copy(
 )
 
 private object ColorMix {
-    val BlueContainer = Color(0xFFDBEAFE)
-    val GoldContainer = Color(0xFFFEF3C7)
-    val SoftBorder = Color(0xFFE2E8F0)
+    val BlueContainer = Color(0xFF1E3A8A)
+    val GoldContainer = Color(0xFF451A03)
+    val SoftBorder = Color(0xFF28345F)
 }
 
 val AppShapes = Shapes(
@@ -129,7 +129,7 @@ fun MotionVideoProTheme(
     themeMode: AppUiThemeMode = AppUiThemeMode.CLASSIC,
     content: @Composable () -> Unit
 ) {
-    val isDark = themeMode == AppUiThemeMode.AURORA_DARK
+    val isDark = themeMode != AppUiThemeMode.AURORA_LIGHT
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

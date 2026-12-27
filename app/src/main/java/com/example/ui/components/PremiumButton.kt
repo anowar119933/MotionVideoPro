@@ -55,16 +55,16 @@ fun PremiumBoxIconButton(
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
-        shadowElevation = 5.dp,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
+        shadowElevation = 6.dp,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 58.dp)
             .shadow(
-                elevation = 6.dp,
+                elevation = 8.dp,
                 shape = RoundedCornerShape(16.dp),
-                ambientColor = start.copy(alpha = 0.40f),
-                spotColor = end.copy(alpha = 0.45f)
+                ambientColor = start.copy(alpha = 0.45f),
+                spotColor = end.copy(alpha = 0.55f)
             )
     ) {
         Row(

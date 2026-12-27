@@ -122,16 +122,19 @@ import com.example.ui.theme.GoldPrimary
 import com.example.ui.theme.InkDark
 import com.example.ui.theme.MotionVideoProTheme
 import com.example.ui.theme.StudioBg
+import com.example.ui.theme.StudioBgAccent
+import com.example.ui.theme.StudioBgMid
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioSurface
+import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
         setContent {
             val prefs = remember { getSharedPreferences("motion_ui_prefs", MODE_PRIVATE) }
@@ -283,12 +286,20 @@ private fun MotionVideoProApp(
         BackHandler { viewModel.selectTab(StudioTab.STUDIO) }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(StudioBg, StudioBgMid, StudioBgAccent, StudioBg)
+                )
+            )
+    ) {
         val useRail = maxWidth >= 700.dp
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = StudioBg,
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
@@ -651,7 +662,7 @@ private fun StudioTopHeader(
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(StudioSurface, StudioBg)
+                    colors = listOf(StudioSurface, StudioBgMid.copy(alpha = 0.92f))
                 )
             )
             .windowInsetsPadding(WindowInsets.statusBars)
@@ -772,7 +783,7 @@ private fun StudioBottomBar(
                 },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = InkDark,
-                    selectedTextColor = tabColor,
+                    selectedTextColor = TextPrimary,
                     indicatorColor = tabColor,
                     unselectedIconColor = TextSecondary,
                     unselectedTextColor = TextSecondary
@@ -819,7 +830,7 @@ private fun StudioSideRail(
                 label = { Text(tab.label) },
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = InkDark,
-                    selectedTextColor = tabColor,
+                    selectedTextColor = TextPrimary,
                     indicatorColor = tabColor,
                     unselectedIconColor = TextSecondary,
                     unselectedTextColor = TextSecondary
