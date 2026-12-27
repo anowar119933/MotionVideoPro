@@ -30,14 +30,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.StudioSurface
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
 /**
- * Full-width / card-style premium white button featuring a vibrant boxed gradient icon on the left
- * and bold button title (+ optional subtitle & chevron) on the right.
- * Each button passes its own unique accent color pair so actions stand out effortlessly.
+ * Full-width / card-style premium button with its own BOLD, rich solid-gradient background color
+ * (pops effortlessly on the crisp white app canvas), a sharp WHITE boxed icon on the left side
+ * (with icon tinted in the button's deep color), and bold white text + subtitle on the right.
  */
 @Composable
 fun PremiumBoxIconButton(
@@ -51,54 +48,55 @@ fun PremiumBoxIconButton(
     showChevron: Boolean = true,
     enabled: Boolean = true
 ) {
-    val effectiveStart = if (enabled) accentStart else Color(0xFF94A3B8)
-    val effectiveEnd = if (enabled) accentEnd else Color(0xFF64748B)
+    val start = if (enabled) accentStart else Color(0xFF94A3B8)
+    val end = if (enabled) accentEnd else Color(0xFF64748B)
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
-        color = StudioSurface,
-        border = BorderStroke(1.2.dp, effectiveStart.copy(alpha = 0.28f)),
-        shadowElevation = 3.dp,
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+        shadowElevation = 5.dp,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 58.dp)
+            .shadow(
+                elevation = 6.dp,
+                shape = RoundedCornerShape(16.dp),
+                ambientColor = start.copy(alpha = 0.40f),
+                spotColor = end.copy(alpha = 0.45f)
+            )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            effectiveStart.copy(alpha = 0.08f),
-                            StudioSurface,
-                            StudioSurface
-                        )
-                    )
+                    brush = Brush.linearGradient(colors = listOf(start, end)),
+                    shape = RoundedCornerShape(16.dp)
                 )
                 .padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left boxed vibrant gradient icon badge
+            // Left crisp WHITE boxed icon badge for razor-sharp contrast
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(42.dp)
                     .shadow(
-                        elevation = 4.dp,
+                        elevation = 3.dp,
                         shape = RoundedCornerShape(12.dp),
-                        ambientColor = effectiveStart.copy(alpha = 0.35f),
-                        spotColor = effectiveStart.copy(alpha = 0.45f)
+                        ambientColor = Color.Black.copy(alpha = 0.18f),
+                        spotColor = Color.Black.copy(alpha = 0.22f)
                     )
                     .background(
-                        brush = Brush.linearGradient(listOf(effectiveStart, effectiveEnd)),
+                        color = Color.White,
                         shape = RoundedCornerShape(12.dp)
                     )
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = text,
-                    tint = Color.White,
+                    tint = end,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -108,17 +106,17 @@ fun PremiumBoxIconButton(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = text,
-                    color = if (enabled) TextPrimary else TextSecondary,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        color = TextSecondary,
-                        fontSize = 11.sp,
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -131,13 +129,13 @@ fun PremiumBoxIconButton(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(28.dp)
-                        .background(effectiveStart.copy(alpha = 0.12f), RoundedCornerShape(9.dp))
+                        .background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(9.dp))
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = effectiveStart,
-                        modifier = Modifier.size(18.dp)
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
@@ -146,8 +144,9 @@ fun PremiumBoxIconButton(
 }
 
 /**
- * Compact header/toolbar button on pure white with a small solid colored icon box on the left
- * and bold button label on the right. Preserves a minimum 48dp touch target.
+ * Compact header/toolbar button with a RICH colored gradient background,
+ * a crisp WHITE boxed icon on the left side, and bold white label on the right.
+ * Preserves a minimum 48dp touch target for accessibility.
  */
 @Composable
 fun PremiumCompactBoxButton(
@@ -165,17 +164,23 @@ fun PremiumCompactBoxButton(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(12.dp),
-        color = StudioSurface,
-        border = BorderStroke(1.dp, start.copy(alpha = 0.34f)),
-        shadowElevation = 2.dp,
-        modifier = modifier.minimumInteractiveComponentSize()
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+        shadowElevation = 4.dp,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .shadow(
+                elevation = 4.dp,
+                shape = RoundedCornerShape(12.dp),
+                ambientColor = start.copy(alpha = 0.38f),
+                spotColor = end.copy(alpha = 0.42f)
+            )
     ) {
         Row(
             modifier = Modifier
                 .background(
-                    Brush.horizontalGradient(
-                        listOf(start.copy(alpha = 0.10f), StudioSurface)
-                    )
+                    brush = Brush.linearGradient(listOf(start, end)),
+                    shape = RoundedCornerShape(12.dp)
                 )
                 .padding(horizontal = 7.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -185,15 +190,12 @@ fun PremiumCompactBoxButton(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(24.dp)
-                    .background(
-                        brush = Brush.linearGradient(listOf(start, end)),
-                        shape = RoundedCornerShape(7.dp)
-                    )
+                    .background(Color.White, RoundedCornerShape(7.dp))
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = text,
-                    tint = Color.White,
+                    tint = end,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -201,8 +203,8 @@ fun PremiumCompactBoxButton(
             Text(
                 text = text,
                 fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (enabled) end else TextSecondary,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
                 maxLines = 1,
                 softWrap = false
             )
@@ -211,8 +213,8 @@ fun PremiumCompactBoxButton(
 }
 
 /**
- * Bold filled gradient primary CTA button with a frosted white icon box on the left
- * and crisp white label on the right.
+ * Bold filled gradient primary CTA button with a crisp WHITE boxed icon on the left
+ * and bold white label on the right.
  */
 @Composable
 fun PremiumFilledBoxButton(
@@ -231,8 +233,16 @@ fun PremiumFilledBoxButton(
         enabled = enabled,
         shape = RoundedCornerShape(14.dp),
         color = Color.Transparent,
-        shadowElevation = 4.dp,
-        modifier = modifier.heightIn(min = 48.dp)
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+        shadowElevation = 5.dp,
+        modifier = modifier
+            .heightIn(min = 50.dp)
+            .shadow(
+                elevation = 6.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = start.copy(alpha = 0.40f),
+                spotColor = end.copy(alpha = 0.48f)
+            )
     ) {
         Row(
             modifier = Modifier
@@ -248,12 +258,12 @@ fun PremiumFilledBoxButton(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(30.dp)
-                    .background(Color.White.copy(alpha = 0.24f), RoundedCornerShape(9.dp))
+                    .background(Color.White, RoundedCornerShape(9.dp))
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = text,
-                    tint = Color.White,
+                    tint = end,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -261,8 +271,8 @@ fun PremiumFilledBoxButton(
             Text(
                 text = text,
                 color = Color.White,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 softWrap = false
             )

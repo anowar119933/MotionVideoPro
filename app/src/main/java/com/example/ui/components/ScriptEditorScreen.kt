@@ -326,37 +326,24 @@ fun ScriptEditorScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
-                        OutlinedButton(
+                        PremiumBoxIconButton(
+                            text = stringResource(R.string.btn_replace_audio),
+                            icon = Icons.Default.UploadFile,
+                            accentStart = com.example.ui.theme.BtnTeal,
+                            accentEnd = com.example.ui.theme.BtnTealDeep,
                             onClick = onPickAudio,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("replace_audio_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, StudioBorder)
-                        ) {
-                            Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.btn_replace_audio), color = TextPrimary)
-                        }
+                            modifier = Modifier.testTag("replace_audio_button")
+                        )
                     } else {
-                        Button(
+                        PremiumBoxIconButton(
+                            text = stringResource(R.string.btn_upload_audio),
+                            subtitle = "MP3, WAV বা M4A অফলাইন অডিও নিন",
+                            icon = Icons.Default.UploadFile,
+                            accentStart = com.example.ui.theme.BtnOceanCyan,
+                            accentEnd = com.example.ui.theme.BtnOceanCyanDeep,
                             onClick = onPickAudio,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("upload_audio_button"),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CyanPrimary.copy(alpha = 0.16f),
-                                contentColor = CyanPrimary
-                            ),
-                            border = BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.6f))
-                        ) {
-                            Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.btn_upload_audio), fontWeight = FontWeight.Bold)
-                        }
+                            modifier = Modifier.testTag("upload_audio_button")
+                        )
                     }
                 }
             }
@@ -512,7 +499,11 @@ fun ScriptEditorScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
+                        PremiumFilledBoxButton(
+                            text = stringResource(R.string.btn_paste_script),
+                            icon = Icons.Default.ContentPaste,
+                            accentStart = com.example.ui.theme.BtnRoseCrimson,
+                            accentEnd = com.example.ui.theme.BtnRoseCrimsonDeep,
                             onClick = {
                                 val readResult = readFullClipboardText(context)
                                 when {
@@ -530,33 +521,15 @@ fun ScriptEditorScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
-                                .testTag("paste_script_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = EmeraldAccent.copy(alpha = 0.16f),
-                                contentColor = EmeraldAccent
-                            ),
-                            border = BorderStroke(1.dp, EmeraldAccent.copy(alpha = 0.7f))
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ContentPaste,
-                                contentDescription = stringResource(R.string.cd_paste_script),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.btn_paste_script),
-                                fontFamily = HindSiliguriFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                                .testTag("paste_script_button")
+                        )
 
                         if (uiState.scriptText.isNotEmpty()) {
-                            OutlinedButton(
+                            PremiumCompactBoxButton(
+                                text = stringResource(R.string.btn_append_script),
+                                icon = Icons.Default.PostAdd,
+                                accentStart = com.example.ui.theme.BtnMagenta,
+                                accentEnd = com.example.ui.theme.BtnMagentaDeep,
                                 onClick = {
                                     val readResult = readFullClipboardText(context)
                                     when {
@@ -578,27 +551,9 @@ fun ScriptEditorScreen(
                                     }
                                 },
                                 modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("append_script_button"),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.6f))
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PostAdd,
-                                    contentDescription = stringResource(R.string.cd_append_script),
-                                    tint = CyanPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = stringResource(R.string.btn_append_script),
-                                    fontFamily = HindSiliguriFamily,
-                                    color = CyanPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    maxLines = 1
-                                )
-                            }
+                                    .height(50.dp)
+                                    .testTag("append_script_button")
+                            )
                         }
                     }
 
