@@ -212,7 +212,7 @@ fun ExportScreen(
                                 text = "অডিও ছাড়া • আল্ট্রা ফাস্ট",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
-                                fontSize = 10.sp
+                                fontSize = 11.sp
                             )
                         }
                         Column(
@@ -240,7 +240,7 @@ fun ExportScreen(
                                 text = "প্যারালাল টার্বো • ভয়েস ও SFX",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
-                                fontSize = 10.sp
+                                fontSize = 11.sp
                             )
                         }
                     }
@@ -308,7 +308,7 @@ fun ExportScreen(
                                             text = mode.subtitle,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = TextMuted,
-                                            fontSize = 9.sp
+                                            fontSize = 11.sp
                                         )
                                     }
                                 }
@@ -370,7 +370,7 @@ fun ExportScreen(
                                     text = desc,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextMuted,
-                                    fontSize = 10.sp
+                                    fontSize = 11.sp
                                 )
                             }
                         }
@@ -434,10 +434,36 @@ fun ExportScreen(
                                     text = quality.label,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextMuted,
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     maxLines = 1
                                 )
                             }
+                        }
+                    }
+
+                    if (uiState.isLowRamDevice && uiState.exportQuality != ExportQuality.FAST_HD) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(GoldPrimary.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                                .border(1.dp, GoldPrimary.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ErrorOutline,
+                                contentDescription = null,
+                                tint = GoldPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "কম RAM ফোনে ক্র্যাশ এড়াতে এক্সপোর্ট স্বয়ংক্রিয়ভাবে 720p HD-তে নামানো হবে।",
+                                fontSize = 11.5.sp,
+                                color = GoldPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
 
@@ -495,7 +521,7 @@ fun ExportScreen(
                                     text = codec.subtitle,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextMuted,
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     maxLines = 1
                                 )
                             }
@@ -1618,7 +1644,13 @@ fun ExportScreen(
                                             setDataAndType(state.uri, "video/mp4")
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
-                                        runCatching { context.startActivity(viewIntent) }
+                                        runCatching { context.startActivity(viewIntent) }.onFailure {
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                "ভিডিও চালানোর মতো অ্যাপ পাওয়া যায়নি।",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
                                     },
                                     modifier = Modifier
                                         .weight(1f)
@@ -1636,9 +1668,16 @@ fun ExportScreen(
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                             type = "video/mp4"
                                             putExtra(Intent.EXTRA_STREAM, state.uri)
+                                            clipData = android.content.ClipData.newRawUri("Exported Video", state.uri)
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
-                                        runCatching { context.startActivity(Intent.createChooser(shareIntent, "Share Video")) }
+                                        runCatching { context.startActivity(Intent.createChooser(shareIntent, "Share Video")) }.onFailure {
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                "শেয়ার করা সম্ভব হয়নি।",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
                                     },
                                     modifier = Modifier
                                         .weight(1f)

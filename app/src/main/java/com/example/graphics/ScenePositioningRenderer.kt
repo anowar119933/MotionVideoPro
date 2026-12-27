@@ -6,6 +6,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import com.example.data.ActingMood
 import com.example.data.CameraFraming
 import com.example.data.CharacterActionDetector
@@ -133,6 +134,114 @@ object ScenePositioningRenderer {
         canvas.restore()
     }
 
+    private fun resolveEffectivePose(slide: MotionSlide): CharacterPose {
+        if (slide.isPoseManual) return slide.pose
+        return CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
+    }
+
+    private fun isSingleDesignatedSpeaker(slide: MotionSlide): Boolean {
+        if (slide.isDialogue) return false
+        val explicit = slide.activeSpeaker.trim()
+        val hasRoleSpeaker = explicit.isNotBlank() && !explicit.equals("narrator", ignoreCase = true)
+        val hasLabelSpeaker = slide.speakerLabel.isNotBlank() &&
+            !slide.speakerLabel.lowercase().contains("narrator") &&
+            !slide.speakerLabel.contains("বর্ণনাকারী")
+        return hasRoleSpeaker || hasLabelSpeaker
+    }
+
+    private fun shortRoleLabel(spec: FullBodyCharacterRig.RoleSpec, overrideLabel: String = ""): String {
+        val cleanOverride = overrideLabel.trim().substringBefore(":").substringBefore("(").trim()
+        if (cleanOverride.isNotEmpty() && cleanOverride.length <= 16 &&
+            !cleanOverride.equals("narrator", true) && !cleanOverride.contains("বর্ণনাকারী")
+        ) {
+            return cleanOverride
+        }
+        val bnInside = spec.displayLabel.substringAfter("(", "").substringBefore(")", "").trim()
+        val picked = if (bnInside.isNotEmpty()) bnInside.substringBefore("/").trim()
+        else spec.displayLabel.substringBefore(" (").substringBefore("/").trim()
+        return picked.take(14).ifBlank { "চরিত্র" }
+    }
+
+    private fun poseShortStatus(pose: CharacterPose): String = when (pose) {
+        CharacterPose.STANDING -> ""
+        CharacterPose.SITTING, CharacterPose.SITTING_GROUND -> "বসে"
+        CharacterPose.WALKING -> "হাঁটছে"
+        CharacterPose.RUNNING -> "দৌড়াচ্ছে"
+        CharacterPose.EATING_RICE -> "খাচ্ছে"
+        CharacterPose.DRINKING_TEA -> "চা খাচ্ছে"
+        CharacterPose.COOKING -> "রান্না করছে"
+        CharacterPose.SLEEPING -> "ঘুমাচ্ছে"
+        CharacterPose.READING -> "পড়ছে/লিখছে"
+        CharacterPose.PRAYING -> "প্রার্থনা"
+        CharacterPose.WORKING_FARM -> "কাজ করছে"
+        CharacterPose.COUNTING_MONEY -> "টাকা গুনছে"
+        CharacterPose.PHONE_CALL -> "ফোনে কথা"
+        CharacterPose.FOLDED_HANDS -> "হাতজোড়"
+        CharacterPose.STANDING_ANGRY -> "রেগে আছে"
+        CharacterPose.SLAPPING -> "চড়"
+        CharacterPose.PUNCHING -> "ঘুষি"
+        CharacterPose.PUSHING -> "ধাক্কা"
+        CharacterPose.CHASING_STICK -> "লাঠি হাতে"
+        CharacterPose.FALLEN_DOWN -> "পড়ে গেছে"
+        CharacterPose.LIMPING -> "খুঁড়িয়ে হাঁটছে"
+        CharacterPose.STORMING_OFF -> "রেগে যাচ্ছে"
+    }
+
+    private fun listenerReactionShort(reaction: ListenerReaction?): String = when (reaction) {
+        ListenerReaction.NODDING -> "শুনছে"
+        ListenerReaction.SURPRISED -> "অবাক"
+        ListenerReaction.WORRIED -> "চিন্তিত"
+        ListenerReaction.CURIOUS -> "মনোযোগী"
+        ListenerReaction.SMIRKING_MOCKING -> "বিদ্রূপ"
+        null -> "শুনছে"
+    }
+
+    private fun drawActorRoleStateTag(
+        canvas: Canvas,
+        cx: Float,
+        topY: Float,
+        charH: Float,
+        roleText: String,
+        statusText: String,
+        isSpeaking: Boolean,
+        zone: RectF
+    ) {
+        val textSize = (charH * 0.068f).coerceIn(10.5f, 14f)
+        paint.typeface = Typeface.DEFAULT_BOLD
+        paint.isFakeBoldText = true
+        paint.textSize = textSize
+        paint.textAlign = Paint.Align.CENTER
+        val dotSpace = if (isSpeaking) textSize * 0.9f else 0f
+        val fullLabel = if (statusText.isNotBlank()) "$roleText • $statusText" else roleText
+        val padH = textSize * 0.85f
+        val pillW = (paint.measureText(fullLabel) + padH * 2f + dotSpace).coerceAtMost(zone.width() * 0.46f)
+        val pillH = textSize * 1.65f
+        val clampedCx = cx.coerceIn(zone.left + pillW * 0.5f + 4f, zone.right - pillW * 0.5f - 4f)
+        val py = topY.coerceIn(zone.top + 4f, zone.bottom - pillH - 4f)
+        rect.set(clampedCx - pillW * 0.5f, py, clampedCx + pillW * 0.5f, py + pillH)
+
+        paint.color = if (isSpeaking) Color.argb(232, 6, 48, 42) else Color.argb(198, 15, 23, 42)
+        canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, paint)
+        stroke.color = if (isSpeaking) 0xFF10B981.toInt() else 0x8894A3B8.toInt()
+        stroke.strokeWidth = if (isSpeaking) 2.0f else 1.1f
+        canvas.drawRoundRect(rect, pillH * 0.5f, pillH * 0.5f, stroke)
+
+        val textStartOffset = if (isSpeaking) {
+            val dotX = rect.left + padH * 0.7f + textSize * 0.25f
+            paint.color = 0xFF34D399.toInt()
+            canvas.drawCircle(dotX, rect.centerY(), textSize * 0.26f, paint)
+            dotSpace * 0.45f
+        } else 0f
+
+        paint.color = if (isSpeaking) 0xFFECFDF5.toInt() else 0xFFCBD5E1.toInt()
+        canvas.drawText(
+            fullLabel,
+            clampedCx + textStartOffset,
+            rect.centerY() + textSize * 0.34f,
+            paint
+        )
+    }
+
     private fun drawFaceToFaceDeskScene(
         canvas: Canvas,
         zone: RectF,
@@ -152,14 +261,19 @@ object ScenePositioningRenderer {
         val rightX = zone.right - zone.width() * 0.26f
         val charCy = floorY - charH * 0.46f
 
-        val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
-        val hasActionPose = CharacterActionDetector.isExplicitStoryAction(effectivePose)
+        val effectivePose = resolveEffectivePose(slide)
+        val hasActionPose = slide.isPoseManual || CharacterActionDetector.isExplicitStoryAction(effectivePose)
         val walkOffset = if (CharacterActionDetector.isWalkingOrMoving(effectivePose)) {
             sin(t * if (effectivePose == CharacterPose.RUNNING) 3.4f else 1.7f) * zone.width() * 0.12f
         } else 0f
 
-        // Natural turn-taking conversation (alternates smoothly between speaker and listener!)
-        val leftSpeaking = ((t / 3.4f).toInt() % 2 == 0) || progress < 0.15f
+        // Honor single explicit speaker instead of blindly flipping turns every 3.4s!
+        // In true dialogue slides, flip deterministically by slide progress (matches preview & export).
+        val leftSpeaking = if (isSingleDesignatedSpeaker(slide)) {
+            true
+        } else {
+            progress < 0.52f
+        }
         val leftDrawX = leftX + if (leftSpeaking) walkOffset else 0f
         val rightDrawX = rightX - if (!leftSpeaking) walkOffset else 0f
         // Ground contact shadows
@@ -169,6 +283,8 @@ object ScenePositioningRenderer {
         val leftReaction = resolveListenerReaction(slide, speaker)
         val rightReaction = resolveListenerReaction(slide, listener)
         val activePose = if (hasActionPose) effectivePose else CharacterPose.SITTING
+        val leftPose = if (leftSpeaking) activePose else if (slide.isPoseManual) effectivePose else CharacterPose.SITTING
+        val rightPose = if (!leftSpeaking) activePose else CharacterPose.SITTING
 
         // Left character (facing right toward desk & listener)
         canvas.save()
@@ -180,7 +296,7 @@ object ScenePositioningRenderer {
             canvas, speaker, leftDrawX, charCy, floorY, charH, t,
             if (leftSpeaking) beat else beat * 0.12f,
             if (leftSpeaking) slide.characterExpression else expressionForReaction(leftReaction),
-            facingLeft = false, pose = if (leftSpeaking) activePose else CharacterPose.SITTING, isSpeaking = leftSpeaking,
+            facingLeft = false, pose = leftPose, isSpeaking = leftSpeaking,
             onPhoneCall = onPhoneCall && leftSpeaking,
             reaction = if (leftSpeaking) null else leftReaction
         )
@@ -196,10 +312,31 @@ object ScenePositioningRenderer {
             canvas, listener, rightDrawX, charCy, floorY, charH, t + 0.8f,
             if (!leftSpeaking) beat else beat * 0.12f,
             if (!leftSpeaking) slide.characterExpression else expressionForReaction(rightReaction),
-            facingLeft = true, pose = if (!leftSpeaking) activePose else CharacterPose.SITTING, isSpeaking = !leftSpeaking,
+            facingLeft = true, pose = rightPose, isSpeaking = !leftSpeaking,
             reaction = if (!leftSpeaking) null else rightReaction
         )
         canvas.restore()
+
+        // Clear role + live speaking/action badges above each actor
+        val tagTopY = (floorY - charH * 1.04f)
+        val leftAction = poseShortStatus(leftPose)
+        val rightAction = poseShortStatus(rightPose)
+        drawActorRoleStateTag(
+            canvas, leftDrawX, tagTopY, charH,
+            roleText = shortRoleLabel(speaker, slide.speakerLabel),
+            statusText = if (leftSpeaking) (if (leftAction.isNotBlank() && leftAction != "বসে") "বলছে/$leftAction" else "কথা বলছে")
+            else listenerReactionShort(leftReaction),
+            isSpeaking = leftSpeaking,
+            zone = zone
+        )
+        drawActorRoleStateTag(
+            canvas, rightDrawX, tagTopY, charH,
+            roleText = shortRoleLabel(listener),
+            statusText = if (!leftSpeaking) (if (rightAction.isNotBlank() && rightAction != "বসে") "বলছে/$rightAction" else "কথা বলছে")
+            else listenerReactionShort(rightReaction),
+            isSpeaking = !leftSpeaking,
+            zone = zone
+        )
 
         // Grounded Office Desk between them (with clean laptop prop)
         val deskW = zone.width() * 0.46f
@@ -252,23 +389,36 @@ object ScenePositioningRenderer {
             )
         }
 
-        val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
-        val hasActionPose = CharacterActionDetector.isExplicitStoryAction(effectivePose)
-        val activeTurnIdx = ((t / 3.4f).toInt() % positions.size)
+        val effectivePose = resolveEffectivePose(slide)
+        val hasActionPose = slide.isPoseManual || CharacterActionDetector.isExplicitStoryAction(effectivePose)
+        val activeTurnIdx = if (isSingleDesignatedSpeaker(slide)) {
+            0
+        } else {
+            (progress * positions.size).toInt().coerceIn(0, positions.lastIndex)
+        }
 
+        val tagTopY = (floorY - charH * 1.04f)
         positions.forEachIndexed { idx, (role, x, facingLeft) ->
             val isActive = idx == activeTurnIdx
             val reaction = if (isActive) null else resolveListenerReaction(slide, role)
+            val actorPose = if (isActive && hasActionPose) effectivePose else CharacterPose.SITTING
             drawGroundShadow(canvas, x, floorY, charH * 0.26f)
             drawActor(
                 canvas, role, x, charCy, floorY, charH,
                 t + idx * 0.7f, if (isActive) beat else beat * 0.12f,
                 if (isActive) slide.characterExpression else expressionForReaction(reaction ?: ListenerReaction.NODDING),
                 facingLeft = facingLeft,
-                pose = if (isActive && hasActionPose) effectivePose else CharacterPose.SITTING,
+                pose = actorPose,
                 isSpeaking = isActive,
                 onPhoneCall = onPhoneCall && isActive,
                 reaction = reaction
+            )
+            drawActorRoleStateTag(
+                canvas, x, tagTopY, charH,
+                roleText = shortRoleLabel(role, if (idx == 0) slide.speakerLabel else ""),
+                statusText = if (isActive) "কথা বলছে" else listenerReactionShort(reaction),
+                isSpeaking = isActive,
+                zone = zone
             )
         }
 
@@ -334,22 +484,39 @@ object ScenePositioningRenderer {
         val charH = (min(zone.width() * 0.56f, zone.height() * 0.84f) * framingScale).coerceIn(114f, zone.height() * 0.92f)
         val charCy = floorY - charH * 0.46f
 
-        val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
-        val hasActionPose = CharacterActionDetector.isExplicitStoryAction(effectivePose)
+        val effectivePose = resolveEffectivePose(slide)
+        val hasActionPose = slide.isPoseManual || CharacterActionDetector.isExplicitStoryAction(effectivePose)
         val isMoving = CharacterActionDetector.isWalkingOrMoving(effectivePose)
         val walkShift = if (isMoving) sin(t * if (effectivePose == CharacterPose.RUNNING) 3.4f else 1.8f) * zone.width() * 0.14f else 0f
+        val tagTopY = (floorY - charH * 1.04f)
 
         if (listener != null) {
             val leftX = zone.left + zone.width() * 0.30f + walkShift * 0.65f
             val rightX = zone.right - zone.width() * 0.30f
             val reaction = resolveListenerReaction(slide, listener)
+            val speakerPose = if (hasActionPose) effectivePose else CharacterPose.STANDING
             drawGroundShadow(canvas, leftX, floorY, charH * 0.28f)
             drawGroundShadow(canvas, rightX, floorY, charH * 0.28f)
             drawActor(canvas, speaker, leftX, charCy, floorY, charH, t, beat, slide.characterExpression,
-                facingLeft = false, pose = if (hasActionPose) effectivePose else CharacterPose.STANDING, isSpeaking = true, onPhoneCall = onPhoneCall)
+                facingLeft = false, pose = speakerPose, isSpeaking = true, onPhoneCall = onPhoneCall)
             drawActor(canvas, listener, rightX, charCy, floorY, charH, t + 1.0f, beat * 0.12f,
                 expressionForReaction(reaction),
                 facingLeft = true, pose = CharacterPose.STANDING, isSpeaking = false, reaction = reaction)
+            val spkAction = poseShortStatus(speakerPose)
+            drawActorRoleStateTag(
+                canvas, leftX, tagTopY, charH,
+                roleText = shortRoleLabel(speaker, slide.speakerLabel),
+                statusText = if (spkAction.isNotBlank()) "বলছে/$spkAction" else "কথা বলছে",
+                isSpeaking = true,
+                zone = zone
+            )
+            drawActorRoleStateTag(
+                canvas, rightX, tagTopY, charH,
+                roleText = shortRoleLabel(listener),
+                statusText = listenerReactionShort(reaction),
+                isSpeaking = false,
+                zone = zone
+            )
         } else {
             val cx = zone.centerX() + walkShift
             drawGroundShadow(canvas, cx, floorY, charH * 0.30f)
@@ -388,8 +555,8 @@ object ScenePositioningRenderer {
         val speakerH = (min(zone.width() * 0.46f, zone.height() * 0.86f) * framingScale).coerceIn(112f, zone.height() * 0.92f)
         val speakerX = zone.left + zone.width() * 0.22f
         val speakerCy = floorY - speakerH * 0.46f
-        val effectivePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
-        val hasActionPose = CharacterActionDetector.isExplicitStoryAction(effectivePose)
+        val effectivePose = resolveEffectivePose(slide)
+        val hasActionPose = slide.isPoseManual || CharacterActionDetector.isExplicitStoryAction(effectivePose)
         val speakerPose = when {
             hasActionPose -> effectivePose
             slide.positioning == ScenePositioning.GROUP_CIRCLE -> CharacterPose.SITTING
@@ -403,6 +570,13 @@ object ScenePositioningRenderer {
             pose = speakerPose,
             isSpeaking = true,
             onPhoneCall = onPhoneCall
+        )
+        drawActorRoleStateTag(
+            canvas, speakerX, floorY - speakerH * 1.04f, speakerH,
+            roleText = shortRoleLabel(speaker, slide.speakerLabel),
+            statusText = "কথা বলছে",
+            isSpeaking = true,
+            zone = zone
         )
 
         // Curved arc of attentive reactive listeners turning gaze toward speaker

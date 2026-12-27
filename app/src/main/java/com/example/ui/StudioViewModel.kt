@@ -17,7 +17,9 @@ import com.example.data.FbAdStudioDraft
 import com.example.data.KeywordMatcher
 import com.example.data.LocalDraftStore
 import com.example.data.MotionSlide
+import com.example.data.ProjectRepository
 import com.example.data.PromoAssetManager
+import com.example.data.SavedProjectSummary
 import com.example.data.SemanticSfxMatcher
 import com.example.data.SfxCatalog
 import com.example.data.SfxCueType
@@ -32,6 +34,7 @@ import kotlinx.coroutines.withContext
 import com.example.media.AudioEngine
 import com.example.media.BgmEngine
 import com.example.media.SfxEngine
+import com.example.media.VideoExportService
 import com.example.media.VideoExporter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -90,6 +93,11 @@ data class StudioUiState(
     val editingSlide: MotionSlide? = null,
     val showAppInfo: Boolean = false,
     val showRestoreDialog: Boolean = false,
+    val showProjectsDialog: Boolean = false,
+    val savedProjects: List<SavedProjectSummary> = emptyList(),
+    val activeProjectId: String = "",
+    val activeProjectName: String = "",
+    val isLowRamDevice: Boolean = false,
     val exportState: ExportState = ExportState.Idle,
     val statusBanner: String? = null
 ) {
@@ -126,10 +134,10 @@ data class StudioUiState(
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
 
     private val store = LocalDraftStore(application)
+    private val projectRepo = ProjectRepository(application)
     private val audioEngine = AudioEngine(application)
     private val sfxEngine = SfxEngine()
     private val bgmEngine = BgmEngine()
-    private val videoExporter = VideoExporter(application)
 
     private val _uiState = MutableStateFlow(
         StudioUiState(
@@ -160,13 +168,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             exportFps = store.loadExportFps(),
             exportQuality = store.loadExportQuality(),
             exportCodec = store.loadExportCodec(),
-            exportIncludeAudio = store.loadExportIncludeAudio()
+            exportIncludeAudio = store.loadExportIncludeAudio(),
+            activeProjectId = store.loadActiveProjectId(),
+            activeProjectName = store.loadActiveProjectName(),
+            isLowRamDevice = VideoExporter.isLowRamDevice(application),
+            exportState = VideoExportService.exportStateFlow.value
         )
     )
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
     private var tickerJob: Job? = null
-    private var exportJob: Job? = null
     private var scriptSaveJob: Job? = null
     private var lastSfxSlideIdx: Int = -1
     private var lastPlayedSfxCue: SfxCueType? = null
@@ -182,7 +193,35 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         bgmEngine.autoDucking = init.autoDuckingEnabled
         bgmEngine.duckFloor = init.duckDepth
         audioEngine.setVoiceGain(init.voiceVolume)
-        // Preload heavy 4K host cutout, custom studio wallpaper, and 473-icon matcher off the UI thread!
+
+        // Observe background foreground-service video export state & notices
+        viewModelScope.launch {
+            VideoExportService.exportStateFlow.collect { expState ->
+                _uiState.update { it.copy(exportState = expState) }
+            }
+        }
+        viewModelScope.launch {
+            VideoExportService.lastNoticeFlow.collect { notice ->
+                if (!notice.isNullOrBlank()) {
+                    _uiState.update { it.copy(statusBanner = notice) }
+                    VideoExportService.consumeNotice()
+                }
+            }
+        }
+        viewModelScope.launch {
+            VideoExportService.lastExportResultFlow.collect { res ->
+                if (res != null) {
+                    AppAnalyticsTracker.logExportCompleted(
+                        aspectRatio = _uiState.value.aspectRatio.name,
+                        codec = res.codecLabel,
+                        includesAudio = res.includesAudio
+                    )
+                    previewSfx(SfxCueType.CASH_REGISTER_DING)
+                }
+            }
+        }
+
+        // Preload heavy 4K host cutout, custom studio wallpaper, matcher, saved projects, and persisted audio off the UI thread!
         viewModelScope.launch {
             withContext(Dispatchers.Default) {
                 SmartIconMatcher.warmUp()
@@ -190,16 +229,43 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val hostVer = HostPhotoProcessor.preloadActiveHostBitmap(application)
             val bgVer = StudioBackgroundManager.preloadCustomBackground(application)
             val fbIds = withContext(Dispatchers.IO) { PromoAssetManager.getFbAdImageIds(application) }
+            val projects = projectRepo.listProjects()
             _uiState.update {
                 it.copy(
                     hostPhotoVersion = hostVer,
                     studioBgVersion = bgVer,
+                    savedProjects = projects,
                     fbAdImageVersion = PromoAssetManager.currentVersion(),
                     fbAdDraft = it.fbAdDraft.copy(
                         imageIds = fbIds,
                         whatsapp = it.brandPhone.ifBlank { it.fbAdDraft.whatsapp }
                     )
                 )
+            }
+
+            // Restore previously selected audio file seamlessly across app restarts
+            val savedAudioPath = withContext(Dispatchers.IO) { store.loadPersistedAudioPath() }
+            val savedAudioName = withContext(Dispatchers.IO) { store.loadPersistedAudioName() }
+            val savedAudioUri = withContext(Dispatchers.IO) { store.loadPersistedAudioUri() }
+            if (savedAudioPath.isNotBlank()) {
+                val audioFile = java.io.File(savedAudioPath)
+                if (audioFile.exists() && audioFile.length() > 0L) {
+                    val uriObj = runCatching {
+                        if (savedAudioUri.isNotBlank()) Uri.parse(savedAudioUri) else null
+                    }.getOrNull()
+                    audioEngine.loadAudioFromFile(
+                        file = audioFile,
+                        displayName = savedAudioName.ifBlank { audioFile.name },
+                        originalUri = uriObj
+                    ).onSuccess { restoredTrack ->
+                        _uiState.update { cur ->
+                            cur.copy(audioTrack = restoredTrack)
+                        }
+                        applyLiveVoiceGain(_uiState.value)
+                    }
+                } else {
+                    withContext(Dispatchers.IO) { store.clearPersistedAudioMeta() }
+                }
             }
         }
     }
@@ -219,70 +285,99 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun loadDemoScript() {
-        val demo = KeywordMatcher.SAMPLE_DEMO_SCRIPT
-        val generated = KeywordMatcher.parseScript(demo)
-        _uiState.update {
-            it.copy(
-                scriptText = demo,
-                slides = generated,
-                playbackPositionMs = 0L,
-                statusBanner = "Loaded ${generated.size} demo slides!"
-            )
+        viewModelScope.launch {
+            val demo = KeywordMatcher.SAMPLE_DEMO_SCRIPT
+            _uiState.update { it.copy(isGeneratingSlides = true) }
+            val generated = withContext(Dispatchers.Default) {
+                KeywordMatcher.parseScript(demo)
+            }
+            _uiState.update {
+                it.copy(
+                    scriptText = demo,
+                    slides = generated,
+                    isGeneratingSlides = false,
+                    playbackPositionMs = 0L,
+                    statusBanner = "Loaded ${generated.size} demo slides!"
+                )
+            }
+            scriptSaveJob?.cancel()
+            withContext(Dispatchers.IO) {
+                store.saveScript(demo)
+                store.saveSlides(generated)
+            }
+            previewSfx(SfxCueType.CASH_REGISTER_DING)
+            startPlayback()
         }
-        scriptSaveJob?.cancel()
-        viewModelScope.launch(Dispatchers.IO) {
-            store.saveScript(demo)
-            store.saveSlides(generated)
-        }
-        previewSfx(SfxCueType.CASH_REGISTER_DING)
-        startPlayback()
     }
 
     fun loadCashflowPreset() {
-        val preset = com.example.data.CashflowTagRegistry.CASHFLOW_SAMPLE_SCRIPT
-        val generated = KeywordMatcher.parseScript(preset)
-        _uiState.update {
-            it.copy(
-                scriptText = preset,
-                slides = generated,
-                playbackPositionMs = 0L,
-                statusBanner = "ক্যাশফ্লো প্রিসেট লোড হয়েছে (${generated.size}টি স্লাইড)!"
-            )
+        viewModelScope.launch {
+            val preset = com.example.data.CashflowTagRegistry.CASHFLOW_SAMPLE_SCRIPT
+            _uiState.update { it.copy(isGeneratingSlides = true) }
+            val generated = withContext(Dispatchers.Default) {
+                KeywordMatcher.parseScript(preset)
+            }
+            _uiState.update {
+                it.copy(
+                    scriptText = preset,
+                    slides = generated,
+                    isGeneratingSlides = false,
+                    playbackPositionMs = 0L,
+                    statusBanner = "ক্যাশফ্লো প্রিসেট লোড হয়েছে (${generated.size}টি স্লাইড)!"
+                )
+            }
+            scriptSaveJob?.cancel()
+            withContext(Dispatchers.IO) {
+                store.saveScript(preset)
+                store.saveSlides(generated)
+            }
+            previewSfx(SfxCueType.CASH_REGISTER_DING)
+            startPlayback()
         }
-        scriptSaveJob?.cancel()
-        viewModelScope.launch(Dispatchers.IO) {
-            store.saveScript(preset)
-            store.saveSlides(generated)
-        }
-        previewSfx(SfxCueType.CASH_REGISTER_DING)
-        startPlayback()
     }
 
     fun generateSlidesFromScript(): Int {
         val rawScript = _uiState.value.scriptText
-        val parsed = KeywordMatcher.parseScript(rawScript)
-        if (parsed.isEmpty()) {
+        if (rawScript.isBlank()) {
             _uiState.update { it.copy(statusBanner = "Add at least one script line first.") }
             return 0
         }
-        val audioDur = _uiState.value.audioTrack?.durationMs ?: 0L
-        val aligned = autoAlignSlidesIfNeeded(parsed, audioDur)
-        _uiState.update {
-            it.copy(
-                slides = aligned,
-                playbackPositionMs = 0L,
-                activeTab = StudioTab.STUDIO,
-                statusBanner = "Generated ${aligned.size} live-motion 3D slides!"
-            )
+        viewModelScope.launch {
+            _uiState.update { it.copy(isGeneratingSlides = true) }
+            val parsed = withContext(Dispatchers.Default) {
+                KeywordMatcher.parseScript(rawScript)
+            }
+            if (parsed.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        isGeneratingSlides = false,
+                        statusBanner = "Add at least one script line first."
+                    )
+                }
+                return@launch
+            }
+            val audioDur = _uiState.value.audioTrack?.durationMs ?: 0L
+            val aligned = withContext(Dispatchers.Default) {
+                autoAlignSlidesIfNeeded(parsed, audioDur)
+            }
+            _uiState.update {
+                it.copy(
+                    slides = aligned,
+                    isGeneratingSlides = false,
+                    playbackPositionMs = 0L,
+                    activeTab = StudioTab.STUDIO,
+                    statusBanner = "Generated ${aligned.size} live-motion 3D slides!"
+                )
+            }
+            withContext(Dispatchers.IO) {
+                store.saveScript(rawScript)
+                store.saveSlides(aligned)
+            }
+            previewSfx(SfxCueType.FAST_AIR_WHOOSH)
+            AppAnalyticsTracker.logSlidesGenerated(aligned.size)
+            startPlayback()
         }
-        viewModelScope.launch(Dispatchers.IO) {
-            store.saveScript(rawScript)
-            store.saveSlides(aligned)
-        }
-        previewSfx(SfxCueType.FAST_AIR_WHOOSH)
-        AppAnalyticsTracker.logSlidesGenerated(aligned.size)
-        startPlayback()
-        return aligned.size
+        return _uiState.value.slides.size
     }
 
     fun generateSlidesFromScriptAsync(onResult: (Int) -> Unit) {
@@ -484,23 +579,29 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val endStr = "%02d:%02d".format(nextEndSec / 60, nextEndSec % 60)
         val newLine = "[$startStr - $endStr] [Narrator]: এই মুহূর্তে $locationTag এলাকার লাইভ ম্যাপ আপডেট দেখুন।"
         val updated = if (current.isBlank()) newLine else "$current\n$newLine"
-        val parsed = KeywordMatcher.parseScript(updated)
-        _uiState.update {
-            it.copy(
-                scriptText = updated,
-                slides = parsed,
-                showLiveBdMap = true,
-                playbackPositionMs = parsed.lastOrNull()?.startMs ?: 0L,
-                activeTab = StudioTab.STUDIO,
-                statusBanner = "✓ লাইভ ম্যাপে যুক্ত হয়েছে: $locationTag"
-            )
+        viewModelScope.launch {
+            _uiState.update { it.copy(isGeneratingSlides = true) }
+            val parsed = withContext(Dispatchers.Default) {
+                KeywordMatcher.parseScript(updated)
+            }
+            _uiState.update {
+                it.copy(
+                    scriptText = updated,
+                    slides = parsed,
+                    isGeneratingSlides = false,
+                    showLiveBdMap = true,
+                    playbackPositionMs = parsed.lastOrNull()?.startMs ?: 0L,
+                    activeTab = StudioTab.STUDIO,
+                    statusBanner = "✓ লাইভ ম্যাপে যুক্ত হয়েছে: $locationTag"
+                )
+            }
+            withContext(Dispatchers.IO) {
+                store.saveScript(updated)
+                store.saveSlides(parsed)
+                store.saveLiveBdMapEnabled(true)
+            }
+            previewSfx(SfxCueType.FAST_AIR_WHOOSH)
         }
-        viewModelScope.launch(Dispatchers.IO) {
-            store.saveScript(updated)
-            store.saveSlides(parsed)
-            store.saveLiveBdMapEnabled(true)
-        }
-        previewSfx(SfxCueType.FAST_AIR_WHOOSH)
     }
 
     fun updateCustomHostPhoto(uri: Uri) {
@@ -733,15 +834,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(statusBanner = "আগে স্ক্রিপ্ট থেকে স্লাইড তৈরি করুন।") }
             return
         }
-        val rematched = KeywordMatcher.autoRematchAll(current)
-        _uiState.update {
-            it.copy(
-                slides = rematched,
-                statusBanner = "সব ${rematched.size}টি সিন, সাউন্ড ইফেক্ট ও মিউজিক অটো ম্যাচ হয়েছে ✓"
-            )
+        viewModelScope.launch {
+            _uiState.update { it.copy(isGeneratingSlides = true) }
+            val rematched = withContext(Dispatchers.Default) {
+                KeywordMatcher.autoRematchAll(current).mapIndexed { i, s ->
+                    val orig = current.getOrNull(i)
+                    if (orig != null && orig.isPoseManual) s.copy(pose = orig.pose, isPoseManual = true) else s
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    slides = rematched,
+                    isGeneratingSlides = false,
+                    statusBanner = "সব ${rematched.size}টি সিন, সাউন্ড ইফেক্ট ও মিউজিক অটো ম্যাচ হয়েছে ✓"
+                )
+            }
+            withContext(Dispatchers.IO) { store.saveSlides(rematched) }
+            previewSfx(SfxCueType.SUCCESS_CHIME)
         }
-        viewModelScope.launch(Dispatchers.IO) { store.saveSlides(rematched) }
-        previewSfx(SfxCueType.SUCCESS_CHIME)
     }
 
     fun setExportFps(fps: Int) {
@@ -772,11 +882,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun loadAudioUri(uri: Uri) {
         viewModelScope.launch {
             pausePlayback()
-            _uiState.update { it.copy(isLoadingAudio = true, statusBanner = "Loading audio into device RAM...") }
+            _uiState.update { it.copy(isLoadingAudio = true, statusBanner = "Loading audio into device storage...") }
             val result = audioEngine.loadAudio(uri)
             result.onSuccess { track ->
+                val savedPath = audioEngine.cachedFile?.absolutePath.orEmpty()
+                if (savedPath.isNotBlank()) {
+                    withContext(Dispatchers.IO) {
+                        store.savePersistedAudioMeta(
+                            filePath = savedPath,
+                            displayName = track.fileName,
+                            originalUri = uri.toString()
+                        )
+                    }
+                }
                 val currentSlides = _uiState.value.slides
-                val alignedSlides = autoAlignSlidesIfNeeded(currentSlides, track.durationMs)
+                val alignedSlides = withContext(Dispatchers.Default) {
+                    autoAlignSlidesIfNeeded(currentSlides, track.durationMs)
+                }
                 val didAutoSync = alignedSlides !== currentSlides
                 val syncNote = if (didAutoSync) " • ${alignedSlides.size}টি স্লাইড অটো সিঙ্ক ✓" else ""
                 val quietNote = if (track.isQuiet) {
@@ -792,7 +914,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
                 if (didAutoSync) {
-                    viewModelScope.launch(Dispatchers.IO) { store.saveSlides(alignedSlides) }
+                    withContext(Dispatchers.IO) { store.saveSlides(alignedSlides) }
                 }
                 applyLiveVoiceGain(_uiState.value)
                 previewSfx(SfxCueType.BUBBLE_POP)
@@ -810,11 +932,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun clearAudio() {
         pausePlayback()
         audioEngine.release()
+        audioEngine.clearPersistedAudioFiles()
+        viewModelScope.launch(Dispatchers.IO) { store.clearPersistedAudioMeta() }
         _uiState.update {
             it.copy(
                 audioTrack = null,
                 playbackPositionMs = 0L,
-                statusBanner = "Audio cleared from RAM."
+                statusBanner = "Audio cleared."
             )
         }
     }
@@ -855,8 +979,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
                 val curState = _uiState.value
                 val duration = curState.totalDurationMs
-                val nextPos = if (curState.audioTrack != null && audioEngine.isPlaying()) {
-                    audioEngine.currentPositionMs()
+                val nextPos = if (curState.audioTrack != null) {
+                    val audioPos = audioEngine.currentPositionMs()
+                    if (audioEngine.isPlaying()) audioPos
+                    else if (audioPos > 0L && curState.playbackPositionMs + delta < curState.audioTrack.durationMs) {
+                        curState.playbackPositionMs + delta
+                    } else {
+                        curState.playbackPositionMs + delta
+                    }
                 } else {
                     curState.playbackPositionMs + delta
                 }
@@ -956,24 +1086,32 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun pausePlayback() {
         tickerJob?.cancel()
         tickerJob = null
+        val curAudioPos = if (_uiState.value.audioTrack != null) audioEngine.currentPositionMs() else -1L
         audioEngine.pause()
         bgmEngine.stopLoop()
-        _uiState.update { it.copy(isPlaying = false) }
+        _uiState.update { state ->
+            state.copy(
+                isPlaying = false,
+                playbackPositionMs = if (curAudioPos >= 0L) curAudioPos.coerceIn(0L, state.totalDurationMs) else state.playbackPositionMs
+            )
+        }
     }
 
     fun seekTo(positionMs: Long) {
         val clamped = positionMs.coerceIn(0L, _uiState.value.totalDurationMs)
         if (_uiState.value.audioTrack != null) audioEngine.seekTo(clamped)
         lastSfxSlideIdx = -1
+        lastPlayedSfxCue = null
         triggeredSlideVerdictKeys.clear()
-        _uiState.update { it.copy(playbackPositionMs = clamped, beatLevel = audioEngine.amplitudeAt(clamped)) }
+        val amp = if (_uiState.value.audioTrack != null) audioEngine.amplitudeAt(clamped) else 0.42f
+        _uiState.update { it.copy(playbackPositionMs = clamped, beatLevel = amp) }
     }
 
     fun stepSlide(delta: Int) {
         val slides = _uiState.value.slides
         if (slides.isEmpty()) return
         val nextIdx = (_uiState.value.activeSlideIndex + delta).coerceIn(0, slides.lastIndex)
-        seekTo(slides[nextIdx].startMs + 80L)
+        seekTo(slides[nextIdx].startMs)
         previewSfx(SfxCueType.FAST_AIR_WHOOSH)
     }
 
@@ -992,7 +1130,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(slides = list, editingSlide = null, statusBanner = "Slide #${updated.index + 1} updated!")
         }
-        store.saveSlides(list)
+        viewModelScope.launch(Dispatchers.IO) { store.saveSlides(list) }
         previewSfx(SfxCueType.BUBBLE_POP)
     }
 
@@ -1001,7 +1139,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             if (s.id == updated.id) updated.copy(index = idx) else s.copy(index = idx)
         }
         _uiState.update { it.copy(slides = list) }
-        store.saveSlides(list)
+        viewModelScope.launch(Dispatchers.IO) { store.saveSlides(list) }
     }
 
     fun deleteSlide(slideId: String) {
@@ -1011,7 +1149,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(slides = list, playbackPositionMs = 0L, statusBanner = "Slide removed.")
         }
-        store.saveSlides(list)
+        viewModelScope.launch(Dispatchers.IO) { store.saveSlides(list) }
     }
 
     fun nudgeSlideTiming(slideId: String, startDeltaMs: Long, endDeltaMs: Long) {
@@ -1025,20 +1163,35 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             if (i == idx) item.copy(startMs = newStart, endMs = newEnd, index = i) else item.copy(index = i)
         }
         _uiState.update { it.copy(slides = updatedList) }
-        store.saveSlides(updatedList)
+        viewModelScope.launch(Dispatchers.IO) { store.saveSlides(updatedList) }
     }
 
-    fun setSlideTiming(slideId: String, startMs: Long, endMs: Long) {
-        val current = _uiState.value.slides
+    fun setSlideTiming(slideId: String, startMs: Long, endMs: Long, rippleNeighbors: Boolean = false) {
+        val current = _uiState.value.slides.toMutableList()
         val idx = current.indexOfFirst { it.id == slideId }
         if (idx < 0) return
         val safeStart = startMs.coerceAtLeast(0L)
         val safeEnd = endMs.coerceAtLeast(safeStart + 500L)
-        val updatedList = current.mapIndexed { i, item ->
-            if (i == idx) item.copy(startMs = safeStart, endMs = safeEnd, index = i) else item.copy(index = i)
+        val oldEnd = current[idx].endMs
+        current[idx] = current[idx].copy(startMs = safeStart, endMs = safeEnd, index = idx)
+        if (rippleNeighbors) {
+            if (idx > 0 && current[idx - 1].endMs != safeStart) {
+                val prev = current[idx - 1]
+                current[idx - 1] = prev.copy(endMs = safeStart.coerceAtLeast(prev.startMs + 500L))
+            }
+            val endShift = safeEnd - oldEnd
+            if (idx < current.lastIndex && endShift != 0L) {
+                var cursor = safeEnd
+                for (j in (idx + 1) until current.size) {
+                    val dur = current[j].durationMs.coerceAtLeast(500L)
+                    current[j] = current[j].copy(startMs = cursor, endMs = cursor + dur, index = j)
+                    cursor += dur
+                }
+            }
         }
-        _uiState.update { it.copy(slides = updatedList) }
-        store.saveSlides(updatedList)
+        val finalized = current.mapIndexed { i, item -> item.copy(index = i) }
+        _uiState.update { it.copy(slides = finalized) }
+        viewModelScope.launch(Dispatchers.IO) { store.saveSlides(finalized) }
     }
 
     private fun computeWeightedSyncedSlides(slides: List<MotionSlide>, targetTotalMs: Long): List<MotionSlide> {
@@ -1088,23 +1241,28 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             slides.sumOf { KeywordMatcher.estimateSpokenDurationMs(it.text) }.coerceAtLeast(slides.size * 1500L)
         }
 
-        // Exact spoken-duration weighting + full-length 50ms speech-pause snapping!
-        val synced = computeWeightedSyncedSlides(slides, targetTotalMs)
+        viewModelScope.launch {
+            // Exact spoken-duration weighting + full-length 50ms speech-pause snapping off main thread!
+            val synced = withContext(Dispatchers.Default) {
+                computeWeightedSyncedSlides(slides, targetTotalMs)
+            }
 
-        val totalSecLabel = com.example.data.formatTimeMs(targetTotalMs)
-        _uiState.update {
-            it.copy(
-                slides = synced,
-                playbackPositionMs = 0L,
-                statusBanner = if (audioDur > 500L) {
-                    "অডিওর ভয়েস পজ ও শব্দের দৈর্ঘ্য অনুযায়ী ${synced.size}টি স্লাইড সিঙ্ক হয়েছে: $totalSecLabel ✓"
-                } else {
-                    "কথার স্বাভাবিক দৈর্ঘ্য অনুযায়ী স্লাইড ভাগ করা হয়েছে: $totalSecLabel (অডিও লোড করলে অটো সিঙ্ক হবে)"
-                }
-            )
+            val totalSecLabel = com.example.data.formatTimeMs(targetTotalMs)
+            _uiState.update {
+                it.copy(
+                    slides = synced,
+                    playbackPositionMs = 0L,
+                    statusBanner = if (audioDur > 500L) {
+                        "অডিওর ভয়েস পজ ও শব্দের দৈর্ঘ্য অনুযায়ী ${synced.size}টি স্লাইড সিঙ্ক হয়েছে: $totalSecLabel ✓"
+                    } else {
+                        "কথার স্বাভাবিক দৈর্ঘ্য অনুযায়ী স্লাইড ভাগ করা হয়েছে: $totalSecLabel (অডিও লোড করলে অটো সিঙ্ক হবে)"
+                    }
+                )
+            }
+            if (audioDur > 500L) audioEngine.seekTo(0L)
+            withContext(Dispatchers.IO) { store.saveSlides(synced) }
+            previewSfx(SfxCueType.CASH_REGISTER_DING)
         }
-        store.saveSlides(synced)
-        previewSfx(SfxCueType.CASH_REGISTER_DING)
     }
 
     fun setAppInfoVisible(visible: Boolean) {
@@ -1115,11 +1273,141 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(showRestoreDialog = visible) }
     }
 
+    fun setProjectsDialogVisible(visible: Boolean) {
+        _uiState.update { it.copy(showProjectsDialog = visible) }
+        if (visible) {
+            viewModelScope.launch {
+                val list = projectRepo.listProjects()
+                _uiState.update { it.copy(savedProjects = list) }
+            }
+        }
+    }
+
+    fun saveCurrentProject(projectName: String, overwriteActive: Boolean = false) {
+        val state = _uiState.value
+        val existingId = if (overwriteActive && state.activeProjectId.isNotBlank()) state.activeProjectId else null
+        viewModelScope.launch {
+            val res = projectRepo.saveProject(
+                name = projectName,
+                scriptText = state.scriptText,
+                slides = state.slides,
+                aspectRatio = state.aspectRatio,
+                showCharacters = state.showCharacters,
+                showDualSocialCta = state.showDualSocialCta,
+                showDesignGraphics = state.showDesignGraphics,
+                showCreatorDeskHost = state.showCreatorDeskHost,
+                showLiveBdMap = state.showLiveBdMap,
+                sourceAudioFile = audioEngine.cachedFile,
+                audioFileName = state.audioTrack?.fileName.orEmpty(),
+                existingId = existingId
+            )
+            res.onSuccess { summary ->
+                withContext(Dispatchers.IO) { store.saveActiveProjectMeta(summary.id, summary.name) }
+                val refreshed = projectRepo.listProjects()
+                _uiState.update {
+                    it.copy(
+                        savedProjects = refreshed,
+                        activeProjectId = summary.id,
+                        activeProjectName = summary.name,
+                        statusBanner = "✓ প্রজেক্ট সেভ হয়েছে: ${summary.name}"
+                    )
+                }
+                previewSfx(SfxCueType.SUCCESS_CHIME)
+            }.onFailure { err ->
+                _uiState.update { it.copy(statusBanner = err.message ?: "প্রজেক্ট সেভ করা যায়নি।") }
+            }
+        }
+    }
+
+    fun openSavedProject(projectId: String) {
+        pausePlayback()
+        viewModelScope.launch {
+            val res = projectRepo.loadProject(projectId)
+            res.onSuccess { data ->
+                withContext(Dispatchers.IO) {
+                    store.saveScript(data.scriptText)
+                    store.saveSlides(data.slides)
+                    store.saveAspectRatio(data.aspectRatio)
+                    store.saveCharactersEnabled(data.showCharacters)
+                    store.saveDualSocialCtaEnabled(data.showDualSocialCta)
+                    store.saveDesignGraphicsEnabled(data.showDesignGraphics)
+                    store.saveCreatorDeskHostEnabled(data.showCreatorDeskHost)
+                    store.saveLiveBdMapEnabled(data.showLiveBdMap)
+                    store.saveActiveProjectMeta(data.id, data.name)
+                }
+
+                // Restore project's isolated audio file (or clear if project had none)
+                var loadedAudio: AudioTrackInfo? = null
+                if (!data.audioPath.isNullOrBlank()) {
+                    val f = java.io.File(data.audioPath)
+                    if (f.exists()) {
+                        audioEngine.loadAudioFromFile(f, data.audioFileName.ifBlank { f.name })
+                            .onSuccess { track ->
+                                loadedAudio = track
+                                audioEngine.cachedFile?.absolutePath?.let { path ->
+                                    withContext(Dispatchers.IO) {
+                                        store.savePersistedAudioMeta(path, track.fileName, "")
+                                    }
+                                }
+                            }
+                    }
+                } else {
+                    audioEngine.release()
+                    audioEngine.clearPersistedAudioFiles()
+                    withContext(Dispatchers.IO) { store.clearPersistedAudioMeta() }
+                }
+
+                _uiState.update {
+                    it.copy(
+                        scriptText = data.scriptText,
+                        slides = data.slides,
+                        aspectRatio = data.aspectRatio,
+                        showCharacters = data.showCharacters,
+                        showDualSocialCta = data.showDualSocialCta,
+                        showDesignGraphics = data.showDesignGraphics,
+                        showCreatorDeskHost = data.showCreatorDeskHost,
+                        showLiveBdMap = data.showLiveBdMap,
+                        audioTrack = loadedAudio,
+                        playbackPositionMs = 0L,
+                        activeProjectId = data.id,
+                        activeProjectName = data.name,
+                        showProjectsDialog = false,
+                        activeTab = StudioTab.STUDIO,
+                        statusBanner = "✓ প্রজেক্ট লোড হয়েছে: ${data.name}"
+                    )
+                }
+                if (loadedAudio != null) applyLiveVoiceGain(_uiState.value)
+                previewSfx(SfxCueType.FAST_AIR_WHOOSH)
+            }.onFailure { err ->
+                _uiState.update { it.copy(statusBanner = err.message ?: "প্রজেক্ট খোলা যায়নি।") }
+            }
+        }
+    }
+
+    fun deleteSavedProject(projectId: String) {
+        viewModelScope.launch {
+            projectRepo.deleteProject(projectId)
+            val refreshed = projectRepo.listProjects()
+            val clearedActive = _uiState.value.activeProjectId == projectId
+            if (clearedActive) {
+                withContext(Dispatchers.IO) { store.clearActiveProjectMeta() }
+            }
+            _uiState.update {
+                it.copy(
+                    savedProjects = refreshed,
+                    activeProjectId = if (clearedActive) "" else it.activeProjectId,
+                    activeProjectName = if (clearedActive) "" else it.activeProjectName,
+                    statusBanner = "প্রজেক্ট ডিলিট করা হয়েছে।"
+                )
+            }
+        }
+    }
+
     fun restoreNewProject() {
         pausePlayback()
-        exportJob?.cancel()
-        exportJob = null
+        VideoExportService.cancel(getApplication())
         audioEngine.release()
+        audioEngine.clearPersistedAudioFiles()
         store.clearAll()
         sfxEngine.isEnabled = true
         sfxEngine.volume = 0.80f
@@ -1137,8 +1425,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             brandPhone = store.loadBrandPhone(),
             showStudioWallLogo = store.loadStudioWallLogoEnabled(),
             showCashflowCornerLogo = store.loadCashflowCornerLogoEnabled(),
+            isLowRamDevice = VideoExporter.isLowRamDevice(getApplication()),
             statusBanner = "Project restored! Ready for a brand-new video."
         )
+        viewModelScope.launch {
+            val list = projectRepo.listProjects()
+            _uiState.update { it.copy(savedProjects = list) }
+        }
     }
 
     fun clearStatusBanner() {
@@ -1156,104 +1449,62 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         pausePlayback()
-        exportJob?.cancel()
         AppAnalyticsTracker.logExportStarted(
             aspectRatio = state.aspectRatio.name,
             quality = state.exportQuality.name,
             fps = state.exportFps,
             includesAudio = state.exportIncludeAudio
         )
-        exportJob = viewModelScope.launch {
-            val modeLabel = if (state.exportIncludeAudio) "ভিডিও + অডিও" else "শুধু ভিডিও (আল্ট্রা ফাস্ট)"
-            _uiState.update {
-                it.copy(
-                    exportState = ExportState.Rendering(
-                        0.01f,
-                        "$modeLabel • ${state.exportQuality.badge} ${state.exportCodec.label} (${state.exportFps} FPS)..."
-                    )
-                )
-            }
-            val exportDurationMs = if (state.exportIncludeAudio) {
-                state.totalDurationMs
-            } else {
-                // Video-only exports cleanly to exact script length (or audio length if synced!)
-                state.scriptDurationMs.takeIf { it > 500L } ?: state.totalDurationMs
-            }
-            val result = videoExporter.exportToMp4(
-                slides = state.slides,
-                aspectRatio = state.aspectRatio,
-                audioFile = if (state.exportIncludeAudio) audioEngine.cachedFile else null,
-                waveform = state.audioTrack?.waveform ?: FloatArray(0),
-                totalDurationMs = exportDurationMs,
-                showCharacters = state.showCharacters,
-                showDualSocialCta = state.showDualSocialCta,
-                showDesignGraphics = state.showDesignGraphics,
-                showCreatorDeskHost = state.showCreatorDeskHost,
-                showLiveBdMap = state.showLiveBdMap,
-                brandName = state.brandName.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_NAME },
-                brandPhone = state.brandPhone.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_PHONE },
-                showStudioWallLogo = state.showStudioWallLogo,
-                showCashflowCornerLogo = state.showCashflowCornerLogo,
-                studioBgVersion = state.studioBgVersion,
-                exportFps = state.exportFps,
-                exportQuality = state.exportQuality,
-                exportCodec = state.exportCodec,
-                includeAudio = state.exportIncludeAudio,
-                sfxEnabled = state.exportIncludeAudio && state.sfxEnabled,
-                sfxVolume = state.sfxVolume,
-                voiceVolume = state.voiceVolume,
-                autoBoostVoice = state.autoBoostVoice,
-                bgmEnabled = state.exportIncludeAudio && state.bgmEnabled,
-                bgmVolume = state.bgmVolume,
-                autoDuckingEnabled = state.autoDuckingEnabled,
-                duckDepth = state.duckDepth,
-                onProgress = { prog, msg ->
-                    _uiState.update { it.copy(exportState = ExportState.Rendering(prog, msg)) }
-                }
-            )
-            result.onSuccess { res ->
-                val fsTag = if (res.fastStartApplied) " • FastStart" else ""
-                val note = if (res.includesAudio) {
-                    "সিঙ্কড ভিডিও + অডিও (${res.codecLabel} ${res.width}×${res.height}$fsTag) সেভ হয়েছে!"
-                } else {
-                    "স্মুথ শুধু ভিডিও (${res.codecLabel} ${res.width}×${res.height}$fsTag) সেভ হয়েছে!"
-                }
-                _uiState.update {
-                    it.copy(
-                        exportState = ExportState.Success(res.uri, res.fileName, res.sizeBytes),
-                        statusBanner = note
-                    )
-                }
-                AppAnalyticsTracker.logExportCompleted(
-                    aspectRatio = state.aspectRatio.name,
-                    codec = res.codecLabel,
-                    includesAudio = res.includesAudio
-                )
-                previewSfx(SfxCueType.CASH_REGISTER_DING)
-            }.onFailure { err ->
-                if (err is kotlinx.coroutines.CancellationException) {
-                    _uiState.update { it.copy(exportState = ExportState.Idle, statusBanner = "Export cancelled.") }
-                } else {
-                    _uiState.update { it.copy(exportState = ExportState.Error(err.message ?: "Export failed.")) }
-                }
-            }
+        val exportDurationMs = if (state.exportIncludeAudio) {
+            state.totalDurationMs
+        } else {
+            state.scriptDurationMs.takeIf { it > 500L } ?: state.totalDurationMs
         }
+        val req = VideoExportService.ExportRequest(
+            slides = state.slides,
+            aspectRatio = state.aspectRatio,
+            audioFile = if (state.exportIncludeAudio) audioEngine.cachedFile else null,
+            waveform = state.audioTrack?.waveform ?: FloatArray(0),
+            totalDurationMs = exportDurationMs,
+            showCharacters = state.showCharacters,
+            showDualSocialCta = state.showDualSocialCta,
+            showDesignGraphics = state.showDesignGraphics,
+            showCreatorDeskHost = state.showCreatorDeskHost,
+            showLiveBdMap = state.showLiveBdMap,
+            brandName = state.brandName.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_NAME },
+            brandPhone = state.brandPhone.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_PHONE },
+            showStudioWallLogo = state.showStudioWallLogo,
+            showCashflowCornerLogo = state.showCashflowCornerLogo,
+            studioBgVersion = state.studioBgVersion,
+            exportFps = state.exportFps,
+            exportQuality = state.exportQuality,
+            exportCodec = state.exportCodec,
+            includeAudio = state.exportIncludeAudio,
+            sfxEnabled = state.exportIncludeAudio && state.sfxEnabled,
+            sfxVolume = state.sfxVolume,
+            voiceVolume = state.voiceVolume,
+            autoBoostVoice = state.autoBoostVoice,
+            bgmEnabled = state.exportIncludeAudio && state.bgmEnabled,
+            bgmVolume = state.bgmVolume,
+            autoDuckingEnabled = state.autoDuckingEnabled,
+            duckDepth = state.duckDepth
+        )
+        VideoExportService.start(getApplication(), req)
     }
 
     fun cancelExport() {
-        exportJob?.cancel()
-        exportJob = null
+        VideoExportService.cancel(getApplication())
         _uiState.update { it.copy(exportState = ExportState.Idle) }
     }
 
     fun resetExportState() {
+        VideoExportService.resetState()
         _uiState.update { it.copy(exportState = ExportState.Idle) }
     }
 
     override fun onCleared() {
         super.onCleared()
         tickerJob?.cancel()
-        exportJob?.cancel()
         bgmEngine.release()
         audioEngine.release()
     }

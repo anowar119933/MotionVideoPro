@@ -499,6 +499,7 @@ fun QuickPosePickerSheet(
                                 onSelect(
                                     slide.copy(
                                         pose = poseOption,
+                                        isPoseManual = true,
                                         isWalking = poseOption == CharacterPose.WALKING
                                     )
                                 )

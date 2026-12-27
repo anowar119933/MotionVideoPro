@@ -666,6 +666,7 @@ data class MotionSlide(
     val sceneId: String = "",
     val locationKey: String = "",
     val pose: CharacterPose = CharacterPose.STANDING,
+    val isPoseManual: Boolean = false,
     val activeSpeaker: String = "",
     val targetListener: String = "",
     val cameraFraming: CameraFraming = CameraFraming.MEDIUM,
@@ -777,6 +778,7 @@ data class MotionSlide(
         put("scene_id", sceneId)
         put("location", locationKey)
         put("pose", pose.key)
+        put("isPoseManual", isPoseManual)
         put("active_speaker", activeSpeaker)
         put("target_listener", targetListener)
         put("camera_framing", cameraFraming.key)
@@ -920,6 +922,7 @@ data class MotionSlide(
                 sceneId = obj.optString("scene_id", "scene_${obj.optInt("index", 0) + 1}"),
                 locationKey = obj.optString("location", ""),
                 pose = CharacterPose.fromKey(obj.optString("pose", if (obj.optBoolean("isWalking", false)) "walking" else "standing")),
+                isPoseManual = obj.optBoolean("isPoseManual", false),
                 activeSpeaker = obj.optString("active_speaker", obj.optString("characterRoleId", "narrator")),
                 targetListener = obj.optString("target_listener", obj.optString("secondaryCharacterRoleId", "")),
                 cameraFraming = CameraFraming.fromKey(obj.optString("camera_framing", "medium")),

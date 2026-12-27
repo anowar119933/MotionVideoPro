@@ -1,9 +1,11 @@
 package com.example.media
 
+import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.core.content.FileProvider
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
@@ -83,8 +85,41 @@ class VideoExporter(private val context: Context) {
         val width: Int = 720,
         val height: Int = 1280,
         val codecLabel: String = "H.264",
-        val fastStartApplied: Boolean = false
+        val fastStartApplied: Boolean = false,
+        val downgradedForLowRam: Boolean = false,
+        val downgradeNote: String? = null
     )
+
+    companion object {
+        private const val LOW_RAM_THRESHOLD_BYTES = 3_400_000_000L
+
+        fun isLowRamDevice(context: Context): Boolean = runCatching {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                ?: return@runCatching false
+            val memInfo = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(memInfo)
+            am.isLowRamDevice || (memInfo.totalMem in 1 until LOW_RAM_THRESHOLD_BYTES)
+        }.getOrDefault(false)
+
+        fun deviceTotalRamGb(context: Context): Float = runCatching {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                ?: return@runCatching 0f
+            val memInfo = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(memInfo)
+            memInfo.totalMem / (1024f * 1024f * 1024f)
+        }.getOrDefault(0f)
+    }
+
+    private fun cleanupStaleExportTempFiles() {
+        runCatching {
+            val stale = context.cacheDir.listFiles { file ->
+                val n = file.name
+                file.isFile && (n.startsWith("raw_vid_") || n.startsWith("mux_") || n.startsWith("fs_")) &&
+                    n.endsWith(".mp4")
+            } ?: return@runCatching
+            stale.forEach { f -> runCatching { f.delete() } }
+        }
+    }
 
     private data class EncoderPlan(
         val codec: ExportCodec,
@@ -148,12 +183,31 @@ class VideoExporter(private val context: Context) {
         runCatching {
             require(slides.isNotEmpty()) { "Generate at least one slide before exporting." }
 
+            // Clean any leftover temp MP4 files from a previous killed/crashed export
+            cleanupStaleExportTempFiles()
+
+            // Low-RAM safety guard: auto-downgrade heavy 1080p/4K exports to 720p HD Fast to prevent OOM crashes
+            val lowRam = isLowRamDevice(context)
+            val effectiveQuality = if (lowRam && exportQuality != ExportQuality.FAST_HD) {
+                ExportQuality.FAST_HD
+            } else {
+                exportQuality
+            }
+            val downgradedForLowRam = lowRam && exportQuality != ExportQuality.FAST_HD
+            val downgradeNote = if (downgradedForLowRam) {
+                "কম RAM ফোনে ক্র্যাশ এড়াতে স্বয়ংক্রিয়ভাবে ${exportQuality.badge} থেকে 720p HD-তে নামানো হয়েছে।"
+            } else null
+
             val fps = if (exportFps >= 60) 60 else 30
             val durationMs = totalDurationMs.coerceAtLeast(slides.maxOf { it.endMs }).coerceAtLeast(1000L)
             val totalFrames = ((durationMs * fps) / 1000L).toInt().coerceAtLeast(fps)
 
+            if (downgradeNote != null) {
+                onProgress(0.02f, downgradeNote)
+            }
+
             // Pick best supported hardware encoder + resolution plan (safe fallback 4K -> 1080p -> 720p, H.265 -> H.264)
-            val plan = resolveEncoderPlan(exportCodec, aspectRatio, exportQuality)
+            val plan = resolveEncoderPlan(exportCodec, aspectRatio, effectiveQuality)
             val width = plan.width
             val height = plan.height
             val activeCodec = plan.codec
@@ -163,8 +217,13 @@ class VideoExporter(private val context: Context) {
             val fileName = "MotionVideoPro_${tagSuffix}_${System.currentTimeMillis()}.mp4"
             val rawVideoFile = File(context.cacheDir, "raw_vid_$fileName")
             val muxedMp4 = File(context.cacheDir, "mux_$fileName")
+            val fastStartFile = File(context.cacheDir, "fs_$fileName")
             if (rawVideoFile.exists()) rawVideoFile.delete()
             if (muxedMp4.exists()) muxedMp4.delete()
+            if (fastStartFile.exists()) fastStartFile.delete()
+
+            val trackedTempFiles = mutableListOf(rawVideoFile, muxedMp4, fastStartFile)
+            try {
 
             val shouldPrepareAudio = includeAudio && (
                 (audioFile != null && audioFile.exists() && audioFile.length() > 0L) ||
@@ -247,7 +306,7 @@ class VideoExporter(private val context: Context) {
                     if (rawVideoFile.exists()) rawVideoFile.delete()
                     Log.w("VideoExporter", "EGL hardware path unavailable for ${plan.codec.label} ${width}x${height}; falling back to safe Surface H.264 encoder.")
                     val safePlan = if (plan.codec == ExportCodec.H265_HEVC) {
-                        resolveEncoderPlan(ExportCodec.H264_AVC, aspectRatio, exportQuality)
+                        resolveEncoderPlan(ExportCodec.H264_AVC, aspectRatio, effectiveQuality)
                     } else {
                         plan
                     }
@@ -326,7 +385,6 @@ class VideoExporter(private val context: Context) {
 
             // Stage 3: Move `moov` index atom to the very front of the MP4 — ONLY accept if re-verification passes!
             onProgress(0.95f, "MP4 FastStart অপটিমাইজ হচ্ছে...")
-            val fastStartFile = File(context.cacheDir, "fs_$fileName")
             if (fastStartFile.exists()) fastStartFile.delete()
             val fastStartAttempt = Mp4FastStart.optimize(candidateMp4, fastStartFile)
             val useFastStart = fastStartAttempt &&
@@ -344,11 +402,11 @@ class VideoExporter(private val context: Context) {
                 }
                 candidateMp4
             }
+            trackedTempFiles.add(readyFile)
 
             onProgress(0.98f, "Saving video to device Movies...")
             val finalUri = saveToDeviceMovies(readyFile, fileName)
             val sizeBytes = readyFile.length()
-            readyFile.delete()
 
             onProgress(1f, "Export complete!")
             ExportResult(
@@ -359,8 +417,16 @@ class VideoExporter(private val context: Context) {
                 width = actualWidth,
                 height = actualHeight,
                 codecLabel = actualCodecLabel,
-                fastStartApplied = useFastStart
+                fastStartApplied = useFastStart,
+                downgradedForLowRam = downgradedForLowRam,
+                downgradeNote = downgradeNote
             )
+            } finally {
+                // Always remove temporary cache files on success, cancellation, or failure!
+                trackedTempFiles.forEach { file ->
+                    runCatching { if (file.exists()) file.delete() }
+                }
+            }
         }
     }
 
@@ -2004,7 +2070,12 @@ class VideoExporter(private val context: Context) {
                 arrayOf("video/mp4"),
                 null
             )
-            Uri.fromFile(outFile)
+            // Use FileProvider so Play/Share intents work cleanly on Android 7–9 without FileUriExposedException
+            FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                outFile
+            )
         }
     }
 }

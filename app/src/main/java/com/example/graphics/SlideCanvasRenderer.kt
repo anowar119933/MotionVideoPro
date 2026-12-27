@@ -855,7 +855,8 @@ class SlideCanvasRenderer(context: Context) {
                         drawOuterGlow = false
                     )
                 } else if (detectedTakaHeroCheck && !CharacterActionDetector.isWalkingOrMoving(
-                        CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
+                        if (slide.isPoseManual) slide.pose
+                        else CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
                     ) && stageContentRect.width() >= 240f
                 ) {
                     // Float crisp Taka banknotes neatly in upper-right corner without boxing the character!
@@ -1683,7 +1684,8 @@ class SlideCanvasRenderer(context: Context) {
             CameraFraming.CLOSE_UP -> 1.18f
             CameraFraming.OVER_SHOULDER -> 1.04f
         }
-        val livePose = CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
+        val livePose = if (slide.isPoseManual) slide.pose
+            else CharacterActionDetector.detectPose(slide.text, slide.settingDetails, slide.pose)
         val isMoving = slide.isWalking || CharacterActionDetector.isWalkingOrMoving(livePose)
         val speed = if (livePose == CharacterPose.RUNNING) 3.2f else 1.65f
         val walkSpan = (zone.width() * 0.24f).coerceAtLeast(18f)

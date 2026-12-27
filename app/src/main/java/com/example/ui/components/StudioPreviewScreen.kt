@@ -142,16 +142,15 @@ fun StudioPreviewScreen(
     val activeSlide = uiState.activeSlide
     val slideProgress = if (uiState.slides.isEmpty()) {
         (idlePhase % 4.5f) / 4.5f
-    } else if (!uiState.isPlaying && uiState.playbackPositionMs == 0L) {
-        (idlePhase % 4.0f) / 4.0f
     } else {
         ((uiState.playbackPositionMs - activeSlide.startMs).toFloat() / activeSlide.durationMs.toFloat())
             .coerceIn(0f, 1f)
     }
-    val renderTimeSec = if (uiState.isPlaying) {
-        uiState.playbackPositionMs / 1000f
-    } else {
+    // Use exact playback timestamp when slides exist so preview matches the exported MP4 frame-for-frame!
+    val renderTimeSec = if (uiState.slides.isEmpty()) {
         idlePhase
+    } else {
+        uiState.playbackPositionMs / 1000f
     }
 
     Column(
@@ -245,11 +244,12 @@ fun StudioPreviewScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Quick live toggle pills right on the Studio screen (Characters, Logos/Icons, Host)
+        // Quick live toggle pills right on the Studio screen (scrollable so small phones never clip!)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 560.dp),
+                .widthIn(max = 560.dp)
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -266,7 +266,6 @@ fun StudioPreviewScreen(
                     shape = RoundedCornerShape(12.dp),
                     color = if (enabled) CyanPrimary.copy(alpha = 0.18f) else StudioSurface,
                     modifier = Modifier
-                        .weight(1f)
                         .heightIn(min = 48.dp)
                         .border(
                             1.dp,
@@ -276,7 +275,7 @@ fun StudioPreviewScreen(
                         .testTag(tag)
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -285,7 +284,7 @@ fun StudioPreviewScreen(
                             fontWeight = FontWeight.Bold,
                             color = if (enabled) CyanPrimary else TextMuted,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
                     }
                 }
@@ -342,7 +341,7 @@ fun StudioPreviewScreen(
                             totalSlides = uiState.slides.size.coerceAtLeast(1),
                             slideProgress = slideProgress,
                             globalTimeSec = renderTimeSec,
-                            beatLevel = if (uiState.isPlaying) uiState.beatLevel else 0.42f,
+                            beatLevel = if (uiState.slides.isEmpty()) 0.42f else uiState.beatLevel,
                             showCharacters = uiState.showCharacters,
                             showDualSocialCta = uiState.showDualSocialCta,
                             showDesignGraphics = uiState.showDesignGraphics,
@@ -458,7 +457,8 @@ fun StudioPreviewScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 560.dp),
+                    .widthIn(max = 560.dp)
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -466,39 +466,39 @@ fun StudioPreviewScreen(
                     onClick = { onNudgeActiveSlide(-500L, -500L) },
                     modifier = Modifier.height(48.dp).testTag("studio_shift_early_btn"),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.55f))
                 ) {
-                    Text("-0.5s", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1)
+                    Text("-0.5s", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(
                     onClick = { onNudgeActiveSlide(500L, 500L) },
                     modifier = Modifier.height(48.dp).testTag("studio_shift_late_btn"),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, CyanPrimary.copy(alpha = 0.55f))
                 ) {
-                    Text("+0.5s", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1)
+                    Text("+0.5s", color = CyanPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(
                     onClick = onAutoRematchAll,
                     modifier = Modifier.height(48.dp).testTag("studio_auto_rematch_btn"),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.65f))
                 ) {
-                    Text("অটো ম্যাচ", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+                    Text("অটো ম্যাচ", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1, softWrap = false)
                 }
                 Button(
                     onClick = onAutoSyncAudio,
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("studio_auto_sync_btn"),
+                    modifier = Modifier.height(48.dp).testTag("studio_auto_sync_btn"),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = InkDark)
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Auto-Sync", fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Auto-Sync", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1, softWrap = false)
                 }
             }
         } else {

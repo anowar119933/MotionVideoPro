@@ -325,6 +325,7 @@ fun SlideCustomizerSheet(
                         onClick = {
                             draft = draft.copy(
                                 pose = poseOption,
+                                isPoseManual = true,
                                 isWalking = poseOption == CharacterPose.WALKING
                             )
                         },

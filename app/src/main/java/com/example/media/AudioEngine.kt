@@ -8,6 +8,7 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import com.example.data.AudioTrackInfo
 import kotlinx.coroutines.Dispatchers
@@ -29,15 +30,28 @@ class AudioEngine(private val context: Context) {
     private var cachedSpeechEnvelope: FloatArray = FloatArray(0)
     private var cachedDurationMs: Long = 0L
     private var currentVoiceGain: Float = 1.0f
+    @Volatile private var pendingSeekMs: Long = -1L
+    @Volatile private var pendingSeekSetAtMs: Long = 0L
 
     var loudnessReport: AudioMixProcessor.LoudnessReport? = null
         private set
 
     val cachedFile: File? get() = cachedAudioFile
 
+    private val persistentAudioDir: File
+        get() = File(context.applicationContext.filesDir, "persisted_audio").apply { if (!exists()) mkdirs() }
+
     suspend fun loadAudio(uri: Uri): Result<AudioTrackInfo> = withContext(Dispatchers.IO) {
         runCatching {
             release()
+
+            // Try to persist SAF read permission so original URI stays valid across restarts
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
 
             // Query display filename from SAF ContentResolver
             var displayName = "audio_track.mp3"
@@ -51,60 +65,95 @@ class AudioEngine(private val context: Context) {
                     }
                 }
 
-            val ext = displayName.substringAfterLast('.', "audio").take(6)
-            val tempFile = File(context.cacheDir, "loaded_audio_ram.$ext")
+            val ext = displayName.substringAfterLast('.', "mp3").lowercase()
+                .filter { it.isLetterOrDigit() }.take(6).ifBlank { "mp3" }
+            // Clear previous persisted copy so filesDir never accumulates old audio files
+            persistentAudioDir.listFiles()?.forEach { runCatching { it.delete() } }
+            val localFile = File(persistentAudioDir, "active_audio.$ext")
             context.contentResolver.openInputStream(uri)?.use { input ->
-                tempFile.outputStream().use { output ->
+                localFile.outputStream().use { output ->
                     input.copyTo(output)
                 }
             } ?: error("Unable to open selected audio file.")
 
-            cachedAudioFile = tempFile
-
-            // Read duration safely
-            val retriever = MediaMetadataRetriever()
-            var durationMs = 0L
-            try {
-                retriever.setDataSource(tempFile.absolutePath)
-                durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-                    ?.toLongOrNull() ?: 0L
-            } catch (_: Exception) {
-                durationMs = 0L
-            } finally {
-                runCatching { retriever.release() }
-            }
-
-            // Prepare MediaPlayer from cache file
-            val mp = MediaPlayer().apply {
-                setDataSource(tempFile.absolutePath)
-                prepare()
-            }
-            if (durationMs <= 0L) durationMs = mp.duration.toLong().coerceAtLeast(1000L)
-            mediaPlayer = mp
-            cachedDurationMs = durationMs
-
-            // Attach LoudnessEnhancer so users can boost quiet recordings up to 300% live
-            loudnessEnhancer = runCatching {
-                LoudnessEnhancer(mp.audioSessionId)
-            }.getOrNull()
-            applyVoiceGainInternal(currentVoiceGain)
-
-            // Extract real PCM waveform, 50ms speech envelope, and loudness report in one pass
-            val analysis = analyzeAudioFile(tempFile, targetBars = 192)
-            cachedWaveform = analysis.waveform
-            cachedSpeechEnvelope = analysis.speechEnvelope
-            loudnessReport = analysis.loudness
-
-            AudioTrackInfo(
-                uri = uri,
-                fileName = displayName,
-                durationMs = durationMs,
-                waveform = analysis.waveform,
-                loudnessDb = analysis.loudness.rmsDb,
-                recommendedBoostGain = analysis.loudness.recommendedBoostGain,
-                isQuiet = analysis.loudness.isQuiet
-            )
+            prepareFromLocalFile(localFile, displayName, uri)
         }
+    }
+
+    /**
+     * Reloads a previously persisted audio file from app storage (restart or project open).
+     */
+    suspend fun loadAudioFromFile(file: File, displayName: String, originalUri: Uri? = null): Result<AudioTrackInfo> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                require(file.exists() && file.length() > 0L) { "Audio file not found." }
+                release()
+                val ext = displayName.substringAfterLast('.', file.extension.ifBlank { "mp3" })
+                    .lowercase().filter { it.isLetterOrDigit() }.take(6).ifBlank { "mp3" }
+                val dest = File(persistentAudioDir, "active_audio.$ext")
+                val targetFile = if (file.absolutePath == dest.absolutePath) {
+                    file
+                } else {
+                    persistentAudioDir.listFiles()?.forEach {
+                        if (it.absolutePath != dest.absolutePath) runCatching { it.delete() }
+                    }
+                    file.copyTo(dest, overwrite = true)
+                    dest
+                }
+                prepareFromLocalFile(targetFile, displayName, originalUri ?: Uri.fromFile(targetFile))
+            }
+        }
+
+    private fun prepareFromLocalFile(localFile: File, displayName: String, displayUri: Uri): AudioTrackInfo {
+        cachedAudioFile = localFile
+
+        // Read duration safely
+        val retriever = MediaMetadataRetriever()
+        var durationMs = 0L
+        try {
+            retriever.setDataSource(localFile.absolutePath)
+            durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+        } catch (_: Exception) {
+            durationMs = 0L
+        } finally {
+            runCatching { retriever.release() }
+        }
+
+        // Prepare MediaPlayer from persistent local file with exact seek completion tracking
+        val mp = MediaPlayer().apply {
+            setDataSource(localFile.absolutePath)
+            setOnSeekCompleteListener {
+                pendingSeekMs = -1L
+            }
+            prepare()
+        }
+        if (durationMs <= 0L) durationMs = mp.duration.toLong().coerceAtLeast(1000L)
+        mediaPlayer = mp
+        cachedDurationMs = durationMs
+        pendingSeekMs = -1L
+
+        // Attach LoudnessEnhancer so users can boost quiet recordings up to 300% live
+        loudnessEnhancer = runCatching {
+            LoudnessEnhancer(mp.audioSessionId)
+        }.getOrNull()
+        applyVoiceGainInternal(currentVoiceGain)
+
+        // Extract real PCM waveform, 50ms speech envelope, and loudness report in one pass
+        val analysis = analyzeAudioFile(localFile, targetBars = 192)
+        cachedWaveform = analysis.waveform
+        cachedSpeechEnvelope = analysis.speechEnvelope
+        loudnessReport = analysis.loudness
+
+        return AudioTrackInfo(
+            uri = displayUri,
+            fileName = displayName,
+            durationMs = durationMs,
+            waveform = analysis.waveform,
+            loudnessDb = analysis.loudness.rmsDb,
+            recommendedBoostGain = analysis.loudness.recommendedBoostGain,
+            isQuiet = analysis.loudness.isQuiet
+        )
     }
 
     private data class AudioAnalysisResult(
@@ -320,11 +369,24 @@ class AudioEngine(private val context: Context) {
         runCatching {
             val mp = mediaPlayer ?: return
             val clamped = ms.coerceIn(0L, cachedDurationMs.coerceAtLeast(0L))
-            mp.seekTo(clamped.toInt())
+            pendingSeekMs = clamped
+            pendingSeekSetAtMs = android.os.SystemClock.elapsedRealtime()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                mp.seekTo(clamped, MediaPlayer.SEEK_CLOSEST)
+            } else {
+                mp.seekTo(clamped.toInt())
+            }
         }
     }
 
     fun currentPositionMs(): Long = runCatching {
+        val pending = pendingSeekMs
+        if (pending >= 0L) {
+            val age = android.os.SystemClock.elapsedRealtime() - pendingSeekSetAtMs
+            // Avoid returning stale pre-seek frame position while async MediaPlayer seek settles
+            if (age < 450L) return@runCatching pending
+            pendingSeekMs = -1L
+        }
         mediaPlayer?.currentPosition?.toLong() ?: 0L
     }.getOrDefault(0L)
 
@@ -491,5 +553,12 @@ class AudioEngine(private val context: Context) {
         cachedSpeechEnvelope = FloatArray(0)
         loudnessReport = null
         cachedDurationMs = 0L
+        pendingSeekMs = -1L
+    }
+
+    fun clearPersistedAudioFiles() {
+        runCatching {
+            persistentAudioDir.listFiles()?.forEach { it.delete() }
+        }
     }
 }

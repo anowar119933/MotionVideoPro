@@ -1,6 +1,11 @@
 package com.example
 
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -10,6 +15,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,11 +32,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MenuBook
@@ -59,6 +67,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,14 +75,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.analytics.AppAnalyticsTracker
+import com.example.data.ExportState
 import com.example.data.StudioTab
 import com.example.ui.StudioViewModel
 import com.example.ui.components.AppInfoDialog
@@ -82,11 +94,13 @@ import com.example.ui.components.ExportScreen
 import com.example.ui.components.FacebookAdStudioScreen
 import com.example.ui.components.GuidePageScreen
 import com.example.ui.components.MotionVideoProLogo
+import com.example.ui.components.ProjectsDialog
 import com.example.ui.components.ScriptEditorScreen
 import com.example.ui.components.SlideCustomizerSheet
 import com.example.ui.components.SlidesGalleryScreen
 import com.example.ui.components.StudioPreviewScreen
 import com.example.ui.theme.CyanPrimary
+import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.GoldPrimary
 import com.example.ui.theme.InkDark
 import com.example.ui.theme.MotionVideoProTheme
@@ -117,6 +131,62 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val copiedPromptMsg = stringResource(R.string.btn_copied_prompt)
+    val context = LocalContext.current
+    val isExporting = uiState.exportState is ExportState.Rendering
+
+    // Keep screen awake while video export is actively rendering
+    DisposableEffect(isExporting, context) {
+        val window = (context as? Activity)?.window
+        if (isExporting) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    // Runtime notification permission on Android 13+ for foreground export progress
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        // Proceed with export whether granted or declined (service still runs gracefully)
+        viewModel.startExport()
+    }
+
+    // Runtime storage permission on Android 9 & below for saving MP4 into Movies/MotionVideoPro
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.startExport()
+        } else {
+            viewModel.showMessage("ভিডিও সেভ করতে Storage permission প্রয়োজন (Android 9 বা তার নিচে)।")
+        }
+    }
+
+    val requestPermissionsAndExport: () -> Unit = {
+        when {
+            Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+                ) != PackageManager.PERMISSION_GRANTED -> {
+                storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED -> {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            else -> {
+                viewModel.startExport()
+            }
+        }
+    }
 
     // Zero-permission SAF audio file picker (supports MP3, WAV, M4A)
     val audioPicker = rememberLauncherForActivityResult(
@@ -169,6 +239,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 StudioTopHeader(
+                    onProjectsClick = { viewModel.setProjectsDialogVisible(true) },
                     onFbAdClick = { viewModel.setFbAdStudioVisible(true) },
                     onMapClick = { viewModel.setBdMapExplorerVisible(true) },
                     onInfoClick = { viewModel.setAppInfoVisible(true) },
@@ -260,7 +331,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onEditSlide = viewModel::openSlideEditor,
                             onDeleteSlide = viewModel::deleteSlide,
                             onJumpToSlide = { slide ->
-                                viewModel.seekTo(slide.startMs + 80L)
+                                viewModel.seekTo(slide.startMs)
                                 viewModel.selectTab(StudioTab.STUDIO)
                             },
                             onNudgeTiming = viewModel::nudgeSlideTiming,
@@ -313,7 +384,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
                             onSelectExportCodec = viewModel::setExportCodec,
                             onToggleExportIncludeAudio = viewModel::setExportIncludeAudio,
                             onAutoSyncAudio = viewModel::autoSyncSlidesToAudioPauses,
-                            onStartExport = viewModel::startExport,
+                            onStartExport = requestPermissionsAndExport,
                             onCancelExport = viewModel::cancelExport,
                             onResetExport = viewModel::resetExportState
                         )
@@ -350,6 +421,20 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
         BangladeshMapExplorerDialog(
             onDismiss = { viewModel.setBdMapExplorerVisible(false) },
             onInsertLocationIntoScript = viewModel::insertLocationIntoScript
+        )
+    }
+
+    // Multi-Project Save / Open / Update / Delete Manager Dialog
+    if (uiState.showProjectsDialog) {
+        ProjectsDialog(
+            savedProjects = uiState.savedProjects,
+            activeProjectId = uiState.activeProjectId,
+            activeProjectName = uiState.activeProjectName,
+            onSaveNew = { name -> viewModel.saveCurrentProject(name, overwriteActive = false) },
+            onOverwriteActive = { name -> viewModel.saveCurrentProject(name, overwriteActive = true) },
+            onOpenProject = viewModel::openSavedProject,
+            onDeleteProject = viewModel::deleteSavedProject,
+            onDismiss = { viewModel.setProjectsDialogVisible(false) }
         )
     }
 
@@ -427,6 +512,7 @@ private fun MotionVideoProApp(viewModel: StudioViewModel = viewModel()) {
 
 @Composable
 private fun StudioTopHeader(
+    onProjectsClick: () -> Unit,
     onFbAdClick: () -> Unit,
     onMapClick: () -> Unit,
     onInfoClick: () -> Unit,
@@ -446,21 +532,54 @@ private fun StudioTopHeader(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             MotionVideoProLogo(iconSize = 26.dp, compact = true)
 
             Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)
             ) {
+                androidx.compose.material3.Surface(
+                    onClick = onProjectsClick,
+                    shape = RoundedCornerShape(10.dp),
+                    color = GoldPrimary.copy(alpha = 0.14f),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .border(1.dp, GoldPrimary.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                        .testTag("open_projects_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FolderOpen,
+                            contentDescription = "প্রজেক্ট ম্যানেজার",
+                            tint = GoldPrimary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "Projects",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GoldPrimary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
                 androidx.compose.material3.Surface(
                     onClick = onFbAdClick,
                     shape = RoundedCornerShape(10.dp),
-                    color = com.example.ui.theme.EmeraldAccent.copy(alpha = 0.16f),
+                    color = EmeraldAccent.copy(alpha = 0.16f),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .border(1.dp, com.example.ui.theme.EmeraldAccent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                        .border(1.dp, EmeraldAccent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
                         .testTag("open_fb_ad_studio_button")
                 ) {
                     Row(
@@ -470,15 +589,15 @@ private fun StudioTopHeader(
                         Icon(
                             imageVector = Icons.Default.Campaign,
                             contentDescription = "Offline Facebook Ad Studio",
-                            tint = com.example.ui.theme.EmeraldAccent,
-                            modifier = Modifier.size(13.dp)
+                            tint = EmeraldAccent,
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(2.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = "FB Ad",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = com.example.ui.theme.EmeraldAccent,
+                            color = EmeraldAccent,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -501,12 +620,12 @@ private fun StudioTopHeader(
                             imageVector = Icons.Default.Map,
                             contentDescription = "বাংলাদেশ লাইভ ম্যাপ",
                             tint = CyanPrimary,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(2.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = "Map",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = CyanPrimary,
                             maxLines = 1,
@@ -531,12 +650,12 @@ private fun StudioTopHeader(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Restore / New Project",
                             tint = GoldPrimary,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(2.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = "New",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = GoldPrimary,
                             maxLines = 1,

@@ -10,6 +10,8 @@ class LocalDraftStore(context: Context) {
         .getSharedPreferences("motionvideo_pro_local_store", Context.MODE_PRIVATE)
     private val scriptFile: File
         get() = File(appContext.filesDir, SCRIPT_FILE_NAME)
+    private val slidesFile: File
+        get() = File(appContext.filesDir, SLIDES_FILE_NAME)
 
     fun saveScript(script: String) {
         runCatching {
@@ -45,11 +47,30 @@ class LocalDraftStore(context: Context) {
     fun saveSlides(slides: List<MotionSlide>) {
         val arr = JSONArray()
         slides.forEach { arr.put(it.toJson()) }
-        prefs.edit().putString(KEY_SLIDES, arr.toString()).apply()
+        val payload = arr.toString()
+        runCatching {
+            val target = slidesFile
+            val tmp = File(appContext.filesDir, "$SLIDES_FILE_NAME.tmp")
+            tmp.writeText(payload, Charsets.UTF_8)
+            if (target.exists()) target.delete()
+            if (!tmp.renameTo(target)) {
+                target.writeText(payload, Charsets.UTF_8)
+                tmp.delete()
+            }
+            if (prefs.contains(KEY_SLIDES)) {
+                prefs.edit().remove(KEY_SLIDES).apply()
+            }
+        }.onFailure {
+            prefs.edit().putString(KEY_SLIDES, payload).apply()
+        }
     }
 
     fun loadSlides(): List<MotionSlide> {
-        val raw = prefs.getString(KEY_SLIDES, null) ?: return emptyList()
+        val raw = if (slidesFile.exists()) {
+            runCatching { slidesFile.readText(Charsets.UTF_8) }.getOrNull()
+        } else {
+            null
+        } ?: prefs.getString(KEY_SLIDES, null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
             buildList {
@@ -58,6 +79,46 @@ class LocalDraftStore(context: Context) {
                 }
             }
         }.getOrDefault(emptyList())
+    }
+
+    fun savePersistedAudioMeta(filePath: String, displayName: String, originalUri: String = "") {
+        prefs.edit()
+            .putString(KEY_AUDIO_PATH, filePath)
+            .putString(KEY_AUDIO_NAME, displayName)
+            .putString(KEY_AUDIO_URI, originalUri)
+            .apply()
+    }
+
+    fun loadPersistedAudioPath(): String = prefs.getString(KEY_AUDIO_PATH, "") ?: ""
+
+    fun loadPersistedAudioName(): String = prefs.getString(KEY_AUDIO_NAME, "") ?: ""
+
+    fun loadPersistedAudioUri(): String = prefs.getString(KEY_AUDIO_URI, "") ?: ""
+
+    fun clearPersistedAudioMeta() {
+        prefs.edit()
+            .remove(KEY_AUDIO_PATH)
+            .remove(KEY_AUDIO_NAME)
+            .remove(KEY_AUDIO_URI)
+            .apply()
+    }
+
+    fun saveActiveProjectMeta(id: String, name: String) {
+        prefs.edit()
+            .putString(KEY_ACTIVE_PROJECT_ID, id)
+            .putString(KEY_ACTIVE_PROJECT_NAME, name)
+            .apply()
+    }
+
+    fun loadActiveProjectId(): String = prefs.getString(KEY_ACTIVE_PROJECT_ID, "") ?: ""
+
+    fun loadActiveProjectName(): String = prefs.getString(KEY_ACTIVE_PROJECT_NAME, "") ?: ""
+
+    fun clearActiveProjectMeta() {
+        prefs.edit()
+            .remove(KEY_ACTIVE_PROJECT_ID)
+            .remove(KEY_ACTIVE_PROJECT_NAME)
+            .apply()
     }
 
     fun saveAspectRatio(mode: AspectRatioMode) {
@@ -214,6 +275,8 @@ class LocalDraftStore(context: Context) {
         runCatching {
             if (scriptFile.exists()) scriptFile.delete()
             File(appContext.filesDir, "$SCRIPT_FILE_NAME.tmp").delete()
+            if (slidesFile.exists()) slidesFile.delete()
+            File(appContext.filesDir, "$SLIDES_FILE_NAME.tmp").delete()
         }
         prefs.edit().clear()
             .putString(KEY_BRAND_NAME, keepName)
@@ -225,6 +288,12 @@ class LocalDraftStore(context: Context) {
 
     companion object {
         private const val SCRIPT_FILE_NAME = "draft_script.txt"
+        private const val SLIDES_FILE_NAME = "draft_slides.json"
+        private const val KEY_AUDIO_PATH = "persisted_audio_path_v1"
+        private const val KEY_AUDIO_NAME = "persisted_audio_name_v1"
+        private const val KEY_AUDIO_URI = "persisted_audio_uri_v1"
+        private const val KEY_ACTIVE_PROJECT_ID = "active_project_id_v1"
+        private const val KEY_ACTIVE_PROJECT_NAME = "active_project_name_v1"
         private const val KEY_SCRIPT = "draft_script"
         private const val KEY_SLIDES = "draft_slides"
         private const val KEY_ASPECT = "aspect_ratio"

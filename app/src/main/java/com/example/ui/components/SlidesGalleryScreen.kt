@@ -89,7 +89,7 @@ fun SlidesGalleryScreen(
     onDeleteSlide: (String) -> Unit,
     onJumpToSlide: (MotionSlide) -> Unit,
     onNudgeTiming: (String, Long, Long) -> Unit,
-    onSetTiming: (String, Long, Long) -> Unit,
+    onSetTiming: (String, Long, Long, Boolean) -> Unit,
     onAutoSyncAudio: () -> Unit,
     onQuickUpdateSlide: (MotionSlide) -> Unit,
     onPreviewSfx: (SfxCueType) -> Unit,
@@ -101,6 +101,7 @@ fun SlidesGalleryScreen(
     var bgPickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
     var emojiPickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
     var sfxPickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
+    var timingDialogSlide by remember { mutableStateOf<MotionSlide?>(null) }
     if (slides.isEmpty()) {
         Box(
             modifier = modifier
@@ -213,7 +214,8 @@ fun SlidesGalleryScreen(
                 onTapPreview = { onJumpToSlide(slide) },
                 onNudgeStart = { delta -> onNudgeTiming(slide.id, delta, 0L) },
                 onNudgeEnd = { delta -> onNudgeTiming(slide.id, 0L, delta) },
-                onSliderTiming = { st, en -> onSetTiming(slide.id, st, en) },
+                onSliderTiming = { st, en -> onSetTiming(slide.id, st, en, false) },
+                onTapTimingBadge = { timingDialogSlide = slide },
                 onTapCharacterBadge = { rolePickerSlide = slide },
                 onTapPoseBadge = { posePickerSlide = slide },
                 onTapBackdropBadge = { bgPickerSlide = slide },
@@ -270,6 +272,18 @@ fun SlidesGalleryScreen(
             onSelect = { onQuickUpdateSlide(it) }
         )
     }
+    timingDialogSlide?.let { s ->
+        val prevEnd = slides.getOrNull(s.index - 1)?.endMs
+        SlideTimingDialog(
+            slide = s,
+            prevSlideEndMs = prevEnd,
+            onApply = { st, en, ripple ->
+                onSetTiming(s.id, st, en, ripple)
+                timingDialogSlide = null
+            },
+            onDismiss = { timingDialogSlide = null }
+        )
+    }
 }
 
 @Composable
@@ -282,6 +296,7 @@ private fun SlideItemCard(
     onNudgeStart: (Long) -> Unit,
     onNudgeEnd: (Long) -> Unit,
     onSliderTiming: (Long, Long) -> Unit,
+    onTapTimingBadge: () -> Unit,
     onTapCharacterBadge: () -> Unit,
     onTapPoseBadge: () -> Unit,
     onTapBackdropBadge: () -> Unit,
@@ -361,16 +376,21 @@ private fun SlideItemCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
+                    Surface(
+                        onClick = onTapTimingBadge,
+                        shape = RoundedCornerShape(8.dp),
+                        color = slide.theme.previewAccent.copy(alpha = 0.2f),
                         modifier = Modifier
-                            .background(slide.theme.previewAccent.copy(alpha = 0.2f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .minimumInteractiveComponentSize()
+                            .border(1.dp, slide.theme.previewAccent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .testTag("timing_badge_${slide.index}")
                     ) {
                         Text(
-                            text = "#${slide.index + 1} • ${formatSlideRange(slide.startMs, slide.endMs)}",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "#${slide.index + 1} • ${formatSlideRange(slide.startMs, slide.endMs)} ✎",
+                            fontSize = 11.sp,
                             color = slide.theme.previewAccent,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(6.dp))
@@ -620,10 +640,10 @@ private fun NudgeChip(label: String, testTag: String, onClick: () -> Unit) {
     ) {
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             color = CyanPrimary,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
         )
     }
 }
@@ -678,7 +698,7 @@ private fun MiniTag(text: String, tint: Color) {
     ) {
         Text(
             text = text,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = tint
         )

@@ -36,7 +36,8 @@ object CinematicCameraEngine {
         val explicit = CinemaCameraMode.fromKey(slide.cinemaModeKey)
         if (explicit != CinemaCameraMode.AUTO) return explicit
 
-        val livePose = CharacterActionDetector.detectPose("${slide.text} ${slide.actionWork}", slide.settingDetails, slide.pose)
+        val livePose = if (slide.isPoseManual) slide.pose
+            else CharacterActionDetector.detectPose("${slide.text} ${slide.actionWork}", slide.settingDetails, slide.pose)
         val dir = slide.directionHint.lowercase()
         return when {
             listOf("ট্র্যাক", "হাঁটার সাথে", "follow", "track").any { dir.contains(it) } ->

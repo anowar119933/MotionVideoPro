@@ -56,8 +56,13 @@ object RoleplayInteractionRenderer {
         val charH = min(stageZone.width() * 0.58f, stageZone.height() * 0.94f).coerceIn(116f, stageZone.height() * 0.98f)
         val cy = floorY - charH * 0.46f
 
-        // Realistic turn-taking dialogue: actors naturally alternate speaking every ~3.4s!
-        val leftTurn = ((t / 3.4f).toInt() % 2 == 0)
+        // Realistic speaker highlight: if a single explicit speaker is designated, keep focus on them;
+        // otherwise gently alternate dialogue turns smoothly.
+        val hasSingleSpeaker = !slide.isDialogue && (
+            (slide.activeSpeaker.isNotBlank() && !slide.activeSpeaker.equals("narrator", ignoreCase = true)) ||
+                (slide.speakerLabel.isNotBlank() && !slide.speakerLabel.lowercase().contains("narrator") && !slide.speakerLabel.contains("বর্ণনাকারী"))
+            )
+        val leftTurn = if (hasSingleSpeaker) true else ((t / 3.4f).toInt() % 2 == 0)
 
         // Dynamic actor separation matching physical interaction closeness!
         val pulse = 0.5f + 0.5f * sin(t * 2.4f)
@@ -74,8 +79,9 @@ object RoleplayInteractionRenderer {
         val leftX = midX - halfGap
         val rightX = midX + halfGap
 
-        // Resolve authentic poses & expressions per preset
-        val (leftPose, rightPose, leftExpr, rightExpr, leftLean, rightLean, rightFacingLeft) = resolveActing(preset, t)
+        // Resolve authentic poses & expressions per preset (respect explicit manual pose!)
+        val (presetLeftPose, rightPose, leftExpr, rightExpr, leftLean, rightLean, rightFacingLeft) = resolveActing(preset, t)
+        val leftPose = if (slide.isPoseManual) slide.pose else presetLeftPose
 
         // Ground contact shadows blending directly onto the open scene floor
         p.color = 0x52000000
@@ -132,6 +138,34 @@ object RoleplayInteractionRenderer {
 
         // Animated interaction VFX between the two characters!
         drawInteractionVfx(canvas, midX, cy, charH, preset, tf, t)
+
+        // Compact role + speaking/listening indicator badges so viewers clearly know who is speaking & doing what
+        val tagSize = (charH * 0.066f).coerceIn(10.5f, 13.5f)
+        p.typeface = tf
+        p.isFakeBoldText = true
+        p.textSize = tagSize
+        p.textAlign = Paint.Align.CENTER
+        val leftRoleName = leftSpec.displayLabel.substringAfter("(", "").substringBefore(")", "").substringBefore("/").ifBlank { leftSpec.displayLabel.substringBefore(" (") }.take(12)
+        val rightRoleName = rightSpec.displayLabel.substringAfter("(", "").substringBefore(")", "").substringBefore("/").ifBlank { rightSpec.displayLabel.substringBefore(" (") }.take(12)
+        val tagY = (floorY - charH * 1.00f).coerceAtLeast(stageZone.top + 38f)
+
+        fun drawMiniActorTag(cx: Float, name: String, speaking: Boolean) {
+            val status = if (speaking) "● বলছে" else "শুনছে"
+            val label = "$name • $status"
+            val w = (p.measureText(label) + tagSize * 1.5f).coerceAtMost(stageZone.width() * 0.45f)
+            val h = tagSize * 1.6f
+            val tx = cx.coerceIn(stageZone.left + w * 0.5f + 4f, stageZone.right - w * 0.5f - 4f)
+            rect.set(tx - w * 0.5f, tagY, tx + w * 0.5f, tagY + h)
+            p.color = if (speaking) Color.argb(232, 6, 48, 42) else Color.argb(198, 15, 23, 42)
+            canvas.drawRoundRect(rect, h * 0.5f, h * 0.5f, p)
+            sp.color = if (speaking) 0xFF10B981.toInt() else 0x8894A3B8.toInt()
+            sp.strokeWidth = if (speaking) 1.8f else 1.0f
+            canvas.drawRoundRect(rect, h * 0.5f, h * 0.5f, sp)
+            p.color = if (speaking) 0xFF6EE7B7.toInt() else 0xFFCBD5E1.toInt()
+            canvas.drawText(label, tx, rect.centerY() + tagSize * 0.34f, p)
+        }
+        drawMiniActorTag(leftX, leftRoleName, leftTurn)
+        drawMiniActorTag(rightX, rightRoleName, !leftTurn)
 
         // Compact floating roleplay caption pill near top edge (zero heavy box trapping actors!)
         p.typeface = tf
