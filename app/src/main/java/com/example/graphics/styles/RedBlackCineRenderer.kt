@@ -222,9 +222,17 @@ object RedBlackCineRenderer {
         }
         canvas.drawRoundRect(rect, 22f, 22f, bp)
 
-        // Show user promo screenshot ONLY if promoteApp == true and screenshot exists
-        val shotBmp = if (promoteApp && slide.promoImages.isNotEmpty()) {
-            AppScreenshotManager.getBitmap(slide.promoImages.first(), context)
+        // Show user promo screenshot when promoteApp == true (progress-synced across multiple screenshots)
+        val shotBmp = if (promoteApp) {
+            AppScreenshotManager.ensureInitialized(context)
+            val explicit = slide.promoImages.map { it.trim() }.filter { it.isNotEmpty() }
+            if (explicit.isNotEmpty()) {
+                val pickIdx = (progress * explicit.size).toInt().coerceIn(0, explicit.lastIndex)
+                AppScreenshotManager.getBitmap(explicit[pickIdx], context)
+                    ?: explicit.firstNotNullOfOrNull { AppScreenshotManager.getBitmap(it, context) }
+            } else if (slide.isAppPromo) {
+                AppScreenshotManager.getBitmapAt(slide.index, context)
+            } else null
         } else null
 
         if (shotBmp != null) {

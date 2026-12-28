@@ -26,6 +26,7 @@ import com.example.data.SfxCueType
 import com.example.data.StudioTab
 import com.example.data.TextRevealStyle
 import com.example.data.AppScreenshotManager
+import com.example.data.AppScreenshotMatcher
 import com.example.data.SceneStripHelper
 import com.example.data.SrtParser
 import com.example.data.toBengaliDigits
@@ -372,9 +373,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch
             }
             val audioDur = _uiState.value.audioTrack?.durationMs ?: 0L
-            val aligned = withContext(Dispatchers.Default) {
+            val alignedRaw = withContext(Dispatchers.Default) {
                 autoAlignSlidesIfNeeded(parsed, audioDur)
             }
+            val aligned = applyAutoScreenshotMatchIfActive(alignedRaw)
             _uiState.update {
                 it.copy(
                     slides = aligned,
@@ -419,8 +421,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch
             }
             val audioDur = _uiState.value.audioTrack?.durationMs ?: 0L
-            val aligned = autoAlignSlidesIfNeeded(parsed, audioDur)
-            val didAutoSync = aligned !== parsed
+            val alignedRaw = autoAlignSlidesIfNeeded(parsed, audioDur)
+            val didAutoSync = alignedRaw !== parsed
+            val aligned = applyAutoScreenshotMatchIfActive(alignedRaw)
             _uiState.update {
                 it.copy(
                     isGeneratingSlides = false,
@@ -1498,7 +1501,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 promoteApp = enabled,
                 statusBanner = if (enabled) {
-                    "অ্যাপ প্রোমো চালু — কেবল app_promo সিনে স্ক্রিনশট দেখাবে।"
+                    "অ্যাপ প্রোমো চালু — ম্যাচ করা স্লাইড ও app_promo সিনে স্ক্রিনশট দেখাবে।"
                 } else {
                     "অ্যাপ প্রোমো বন্ধ — কোনো স্ক্রিনশট, লোগো, নাম বা ডাউনলোড লেখা দেখাবে না।"
                 }
@@ -1524,20 +1527,89 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun addAppScreenshots(uris: List<Uri>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            val added = AppScreenshotManager.addImages(getApplication(), uris)
-            val ids = AppScreenshotManager.listIds(getApplication())
+            val app = getApplication<Application>()
+            val added = AppScreenshotManager.addImages(app, uris)
+            val entries = AppScreenshotManager.listEntries(app)
+            val ids = entries.map { it.id }
+
+            // Auto-enable promote_app when user explicitly imports screenshots so they are NOT silently hidden!
+            val currentState = _uiState.value
+            val enablePromo = if (added > 0 && ids.isNotEmpty()) {
+                store.savePromoteApp(true)
+                true
+            } else {
+                currentState.promoteApp
+            }
+
+            var updatedSlides = currentState.slides
+            var matchInfo = ""
+            if (added > 0 && entries.isNotEmpty() && updatedSlides.isNotEmpty()) {
+                val res = AppScreenshotMatcher.assignToSlides(
+                    slides = updatedSlides,
+                    screenshots = entries,
+                    mode = AppScreenshotMatcher.Mode.SMART_SCRIPT_MATCH
+                )
+                updatedSlides = res.slides
+                withContext(Dispatchers.IO) { store.saveSlides(updatedSlides) }
+                matchInfo = " • ${res.matchedSlideCount} টি অডিও স্লাইডে ম্যাচ হয়েছে"
+            }
+
             _uiState.update {
                 it.copy(
+                    promoteApp = enablePromo,
+                    slides = updatedSlides,
                     appScreenshotIds = ids,
                     appScreenshotVersion = AppScreenshotManager.currentVersion(),
                     statusBanner = if (added > 0) {
-                        "✓ $added টি অ্যাপ স্ক্রিনশট যোগ হয়েছে (মোট: ${ids.size}/${AppScreenshotManager.MAX_APP_SCREENSHOTS})"
+                        "✓ $added টি স্ক্রিনশট যোগ হয়েছে (মোট: ${ids.size}/${AppScreenshotManager.MAX_APP_SCREENSHOTS})$matchInfo"
                     } else {
-                        "নতুন স্ক্রিনশট যোগ করা যায়নি (সর্বোচ্চ ${AppScreenshotManager.MAX_APP_SCREENSHOTS} টি)।"
+                        "নতুন স্ক্রিনশট যোগ করা যায়নি (সর্বোচ্চ ${AppScreenshotManager.MAX_APP_SCREENSHOTS} টি)।"
                     }
                 )
             }
         }
+    }
+
+    fun matchScreenshotsToSlides(sequentialAll: Boolean) {
+        val app = getApplication<Application>()
+        val entries = AppScreenshotManager.listEntries(app)
+        val currentSlides = _uiState.value.slides
+        if (entries.isEmpty()) {
+            _uiState.update { it.copy(statusBanner = "প্রথমে অন্তত ১টি স্ক্রিনশট ইমপোর্ট করুন।") }
+            return
+        }
+        if (currentSlides.isEmpty()) {
+            _uiState.update { it.copy(statusBanner = "প্রথমে স্ক্রিপ্ট বা অডিও থেকে স্লাইড তৈরি করুন।") }
+            return
+        }
+        val mode = if (sequentialAll) AppScreenshotMatcher.Mode.SEQUENTIAL_ALL else AppScreenshotMatcher.Mode.SMART_SCRIPT_MATCH
+        val res = AppScreenshotMatcher.assignToSlides(currentSlides, entries, mode)
+        store.savePromoteApp(true)
+        viewModelScope.launch(Dispatchers.IO) { store.saveSlides(res.slides) }
+        _uiState.update {
+            it.copy(
+                promoteApp = true,
+                slides = res.slides,
+                appScreenshotIds = entries.map { e -> e.id },
+                appScreenshotVersion = AppScreenshotManager.currentVersion(),
+                statusBanner = if (sequentialAll) {
+                    "✓ ${res.assignedScreenshotCount} টি স্ক্রিনশট ক্রমানুসারে ${res.matchedSlideCount} টি অডিও স্লাইডে বসানো হয়েছে!"
+                } else {
+                    "✓ ${res.assignedScreenshotCount} টি স্ক্রিনশট ${res.matchedSlideCount} টি স্লাইডে ম্যাচ হয়েছে (স্ক্রিপ্ট নাম মিল: ${res.keywordMatchCount} টি)!"
+                }
+            )
+        }
+    }
+
+    private fun applyAutoScreenshotMatchIfActive(slides: List<MotionSlide>): List<MotionSlide> {
+        if (!_uiState.value.promoteApp || slides.isEmpty()) return slides
+        val entries = AppScreenshotManager.listEntries(getApplication())
+        if (entries.isEmpty()) return slides
+        return AppScreenshotMatcher.assignToSlides(
+            slides = slides,
+            screenshots = entries,
+            mode = AppScreenshotMatcher.Mode.SMART_SCRIPT_MATCH
+        ).slides
     }
 
     fun moveAppScreenshot(id: String, delta: Int) {
@@ -1552,22 +1624,32 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun removeAppScreenshot(id: String) {
         val ids = AppScreenshotManager.remove(getApplication(), id)
+        val pruned = AppScreenshotMatcher.pruneRemovedIds(_uiState.value.slides, ids.toSet())
+        if (pruned !== _uiState.value.slides) {
+            viewModelScope.launch(Dispatchers.IO) { store.saveSlides(pruned) }
+        }
         _uiState.update {
             it.copy(
+                slides = pruned,
                 appScreenshotIds = ids,
                 appScreenshotVersion = AppScreenshotManager.currentVersion(),
-                statusBanner = "স্ক্রিনশট সরানো হয়েছে (বাকি: ${ids.size} টি)।"
+                statusBanner = "স্ক্রিনশট সরানো হয়েছে (বাকি: ${ids.size} টি)।"
             )
         }
     }
 
     fun clearAppScreenshots() {
         AppScreenshotManager.clearAll(getApplication())
+        val pruned = AppScreenshotMatcher.pruneRemovedIds(_uiState.value.slides, emptySet())
+        if (pruned !== _uiState.value.slides) {
+            viewModelScope.launch(Dispatchers.IO) { store.saveSlides(pruned) }
+        }
         _uiState.update {
             it.copy(
+                slides = pruned,
                 appScreenshotIds = emptyList(),
                 appScreenshotVersion = AppScreenshotManager.currentVersion(),
-                statusBanner = "সব অ্যাপ স্ক্রিনশট মুছে ফেলা হয়েছে।"
+                statusBanner = "সব অ্যাপ স্ক্রিনশট মুছে ফেলা হয়েছে।"
             )
         }
     }
@@ -1644,7 +1726,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
             result.onSuccess { cues ->
                 val current = _uiState.value.slides
-                val updated = SrtParser.applyToSlides(cues, current)
+                val updatedRaw = SrtParser.applyToSlides(cues, current)
+                val updated = applyAutoScreenshotMatchIfActive(updatedRaw)
                 store.saveSlides(updated)
                 val updatedScript = if (current.size != cues.size) {
                     cues.joinToString("\n") { it.text }

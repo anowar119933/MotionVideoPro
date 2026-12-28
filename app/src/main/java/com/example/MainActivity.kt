@@ -628,7 +628,11 @@ private fun MotionVideoProApp(
             onMoveDown = { id -> viewModel.moveAppScreenshot(id, 1) },
             onRemove = viewModel::removeAppScreenshot,
             onClearAll = viewModel::clearAppScreenshots,
-            onDismiss = { viewModel.setAppScreenshotsDialogVisible(false) }
+            onDismiss = { viewModel.setAppScreenshotsDialogVisible(false) },
+            matchedSlideCount = uiState.slides.count { it.promoImages.isNotEmpty() },
+            totalSlideCount = uiState.slides.size,
+            onAutoMatchSlides = { viewModel.matchScreenshotsToSlides(sequentialAll = false) },
+            onSequentialAllSlides = { viewModel.matchScreenshotsToSlides(sequentialAll = true) }
         )
     }
 

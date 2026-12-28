@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -11,9 +12,16 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
+data class AppScreenshotEntry(
+    val id: String,
+    val label: String,
+    val orderIndex: Int
+)
+
 /**
  * Offline manager for user-imported app workflow screenshots (supports 10–30 images).
- * Persists images inside `filesDir/app_screenshots/` with deterministic ordering in `order.txt`.
+ * Persists images inside `filesDir/app_screenshots/` with deterministic ordering in `order.txt`
+ * and optional original filenames in `labels.txt` for audio/script keyword matching.
  * Zero extra permissions required — works directly with Android Photo Picker URIs.
  */
 object AppScreenshotManager {
@@ -21,6 +29,7 @@ object AppScreenshotManager {
     const val MAX_APP_SCREENSHOTS = 30
     private const val DIR_NAME = "app_screenshots"
     private const val ORDER_FILE = "order.txt"
+    private const val LABELS_FILE = "labels.txt"
     private const val MAX_DIM_PX = 1440
 
     @Volatile
@@ -28,6 +37,7 @@ object AppScreenshotManager {
 
     private val lock = Any()
     private val orderedIds = mutableListOf<String>()
+    private val idLabels = mutableMapOf<String, String>()
     private var initializedForPath: String? = null
     private var cacheDirRef: File? = null
 
@@ -49,6 +59,7 @@ object AppScreenshotManager {
             if (initializedForPath == dir.absolutePath) return
             cacheDirRef = dir
             orderedIds.clear()
+            idLabels.clear()
             val orderFile = File(dir, ORDER_FILE)
             if (orderFile.exists()) {
                 val lines = runCatching { orderFile.readLines(Charsets.UTF_8) }.getOrDefault(emptyList())
@@ -57,6 +68,20 @@ object AppScreenshotManager {
                     .distinct()
                     .forEach { orderedIds.add(it) }
             }
+            val labelsFile = File(dir, LABELS_FILE)
+            if (labelsFile.exists()) {
+                runCatching { labelsFile.readLines(Charsets.UTF_8) }.getOrDefault(emptyList())
+                    .forEach { line ->
+                        val sep = line.indexOf('\t')
+                        if (sep > 0) {
+                            val key = line.substring(0, sep).trim()
+                            val label = line.substring(sep + 1).trim()
+                            if (key.isNotEmpty() && label.isNotEmpty()) {
+                                idLabels[key] = label
+                            }
+                        }
+                    }
+            }
             // Pick up any orphaned image files not listed in order.txt
             dir.listFiles { f -> f.isFile && f.extension.equals("jpg", true) }
                 ?.sortedBy { it.name }
@@ -64,7 +89,9 @@ object AppScreenshotManager {
                     val id = f.nameWithoutExtension
                     if (!orderedIds.contains(id)) orderedIds.add(id)
                 }
+            idLabels.keys.retainAll(orderedIds.toSet())
             persistOrderLocked(dir)
+            persistLabelsLocked(dir)
             initializedForPath = dir.absolutePath
             versionCounter++
         }
@@ -83,9 +110,59 @@ object AppScreenshotManager {
         }
     }
 
+    private fun persistLabelsLocked(dir: File) {
+        runCatching {
+            val target = File(dir, LABELS_FILE)
+            val tmp = File(dir, "$LABELS_FILE.tmp")
+            val content = orderedIds.mapNotNull { id ->
+                idLabels[id]?.takeIf { it.isNotBlank() }?.let { "$id\t${it.replace('\n', ' ').replace('\t', ' ')}" }
+            }.joinToString("\n")
+            tmp.writeText(content, Charsets.UTF_8)
+            if (target.exists()) target.delete()
+            if (!tmp.renameTo(target)) {
+                target.writeText(content, Charsets.UTF_8)
+                tmp.delete()
+            }
+        }
+    }
+
     fun listIds(context: Context): List<String> {
         ensureInitialized(context)
         synchronized(lock) { return orderedIds.toList() }
+    }
+
+    fun listEntries(context: Context): List<AppScreenshotEntry> {
+        ensureInitialized(context)
+        synchronized(lock) {
+            return orderedIds.mapIndexed { idx, id ->
+                AppScreenshotEntry(
+                    id = id,
+                    label = idLabels[id].orEmpty(),
+                    orderIndex = idx
+                )
+            }
+        }
+    }
+
+    fun getLabel(context: Context, id: String): String {
+        ensureInitialized(context)
+        synchronized(lock) { return idLabels[id].orEmpty() }
+    }
+
+    /**
+     * Fast zero-decode check used per-frame by SlideCanvasRenderer to verify whether
+     * a slide references at least one valid imported screenshot ID.
+     */
+    fun hasAnyId(ids: List<String>, context: Context? = null): Boolean {
+        if (ids.isEmpty()) return false
+        if (context != null) ensureInitialized(context)
+        synchronized(lock) {
+            if (orderedIds.isEmpty()) return false
+            return ids.any { raw ->
+                val clean = raw.trim()
+                clean.isNotEmpty() && orderedIds.contains(clean)
+            }
+        }
     }
 
     fun count(context: Context): Int = listIds(context).size
@@ -99,6 +176,7 @@ object AppScreenshotManager {
         for (uri in uris) {
             val remaining = synchronized(lock) { MAX_APP_SCREENSHOTS - orderedIds.size }
             if (remaining <= 0) break
+            val displayName = queryDisplayName(resolver, uri)
             val decoded = decodeSampledBitmap(resolver, uri, MAX_DIM_PX) ?: continue
             val id = "shot_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}"
             val target = File(dir, "$id.jpg")
@@ -111,8 +189,10 @@ object AppScreenshotManager {
             if (saved) {
                 synchronized(lock) {
                     orderedIds.add(id)
+                    if (displayName.isNotBlank()) idLabels[id] = displayName
                     bitmapCache.put(id, decoded)
                     persistOrderLocked(dir)
+                    persistLabelsLocked(dir)
                     versionCounter++
                 }
                 added++
@@ -134,6 +214,7 @@ object AppScreenshotManager {
                     val item = orderedIds.removeAt(idx)
                     orderedIds.add(newIdx, item)
                     persistOrderLocked(dir)
+                    persistLabelsLocked(dir)
                     versionCounter++
                 }
             }
@@ -146,9 +227,11 @@ object AppScreenshotManager {
         val dir = ensureDir(context)
         synchronized(lock) {
             orderedIds.remove(id)
+            idLabels.remove(id)
             bitmapCache.remove(id)
             runCatching { File(dir, "$id.jpg").delete() }
             persistOrderLocked(dir)
+            persistLabelsLocked(dir)
             versionCounter++
             return orderedIds.toList()
         }
@@ -163,7 +246,9 @@ object AppScreenshotManager {
                 runCatching { File(dir, "$id.jpg").delete() }
             }
             orderedIds.clear()
+            idLabels.clear()
             persistOrderLocked(dir)
+            persistLabelsLocked(dir)
             versionCounter++
         }
     }
@@ -202,6 +287,20 @@ object AppScreenshotManager {
             if (orderedIds.isEmpty()) null
             else orderedIds[((index % orderedIds.size) + orderedIds.size) % orderedIds.size]
         }
+    }
+
+    private fun queryDisplayName(resolver: android.content.ContentResolver, uri: Uri): String {
+        return runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) c.getString(idx).orEmpty() else ""
+                } else ""
+            }.orEmpty()
+        }.getOrDefault("")
+            .substringBeforeLast('.')
+            .trim()
+            .take(64)
     }
 
     private fun decodeSampledBitmap(

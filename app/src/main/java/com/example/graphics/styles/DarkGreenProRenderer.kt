@@ -353,8 +353,16 @@ object DarkGreenProRenderer {
         })
 
         val screen = RectF(pr.left + 10f, pr.top + 16f, pr.right - 10f, pr.bottom - 14f)
-        val shotBmp = if (promoteApp && slide.promoImages.isNotEmpty()) {
-            AppScreenshotManager.getBitmap(slide.promoImages.first(), context)
+        val shotBmp = if (promoteApp) {
+            AppScreenshotManager.ensureInitialized(context)
+            val explicit = slide.promoImages.map { it.trim() }.filter { it.isNotEmpty() }
+            if (explicit.isNotEmpty()) {
+                val pickIdx = (progress * explicit.size).toInt().coerceIn(0, explicit.lastIndex)
+                AppScreenshotManager.getBitmap(explicit[pickIdx], context)
+                    ?: explicit.firstNotNullOfOrNull { AppScreenshotManager.getBitmap(it, context) }
+            } else if (slide.isAppPromo) {
+                AppScreenshotManager.getBitmapAt(slide.index, context)
+            } else null
         } else null
 
         if (shotBmp != null) {

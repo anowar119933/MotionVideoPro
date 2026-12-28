@@ -187,6 +187,9 @@ class VideoExporter(private val context: Context) {
 
             // Clean any leftover temp MP4 files from a previous killed/crashed export
             cleanupStaleExportTempFiles()
+            if (promoteApp) {
+                com.example.data.AppScreenshotManager.ensureInitialized(context)
+            }
 
             // Low-RAM safety guard: auto-downgrade heavy 1080p/4K exports to 720p HD Fast to prevent OOM crashes
             val lowRam = isLowRamDevice(context)

@@ -79,7 +79,11 @@ fun AppScreenshotsDialog(
     onMoveDown: (String) -> Unit,
     onRemove: (String) -> Unit,
     onClearAll: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    matchedSlideCount: Int = 0,
+    totalSlideCount: Int = 0,
+    onAutoMatchSlides: () -> Unit = {},
+    onSequentialAllSlides: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -153,7 +157,7 @@ fun AppScreenshotsDialog(
                         )
                         Text(
                             text = if (promoteApp) {
-                                "চালু — কেবল app_promo সিনে এই স্ক্রিনশট দেখাবে"
+                                "চালু — ম্যাচ করা স্লাইড ও app_promo সিনে স্ক্রিনশট দেখাবে"
                             } else {
                                 "বন্ধ — কোথাও স্ক্রিনশট, লোগো, নাম বা ডাউনলোড দেখাবে না"
                             },
@@ -211,6 +215,56 @@ fun AppScreenshotsDialog(
                                 tint = GoldPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
+                        }
+                    }
+                }
+
+                if (screenshotIds.isNotEmpty() && totalSlideCount > 0) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "অডিও স্লাইডে স্ক্রিনশট যুক্ত: $matchedSlideCount / $totalSlideCount টি",
+                            color = if (matchedSlideCount > 0) EmeraldAccent else GoldPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onAutoMatchSlides,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("auto_match_screenshots_button"),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "স্ক্রিপ্টের সাথে ম্যাচ",
+                                    fontSize = 12.sp,
+                                    color = CyanPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onSequentialAllSlides,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("sequential_all_screenshots_button"),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "ক্রমানুসারে সব স্লাইডে",
+                                    fontSize = 12.sp,
+                                    color = GoldPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -299,8 +353,11 @@ fun AppScreenshotsDialog(
                                 }
 
                                 Column(modifier = Modifier.weight(1f)) {
+                                    val fileLabel = remember(id, screenshotVersion) {
+                                        AppScreenshotManager.getLabel(context, id)
+                                    }
                                     Text(
-                                        text = "স্ক্রিনশট #${idx + 1}",
+                                        text = if (fileLabel.isNotBlank()) "#${idx + 1} • $fileLabel" else "স্ক্রিনশট #${idx + 1}",
                                         color = TextPrimary,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,

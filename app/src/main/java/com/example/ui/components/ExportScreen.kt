@@ -198,29 +198,29 @@ fun ExportScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (uiState.promoteApp) {
-                                    "চালু — কেবল app_promo সিনে অ্যাপের স্ক্রিনশট দেখাবে।"
-                                } else {
-                                    "বন্ধ — কোনো স্ক্রিনশট, লোগো, নাম বা 'ডাউনলোড করুন' দেখাবে না।"
-                                },
-                                color = if (uiState.promoteApp) EmeraldAccent else TextSecondary,
-                                fontSize = 12.sp
-                            )
-                        }
-                        Switch(
-                            checked = uiState.promoteApp,
-                            onCheckedChange = onTogglePromoteApp,
-                            modifier = Modifier.testTag("export_promote_app_switch")
+                            text = if (uiState.promoteApp) {
+                                "চালু — ম্যাচ করা স্লাইড ও app_promo সিনে স্ক্রিনশট দেখাবে।"
+                            } else {
+                                "বন্ধ — কোনো স্ক্রিনশট, লোগো, নাম বা 'ডাউনলোড করুন' দেখাবে না।"
+                            },
+                            color = if (uiState.promoteApp) EmeraldAccent else TextSecondary,
+                            fontSize = 12.sp
                         )
                     }
-                    val promoSlideCount = uiState.slides.count { it.isAppPromo }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "app_promo সিন: $promoSlideCount টি • স্ক্রিনশট: ${uiState.appScreenshotIds.size} টি",
+                    Switch(
+                        checked = uiState.promoteApp,
+                        onCheckedChange = onTogglePromoteApp,
+                        modifier = Modifier.testTag("export_promote_app_switch")
+                    )
+                }
+                val promoSlideCount = uiState.slides.count { it.isAppPromo || it.promoImages.isNotEmpty() }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "স্ক্রিনশটযুক্ত স্লাইড: $promoSlideCount টি • স্ক্রিনশট: ${uiState.appScreenshotIds.size} টি",
                             color = TextMuted,
                             fontSize = 11.sp
                         )

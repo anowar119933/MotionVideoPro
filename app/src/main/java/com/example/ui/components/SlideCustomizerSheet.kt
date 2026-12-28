@@ -217,7 +217,6 @@ fun SlideCustomizerSheet(
                         }
                     }
                 }
-            }
 
             OutlinedTextField(
                 value = draft.headline,
@@ -409,16 +408,17 @@ fun SlideCustomizerSheet(
                 }
             }
 
-            if (draft.isAppPromo) {
-                val context = LocalContext.current
-                val availableShotIds = remember(draft.id) { com.example.data.AppScreenshotManager.listIds(context) }
-                if (availableShotIds.isNotEmpty()) {
-                    Text(
-                        text = "promo_images নির্বাচন করুন (অর্ডার অনুযায়ী স্লাইড হবে):",
-                        fontSize = 12.sp,
-                        color = GoldPrimary,
-                        fontWeight = FontWeight.SemiBold
-                    )
+            val shotContext = LocalContext.current
+            val availableShotIds = remember(draft.id, com.example.data.AppScreenshotManager.currentVersion()) {
+                com.example.data.AppScreenshotManager.listIds(shotContext)
+            }
+            if (availableShotIds.isNotEmpty()) {
+                Text(
+                    text = "এই স্লাইডে দেখানোর স্ক্রিনশট নির্বাচন করুন (অর্ডার অনুযায়ী চলবে):",
+                    fontSize = 12.sp,
+                    color = GoldPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

@@ -177,8 +177,11 @@ class SlideCanvasRenderer(context: Context) {
         val effectiveBrandPhone = if (promoteApp) brandPhone else ""
         val effectiveDualSocialCta = promoteApp && showDualSocialCta
 
-        // Dedicated app_promo screenshot slide renderer (ONLY when promote_app == true)
-        if (promoteApp && slide.isAppPromo) {
+        // Dedicated screenshot slide renderer when promote_app == true:
+        // triggers for both explicit `app_promo` scenes AND audio-synced slides with assigned screenshots!
+        val hasAssignedScreenshot = promoteApp && slide.promoImages.isNotEmpty() &&
+            com.example.data.AppScreenshotManager.hasAnyId(slide.promoImages, appContext)
+        if (promoteApp && (slide.isAppPromo || hasAssignedScreenshot)) {
             AppPromoSlideRenderer.renderAppPromoFrame(
                 canvas = canvas,
                 context = appContext,

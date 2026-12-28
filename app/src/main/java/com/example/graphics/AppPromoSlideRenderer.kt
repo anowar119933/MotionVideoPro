@@ -229,7 +229,7 @@ object AppPromoSlideRenderer {
             val enter = DynamicMotionWidgets.easeOutBack((progress / 0.22f).coerceIn(0f, 1f))
             canvas.save()
             canvas.scale(enter, enter, pillRect.centerX(), pillRect.centerY())
-            p.color = 0xE60F172A.toInt()
+            p.color = 0xFF0F172A.toInt()
             canvas.drawRoundRect(pillRect, pillH * 0.5f, pillH * 0.5f, p)
             stroke.color = 0xFF00E5FF.toInt()
             stroke.strokeWidth = 3f
@@ -366,7 +366,7 @@ object AppPromoSlideRenderer {
         val panelBottom = (area.bottom - 52f).coerceAtLeast(area.top + 80f)
         val panel = RectF(area.left, area.top, area.right, panelBottom)
 
-        p.color = 0xCC0F172A.toInt()
+        p.color = 0xFF0F172A.toInt()
         canvas.drawRoundRect(panel, panelCorner, panelCorner, p)
         stroke.color = 0x8838BDF8.toInt()
         stroke.strokeWidth = 2.4f
