@@ -7,7 +7,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class ProductCatalogTest {
 
     @Test
@@ -111,5 +114,94 @@ class ProductCatalogTest {
         assertNotNull(ProductCatalog.findByKey(first.key))
         val results = ProductCatalog.search("নকশিকাঁথা")
         assertTrue("Expected search hit for নকশিকাঁথা", results.isNotEmpty())
+    }
+
+    @Test
+    fun detectsPackagingKeywordsInBengaliAndEnglish() {
+        val positive = listOf(
+            "আমাদের সরিষার তেলের প্রিমিয়াম প্যাকেজিং দেখুন",
+            "আকর্ষণীয় বোতল ও লেবেল ডিজাইন",
+            "মধুর কাঁচের জার ও মোড়ক",
+            "চমৎকার গিফট বক্স এবং প্যাকেট",
+            "Check out this product packaging design",
+            "Premium bottle label and sealed jar"
+        )
+        positive.forEach { sentence ->
+            assertTrue(
+                "Expected packaging match for '$sentence'",
+                com.example.graphics.HeroSpotlightCardRenderer.hasPackagingKeyword(sentence)
+            )
+        }
+        val negative = listOf(
+            "তারা বাজারে গিয়ে কথা বলছে",
+            "আজ আবহাওয়া খুব সুন্দর",
+            "Today is a sunny day in Dhaka"
+        )
+        negative.forEach { sentence ->
+            assertTrue(
+                "Expected NO packaging match for '$sentence'",
+                !com.example.graphics.HeroSpotlightCardRenderer.hasPackagingKeyword(sentence)
+            )
+        }
+    }
+
+    @Test
+    fun detectsAiToolsAndCompanyLogosStrictly() {
+        val aiHits = com.example.graphics.HeroSpotlightCardRenderer.detectHeroLogos(
+            "ভিডিও বানাতে চ্যাটজিপিটি, ক্যানভা এবং জেমিনাই ব্যবহার করুন",
+            maxResults = 3
+        )
+        assertTrue("Expected AI tools matched, got ${aiHits.map { it.key }}", aiHits.size >= 2)
+        assertTrue(aiHits.any { it.key == "chatgpt" })
+        assertTrue(aiHits.any { it.key == "canva" })
+
+        val socialHits = com.example.graphics.HeroSpotlightCardRenderer.detectHeroLogos(
+            "আমাদের ইউটিউব চ্যানেল সাবস্ক্রাইব করুন এবং পেজবুক পেজ ফলো করুন",
+            maxResults = 3
+        )
+        assertTrue(socialHits.any { it.key == "youtube" })
+        assertTrue(socialHits.any { it.key == "facebook" })
+
+        val none = com.example.graphics.HeroSpotlightCardRenderer.detectHeroLogos(
+            "গ্রামের মানুষ সকালে মাঠে কাজ করে",
+            maxResults = 3
+        )
+        assertTrue("Expected zero fake logos, got ${none.map { it.key }}", none.isEmpty())
+    }
+
+    @Test
+    fun openingScenesMatchDistinctFirstLinesAndClearAutoDeckKeys() {
+        val villageSlides = com.example.data.KeywordMatcher.parseScript(
+            "সবুজ ধানক্ষেতে কৃষক কাজ করছে।\nএরপর বাজারে গেল।"
+        )
+        assertTrue(villageSlides.isNotEmpty())
+        val firstVillage = villageSlides.first()
+        assertTrue(
+            "Village opening slide should not be hijacked by prisma/obsidian/aurora deck",
+            firstVillage.prismaSceneKey.isBlank() &&
+                firstVillage.obsidianSceneKey.isBlank() &&
+                firstVillage.auroraSceneKey.isBlank()
+        )
+
+        val productOpening = com.example.data.KeywordMatcher.parseScript(
+            "খাঁটি সরিষার তেল ও প্রিমিয়াম প্যাকেজিং অফার দেখুন।"
+        )
+        assertTrue(productOpening.isNotEmpty())
+        val firstProduct = productOpening.first()
+        assertTrue(
+            "Product opening slide should clear auto-applied deck keys so product zoom card stays clean, got prisma=${firstProduct.prismaSceneKey}",
+            firstProduct.prismaSceneKey.isBlank() &&
+                firstProduct.obsidianSceneKey.isBlank() &&
+                firstProduct.auroraSceneKey.isBlank()
+        )
+
+        val beachOpening = com.example.data.KeywordMatcher.parseScript(
+            "কক্সবাজার সমুদ্র সৈকতে ঢেউ আছড়ে পড়ছে।"
+        )
+        assertTrue(beachOpening.isNotEmpty())
+        assertTrue(
+            "Different opening scripts must not stick to the exact same backdrop",
+            beachOpening.first().backdrop != firstVillage.backdrop
+        )
     }
 }

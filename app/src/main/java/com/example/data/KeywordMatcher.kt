@@ -531,6 +531,10 @@ object KeywordMatcher {
                     finalSlide.roleplayPresetKey.isNotBlank() || finalSlide.isAppPromo
                 val shouldApplyWholeSentencePlan = !hasExplicitTagOverride &&
                     (scoredPlan.hasDirectLocationMatch || scoredPlan.carriedForward || scoredPlan.totalScore >= 3)
+                val hasExplicitDeckTag = Regex("""\[(prisma|obsidian|aurora)\s*:""", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(line)
+                val hasMatchedProduct = ProductCatalog.matchProducts(cleanBodyText, maxResults = 1).isNotEmpty()
+                val shouldClearAutoDeck = !hasExplicitDeckTag && (scoredPlan.hasDirectLocationMatch || hasMatchedProduct)
                 val plannedSlide = if (shouldApplyWholeSentencePlan) {
                     val plannedCharacters = listOfNotNull(
                         scoredPlan.primaryRoleId,
@@ -574,6 +578,9 @@ object KeywordMatcher {
                         placeType = scoredPlan.placeType,
                         locationKey = scoredPlan.placeType.key,
                         motionStyle = if (scoredPlan.motionStyle.isNotBlank()) scoredPlan.motionStyle else finalSlide.motionStyle,
+                        prismaSceneKey = if (shouldClearAutoDeck) "" else finalSlide.prismaSceneKey,
+                        obsidianSceneKey = if (shouldClearAutoDeck) "" else finalSlide.obsidianSceneKey,
+                        auroraSceneKey = if (shouldClearAutoDeck) "" else finalSlide.auroraSceneKey,
                         characterRoleId = scoredPlan.primaryRoleId,
                         characterScene = plannedRoleSpec.fallbackScene,
                         secondaryCharacterRoleId = scoredPlan.secondaryRoleId,
@@ -600,7 +607,12 @@ object KeywordMatcher {
                         brandLogoKey = if (listOf("বিকাশ", "নগদ", "রকেট", "উপায়", "bkash", "nagad", "rocket", "upay", "visa", "mastercard", "paypal", "youtube", "facebook", "tiktok", "instagram", "whatsapp", "telegram", "ইউটিউব", "ফেসবুক", "টিকটক", "ইন্সটাগ্রাম", "হোয়াটসঅ্যাপ", "টেলিগ্রাম").any { lowerClean.contains(it) }) finalSlide.brandLogoKey else ""
                     )
                 } else {
-                    finalSlide.copy(visualMatchReason = scoredPlan.matchReasonBn)
+                    finalSlide.copy(
+                        prismaSceneKey = if (shouldClearAutoDeck) "" else finalSlide.prismaSceneKey,
+                        obsidianSceneKey = if (shouldClearAutoDeck) "" else finalSlide.obsidianSceneKey,
+                        auroraSceneKey = if (shouldClearAutoDeck) "" else finalSlide.auroraSceneKey,
+                        visualMatchReason = scoredPlan.matchReasonBn
+                    )
                 }
                 if (plannedSlide.emoji.isNotBlank()) usedEmojis.add(plannedSlide.emoji)
                 if (plannedSlide.icon3DKey.isNotBlank()) usedIconKeys.add(plannedSlide.icon3DKey)

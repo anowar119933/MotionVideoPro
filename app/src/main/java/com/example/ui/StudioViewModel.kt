@@ -1602,7 +1602,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun applyAutoScreenshotMatchIfActive(slides: List<MotionSlide>): List<MotionSlide> {
-        if (!_uiState.value.promoteApp || slides.isEmpty()) return slides
+        if (slides.isEmpty()) return slides
         val entries = AppScreenshotManager.listEntries(getApplication())
         if (entries.isEmpty()) return slides
         return AppScreenshotMatcher.assignToSlides(

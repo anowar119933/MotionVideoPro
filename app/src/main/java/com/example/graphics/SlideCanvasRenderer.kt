@@ -171,18 +171,20 @@ class SlideCanvasRenderer(context: Context) {
         // Ensure offline custom transparent PNG character cutouts are ready for both preview & MP4
         com.example.data.CustomCharacterManager.ensureInitialized(appContext)
 
-        // Apply strict promote_app gating: never leak app/brand logo or app promo elements when false!
+        val isFinalSlide = totalSlides > 0 && slide.index >= totalSlides - 1
+        // Apply strict promote_app gating for app branding, while ALWAYS allowing uploaded screenshots
+        // and the dedicated end-of-video YouTube Subscribe + Bell + Facebook Follow outro buttons.
         val effectiveCornerLogo = promoteApp && showCashflowCornerLogo
         val effectiveWallLogo = promoteApp && showStudioWallLogo
         val effectiveBrandName = if (promoteApp) brandName else ""
         val effectiveBrandPhone = if (promoteApp) brandPhone else ""
-        val effectiveDualSocialCta = promoteApp && showDualSocialCta
+        val effectiveDualSocialCta = promoteApp && showDualSocialCta && !isFinalSlide
 
-        // Dedicated screenshot slide renderer when promote_app == true:
-        // triggers for both explicit `app_promo` scenes AND audio-synced slides with assigned screenshots!
-        val hasAssignedScreenshot = promoteApp && slide.promoImages.isNotEmpty() &&
+        // Always initialize screenshot cache so uploaded screenshots display reliably even without promoteApp toggle
+        com.example.data.AppScreenshotManager.ensureInitialized(appContext)
+        val hasAssignedScreenshot = slide.promoImages.isNotEmpty() &&
             com.example.data.AppScreenshotManager.hasAnyId(slide.promoImages, appContext)
-        if (promoteApp && (slide.isAppPromo || hasAssignedScreenshot)) {
+        if (hasAssignedScreenshot || (promoteApp && slide.isAppPromo)) {
             AppPromoSlideRenderer.renderAppPromoFrame(
                 canvas = canvas,
                 context = appContext,
@@ -193,6 +195,12 @@ class SlideCanvasRenderer(context: Context) {
                 t = globalTimeSec,
                 tf = tf,
                 brandName = effectiveBrandName
+            )
+            drawSpotlightAndOutroOverlays(
+                canvas = canvas, w = w, h = h, isPortrait = isPortrait, slide = slide,
+                tf = hindSiliguri ?: tf, progress = clampedProgress, t = globalTimeSec,
+                beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
+                allowSpotlightCard = false
             )
             return
         }
@@ -210,14 +218,12 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel,
                 showCharacters = showCharacters
             )
-            val homeProducts = ProductSlideOverlayRenderer.resolveProductsForSlide(slide, maxResults = 2)
-            if (homeProducts.isNotEmpty()) {
-                val safeTop = if (isPortrait) h * 0.14f else h * 0.16f
-                ProductSlideOverlayRenderer.drawFloatingProductBadge(
-                    canvas, RectF(w * 0.04f, safeTop, w * 0.96f, h * 0.65f),
-                    homeProducts, hindSiliguri ?: tf, clampedProgress, globalTimeSec
-                )
-            }
+            drawSpotlightAndOutroOverlays(
+                canvas = canvas, w = w, h = h, isPortrait = isPortrait, slide = slide,
+                tf = hindSiliguri ?: tf, progress = clampedProgress, t = globalTimeSec,
+                beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
+                allowSpotlightCard = true
+            )
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             }
@@ -237,14 +243,12 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel,
                 showCharacters = showCharacters
             )
-            val shopProducts = ProductSlideOverlayRenderer.resolveProductsForSlide(slide, maxResults = 2)
-            if (shopProducts.isNotEmpty()) {
-                val safeTop = if (isPortrait) h * 0.14f else h * 0.16f
-                ProductSlideOverlayRenderer.drawFloatingProductBadge(
-                    canvas, RectF(w * 0.04f, safeTop, w * 0.96f, h * 0.65f),
-                    shopProducts, hindSiliguri ?: tf, clampedProgress, globalTimeSec
-                )
-            }
+            drawSpotlightAndOutroOverlays(
+                canvas = canvas, w = w, h = h, isPortrait = isPortrait, slide = slide,
+                tf = hindSiliguri ?: tf, progress = clampedProgress, t = globalTimeSec,
+                beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
+                allowSpotlightCard = true
+            )
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             }
@@ -264,14 +268,12 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel,
                 showCharacters = showCharacters
             )
-            val actionProducts = ProductSlideOverlayRenderer.resolveProductsForSlide(slide, maxResults = 2)
-            if (actionProducts.isNotEmpty()) {
-                val safeTop = if (isPortrait) h * 0.14f else h * 0.16f
-                ProductSlideOverlayRenderer.drawFloatingProductBadge(
-                    canvas, RectF(w * 0.04f, safeTop, w * 0.96f, h * 0.65f),
-                    actionProducts, hindSiliguri ?: tf, clampedProgress, globalTimeSec
-                )
-            }
+            drawSpotlightAndOutroOverlays(
+                canvas = canvas, w = w, h = h, isPortrait = isPortrait, slide = slide,
+                tf = hindSiliguri ?: tf, progress = clampedProgress, t = globalTimeSec,
+                beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
+                allowSpotlightCard = true
+            )
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             }
@@ -289,6 +291,12 @@ class SlideCanvasRenderer(context: Context) {
                 t = globalTimeSec,
                 titleTf = cachedFont(appContext, R.font.anek_bangla) ?: tf,
                 bodyTf = hindSiliguri ?: tf
+            )
+            drawSpotlightAndOutroOverlays(
+                canvas = canvas, w = w, h = h, isPortrait = isPortrait, slide = slide,
+                tf = hindSiliguri ?: tf, progress = clampedProgress, t = globalTimeSec,
+                beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
+                allowSpotlightCard = true
             )
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
@@ -312,6 +320,12 @@ class SlideCanvasRenderer(context: Context) {
                 showCharacters = showCharacters,
                 promoteApp = promoteApp
             )
+            drawSpotlightAndOutroOverlays(
+                canvas = canvas, w = w, h = h, isPortrait = isPortrait, slide = slide,
+                tf = hindSiliguri ?: tf, progress = clampedProgress, t = globalTimeSec,
+                beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
+                allowSpotlightCard = true
+            )
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             }
@@ -332,6 +346,12 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel,
                 showCharacters = showCharacters,
                 promoteApp = promoteApp
+            )
+            drawSpotlightAndOutroOverlays(
+                canvas = canvas, w = w, h = h, isPortrait = isPortrait, slide = slide,
+                tf = hindSiliguri ?: tf, progress = clampedProgress, t = globalTimeSec,
+                beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
+                allowSpotlightCard = true
             )
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
@@ -357,6 +377,12 @@ class SlideCanvasRenderer(context: Context) {
                 showCashflowCornerLogo = effectiveCornerLogo,
                 promoteApp = promoteApp
             )
+            drawSpotlightAndOutroOverlays(
+                canvas = canvas, w = w, h = h, isPortrait = isPortrait, slide = slide,
+                tf = hindSiliguri ?: tf, progress = clampedProgress, t = globalTimeSec,
+                beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
+                allowSpotlightCard = true
+            )
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             }
@@ -380,6 +406,12 @@ class SlideCanvasRenderer(context: Context) {
                 showCharacters = showCharacters,
                 showCashflowCornerLogo = effectiveCornerLogo
             )
+            drawSpotlightAndOutroOverlays(
+                canvas = canvas, w = w, h = h, isPortrait = isPortrait, slide = slide,
+                tf = hindSiliguri ?: tf, progress = clampedProgress, t = globalTimeSec,
+                beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
+                allowSpotlightCard = true
+            )
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             }
@@ -401,6 +433,12 @@ class SlideCanvasRenderer(context: Context) {
                 tf = tf,
                 brandName = effectiveBrandName,
                 showCashflowCornerLogo = effectiveCornerLogo
+            )
+            drawSpotlightAndOutroOverlays(
+                canvas = canvas, w = w, h = h, isPortrait = isPortrait, slide = slide,
+                tf = hindSiliguri ?: tf, progress = clampedProgress, t = globalTimeSec,
+                beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
+                allowSpotlightCard = true
             )
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
@@ -437,6 +475,39 @@ class SlideCanvasRenderer(context: Context) {
                 (matchedWorldScene == null && PipeScriptParser.isSunburstExplainerSlide(slide.text, slide.settingDetails))
             )
         val manualWorldOverride = when (slide.backdrop) {
+            com.example.data.SceneBackdrop.MODERN_OFFICE -> WorldSceneId.TECH_HUB_OFFICE
+            com.example.data.SceneBackdrop.BANGLA_VILLAGE -> WorldSceneId.TIN_SHED_HOUSE
+            com.example.data.SceneBackdrop.STREET_BAZAAR -> WorldSceneId.RURAL_HAAT_BAZAAR
+            com.example.data.SceneBackdrop.BANGLA_RIVER -> WorldSceneId.WIDE_FLOWING_RIVER
+            com.example.data.SceneBackdrop.UNION_PARISHAD -> WorldSceneId.UNION_UPAZILA_OFFICE
+            com.example.data.SceneBackdrop.SCHOOL_COLLEGE -> WorldSceneId.EDUCATIONAL_CAMPUS
+            com.example.data.SceneBackdrop.CITY_SKYLINE -> WorldSceneId.MODERN_SKYSCRAPERS
+            com.example.data.SceneBackdrop.MOSQUE_GROUNDS -> WorldSceneId.MOSQUE_MADRASA
+            com.example.data.SceneBackdrop.MARKET_SHOP -> WorldSceneId.GROCERY_STORE
+            com.example.data.SceneBackdrop.HIGHWAY_BRIDGE -> WorldSceneId.MEGA_RIVER_BRIDGE
+            com.example.data.SceneBackdrop.LUSH_VILLAGE -> WorldSceneId.WINDING_VILLAGE_PATH
+            com.example.data.SceneBackdrop.GOLDEN_PADDY_FIELD -> WorldSceneId.LUSH_PADDY_FIELD
+            com.example.data.SceneBackdrop.RIVER_SAILBOAT -> WorldSceneId.SAILBOAT_TRAWLER_RIVER
+            com.example.data.SceneBackdrop.MISTY_HILLS_WATERFALL -> WorldSceneId.MOUNTAIN_WATERFALL
+            com.example.data.SceneBackdrop.SUNSET_HORIZON -> WorldSceneId.SUNSET_BEACH
+            com.example.data.SceneBackdrop.MONSOON_RAIN -> WorldSceneId.DARK_RAINY_ALLEY
+            com.example.data.SceneBackdrop.STARRY_NIGHT_FIREFLIES -> WorldSceneId.MOONLIT_VILLAGE_NIGHT
+            com.example.data.SceneBackdrop.SEA_BEACH -> WorldSceneId.SEA_BEACH_WAVES
+            com.example.data.SceneBackdrop.FLOWER_GARDEN -> WorldSceneId.VEGETABLE_FARM
+            com.example.data.SceneBackdrop.HOSPITAL_WARD -> WorldSceneId.HOSPITAL_CLINIC
+            com.example.data.SceneBackdrop.COURTROOM -> WorldSceneId.POLICE_COURT
+            com.example.data.SceneBackdrop.POLICE_STATION -> WorldSceneId.POLICE_COURT
+            com.example.data.SceneBackdrop.BANK_MFS_SHOP -> WorldSceneId.BANK_BUILDING
+            com.example.data.SceneBackdrop.FACTORY_GARMENTS -> WorldSceneId.CROWDED_SHOWROOM_FACTORY
+            com.example.data.SceneBackdrop.STADIUM -> WorldSceneId.SPORTS_STADIUM_NIGHT
+            com.example.data.SceneBackdrop.RAILWAY_STATION -> WorldSceneId.RAILWAY_STATION_PLATFORM
+            com.example.data.SceneBackdrop.AIRPORT -> WorldSceneId.INTERNATIONAL_AIRPORT
+            com.example.data.SceneBackdrop.LAUNCH_TERMINAL -> WorldSceneId.LAUNCH_TERMINAL
+            com.example.data.SceneBackdrop.ROYAL_PALACE -> WorldSceneId.LALBAGH_AHSAN_MANZIL
+            com.example.data.SceneBackdrop.TEA_STALL -> WorldSceneId.BANYAN_TEA_STALL
+            com.example.data.SceneBackdrop.MADRASA_CLASS -> WorldSceneId.MOSQUE_MADRASA
+            com.example.data.SceneBackdrop.SHOPPING_MALL -> WorldSceneId.MODERN_SHOPPING_MALL
+            com.example.data.SceneBackdrop.FISH_VEG_MARKET -> WorldSceneId.VEGETABLE_FISH_MARKET
             com.example.data.SceneBackdrop.POND_GHAT -> WorldSceneId.POND_GHAT
             com.example.data.SceneBackdrop.SLUM_AREA -> WorldSceneId.SLUM_AREA
             com.example.data.SceneBackdrop.ROOFTOP_TERRACE -> WorldSceneId.ROOFTOP_TERRACE
@@ -1062,15 +1133,8 @@ class SlideCanvasRenderer(context: Context) {
                     if (noteSpec != null) {
                         BangladeshTakaNotesRenderer.drawTakaCard(canvas, nRect, noteSpec, tf, clampedProgress, globalTimeSec)
                     }
-                } else if (matchedProducts.isNotEmpty() && activePromo == null && stageContentRect.width() >= 200f) {
-                    ProductSlideOverlayRenderer.drawFloatingProductBadge(
-                        canvas = canvas,
-                        area = stageContentRect,
-                        products = matchedProducts,
-                        tf = hindSiliguri ?: tf,
-                        progress = clampedProgress,
-                        t = globalTimeSec
-                    )
+                } else if (false && matchedProducts.isNotEmpty() && activePromo == null && stageContentRect.width() >= 200f) {
+                    // Replaced by the large centered zoom spotlight card overlay rendered cleanly above the stage
                 }
             } else {
                 // === MODE B: PURE SCENE / FULL-BOX ANIMATED EXPLAINER / MOBILE BANKING / TAKA NOTES / ANIMALS / PROPS ===
@@ -1295,6 +1359,95 @@ class SlideCanvasRenderer(context: Context) {
                 t = globalTimeSec,
                 tf = hindSiliguri ?: tf,
                 maxVisible = 2
+            )
+        }
+
+        // Centered zoom spotlight card (products / packaging zoom / AI tools & company logos)
+        // plus guaranteed end-of-video YouTube Subscribe + Bell On + Facebook Follow outro buttons
+        drawSpotlightAndOutroOverlays(
+            canvas = canvas,
+            w = w,
+            h = h,
+            isPortrait = isPortrait,
+            slide = slide,
+            tf = hindSiliguri ?: tf,
+            progress = clampedProgress,
+            t = globalTimeSec,
+            beat = beatLevel,
+            isFinalSlide = isFinalSlide,
+            showOutroBanner = isFinalSlide,
+            allowSpotlightCard = true
+        )
+    }
+
+    /**
+     * Unified overlay layer drawn identically across all slide templates and backdrops:
+     * 1) Centered BIG zoomed Product Card Box (or extra-zoomed Packaging Card Box with brackets)
+     * 2) Centered BIG zoomed AI Tool / Company / Brand Logo Card Box (strictly real matched logos)
+     * 3) End-of-video YouTube Subscribe + Bell Button On + Facebook Page Follow button banner
+     */
+    private fun drawSpotlightAndOutroOverlays(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        isPortrait: Boolean,
+        slide: MotionSlide,
+        tf: Typeface,
+        progress: Float,
+        t: Float,
+        beat: Float,
+        isFinalSlide: Boolean,
+        showOutroBanner: Boolean,
+        allowSpotlightCard: Boolean
+    ) {
+        if (allowSpotlightCard) {
+            val combinedText = "${slide.settingDetails} ${slide.text}"
+            val matchedProducts = ProductSlideOverlayRenderer.resolveProductsForSlide(slide, maxResults = 3)
+            val isPackagingZoom = HeroSpotlightCardRenderer.hasPackagingKeyword(combinedText)
+            if (matchedProducts.isNotEmpty()) {
+                HeroSpotlightCardRenderer.drawCenteredProductZoomCard(
+                    canvas = canvas,
+                    w = w,
+                    h = h,
+                    isPortrait = isPortrait,
+                    products = matchedProducts,
+                    isPackagingZoom = isPackagingZoom,
+                    tf = tf,
+                    progress = progress,
+                    t = t,
+                    beat = beat
+                )
+            } else {
+                val heroLogos = HeroSpotlightCardRenderer.detectHeroLogos(
+                    text = combinedText,
+                    explicitIconHint = slide.explicitIconHint,
+                    maxResults = 3
+                )
+                if (heroLogos.isNotEmpty()) {
+                    HeroSpotlightCardRenderer.drawCenteredLogoZoomCard(
+                        canvas = canvas,
+                        w = w,
+                        h = h,
+                        isPortrait = isPortrait,
+                        logos = heroLogos,
+                        tf = tf,
+                        progress = progress,
+                        t = t,
+                        beat = beat
+                    )
+                }
+            }
+        }
+
+        if (isFinalSlide && showOutroBanner) {
+            SocialMediaOverlays.drawEndOutroCtaBanner(
+                canvas = canvas,
+                w = w,
+                h = h,
+                isPortrait = isPortrait,
+                typeface = tf,
+                progress = progress,
+                t = t
             )
         }
     }

@@ -111,6 +111,183 @@ object SocialMediaOverlays {
         )
     }
 
+    /**
+     * End-of-video Outro Social CTA banner displayed cleanly at the bottom safe zone
+     * on the final slide of every video:
+     * - YouTube Red Button: "ইউটিউব চ্যানেল সাবস্ক্রাইব করুন" + ringing bell + "বেল বাটন অন করুন"
+     * - Facebook Blue Button: "ফেসবুক পেজ ফলো করুন" + pulsing thumbs-up
+     */
+    fun drawEndOutroCtaBanner(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        isPortrait: Boolean,
+        typeface: Typeface,
+        progress: Float,
+        t: Float
+    ) {
+        val enter = DynamicMotionWidgets.easeOutBack((progress / 0.25f).coerceIn(0.25f, 1f))
+        val padX = w * 0.036f
+        val availW = (w - padX * 2f).coerceAtLeast(240f)
+        val bannerH = if (isPortrait) (h * 0.145f).coerceIn(112f, 195f) else (h * 0.17f).coerceIn(92f, 140f)
+        val bottomMargin = if (isPortrait) h * 0.032f else h * 0.036f
+        val bannerTop = h - bottomMargin - bannerH
+        val bannerRect = RectF(padX, bannerTop, w - padX, bannerTop + bannerH)
+        val cr = (bannerH * 0.18f).coerceIn(18f, 30f)
+
+        canvas.save()
+        canvas.translate(0f, (1f - enter) * 32f)
+
+        // Glassy dark footer card
+        paint.shader = LinearGradient(
+            bannerRect.left, bannerRect.top, bannerRect.left, bannerRect.bottom,
+            intArrayOf(0xE80A1124.toInt(), 0xF4111B33.toInt()),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRoundRect(bannerRect, cr, cr, paint)
+        paint.shader = null
+        stroke.color = 0xAA38BDF8.toInt()
+        stroke.strokeWidth = 2.5f
+        canvas.drawRoundRect(bannerRect, cr, cr, stroke)
+
+        val innerPad = (bannerH * 0.10f).coerceIn(8f, 16f)
+        val gap = (bannerH * 0.10f).coerceIn(8f, 16f)
+
+        if (isPortrait) {
+            // Stack 2 crisp wide buttons cleanly on 9:16 portrait frames
+            val btnH = ((bannerH - innerPad * 2f - gap) * 0.5f).coerceAtLeast(40f)
+            val btnW = bannerRect.width() - innerPad * 2f
+            val ytCy = bannerRect.top + innerPad + btnH * 0.5f
+            val fbCy = ytCy + btnH + gap
+
+            val ytPulse = 1f + 0.025f * sin(t * 5.8f)
+            drawCtaPill(
+                canvas = canvas,
+                cx = bannerRect.centerX(),
+                cy = ytCy,
+                w = btnW,
+                h = btnH,
+                cr = btnH * 0.5f,
+                scale = ytPulse,
+                bgTop = 0xFFFF1A1A.toInt(),
+                bgBottom = 0xFFCC0000.toInt(),
+                lipColor = 0xFF7F1D1D.toInt(),
+                borderColor = 0xEEFECACA.toInt(),
+                label = "ইউটিউব সাবস্ক্রাইব • বেল বাটন অন করুন",
+                typeface = typeface,
+                t = t,
+                phaseOffset = 0f,
+                drawLeadingIcon = { ix, iy, ir ->
+                    SocialBrandIcons.drawYouTube(canvas, ix, iy, ir * 1.18f, ir * 0.84f)
+                },
+                drawTrailingIcon = { ix, iy, ir ->
+                    val ring = sin(t * 16f) * 14f
+                    SocialBrandIcons.drawBellIcon(canvas, ix, iy, ir * 1.38f, 0xFFFFE600.toInt(), ring)
+                }
+            )
+
+            val fbPulse = 1f + 0.025f * sin(t * 5.8f + 1.4f)
+            drawCtaPill(
+                canvas = canvas,
+                cx = bannerRect.centerX(),
+                cy = fbCy,
+                w = btnW,
+                h = btnH,
+                cr = btnH * 0.5f,
+                scale = fbPulse,
+                bgTop = 0xFF2589FF.toInt(),
+                bgBottom = 0xFF1877F2.toInt(),
+                lipColor = 0xFF0A4396.toInt(),
+                borderColor = 0xEEBFDBFE.toInt(),
+                label = "ফেসবুক পেজ ফলো করুন",
+                typeface = typeface,
+                t = t,
+                phaseOffset = 0.45f,
+                drawLeadingIcon = { ix, iy, ir ->
+                    paint.shader = null
+                    paint.color = Color.WHITE
+                    canvas.drawCircle(ix, iy, ir * 1.06f, paint)
+                    SocialBrandIcons.drawFacebook(canvas, ix, iy, ir * 0.94f)
+                },
+                drawTrailingIcon = { ix, iy, ir ->
+                    val thumbPop = 1f + 0.14f * abs(sin(t * 4.5f))
+                    canvas.save()
+                    canvas.translate(ix, iy)
+                    canvas.scale(thumbPop, thumbPop)
+                    SocialBrandIcons.drawThumbsUpIcon(canvas, 0f, 0f, ir * 0.95f, 0xFFFFE600.toInt())
+                    canvas.restore()
+                }
+            )
+        } else {
+            // Side-by-side large buttons with clear sub-label on 16:9 / 1:1 frames
+            val btnW = ((bannerRect.width() - innerPad * 2f - gap) * 0.5f).coerceAtLeast(180f)
+            val btnH = (bannerH - innerPad * 2f).coerceAtLeast(52f)
+            val cy = bannerRect.centerY()
+            val ytCx = bannerRect.left + innerPad + btnW * 0.5f
+            val fbCx = bannerRect.right - innerPad - btnW * 0.5f
+
+            val ytPulse = 1f + 0.025f * sin(t * 5.8f)
+            drawCtaPill(
+                canvas = canvas,
+                cx = ytCx,
+                cy = cy,
+                w = btnW,
+                h = btnH,
+                cr = btnH * 0.45f,
+                scale = ytPulse,
+                bgTop = 0xFFFF1A1A.toInt(),
+                bgBottom = 0xFFCC0000.toInt(),
+                lipColor = 0xFF7F1D1D.toInt(),
+                borderColor = 0xEEFECACA.toInt(),
+                label = "সাবস্ক্রাইব • বেল অন করুন",
+                typeface = typeface,
+                t = t,
+                phaseOffset = 0f,
+                drawLeadingIcon = { ix, iy, ir ->
+                    SocialBrandIcons.drawYouTube(canvas, ix, iy, ir * 1.18f, ir * 0.84f)
+                },
+                drawTrailingIcon = { ix, iy, ir ->
+                    val ring = sin(t * 16f) * 14f
+                    SocialBrandIcons.drawBellIcon(canvas, ix, iy, ir * 1.40f, 0xFFFFE600.toInt(), ring)
+                }
+            )
+
+            val fbPulse = 1f + 0.025f * sin(t * 5.8f + 1.4f)
+            drawCtaPill(
+                canvas = canvas,
+                cx = fbCx,
+                cy = cy,
+                w = btnW,
+                h = btnH,
+                cr = btnH * 0.45f,
+                scale = fbPulse,
+                bgTop = 0xFF2589FF.toInt(),
+                bgBottom = 0xFF1877F2.toInt(),
+                lipColor = 0xFF0A4396.toInt(),
+                borderColor = 0xEEBFDBFE.toInt(),
+                label = "ফেসবুক পেজ ফলো করুন",
+                typeface = typeface,
+                t = t,
+                phaseOffset = 0.45f,
+                drawLeadingIcon = { ix, iy, ir ->
+                    paint.shader = null
+                    paint.color = Color.WHITE
+                    canvas.drawCircle(ix, iy, ir * 1.06f, paint)
+                    SocialBrandIcons.drawFacebook(canvas, ix, iy, ir * 0.94f)
+                },
+                drawTrailingIcon = { ix, iy, ir ->
+                    val thumbPop = 1f + 0.14f * abs(sin(t * 4.5f))
+                    canvas.save()
+                    canvas.translate(ix, iy)
+                    canvas.scale(thumbPop, thumbPop)
+                    SocialBrandIcons.drawThumbsUpIcon(canvas, 0f, 0f, ir * 0.95f, 0xFFFFE600.toInt())
+                    canvas.restore()
+                }
+            )
+        }
+        canvas.restore()
+    }
+
     private fun drawCtaPill(
         canvas: Canvas,
         cx: Float,
