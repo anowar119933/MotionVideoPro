@@ -36,6 +36,7 @@ import com.example.data.FactCheckEngine
 import com.example.data.InteractionMode
 import com.example.data.MotionSlide
 import com.example.data.PipeScriptParser
+import com.example.data.ProductCatalog
 import com.example.data.ProductPromoDetector
 import com.example.data.ScenePositioning
 import com.example.data.SlideFontStyle
@@ -209,6 +210,14 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel,
                 showCharacters = showCharacters
             )
+            val homeProducts = ProductSlideOverlayRenderer.resolveProductsForSlide(slide, maxResults = 2)
+            if (homeProducts.isNotEmpty()) {
+                val safeTop = if (isPortrait) h * 0.14f else h * 0.16f
+                ProductSlideOverlayRenderer.drawFloatingProductBadge(
+                    canvas, RectF(w * 0.04f, safeTop, w * 0.96f, h * 0.65f),
+                    homeProducts, hindSiliguri ?: tf, clampedProgress, globalTimeSec
+                )
+            }
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             }
@@ -228,6 +237,14 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel,
                 showCharacters = showCharacters
             )
+            val shopProducts = ProductSlideOverlayRenderer.resolveProductsForSlide(slide, maxResults = 2)
+            if (shopProducts.isNotEmpty()) {
+                val safeTop = if (isPortrait) h * 0.14f else h * 0.16f
+                ProductSlideOverlayRenderer.drawFloatingProductBadge(
+                    canvas, RectF(w * 0.04f, safeTop, w * 0.96f, h * 0.65f),
+                    shopProducts, hindSiliguri ?: tf, clampedProgress, globalTimeSec
+                )
+            }
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             }
@@ -247,6 +264,14 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel,
                 showCharacters = showCharacters
             )
+            val actionProducts = ProductSlideOverlayRenderer.resolveProductsForSlide(slide, maxResults = 2)
+            if (actionProducts.isNotEmpty()) {
+                val safeTop = if (isPortrait) h * 0.14f else h * 0.16f
+                ProductSlideOverlayRenderer.drawFloatingProductBadge(
+                    canvas, RectF(w * 0.04f, safeTop, w * 0.96f, h * 0.65f),
+                    actionProducts, hindSiliguri ?: tf, clampedProgress, globalTimeSec
+                )
+            }
             if (effectiveCornerLogo) {
                 CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             }
@@ -725,6 +750,8 @@ class SlideCanvasRenderer(context: Context) {
             val activeAnimals = listOfNotNull(AnimalsCatalog.findByKey(slide.animalKey))
                 .ifEmpty { AnimalsCatalog.matchAnimals(fullContext, maxResults = 2) }
             val hasExplicitProp = slide.propKey.isNotBlank() && PropsCatalog.findByKey(slide.propKey) != null
+            val matchedProducts = ProductSlideOverlayRenderer.resolveProductsForSlide(slide, maxResults = 3)
+            val hasExplicitProduct = slide.productKey.isNotBlank() && ProductCatalog.findByKey(slide.productKey) != null
 
             val activeAgriSupply = com.example.data.AgriSupplyDetector.resolveActiveScene(slide)
             val activeDailyLife = com.example.data.DailyLifeDetector.resolveActiveScene(slide)
@@ -762,7 +789,8 @@ class SlideCanvasRenderer(context: Context) {
                 activePromo == null &&
                 detectedBankingAppHero == null &&
                 slide.animalKey.isBlank() &&
-                !hasExplicitProp
+                !hasExplicitProp &&
+                matchedProducts.isEmpty()
             val willDrawFullBoxExplainer = isIconOnlyLogoMode && (
                 useFullBoxAnalyticsExplainer || (
                     !hasNonHumanVisualHero &&
@@ -770,6 +798,7 @@ class SlideCanvasRenderer(context: Context) {
                         detectedBankingAppHero == null &&
                         slide.animalKey.isBlank() &&
                         !hasExplicitProp &&
+                        matchedProducts.isEmpty() &&
                         detectedGovtScene == null &&
                         detectedShop == null &&
                         !detectedTakaHeroCheck
@@ -783,7 +812,8 @@ class SlideCanvasRenderer(context: Context) {
                     detectedBankingAppHero != null ||
                     detectedTakaHeroCheck ||
                     slide.animalKey.isNotBlank() ||
-                    hasExplicitProp
+                    hasExplicitProp ||
+                    hasExplicitProduct
                 )
 
             // Smooth entrance animation without trapping characters in a boxed frame!
@@ -1032,6 +1062,15 @@ class SlideCanvasRenderer(context: Context) {
                     if (noteSpec != null) {
                         BangladeshTakaNotesRenderer.drawTakaCard(canvas, nRect, noteSpec, tf, clampedProgress, globalTimeSec)
                     }
+                } else if (matchedProducts.isNotEmpty() && activePromo == null && stageContentRect.width() >= 200f) {
+                    ProductSlideOverlayRenderer.drawFloatingProductBadge(
+                        canvas = canvas,
+                        area = stageContentRect,
+                        products = matchedProducts,
+                        tf = hindSiliguri ?: tf,
+                        progress = clampedProgress,
+                        t = globalTimeSec
+                    )
                 }
             } else {
                 // === MODE B: PURE SCENE / FULL-BOX ANIMATED EXPLAINER / MOBILE BANKING / TAKA NOTES / ANIMALS / PROPS ===
@@ -1429,6 +1468,8 @@ class SlideCanvasRenderer(context: Context) {
         val manualPropHero = PropsCatalog.findByKey(slide.propKey)
         val manualAnimalHero = AnimalsCatalog.findByKey(slide.animalKey)
         val activePromoHero = ProductPromoDetector.resolvePromoIfActive(slide)
+        val explicitProductHero = ProductCatalog.findByKey(slide.productKey)
+        val matchedProductsHero = ProductSlideOverlayRenderer.resolveProductsForSlide(slide, maxResults = 3)
         var drewSpecializedHero = true
 
         when {
@@ -1446,6 +1487,17 @@ class SlideCanvasRenderer(context: Context) {
                     context = appContext
                 )
             }
+            explicitProductHero != null -> {
+                ProductSlideOverlayRenderer.drawHeroProductShowcase(
+                    canvas = canvas,
+                    zone = zone,
+                    products = listOf(explicitProductHero),
+                    tf = tf,
+                    progress = progress,
+                    t = t,
+                    beat = beat
+                )
+            }
             detectedBankingApp != null -> {
                 MobileBankingPhoneRenderer.drawLivePhoneFrame(
                     canvas = canvas,
@@ -1455,6 +1507,17 @@ class SlideCanvasRenderer(context: Context) {
                     progress = progress,
                     t = t,
                     drawOuterGlow = true
+                )
+            }
+            matchedProductsHero.isNotEmpty() -> {
+                ProductSlideOverlayRenderer.drawHeroProductShowcase(
+                    canvas = canvas,
+                    zone = zone,
+                    products = matchedProductsHero,
+                    tf = tf,
+                    progress = progress,
+                    t = t,
+                    beat = beat
                 )
             }
             manualAnimalHero != null && slide.roleplayPresetKey.isBlank() -> {

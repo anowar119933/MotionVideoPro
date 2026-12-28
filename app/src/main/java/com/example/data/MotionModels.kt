@@ -703,6 +703,7 @@ data class MotionSlide(
     val targetListenersList: List<String> = emptyList(),
     val lighting: SceneLighting = SceneLighting.AUTO,
     val propKey: String = "",
+    val productKey: String = "",
     val animalKey: String = "",
     val roleplayPresetKey: String = "",
     val bgmCueKey: String = "",
@@ -826,6 +827,7 @@ data class MotionSlide(
         put("target_listeners", JSONArray(targetListenersList))
         put("lighting", lighting.key)
         put("propKey", propKey)
+        put("productKey", productKey)
         put("animalKey", animalKey)
         put("roleplayPresetKey", roleplayPresetKey)
         put("bgmCueKey", bgmCueKey)
@@ -984,6 +986,7 @@ data class MotionSlide(
                 } ?: obj.optString("target_listener", "").takeIf { it.isNotBlank() }?.let { listOf(it) } ?: emptyList(),
                 lighting = SceneLighting.fromKey(obj.optString("lighting", "auto")),
                 propKey = obj.optString("propKey", ""),
+                productKey = obj.optString("productKey", ""),
                 animalKey = obj.optString("animalKey", ""),
                 roleplayPresetKey = obj.optString("roleplayPresetKey", ""),
                 bgmCueKey = obj.optString("bgmCueKey", ""),

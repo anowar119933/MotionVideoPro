@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.ShoppingBasket
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -75,9 +76,11 @@ import androidx.core.content.res.ResourcesCompat
 import com.example.R
 import com.example.data.AnimalsCatalog
 import com.example.data.MotionSlide
+import com.example.data.ProductCatalog
 import com.example.data.PropsCatalog
 import com.example.data.RoleplayCatalog
 import com.example.graphics.AnimatedAnimalsRenderer
+import com.example.graphics.ProductSlideOverlayRenderer
 import com.example.graphics.PropsRenderer
 import com.example.graphics.RoleplayInteractionRenderer
 import com.example.ui.theme.CyanPrimary
@@ -208,6 +211,19 @@ fun PropsAnimalsRoleplayDialog(
             ?: com.example.data.HomeScenesCatalog.ALL_ROOMS.first()
     }
 
+    var selectedProductGroup by remember { mutableStateOf<ProductCatalog.ProductGroup?>(null) }
+    var selectedProductSubCategory by remember { mutableStateOf<ProductCatalog.ProductSubCategory?>(null) }
+    var productSearchQuery by remember { mutableStateOf("") }
+    var selectedProductKey by remember {
+        mutableStateOf(
+            activeSlide?.productKey?.takeIf { it.isNotBlank() }
+                ?: ProductCatalog.ALL_PRODUCTS.first().key
+        )
+    }
+    val selectedProduct = remember(selectedProductKey) {
+        ProductCatalog.findByKey(selectedProductKey) ?: ProductCatalog.ALL_PRODUCTS.first()
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -317,6 +333,13 @@ fun PropsAnimalsRoleplayDialog(
                         modifier = Modifier.testTag("extras_tab_home_scenes"),
                         onClick = { activeTab = 5 }
                     )
+                    StudioTabPill(
+                        label = "পণ্য",
+                        icon = Icons.Default.ShoppingBasket,
+                        selected = activeTab == 6,
+                        modifier = Modifier.testTag("extras_tab_products"),
+                        onClick = { activeTab = 6 }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -408,7 +431,7 @@ fun PropsAnimalsRoleplayDialog(
                                         isCompactPreview = true
                                     )
                                 }
-                                else -> {
+                                5 -> {
                                     com.example.graphics.HomeScenesRenderer.renderHomePreview(
                                         canvas = nc,
                                         width = w.toInt().coerceAtLeast(1),
@@ -423,6 +446,17 @@ fun PropsAnimalsRoleplayDialog(
                                         beat = 0.25f,
                                         showCharacters = true,
                                         isCompactPreview = true
+                                    )
+                                }
+                                else -> {
+                                    ProductSlideOverlayRenderer.drawHeroProductShowcase(
+                                        canvas = nc,
+                                        zone = RectF(10f, 8f, w - 10f, h - 8f),
+                                        products = listOf(selectedProduct),
+                                        tf = bengaliTypeface,
+                                        progress = 1f,
+                                        t = animTimeSec,
+                                        beat = 0.22f
                                     )
                                 }
                             }
@@ -445,7 +479,8 @@ fun PropsAnimalsRoleplayDialog(
                                 2 -> "${selectedRoleplay.labelBn} • ${selectedRoleplay.category.labelBn}"
                                 3 -> "${selectedActionScene.titleBn} • ${selectedActionScene.castMode.labelBn} (${selectedActionScene.key})"
                                 4 -> "${selectedShopScene.titleBn} • ${selectedShopScene.sceneId}"
-                                else -> "${selectedHomeRoom.titleBn} • ${selectedHomeAction.tag}"
+                                5 -> "${selectedHomeRoom.titleBn} • ${selectedHomeAction.tag}"
+                                else -> "${selectedProduct.nameBn} • ${selectedProduct.subCategory.labelBn} (${selectedProduct.logoTag})"
                             },
                             color = GoldPrimary,
                             fontSize = 11.sp,
@@ -515,13 +550,37 @@ fun PropsAnimalsRoleplayDialog(
                                 }
                             }
                         }
-                        else -> {
+                        5 -> {
                             com.example.data.HomeActionTag.entries.forEach { act ->
                                 CategoryChip("${act.titleBn} (${act.tag})", selectedHomeAction == act) {
                                     selectedHomeAction = act
                                     if (act !in selectedHomeRoom.supportedActions) {
                                         selectedHomeRoomId = act.defaultRoomId
                                     }
+                                }
+                            }
+                        }
+                        else -> {
+                            CategoryChip("সব (${ProductCatalog.ALL_PRODUCTS.size})", selectedProductGroup == null && selectedProductSubCategory == null) {
+                                selectedProductGroup = null
+                                selectedProductSubCategory = null
+                            }
+                            ProductCatalog.ProductGroup.entries.forEach { grp ->
+                                val count = ProductCatalog.byGroup(grp).size
+                                CategoryChip("${grp.labelBn} ($count)", selectedProductGroup == grp && selectedProductSubCategory == null) {
+                                    selectedProductGroup = grp
+                                    selectedProductSubCategory = null
+                                }
+                            }
+                            val subPool = if (selectedProductGroup != null) {
+                                ProductCatalog.ProductSubCategory.entries.filter { it.group == selectedProductGroup }
+                            } else {
+                                ProductCatalog.ProductSubCategory.entries
+                            }
+                            subPool.forEach { sub ->
+                                CategoryChip(sub.shortBn, selectedProductSubCategory == sub) {
+                                    selectedProductSubCategory = sub
+                                    selectedProductGroup = sub.group
                                 }
                             }
                         }
@@ -625,7 +684,7 @@ fun PropsAnimalsRoleplayDialog(
                                     )
                                 }
                             }
-                            else -> {
+                            5 -> {
                                 androidx.compose.material3.OutlinedTextField(
                                     value = homeSearchQuery,
                                     onValueChange = { homeSearchQuery = it },
@@ -649,6 +708,31 @@ fun PropsAnimalsRoleplayDialog(
                                     )
                                 }
                             }
+                            else -> {
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = productSearchQuery,
+                                    onValueChange = { productSearchQuery = it },
+                                    singleLine = true,
+                                    placeholder = { Text("পণ্য খুঁজুন (চাল, তেল, ঘি, মধু, কেক, সাবান, নকশিকাঁথা...)", fontSize = 12.sp) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp)
+                                        .testTag("product_search_input")
+                                )
+                                val list = ProductCatalog.search(
+                                    query = productSearchQuery,
+                                    group = selectedProductGroup,
+                                    subCategory = selectedProductSubCategory
+                                )
+                                list.forEach { item ->
+                                    ItemSelectionChip(
+                                        label = item.nameBn,
+                                        selected = item.key == selectedProductKey,
+                                        accentColor = Color(item.primaryHex),
+                                        onClick = { selectedProductKey = item.key }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -669,7 +753,8 @@ fun PropsAnimalsRoleplayDialog(
                                     2 -> activeSlide.copy(roleplayPresetKey = "")
                                     3 -> activeSlide.copy(motionStyle = "")
                                     4 -> activeSlide.copy(motionStyle = "")
-                                    else -> activeSlide.copy(motionStyle = "")
+                                    5 -> activeSlide.copy(motionStyle = "")
+                                    else -> activeSlide.copy(productKey = "")
                                 }
                                 onApplySlideUpdate(cleared)
                             }
@@ -711,12 +796,13 @@ fun PropsAnimalsRoleplayDialog(
                                     4 -> activeSlide.copy(
                                         motionStyle = com.example.data.ShopScenesCatalog.styleValueFor(selectedShopId)
                                     )
-                                    else -> activeSlide.copy(
+                                    5 -> activeSlide.copy(
                                         motionStyle = com.example.data.HomeScenesCatalog.styleValueFor(
                                             selectedHomeRoomId,
                                             selectedHomeAction.tag
                                         )
                                     )
+                                    else -> activeSlide.copy(productKey = selectedProductKey)
                                 }
                                 onApplySlideUpdate(updated)
                             }

@@ -285,7 +285,7 @@ object KeywordMatcher {
         """^\s*\[?\s*([0-9০-৯]{1,2}:[0-9০-৯]{2}(?::[0-9০-৯]{2})?)\s*\]?\s*[:|\-–—]?\s*(.+)$"""
     )
     private val visualDirectiveTagRegex = Regex(
-        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|প্রাণী|scene|bg|background|location|place|vehicle|animal|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm|রোল|অভিনেতা|role|রোলপ্লে|roleplay|পজিশন|স্টেজ|position|stage|staging|আইকন|লোগো|টুল|ভিজ্যুয়াল|ভিজুয়াল|প্রপ|icon|logo|tool|visual|prop|এনিমেশন|অ্যানিমেশন|animation|anim|হাইলাইট|ব্যাজ|highlight|badge|ইমোজি|emoji|থিম|theme|লেআউট|layout|ট্রানজিশন|transition|লাইটিং|আলো|lighting|সিনেমা|cinema|গ্রাফ|চার্ট|graph|chart|দাগ|পয়েন্টার|পয়েন্টার|আন্ডারলাইন|mark|pointer|underline|রিভিল|টেক্সটরিভিল|টেক্সট\s*রিভিল|reveal|ভার্ডিক্ট|verdict|অঙ্গভঙ্গি|চলাফেরা|gesture|movement|প্রমো|promo|aurora|obsidian|prisma|nebula|প্রিজমা|নেবুলা|search|সার্চ|query|কমান্ড|form|ফর্ম|card|কার্ড|মডেল|স্লাইড)\s*[:：=＝\-–—]\s*([^\[\]]+?)\s*\]""",
+        """\[\s*(দৃশ্য|ব্যাকগ্রাউন্ড|স্থান|জায়গা|জায়গা|যানবাহন|গাড়ি|গাড়ি|প্রাণী|scene|bg|background|location|place|vehicle|animal|ভাব|মুড|অভিনয়|অভিনয়|একশন|অ্যাকশন|কাস্ট|চরিত্র|কার\s*সাথে|সংখ্যা|mood|emotion|action|acting|cast|with|count|কাজ|কাজের\s*ধরন|অ্যাক্টিভিটি|work|activity|task|ডিরেকশন|ক্যামেরা|অবস্থান|নির্দেশনা|direction|camera|blocking|মোশন\s*টেক্সট|মোশন|টেক্সট|ক্যাপশন|motion\s*text|motion|text|caption|সাউন্ড\s*ইফেক্ট|সাউন্ড|ইফেক্ট|sfx|sound|মিউজিক|আবহ|বিজিএম|music|bgm|রোল|অভিনেতা|role|রোলপ্লে|roleplay|পজিশন|স্টেজ|position|stage|staging|আইকন|লোগো|টুল|ভিজ্যুয়াল|ভিজুয়াল|প্রপ|পণ্য|প্রোডাক্ট|product|icon|logo|tool|visual|prop|এনিমেশন|অ্যানিমেশন|animation|anim|হাইলাইট|ব্যাজ|highlight|badge|ইমোজি|emoji|থিম|theme|লেআউট|layout|ট্রানজিশন|transition|লাইটিং|আলো|lighting|সিনেমা|cinema|গ্রাফ|চার্ট|graph|chart|দাগ|পয়েন্টার|পয়েন্টার|আন্ডারলাইন|mark|pointer|underline|রিভিল|টেক্সটরিভিল|টেক্সট\s*রিভিল|reveal|ভার্ডিক্ট|verdict|অঙ্গভঙ্গি|চলাফেরা|gesture|movement|প্রমো|promo|aurora|obsidian|prisma|nebula|প্রিজমা|নেবুলা|search|সার্চ|query|কমান্ড|form|ফর্ম|card|কার্ড|মডেল|স্লাইড)\s*[:：=＝\-–—]\s*([^\[\]]+?)\s*\]""",
         RegexOption.IGNORE_CASE
     )
 
@@ -666,6 +666,7 @@ object KeywordMatcher {
         val revealHints = mutableListOf<String>()
         val verdictHints = mutableListOf<String>()
         val promoHints = mutableListOf<String>()
+        val productHints = mutableListOf<String>()
         visualDirectiveTagRegex.findAll(parsedDialogue.dialogueText).forEach { match ->
             val key = match.groupValues[1].trim().lowercase().replace(Regex("""\s+"""), " ")
             val value = match.groupValues[2].trim()
@@ -697,6 +698,8 @@ object KeywordMatcher {
                         verdictHints.add(value)
                     key in setOf("প্রমো", "promo") ->
                         promoHints.add(value)
+                    key in setOf("পণ্য", "প্রোডাক্ট", "product") ->
+                        productHints.add(value)
                     key in setOf("অঙ্গভঙ্গি", "চলাফেরা", "gesture", "movement") -> {
                         moodHints.add(value)
                         actionWorkHints.add(value)
@@ -753,6 +756,12 @@ object KeywordMatcher {
         val revealDirectiveRaw = revealHints.joinToString(" ").trim().lowercase()
         val verdictDirectiveRaw = verdictHints.joinToString(" ").trim().lowercase()
         val promoDirectiveRaw = promoHints.joinToString(" ").trim()
+        val productDirectiveRaw = productHints.joinToString(" ").trim()
+        val explicitProductKey = if (productDirectiveRaw.isNotEmpty()) {
+            (ProductCatalog.findByKey(productDirectiveRaw)
+                ?: ProductCatalog.matchProducts(productDirectiveRaw, maxResults = 1).firstOrNull()
+                ?: ProductCatalog.search(productDirectiveRaw).firstOrNull())?.key.orEmpty()
+        } else ""
         val explicitPromoPreset = if (promoDirectiveRaw.isNotEmpty()) {
             AdScenePreset.entries.firstOrNull {
                 it.key.equals(promoDirectiveRaw, ignoreCase = true) ||
@@ -1418,7 +1427,8 @@ object KeywordMatcher {
             secondarySfxKey = secondarySfx?.name.orEmpty(),
             explicitIconHint = explicitIconDirective,
             roleplayPresetKey = explicitRoleplayPreset?.key.orEmpty(),
-            promoScenePresetKey = explicitPromoPreset?.key.orEmpty()
+            promoScenePresetKey = explicitPromoPreset?.key.orEmpty(),
+            productKey = explicitProductKey
         )
     }
 
