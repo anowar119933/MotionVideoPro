@@ -143,7 +143,7 @@ data class StudioUiState(
             index = 0,
             startMs = 0L,
             endMs = 4000L,
-            text = "নতুন স্ক্রিপ্ট পেস্ট করুন অথবা Demo বাটনে ট্যাপ করে প্রিভিউ দেখুন।"
+            text = "কপি জিমিনি প্রমট ফরম কপি করে অডিওসহ Gemini-তে দিন, তারপর প্রাপ্ত পাইথন কোড পেস্ট করে Generate Slides চাপুন।"
         )
 }
 
@@ -360,22 +360,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun generateSlidesFromScript(): Int {
         val rawScript = _uiState.value.scriptText
         if (rawScript.isBlank()) {
-            _uiState.update { it.copy(statusBanner = "Add at least one script line first.") }
+            _uiState.update { it.copy(statusBanner = "আগে Gemini-র দেওয়া পাইথন কোড বা স্ক্রিপ্ট পেস্ট করুন।") }
             return 0
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isGeneratingSlides = true) }
-            val isPhpJson = com.example.phpstudio.PhpScriptParser.isPhpJsonScript(rawScript)
-            val usePhp = isPhpJson || _uiState.value.phpStudioMode
+            val isBlueprint = com.example.phpstudio.GeminiCodeBlueprint.isCodeBlueprint(rawScript) ||
+                com.example.phpstudio.PhpScriptParser.isPhpJsonScript(rawScript)
+            val usePhp = isBlueprint || _uiState.value.phpStudioMode
             val theme = _uiState.value.phpStudioTheme
             val parsed = withContext(Dispatchers.Default) {
                 if (usePhp) {
-                    val phpSlides = com.example.phpstudio.PhpScriptParser.parseScript(rawScript, theme)
-                    if (phpSlides.isNotEmpty()) {
-                        com.example.phpstudio.PhpStudioSyncHelper.phpSlidesToMotionSlides(phpSlides, theme)
-                    } else {
-                        KeywordMatcher.parseScript(rawScript)
-                    }
+                    val bpSlides = com.example.phpstudio.GeminiCodeBlueprint.parseToMotionSlides(rawScript, theme)
+                    if (bpSlides.isNotEmpty()) bpSlides else KeywordMatcher.parseScript(rawScript)
                 } else {
                     KeywordMatcher.parseScript(rawScript)
                 }
@@ -384,25 +381,27 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         isGeneratingSlides = false,
-                        statusBanner = "Add at least one script line first."
+                        statusBanner = "সঠিক Python কোড (SLIDES = [...]) অথবা স্ক্রিপ্ট পাওয়া যায়নি।"
                     )
                 }
                 return@launch
             }
             val audioDur = _uiState.value.audioTrack?.durationMs ?: 0L
+            val pauses = _uiState.value.speechPausesMs.ifEmpty { audioEngine.detectedSpeechPausesMs() }
             val alignedRaw = withContext(Dispatchers.Default) {
-                autoAlignSlidesIfNeeded(parsed, audioDur)
+                autoAlignBlueprintIfNeeded(parsed, audioDur, pauses)
             }
             val aligned = applyAutoScreenshotMatchIfActive(alignedRaw)
-            if (isPhpJson) store.savePhpStudioMode(true)
+            if (isBlueprint) store.savePhpStudioMode(true)
+            val summary = summarizeBlueprintSlides(aligned)
             _uiState.update {
                 it.copy(
                     slides = aligned,
                     isGeneratingSlides = false,
                     playbackPositionMs = 0L,
                     activeTab = StudioTab.STUDIO,
-                    phpStudioMode = if (isPhpJson) true else it.phpStudioMode,
-                    statusBanner = "Generated ${aligned.size} ${if (usePhp) "24 FPS Studio" else "live-motion 3D"} slides!"
+                    phpStudioMode = if (isBlueprint) true else it.phpStudioMode,
+                    statusBanner = summary
                 )
             }
             withContext(Dispatchers.IO) {
@@ -420,24 +419,21 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun generateSlidesFromScriptAsync(onResult: (Int) -> Unit) {
         val rawScript = _uiState.value.scriptText
         if (rawScript.isBlank()) {
-            _uiState.update { it.copy(statusBanner = "Add at least one script line first.") }
+            _uiState.update { it.copy(statusBanner = "আগে Gemini-র দেওয়া পাইথন কোড বা স্ক্রিপ্ট পেস্ট করুন।") }
             onResult(0)
             return
         }
         if (_uiState.value.isGeneratingSlides) return
         _uiState.update { it.copy(isGeneratingSlides = true) }
         viewModelScope.launch {
-            val isPhpJson = com.example.phpstudio.PhpScriptParser.isPhpJsonScript(rawScript)
-            val usePhp = isPhpJson || _uiState.value.phpStudioMode
+            val isBlueprint = com.example.phpstudio.GeminiCodeBlueprint.isCodeBlueprint(rawScript) ||
+                com.example.phpstudio.PhpScriptParser.isPhpJsonScript(rawScript)
+            val usePhp = isBlueprint || _uiState.value.phpStudioMode
             val theme = _uiState.value.phpStudioTheme
             val parsed = withContext(Dispatchers.Default) {
                 if (usePhp) {
-                    val phpSlides = com.example.phpstudio.PhpScriptParser.parseScript(rawScript, theme)
-                    if (phpSlides.isNotEmpty()) {
-                        com.example.phpstudio.PhpStudioSyncHelper.phpSlidesToMotionSlides(phpSlides, theme)
-                    } else {
-                        KeywordMatcher.parseScript(rawScript)
-                    }
+                    val bpSlides = com.example.phpstudio.GeminiCodeBlueprint.parseToMotionSlides(rawScript, theme)
+                    if (bpSlides.isNotEmpty()) bpSlides else KeywordMatcher.parseScript(rawScript)
                 } else {
                     KeywordMatcher.parseScript(rawScript)
                 }
@@ -446,28 +442,30 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         isGeneratingSlides = false,
-                        statusBanner = "Add at least one script line first."
+                        statusBanner = "সঠিক Python কোড (SLIDES = [...]) অথবা স্ক্রিপ্ট পাওয়া যায়নি।"
                     )
                 }
                 onResult(0)
                 return@launch
             }
             val audioDur = _uiState.value.audioTrack?.durationMs ?: 0L
-            val alignedRaw = autoAlignSlidesIfNeeded(parsed, audioDur)
+            val pauses = _uiState.value.speechPausesMs.ifEmpty { audioEngine.detectedSpeechPausesMs() }
+            val alignedRaw = autoAlignBlueprintIfNeeded(parsed, audioDur, pauses)
             val didAutoSync = alignedRaw !== parsed
             val aligned = applyAutoScreenshotMatchIfActive(alignedRaw)
-            if (isPhpJson) store.savePhpStudioMode(true)
+            if (isBlueprint) store.savePhpStudioMode(true)
+            val summary = summarizeBlueprintSlides(aligned)
             _uiState.update {
                 it.copy(
                     isGeneratingSlides = false,
                     slides = aligned,
                     playbackPositionMs = 0L,
                     activeTab = StudioTab.STUDIO,
-                    phpStudioMode = if (isPhpJson) true else it.phpStudioMode,
+                    phpStudioMode = if (isBlueprint) true else it.phpStudioMode,
                     statusBanner = if (didAutoSync) {
-                        "Generated ${aligned.size} slides • অডিওর সাথে অটো সিঙ্ক করা হয়েছে (${com.example.data.formatTimeMs(audioDur)}) ✓"
+                        "$summary • অডিও সিঙ্ক (${com.example.data.formatTimeMs(audioDur)}) ✓"
                     } else {
-                        "Generated ${aligned.size} ${if (usePhp) "24 FPS Studio" else "live-motion 3D"} slides!"
+                        summary
                     }
                 )
             }
@@ -482,6 +480,45 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             startPlayback()
             onResult(aligned.size)
         }
+    }
+
+    private fun autoAlignBlueprintIfNeeded(
+        slides: List<MotionSlide>,
+        audioDurationMs: Long,
+        pausesMs: List<Long>
+    ): List<MotionSlide> {
+        if (slides.isEmpty() || audioDurationMs <= 1500L) return slides
+        val scriptEnd = slides.maxOfOrNull { it.endMs } ?: 0L
+        val diff = kotlin.math.abs(audioDurationMs - scriptEnd)
+        val hasOverlapOrGap = slides.zipWithNext().any { (a, b) -> kotlin.math.abs(b.startMs - a.endMs) > 600L }
+        return if (diff > 1500L || hasOverlapOrGap) {
+            if (pausesMs.isNotEmpty()) {
+                com.example.phpstudio.PhpStudioSyncHelper.autoSyncSlidesToPauses(slides, audioDurationMs, pausesMs)
+            } else {
+                computeWeightedSyncedSlides(slides, audioDurationMs)
+            }
+        } else {
+            slides
+        }
+    }
+
+    private fun summarizeBlueprintSlides(slides: List<MotionSlide>): String {
+        var cartoonCount = 0
+        var logoCount = 0
+        var shapeCount = 0
+        slides.forEach { s ->
+            val spec = com.example.phpstudio.BlueprintCustomSpec.fromJsonString(s.phpCustomSpecJson)
+            if (spec != null) {
+                if (spec.cartoon?.needed == true) cartoonCount++
+                if (spec.logo != null && !spec.logo.isEmpty) logoCount++
+                shapeCount += spec.drawOps.size
+            }
+        }
+        val parts = mutableListOf("${slides.size}টি স্লাইড তৈরি হয়েছে")
+        if (cartoonCount > 0) parts.add("${cartoonCount}টি কার্টুন রোল")
+        if (logoCount > 0) parts.add("${logoCount}টি লোগো")
+        if (shapeCount > 0) parts.add("${shapeCount}টি শেপ")
+        return parts.joinToString(" • ") + " ✓"
     }
 
     fun setAspectRatio(mode: AspectRatioMode) {

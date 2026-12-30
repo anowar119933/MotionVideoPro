@@ -1,0 +1,718 @@
+package com.example.phpstudio
+
+import com.example.data.CastMode
+import com.example.data.CharacterExpression
+import com.example.data.CharacterPose
+import com.example.data.InteractionMode
+import com.example.data.MotionSlide
+import com.example.data.SfxCueType
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * 100% offline, ZERO-eval safe typed representation of Gemini-generated Python/JSON slide blueprints.
+ * The app contains NO built-in demo scenes, icons, logos, or characters on screen—every visual,
+ * icon, logo, image shape, cartoon character/role, BGM, and SFX comes directly from the code
+ * the user pastes from Gemini after giving Gemini their audio + Copy Gemini Prompt Form.
+ */
+sealed class BlueprintDrawOp {
+    data class Circle(val cx: Float, val cy: Float, val r: Float, val colorHex: String, val fill: Boolean = true, val strokeWidth: Float = 2f) : BlueprintDrawOp()
+    data class Rect(val x: Float, val y: Float, val w: Float, val h: Float, val colorHex: String, val radius: Float = 0.04f, val fill: Boolean = true, val strokeWidth: Float = 2f) : BlueprintDrawOp()
+    data class Line(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val colorHex: String, val strokeWidth: Float = 3f) : BlueprintDrawOp()
+    data class TextOp(val text: String, val x: Float, val y: Float, val size: Float = 0.09f, val colorHex: String = "#FFFFFF", val bold: Boolean = true) : BlueprintDrawOp()
+    data class SvgPath(val d: String, val colorHex: String = "#FFFFFF", val fill: Boolean = false, val strokeWidth: Float = 3f) : BlueprintDrawOp()
+    data class Badge(val label: String, val x: Float, val y: Float, val colorHex: String = "#F5BE4B", val textColorHex: String = "#0A0A0A") : BlueprintDrawOp()
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        when (this@BlueprintDrawOp) {
+            is Circle -> {
+                put("type", "circle"); put("cx", cx); put("cy", cy); put("r", r)
+                put("color", colorHex); put("fill", fill); put("stroke", strokeWidth)
+            }
+            is Rect -> {
+                put("type", "rect"); put("x", x); put("y", y); put("w", w); put("h", h)
+                put("color", colorHex); put("radius", radius); put("fill", fill); put("stroke", strokeWidth)
+            }
+            is Line -> {
+                put("type", "line"); put("x1", x1); put("y1", y1); put("x2", x2); put("y2", y2)
+                put("color", colorHex); put("stroke", strokeWidth)
+            }
+            is TextOp -> {
+                put("type", "text"); put("text", text); put("x", x); put("y", y)
+                put("size", size); put("color", colorHex); put("bold", bold)
+            }
+            is SvgPath -> {
+                put("type", "path"); put("d", d); put("color", colorHex)
+                put("fill", fill); put("stroke", strokeWidth)
+            }
+            is Badge -> {
+                put("type", "badge"); put("label", label); put("x", x); put("y", y)
+                put("color", colorHex); put("textColor", textColorHex)
+            }
+        }
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject): BlueprintDrawOp? {
+            val type = obj.optString("type", obj.optString("kind", "")).trim().lowercase()
+            val color = obj.optString("color", obj.optString("strokeColor", obj.optString("fillColor", "#F5BE4B")))
+            val stroke = obj.optDouble("stroke", obj.optDouble("strokeWidth", 3.0)).toFloat().coerceIn(0.5f, 16f)
+            val fill = if (obj.has("fill")) obj.optBoolean("fill", true) else (type == "circle" || type == "rect")
+            return when (type) {
+                "circle" -> Circle(
+                    cx = obj.optDouble("cx", 0.5).toFloat().coerceIn(0f, 1f),
+                    cy = obj.optDouble("cy", 0.5).toFloat().coerceIn(0f, 1f),
+                    r = obj.optDouble("r", 0.18).toFloat().coerceIn(0.02f, 0.6f),
+                    colorHex = color,
+                    fill = fill,
+                    strokeWidth = stroke
+                )
+                "rect", "roundrect", "box" -> Rect(
+                    x = obj.optDouble("x", 0.15).toFloat().coerceIn(0f, 1f),
+                    y = obj.optDouble("y", 0.15).toFloat().coerceIn(0f, 1f),
+                    w = obj.optDouble("w", 0.7).toFloat().coerceIn(0.02f, 1f),
+                    h = obj.optDouble("h", 0.4).toFloat().coerceIn(0.02f, 1f),
+                    colorHex = color,
+                    radius = obj.optDouble("radius", 0.04).toFloat().coerceIn(0f, 0.3f),
+                    fill = fill,
+                    strokeWidth = stroke
+                )
+                "line", "arrow" -> Line(
+                    x1 = obj.optDouble("x1", 0.1).toFloat().coerceIn(0f, 1f),
+                    y1 = obj.optDouble("y1", 0.5).toFloat().coerceIn(0f, 1f),
+                    x2 = obj.optDouble("x2", 0.9).toFloat().coerceIn(0f, 1f),
+                    y2 = obj.optDouble("y2", 0.5).toFloat().coerceIn(0f, 1f),
+                    colorHex = color,
+                    strokeWidth = stroke
+                )
+                "text", "label" -> {
+                    val txt = obj.optString("text", obj.optString("label", "")).trim()
+                    if (txt.isEmpty()) null else TextOp(
+                        text = txt.take(40),
+                        x = obj.optDouble("x", 0.5).toFloat().coerceIn(0f, 1f),
+                        y = obj.optDouble("y", 0.5).toFloat().coerceIn(0f, 1f),
+                        size = obj.optDouble("size", 0.09).toFloat().coerceIn(0.03f, 0.35f),
+                        colorHex = color.ifBlank { "#FFFFFF" },
+                        bold = obj.optBoolean("bold", true)
+                    )
+                }
+                "path", "svg", "svg_path" -> {
+                    val d = obj.optString("d", obj.optString("path", "")).trim()
+                    if (d.isEmpty()) null else SvgPath(
+                        d = d.take(1800),
+                        colorHex = color.ifBlank { "#FFFFFF" },
+                        fill = obj.optBoolean("fill", false),
+                        strokeWidth = stroke
+                    )
+                }
+                "badge", "pill" -> {
+                    val label = obj.optString("label", obj.optString("text", "")).trim()
+                    if (label.isEmpty()) null else Badge(
+                        label = label.take(28),
+                        x = obj.optDouble("x", 0.5).toFloat().coerceIn(0f, 1f),
+                        y = obj.optDouble("y", 0.5).toFloat().coerceIn(0f, 1f),
+                        colorHex = color.ifBlank { "#F5BE4B" },
+                        textColorHex = obj.optString("textColor", "#0A0A0A")
+                    )
+                }
+                else -> null
+            }
+        }
+    }
+}
+
+data class BlueprintLogoSpec(
+    val name: String = "",
+    val glyph: String = "",
+    val primaryHex: String = "#F5BE4B",
+    val secondaryHex: String = "#D9941E",
+    val svgPath: String = ""
+) {
+    val isEmpty: Boolean get() = name.isBlank() && glyph.isBlank() && svgPath.isBlank()
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("name", name)
+        put("glyph", glyph)
+        put("primary", primaryHex)
+        put("secondary", secondaryHex)
+        put("svg_path", svgPath)
+    }
+    companion object {
+        fun fromJson(obj: JSONObject?): BlueprintLogoSpec? {
+            if (obj == null) return null
+            val spec = BlueprintLogoSpec(
+                name = obj.optString("name", obj.optString("brand", "")).trim(),
+                glyph = obj.optString("glyph", obj.optString("short", "")).trim(),
+                primaryHex = obj.optString("primary", obj.optString("color", "#F5BE4B")).ifBlank { "#F5BE4B" },
+                secondaryHex = obj.optString("secondary", obj.optString("bg", "#1E293B")).ifBlank { "#1E293B" },
+                svgPath = obj.optString("svg_path", obj.optString("svg", "")).trim()
+            )
+            return if (spec.isEmpty) null else spec
+        }
+    }
+}
+
+data class BlueprintCartoonSpec(
+    val needed: Boolean = false,
+    val type: String = "", // e.g., "explainer", "shopkeeper", "farmer", "student", "doctor", "police", "family", "business"
+    val role: String = "", // exact role played
+    val pose: String = "standing", // standing, sitting, walking, pointing, talking, shocked, praying, crying
+    val expression: String = "explaining", // happy, sad, angry, surprised, worried, serious, explaining
+    val action: String = "", // what the character is doing physically
+    val style: String = "2d_flat", // 2d_flat, minimal_vector, sticker, full_rig
+    val partner: String = "",
+    val partnerRole: String = "",
+    val mode: String = "solo" // solo, dialogue, group, crowd
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("needed", needed)
+        put("type", type)
+        put("role", role)
+        put("pose", pose)
+        put("expression", expression)
+        put("action", action)
+        put("style", style)
+        put("partner", partner)
+        put("partner_role", partnerRole)
+        put("mode", mode)
+    }
+    companion object {
+        fun fromJson(obj: JSONObject?): BlueprintCartoonSpec? {
+            if (obj == null) return null
+            val role = obj.optString("role", obj.optString("character_role", "")).trim()
+            val type = obj.optString("type", obj.optString("character", obj.optString("kind", ""))).trim()
+            val needed = if (obj.has("needed")) obj.optBoolean("needed", false)
+                else (role.isNotBlank() || type.isNotBlank() && !type.equals("none", ignoreCase = true))
+            return BlueprintCartoonSpec(
+                needed = needed,
+                type = type,
+                role = role,
+                pose = obj.optString("pose", "standing").trim(),
+                expression = obj.optString("expression", obj.optString("emotion", "explaining")).trim(),
+                action = obj.optString("action", obj.optString("work", "")).trim(),
+                style = obj.optString("style", obj.optString("cartoon_style", "2d_flat")).trim(),
+                partner = obj.optString("partner", obj.optString("target_listener", "")).trim(),
+                partnerRole = obj.optString("partner_role", "").trim(),
+                mode = obj.optString("mode", obj.optString("interaction", "solo")).trim()
+            )
+        }
+    }
+}
+
+data class BlueprintCustomSpec(
+    val sceneDescription: String = "",
+    val sceneTopHex: String = "",
+    val sceneBottomHex: String = "",
+    val sceneAccentHex: String = "",
+    val imageLabel: String = "",
+    val soundMood: String = "",
+    val soundNote: String = "",
+    val logo: BlueprintLogoSpec? = null,
+    val cartoon: BlueprintCartoonSpec? = null,
+    val drawOps: List<BlueprintDrawOp> = emptyList()
+) {
+    fun toJsonString(): String = JSONObject().apply {
+        put("sceneDescription", sceneDescription)
+        put("sceneTopHex", sceneTopHex)
+        put("sceneBottomHex", sceneBottomHex)
+        put("sceneAccentHex", sceneAccentHex)
+        put("imageLabel", imageLabel)
+        put("soundMood", soundMood)
+        put("soundNote", soundNote)
+        logo?.let { put("logo", it.toJson()) }
+        cartoon?.let { put("cartoon", it.toJson()) }
+        if (drawOps.isNotEmpty()) {
+            put("drawOps", JSONArray().apply { drawOps.forEach { put(it.toJson()) } })
+        }
+    }.toString()
+
+    companion object {
+        fun fromJsonString(raw: String?): BlueprintCustomSpec? {
+            if (raw.isNullOrBlank()) return null
+            return runCatching {
+                val obj = JSONObject(raw)
+                val opsArr = obj.optJSONArray("drawOps")
+                val ops = buildList {
+                    if (opsArr != null) {
+                        for (i in 0 until opsArr.length()) {
+                            opsArr.optJSONObject(i)?.let { BlueprintDrawOp.fromJson(it) }?.let { add(it) }
+                        }
+                    }
+                }
+                BlueprintCustomSpec(
+                    sceneDescription = obj.optString("sceneDescription", ""),
+                    sceneTopHex = obj.optString("sceneTopHex", ""),
+                    sceneBottomHex = obj.optString("sceneBottomHex", ""),
+                    sceneAccentHex = obj.optString("sceneAccentHex", ""),
+                    imageLabel = obj.optString("imageLabel", ""),
+                    soundMood = obj.optString("soundMood", ""),
+                    soundNote = obj.optString("soundNote", ""),
+                    logo = BlueprintLogoSpec.fromJson(obj.optJSONObject("logo")),
+                    cartoon = BlueprintCartoonSpec.fromJson(obj.optJSONObject("cartoon")),
+                    drawOps = ops
+                )
+            }.getOrNull()
+        }
+    }
+}
+
+object GeminiCodeBlueprint {
+
+    /**
+     * Exact copy-ready prompt form the user gives to Gemini along with their audio.
+     * Gemini listens to the audio and returns Python code (`SLIDES = [...]`) describing
+     * every scene, icon, logo, image draw shapes, cartoon character + role, BGM, and SFX.
+     */
+    val GEMINI_PYTHON_PROMPT: String = """
+You are my Offline Motion Video Director & Python Blueprint Generator.
+I am attaching my voiceover AUDIO file. Listen carefully to the entire audio in its ORIGINAL spoken language (Bengali or English).
+
+IMPORTANT RULES:
+- My Android app has NO built-in demo scenes, icons, logos, or scenery. YOU must design every visual element inside your Python code!
+- Return ONLY clean, runnable-style Python code assigning a list called `SLIDES = [...]`. Do NOT add markdown explanations outside the Python code.
+- Never use `eval`, imports, file I/O, or external URLs—only pure Python dicts, lists, strings, numbers, True/False/None.
+- Keep timestamps (`start`, `end` in seconds) synced EXACTLY with the spoken sentences in my audio!
+
+For EVERY slide segment in `SLIDES`, include ALL of these fields:
+{
+    "start": 0.0,                  # exact start time in seconds from audio
+    "end": 4.0,                    # exact end time in seconds from audio
+    "title": "...",                # short punchy headline (verbatim Bengali/English)
+    "subtitle": "...",             # supporting text matching what is said
+    "spoken_text": "...",          # exact spoken line transcribed from audio
+    "cardStyle": "spotlight",      # spotlight | split | vs | checklist | hero | flow | quote | stat | cartoon_stage
+    "scene": {
+        "backdrop": "studio_obsidian",   # color mood key (or custom colors below)
+        "description": "...",            # exact scenery needed for this moment
+        "colors": {"top": "#0F172A", "bottom": "#020617", "accent": "#F5BE4B"}
+    },
+    "icon": {
+        "emoji": "",               # optional single emoji icon if helpful
+        "svg_path": "M12 2L15 8L22 9L17 14L18 21L12 18L6 21L7 14L2 9L9 8Z"  # custom 0..24 SVG path
+    },
+    "logo": {                      # ONLY include when a brand/product/channel logo is needed
+        "name": "",
+        "glyph": "",
+        "primary": "#F5BE4B",
+        "secondary": "#1E293B",
+        "svg_path": ""
+    },
+    "image": {                     # custom procedural vector drawing (normalized 0.0..1.0 box)
+        "label": "...",            # short caption describing the illustration
+        "shapes": [
+            {"type": "rect", "x": 0.12, "y": 0.18, "w": 0.76, "h": 0.56, "color": "#1E293B", "radius": 0.06, "fill": True},
+            {"type": "circle", "cx": 0.5, "cy": 0.44, "r": 0.16, "color": "#F5BE4B", "fill": True},
+            {"type": "line", "x1": 0.2, "y1": 0.80, "x2": 0.8, "y2": 0.80, "color": "#38BDF8", "stroke": 4},
+            {"type": "badge", "label": "KEY", "x": 0.5, "y": 0.16, "color": "#10B981", "textColor": "#020617"}
+        ]
+    },
+    "cartoon": {                   # specify whether a cartoon character is needed & what role it plays!
+        "needed": True,            # True or False
+        "type": "business",        # explainer | shopkeeper | farmer | student | doctor | police | business | family | elder | scammer | delivery | freelancer | none
+        "role": "উদ্যোক্তা",        # exact role played in this scene
+        "pose": "talking",         # standing | sitting | walking | pointing | talking | shocked | crying | praying
+        "expression": "happy",     # happy | sad | angry | surprised | worried | serious | explaining
+        "action": "হাতে ফোন ধরে দেখাচ্ছে",
+        "style": "full_rig",       # full_rig | 2d_flat | minimal_vector | sticker
+        "partner": "",             # optional 2nd character type (for dialogue)
+        "partner_role": "",        # optional 2nd character role
+        "mode": "solo"             # solo | dialogue | group
+    },
+    "sound": {
+        "sfx": "title_in",         # one of: title_in, card_in, badge_pop, correct, wrong, pop, ui_click, transition_swoosh, draw_sketch, arrow_whoosh, shimmer, mouse_click, tick
+        "secondary_sfx": "",       # optional mid-slide SFX from the same 13 names
+        "bgm": "corporate",        # corporate | suspense | uplifting | news | emotional | tech | village | action | islamic | none
+        "note": ""                 # optional sound direction note
+    },
+    "verdict": "",                 # "" | correct | wrong | warning | offer | info
+    "ui_hint": "",                 # "" | button | search | toggle | checkout
+    "customCardColors": None       # optional {"bg":"#1B160E","border":"#F5BE4B","accent":"#FFE082","titleColor":"#FFFBF0","subtitleColor":"#D8CAA8"}
+}
+
+Output ONLY `SLIDES = [ ... ]` synced to my attached audio from 0.0 seconds to the very end!
+    """.trimIndent()
+
+    /**
+     * Detects whether pasted text looks like Gemini Python code or structured JSON blueprint.
+     */
+    fun isCodeBlueprint(raw: String): Boolean {
+        val t = raw.trim()
+        if (t.isEmpty()) return false
+        return t.contains("SLIDES", ignoreCase = true) && t.contains("[") ||
+            t.contains("SCENES", ignoreCase = true) && t.contains("[") ||
+            t.contains("```python", ignoreCase = true) ||
+            t.contains("```json", ignoreCase = true) ||
+            (t.contains("{") && t.contains("}") && (
+                t.contains("title") || t.contains("cartoon") || t.contains("scene") ||
+                    t.contains("sound") || t.contains("drawOps") || t.contains("shapes")
+                ))
+    }
+
+    /**
+     * Safely parses Gemini Python code (`SLIDES = [...]`), JSON arrays, wrapper objects,
+     * timestamped lines, or plain text into [MotionSlide] objects WITHOUT any eval/exec.
+     */
+    fun parseToMotionSlides(rawInput: String, theme: PhpStudioTheme = PhpStudioTheme.GOLD_DARK): List<MotionSlide> {
+        val stripped = stripCodeFencesAndComments(rawInput)
+        if (stripped.isBlank()) return emptyList()
+
+        // 1. Try structured Python list / JSON array / {"slides": [...]}
+        val jsonArr = extractJsonArray(stripped)
+        if (jsonArr != null && jsonArr.length() > 0) {
+            val out = mutableListOf<MotionSlide>()
+            var cursorSec = 0f
+            for (i in 0 until jsonArr.length()) {
+                val obj = jsonArr.optJSONObject(i) ?: continue
+                val slide = convertJsonObjectToSlide(obj, i, cursorSec, theme) ?: continue
+                cursorSec = slide.endMs / 1000f
+                out.add(slide.copy(index = out.size))
+            }
+            if (out.isNotEmpty()) return out
+        }
+
+        // 2. Fall back to PhpScriptParser (handles [MM:SS - MM:SS] Title | Subtitle and plain text)
+        val fallback = PhpScriptParser.parseScript(rawInput, theme)
+        return PhpStudioSyncHelper.phpSlidesToMotionSlides(fallback, theme)
+    }
+
+    private fun convertJsonObjectToSlide(
+        obj: JSONObject,
+        index: Int,
+        fallbackStartSec: Float,
+        theme: PhpStudioTheme
+    ): MotionSlide? {
+        val startRaw = obj.optDouble("start", obj.optDouble("startSec", obj.optDouble("from", Double.NaN)))
+        val endRaw = obj.optDouble("end", obj.optDouble("endSec", obj.optDouble("to", Double.NaN)))
+        val startSec = if (startRaw.isNaN()) fallbackStartSec else startRaw.toFloat().coerceAtLeast(0f)
+        val endSec = if (endRaw.isNaN() || endRaw <= startSec) startSec + 4f else endRaw.toFloat()
+
+        val title = obj.optString("title", obj.optString("headline", "")).trim()
+        val subtitle = obj.optString("subtitle", obj.optString("description", obj.optString("sub", ""))).trim()
+        val spoken = obj.optString("spoken_text", obj.optString("spokenText", obj.optString("dialogue", obj.optString("text", "")))).trim()
+        val displayTitle = title.ifBlank { spoken.take(56) }.ifBlank { return null }
+
+        // Scene object or string
+        val sceneObj = obj.optJSONObject("scene")
+        val sceneStr = if (sceneObj == null) obj.optString("scene", "") else ""
+        val sceneColors = sceneObj?.optJSONObject("colors")
+        val backdropKey = sceneObj?.optString("backdrop", "")?.takeIf { it.isNotBlank() }
+            ?: obj.optString("backdrop", "").takeIf { it.isNotBlank() }
+            ?: sceneStr.takeIf { it.isNotBlank() }
+            ?: StudioBackdrops.detectBackdropKey("$displayTitle $subtitle $spoken", theme)
+        val sceneDesc = sceneObj?.optString("description", "")?.ifBlank { sceneStr }.orEmpty()
+
+        // Icon object or strings
+        val iconObj = obj.optJSONObject("icon")
+        val iconEmoji = iconObj?.optString("emoji", "")?.ifBlank { obj.optString("emoji", "") }
+            ?: obj.optString("emoji", "")
+        val svgIcon = iconObj?.optString("svg_path", iconObj.optString("svg", ""))
+            ?.ifBlank { obj.optString("customSvgIcon", obj.optString("custom_svg_icon", "")) }
+            ?: obj.optString("customSvgIcon", obj.optString("custom_svg_icon", ""))
+
+        // Logo object
+        val logoSpec = BlueprintLogoSpec.fromJson(obj.optJSONObject("logo"))
+            ?: obj.optString("logo", "").trim().takeIf { it.isNotBlank() }?.let {
+                BlueprintLogoSpec(name = it, glyph = it.take(2).uppercase())
+            }
+
+        // Image / procedural vector draw shapes
+        val imageObj = obj.optJSONObject("image")
+        val imageLabel = imageObj?.optString("label", imageObj.optString("description", ""))
+            ?.ifBlank { obj.optString("imageLabel", "") }.orEmpty()
+        val shapesArr = imageObj?.optJSONArray("shapes")
+            ?: obj.optJSONArray("shapes")
+            ?: obj.optJSONArray("drawOps")
+            ?: obj.optJSONArray("draw_ops")
+        val drawOps = buildList {
+            if (shapesArr != null) {
+                for (k in 0 until shapesArr.length()) {
+                    shapesArr.optJSONObject(k)?.let { BlueprintDrawOp.fromJson(it) }?.let { add(it) }
+                }
+            }
+        }
+
+        // Cartoon & roleplay spec
+        val cartoonObj = obj.optJSONObject("cartoon") ?: obj.optJSONObject("character")
+        val cartoonSpec = BlueprintCartoonSpec.fromJson(cartoonObj)
+            ?: obj.optString("character_role", obj.optString("role", "")).trim().takeIf { it.isNotBlank() }?.let { r ->
+                BlueprintCartoonSpec(
+                    needed = true,
+                    type = obj.optString("character_type", r),
+                    role = r,
+                    pose = obj.optString("pose", "talking"),
+                    expression = obj.optString("emotion", "explaining"),
+                    action = obj.optString("character_action", "")
+                )
+            }
+
+        // Sound / SFX / BGM spec
+        val soundObj = obj.optJSONObject("sound")
+        val rawSfx = soundObj?.optString("sfx", "")?.ifBlank { obj.optString("sfx", "") }
+            ?: obj.optString("sfx", if (index == 0) "title_in" else "transition_swoosh")
+        val sfxEnum = PhpStudioSfx.fromKey(rawSfx) ?: PhpStudioSfx.TRANSITION_SWOOSH
+        val secSfxKey = soundObj?.optString("secondary_sfx", "")?.ifBlank { obj.optString("secondarySfx", "") }.orEmpty()
+        val bgmMood = soundObj?.optString("bgm", "")?.ifBlank { obj.optString("bgm", obj.optString("music", "")) }.orEmpty()
+        val soundNote = soundObj?.optString("note", "").orEmpty()
+
+        val cardStyle = obj.optString("cardStyle", obj.optString("card_style", obj.optString("layout", "spotlight")))
+            .trim().ifBlank { if (cartoonSpec?.needed == true) "cartoon_stage" else "spotlight" }
+        val verdictHint = obj.optString("verdict", obj.optString("verdictHint", "")).trim()
+        val uiHint = obj.optString("ui_hint", obj.optString("uiHint", "")).trim()
+        val customColors = CustomCardColors.fromJson(obj.optJSONObject("customCardColors") ?: obj.optJSONObject("custom_card_colors"))
+
+        val customSpec = BlueprintCustomSpec(
+            sceneDescription = sceneDesc,
+            sceneTopHex = sceneColors?.optString("top", "").orEmpty(),
+            sceneBottomHex = sceneColors?.optString("bottom", "").orEmpty(),
+            sceneAccentHex = sceneColors?.optString("accent", "").orEmpty(),
+            imageLabel = imageLabel,
+            soundMood = bgmMood,
+            soundNote = soundNote,
+            logo = logoSpec,
+            cartoon = cartoonSpec,
+            drawOps = drawOps
+        )
+
+        val mappedSfxCue = when (sfxEnum) {
+            PhpStudioSfx.TITLE_IN -> SfxCueType.FAST_AIR_WHOOSH
+            PhpStudioSfx.CORRECT -> SfxCueType.SUCCESS_CHIME
+            PhpStudioSfx.WRONG -> SfxCueType.ACCESS_DENIED
+            PhpStudioSfx.MOUSE_CLICK, PhpStudioSfx.UI_CLICK -> SfxCueType.MOUSE_CLICK_CRISP
+            PhpStudioSfx.POP, PhpStudioSfx.BADGE_POP -> SfxCueType.BUBBLE_POP
+            PhpStudioSfx.SHIMMER -> SfxCueType.SPARKLE_DING
+            PhpStudioSfx.TICK -> SfxCueType.SOFT_TICK
+            else -> SfxCueType.SOFT_SILK_SWISH
+        }
+
+        val mappedPose = mapPose(cartoonSpec?.pose)
+        val mappedExpr = mapExpression(cartoonSpec?.expression)
+        val mappedCast = when (cartoonSpec?.mode?.lowercase()) {
+            "dialogue", "two", "2" -> CastMode.DIALOGUE_2
+            "group", "3", "crowd" -> CastMode.GROUP_3
+            else -> if (!cartoonSpec?.partner.isNullOrBlank()) CastMode.DIALOGUE_2 else CastMode.SOLO
+        }
+        val mappedInteraction = if (mappedCast == CastMode.GROUP_3) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE
+
+        val startMs = (startSec * 1000f).toLong().coerceAtLeast(0L)
+        val endMs = (endSec * 1000f).toLong().coerceAtLeast(startMs + 800L)
+
+        return MotionSlide(
+            index = index,
+            startMs = startMs,
+            endMs = endMs,
+            text = spoken.ifBlank { if (subtitle.isNotBlank()) "$displayTitle — $subtitle" else displayTitle },
+            headline = displayTitle,
+            emoji = iconEmoji.trim(),
+            sfxCue = mappedSfxCue,
+            secondarySfxKey = secSfxKey,
+            bgmMoodKey = bgmMood,
+            brandLogoKey = logoSpec?.name?.lowercase().orEmpty(),
+            characterRoleId = cartoonSpec?.type?.takeIf { it.isNotBlank() && !it.equals("none", true) }
+                ?: cartoonSpec?.role?.takeIf { it.isNotBlank() }
+                ?: "narrator",
+            secondaryCharacterRoleId = cartoonSpec?.partner.orEmpty(),
+            speakerLabel = cartoonSpec?.role.orEmpty(),
+            activeSpeaker = cartoonSpec?.role.orEmpty(),
+            targetListener = cartoonSpec?.partnerRole?.ifBlank { cartoonSpec.partner }.orEmpty(),
+            pose = mappedPose,
+            isPoseManual = cartoonSpec != null,
+            characterExpression = mappedExpr,
+            characterAction = cartoonSpec?.action.orEmpty(),
+            actionWork = cartoonSpec?.action.orEmpty(),
+            castMode = mappedCast,
+            interactionMode = mappedInteraction,
+            isDialogue = mappedCast != CastMode.SOLO,
+            settingDetails = sceneDesc,
+            emotion = cartoonSpec?.expression.orEmpty(),
+            motionStyle = cardStyle,
+            phpSubtitle = subtitle,
+            phpCardStyle = cardStyle,
+            phpBackdropKey = backdropKey,
+            phpSfxKey = sfxEnum.key,
+            phpCustomCardColorsJson = customColors?.toJsonString().orEmpty(),
+            phpCustomSvgIcon = svgIcon,
+            phpVerdictHint = verdictHint,
+            phpUiHint = uiHint,
+            phpCustomSpecJson = customSpec.toJsonString()
+        )
+    }
+
+    private fun mapPose(raw: String?): CharacterPose {
+        val p = raw?.trim()?.lowercase().orEmpty()
+        return when {
+            p.contains("sit") || p.contains("বস") -> CharacterPose.SITTING
+            p.contains("walk") || p.contains("হাঁট") -> CharacterPose.WALKING
+            p.contains("run") || p.contains("দৌড়") || p.contains("দৌড়") -> CharacterPose.RUNNING
+            p.contains("pray") || p.contains("দোয়া") || p.contains("দোয়া") -> CharacterPose.PRAYING
+            p.contains("phone") || p.contains("কল") || p.contains("ফোন") -> CharacterPose.PHONE_CALL
+            p.contains("work") || p.contains("কাজ") -> CharacterPose.WORKING_FARM
+            else -> CharacterPose.STANDING
+        }
+    }
+
+    private fun mapExpression(raw: String?): CharacterExpression {
+        val e = raw?.trim()?.lowercase().orEmpty()
+        return when {
+            e.contains("happy") || e.contains("joy") || e.contains("smile") || e.contains("celebrat") || e.contains("খুশি") || e.contains("আনন্দ") -> CharacterExpression.HAPPY
+            e.contains("sad") || e.contains("cry") || e.contains("দুঃখ") || e.contains("কান্না") -> CharacterExpression.SAD_CRYING
+            e.contains("ang") || e.contains("mad") || e.contains("warn") || e.contains("রাগ") || e.contains("প্রতিবাদ") -> CharacterExpression.ANGRY_WARNING
+            e.contains("shock") || e.contains("surpris") || e.contains("চমক") -> CharacterExpression.SHOCKED
+            e.contains("worr") || e.contains("think") || e.contains("confus") || e.contains("চিন্তা") -> CharacterExpression.THINKING_CONFUSED
+            e.contains("seriou") || e.contains("সিরিয়াস") || e.contains("সিরিয়াস") -> CharacterExpression.SERIOUS
+            e.contains("confiden") || e.contains("আত্মবিশ্বাস") -> CharacterExpression.CONFIDENT
+            else -> CharacterExpression.EXPLAINING
+        }
+    }
+
+    /**
+     * Strips markdown code fences and Python `#` line comments outside of string literals.
+     */
+    private fun stripCodeFencesAndComments(raw: String): String {
+        val noFences = raw.lines().filterNot { line ->
+            val t = line.trim()
+            t.startsWith("```") || t.startsWith("import ") || t.startsWith("from ")
+        }.joinToString("\n")
+
+        val out = StringBuilder(noFences.length)
+        var inSingle = false
+        var inDouble = false
+        var escaped = false
+        for (i in noFences.indices) {
+            val ch = noFences[i]
+            if (escaped) {
+                out.append(ch)
+                escaped = false
+                continue
+            }
+            if (ch == '\\' && (inSingle || inDouble)) {
+                out.append(ch)
+                escaped = true
+                continue
+            }
+            if (ch == '"' && !inSingle) {
+                inDouble = !inDouble
+                out.append(ch)
+                continue
+            }
+            if (ch == '\'' && !inDouble) {
+                inSingle = !inSingle
+                out.append(ch)
+                continue
+            }
+            if (ch == '#' && !inSingle && !inDouble) {
+                // Skip until end of line
+                var j = i
+                while (j < noFences.length && noFences[j] != '\n') j++
+                if (j < noFences.length) {
+                    // loop will advance past '#' only; mark comment removal line-by-line instead
+                    return stripCommentsLineByLine(noFences)
+                }
+                break
+            }
+            out.append(ch)
+        }
+        return out.toString().trim()
+    }
+
+    private fun stripCommentsLineByLine(text: String): String {
+        return text.lines().joinToString("\n") { line ->
+            var inSingle = false
+            var inDouble = false
+            var escaped = false
+            val sb = StringBuilder(line.length)
+            for (ch in line) {
+                if (escaped) {
+                    sb.append(ch); escaped = false; continue
+                }
+                if (ch == '\\' && (inSingle || inDouble)) {
+                    sb.append(ch); escaped = true; continue
+                }
+                if (ch == '"' && !inSingle) { inDouble = !inDouble; sb.append(ch); continue }
+                if (ch == '\'' && !inDouble) { inSingle = !inSingle; sb.append(ch); continue }
+                if (ch == '#' && !inSingle && !inDouble) break
+                sb.append(ch)
+            }
+            sb.toString()
+        }.trim()
+    }
+
+    private fun extractJsonArray(cleaned: String): JSONArray? {
+        // Locate first '[' that starts an object list (after `SLIDES =` or wrapper `"slides":`)
+        val assignIdx = Regex("""(?i)\b(SLIDES|SCENES|TIMELINE|DATA)\s*=\s*\[""").find(cleaned)?.range?.last
+        val arrayText = if (assignIdx != null) {
+            extractBalancedBrackets(cleaned, assignIdx)
+        } else {
+            val firstObjList = cleaned.indexOf('[')
+            if (firstObjList >= 0) extractBalancedBrackets(cleaned, firstObjList) else null
+        } ?: return null
+
+        return runCatching { JSONArray(arrayText) }.getOrNull()
+            ?: runCatching { JSONArray(normalizePythonToJson(arrayText)) }.getOrNull()
+    }
+
+    private fun extractBalancedBrackets(s: String, startBracketIdx: Int): String? {
+        var depth = 0
+        var inSingle = false
+        var inDouble = false
+        var escaped = false
+        for (i in startBracketIdx until s.length) {
+            val ch = s[i]
+            if (escaped) { escaped = false; continue }
+            if (ch == '\\' && (inSingle || inDouble)) { escaped = true; continue }
+            if (ch == '"' && !inSingle) { inDouble = !inDouble; continue }
+            if (ch == '\'' && !inDouble) { inSingle = !inSingle; continue }
+            if (!inSingle && !inDouble) {
+                if (ch == '[') depth++
+                else if (ch == ']') {
+                    depth--
+                    if (depth == 0) return s.substring(startBracketIdx, i + 1)
+                }
+            }
+        }
+        val last = s.lastIndexOf(']')
+        return if (last > startBracketIdx) s.substring(startBracketIdx, last + 1) else null
+    }
+
+    private fun normalizePythonToJson(input: String): String {
+        val sb = StringBuilder(input.length + 32)
+        var inSingle = false
+        var inDouble = false
+        var escaped = false
+        var i = 0
+        while (i < input.length) {
+            val ch = input[i]
+            if (escaped) {
+                sb.append(ch); escaped = false; i++; continue
+            }
+            if (ch == '\\' && (inSingle || inDouble)) {
+                sb.append(ch); escaped = true; i++; continue
+            }
+            if (ch == '"' && !inSingle) {
+                inDouble = !inDouble; sb.append(ch); i++; continue
+            }
+            if (ch == '\'' && !inDouble) {
+                inSingle = !inSingle; sb.append('"'); i++; continue
+            }
+            if (ch == '"' && inSingle) {
+                sb.append("\\\""); i++; continue
+            }
+            if (!inSingle && !inDouble && ch.isLetter()) {
+                val start = i
+                while (i < input.length && (input[i].isLetterOrDigit() || input[i] == '_')) i++
+                val word = input.substring(start, i)
+                when (word) {
+                    "True" -> sb.append("true")
+                    "False" -> sb.append("false")
+                    "None" -> sb.append("null")
+                    else -> sb.append(word)
+                }
+                continue
+            }
+            sb.append(ch)
+            i++
+        }
+        // Remove trailing commas before } or ] and quote bare unquoted keys if any
+        return sb.toString()
+            .replace(Regex(""",\s*([}\]])"""), "$1")
+            .replace(Regex("""([{\[,]\s*)([a-zA-Z_][a-zA-Z0-9_]*)\s*:"""), "$1\"$2\":")
+    }
+}

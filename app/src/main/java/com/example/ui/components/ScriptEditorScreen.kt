@@ -384,58 +384,51 @@ fun ScriptEditorScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Slide Design & Script Box",
+                                    text = "Gemini Python Code & Script Box",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = "Format: [00:00 - 00:04] [Speaker]: Dialogue",
+                                    text = "কোনো ডেমো দৃশ্য নেই • আপনার অডিও থেকে Gemini-র কোড পেস্ট করুন",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary
                                 )
                             }
                         }
-
-                        TextButton(
-                            onClick = onLoadDemoScript,
-                            modifier = Modifier.testTag("load_demo_script_button")
-                        ) {
-                            Text(
-                                text = "Demo",
-                                color = GoldPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // 1-Click Copy Master Gemini Prompt Button (100% Live App-Synced • Offline)
-                    val masterStats = remember { com.example.data.MasterGeminiPromptBuilder.getTagSummaryStats() }
+                    // Primary 1-Click Copy Gemini Prompt Form (Python Code Blueprint — 100% Offline)
                     PremiumBoxIconButton(
                         text = stringResource(R.string.btn_copy_prompt),
-                        subtitle = "${masterStats.totalRoles} রোল • ${masterStats.totalBrandLogos} লোগো • অফলাইন",
+                        subtitle = "অডিও + এই ফর্ম Gemini-তে দিন → Python কোড কপি করে নিচে পেস্ট করুন",
                         icon = Icons.Default.ContentCopy,
                         accentStart = BtnAmberGold,
                         accentEnd = BtnAmberGoldDeep,
                         onClick = {
                             val clipboard = context.getSystemService(ClipboardManager::class.java)
-                            val fullPrompt = com.example.data.MasterGeminiPromptBuilder.buildFullPrompt(geminiPrompt)
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("MotionVideoPro Master Gemini Prompt", fullPrompt))
+                            clipboard?.setPrimaryClip(
+                                ClipData.newPlainText(
+                                    "Gemini Python Blueprint Prompt",
+                                    com.example.phpstudio.GeminiCodeBlueprint.GEMINI_PYTHON_PROMPT
+                                )
+                            )
                             onPromptCopied()
                         },
                         modifier = Modifier.testTag("copy_gemini_prompt_button")
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = masterStats.summaryBadgeBn,
+                        text = "সিন, আইকন, লোগো, ইমেজ শেপ, কার্টুন রোল, BGM ও SFX — সব Gemini-র Python কোড থেকে তৈরি হবে।",
+                        fontFamily = HindSiliguriFamily,
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // 24 FPS Studio JSON AI Prompt + Demo + Clear buttons
+                    // Secondary Prompt Options & Clear Row (no demo presets!)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -452,20 +445,27 @@ fun ScriptEditorScreen(
                                 onPromptCopied()
                             },
                             modifier = Modifier
-                                .weight(1.3f)
+                                .weight(1.1f)
                                 .heightIn(min = 48.dp)
                                 .testTag("copy_php_ai_prompt_button")
                         ) {
-                            Text("Copy AI Prompt", fontSize = 11.sp, maxLines = 1)
+                            Text("JSON Prompt", fontSize = 11.sp, maxLines = 1)
                         }
                         androidx.compose.material3.OutlinedButton(
-                            onClick = onLoadPhpDemoScript,
+                            onClick = {
+                                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                val fullPrompt = com.example.data.MasterGeminiPromptBuilder.buildFullPrompt(geminiPrompt)
+                                clipboard?.setPrimaryClip(
+                                    ClipData.newPlainText("Text Script Prompt", fullPrompt)
+                                )
+                                onPromptCopied()
+                            },
                             modifier = Modifier
-                                .weight(1f)
+                                .weight(1.1f)
                                 .heightIn(min = 48.dp)
-                                .testTag("load_php_demo_button")
+                                .testTag("copy_text_prompt_button")
                         ) {
-                            Text("Studio Demo", fontSize = 11.sp, color = GoldPrimary, maxLines = 1)
+                            Text("Text Prompt", fontSize = 11.sp, maxLines = 1)
                         }
                         androidx.compose.material3.OutlinedButton(
                             onClick = onClearScript,
@@ -488,33 +488,50 @@ fun ScriptEditorScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    PremiumBoxIconButton(
-                        text = "Load Structured JSON Scene Schema",
-                        subtitle = "সিন JSON ফরম্যাট টেমপ্লেট লোড করুন",
-                        icon = Icons.Default.Code,
-                        accentStart = BtnRoyalBlue,
-                        accentEnd = BtnRoyalBlueDeep,
-                        onClick = { onScriptChange(com.example.data.SceneEntry.SAMPLE_JSON_SCHEMA) },
-                        modifier = Modifier.testTag("load_json_schema_button")
-                    )
+                    // Clean 4-step workflow guide card (no built-in demo scenes/icons)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = StudioSurfaceElevated,
+                        border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.28f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "কিভাবে ব্যবহার করবেন (১০০% অফলাইন):",
+                                fontFamily = HindSiliguriFamily,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = GoldPrimary
+                            )
+                            Text(
+                                text = "১. উপরে 'Copy Gemini Prompt Form' চাপুন → ২. অডিওসহ Gemini-তে দিন → ৩. Gemini-র দেওয়া Python কোড (SLIDES = [...]) নিচে পেস্ট করুন → ৪. Slide Generate চাপুন — অডিওর সাথে অটো ম্যাচ হবে!",
+                                fontFamily = HindSiliguriFamily,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                lineHeight = 17.sp
+                            )
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // CASHFLOW (ক্যাশফ্লো) Channel Preset & Multi-Tag Guide Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumCompactBoxButton(
-                            text = "ক্যাশফ্লো প্রিসেট",
-                            icon = Icons.Default.TrendingUp,
+                            text = "অডিও সিঙ্ক",
+                            icon = Icons.Default.AutoAwesome,
                             accentStart = BtnEmerald,
                             accentEnd = BtnEmeraldDeep,
-                            onClick = onLoadCashflowPreset,
+                            onClick = onAutoSyncAudio,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
-                                .testTag("load_cashflow_preset_button")
+                                .testTag("script_auto_sync_button")
                         )
                         PremiumCompactBoxButton(
                             text = "ট্যাগ গাইড",

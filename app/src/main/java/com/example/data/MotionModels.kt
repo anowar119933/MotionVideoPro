@@ -765,7 +765,8 @@ data class MotionSlide(
     val phpCustomCardColorsJson: String = "",
     val phpCustomSvgIcon: String = "",
     val phpVerdictHint: String = "",
-    val phpUiHint: String = ""
+    val phpUiHint: String = "",
+    val phpCustomSpecJson: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
     val isAppPromo: Boolean get() = sceneType.trim().equals("app_promo", ignoreCase = true)
@@ -898,6 +899,7 @@ data class MotionSlide(
         put("phpCustomSvgIcon", phpCustomSvgIcon)
         put("phpVerdictHint", phpVerdictHint)
         put("phpUiHint", phpUiHint)
+        put("phpCustomSpecJson", phpCustomSpecJson)
     }
 
     companion object {
@@ -1069,7 +1071,8 @@ data class MotionSlide(
                 phpCustomCardColorsJson = obj.optString("phpCustomCardColorsJson", ""),
                 phpCustomSvgIcon = obj.optString("phpCustomSvgIcon", ""),
                 phpVerdictHint = obj.optString("phpVerdictHint", ""),
-                phpUiHint = obj.optString("phpUiHint", "")
+                phpUiHint = obj.optString("phpUiHint", ""),
+                phpCustomSpecJson = obj.optString("phpCustomSpecJson", "")
             )
         }
     }

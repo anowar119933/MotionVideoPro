@@ -24,8 +24,8 @@
     <string name="cd_delete_slide">Delete slide</string>
     <string name="cd_close">Close</string>
 
-    <string name="btn_copy_prompt">Copy Gemini Prompt</string>
-    <string name="btn_copied_prompt">Prompt copied! Paste in Gemini with your audio.</string>
+    <string name="btn_copy_prompt">Copy Gemini Prompt Form</string>
+    <string name="btn_copied_prompt">Prompt Form কপি হয়েছে! আপনার অডিওসহ Gemini-তে দিন এবং পাওয়া Python কোড পেস্ট করুন।</string>
     <string name="btn_paste_script">পেস্ট করুন</string>
     <string name="btn_append_script">শেষে যোগ</string>
     <string name="script_paste_hint">আনলিমিটেড স্ক্রিপ্ট সাপোর্ট • বাটন দিয়ে বা চাপ দিয়ে ধরে পেস্ট করুন</string>
@@ -41,9 +41,9 @@
     <string name="btn_save_slide">Apply Changes</string>
     <string name="btn_try_sample">Load Demo Script</string>
 
-    <string name="script_hint">এখানে Gemini থেকে কপি করা যত বড় স্ক্রিপ্টই হোক আনলিমিটেড পেস্ট করুন:\n[00:00 - 00:04] [Narrator]: আজকের সেরা ৩টি আইডিয়া!\n[00:04 - 00:08] [পুলিশ]: গুজবে কান দেবেন না, বরং সঠিক তথ্য যাচাই করুন!</string>
-    <string name="audio_formats_hint">MP3, WAV, M4A • Loaded strictly in device RAM</string>
-    <string name="empty_slides_title">No slides yet</string>
-    <string name="empty_slides_desc">Paste a timestamped script in the Script tab and tap Slide Generate to auto-create 3D animated newspaper slides.</string>
+    <string name="script_hint">এখানে Gemini থেকে পাওয়া Python কোড পেস্ট করুন:\nSLIDES = [\n  {\"start\": 0.0, \"end\": 4.0, \"title\": \"...\", \"scene\": {...}, \"icon\": {...}, \"logo\": {...}, \"image\": {...}, \"cartoon\": {...}, \"sound\": {...}}\n]\n(অথবা JSON / [MM:SS - MM:SS] স্ক্রিপ্ট পেস্ট করুন)</string>
+    <string name="audio_formats_hint">MP3, WAV, M4A, OGG • Max 25MB • Loaded strictly on device</string>
+    <string name="empty_slides_title">কোনো ডেমো স্লাইড নেই</string>
+    <string name="empty_slides_desc">Copy Gemini Prompt Form কপি করে অডিওসহ Gemini-তে দিন, তারপর প্রাপ্ত পাইথন কোড পেস্ট করে Slide Generate চাপুন।</string>
     <string name="offline_badge">100% OFFLINE • LOCAL ONLY</string>
 </resources>

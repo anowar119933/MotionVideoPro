@@ -284,7 +284,7 @@ class LocalDraftStore(context: Context) {
     }
 
     fun loadPhpStudioMode(): Boolean =
-        prefs.getBoolean(KEY_PHP_STUDIO_MODE, false)
+        prefs.getBoolean(KEY_PHP_STUDIO_MODE, true)
 
     fun savePhpStudioTheme(themeKey: String) {
         prefs.edit().putString(KEY_PHP_STUDIO_THEME, themeKey).apply()

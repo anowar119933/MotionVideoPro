@@ -407,7 +407,8 @@ fun StudioPreviewScreen(
                             previousSlide = prevSlide,
                             promoteApp = uiState.promoteApp,
                             phpStudioMode = uiState.phpStudioMode,
-                            phpStudioTheme = uiState.phpStudioTheme
+                            phpStudioTheme = uiState.phpStudioTheme,
+                            isEmptyState = uiState.slides.isEmpty()
                         )
                         native.restore()
                     }
@@ -501,8 +502,30 @@ fun StudioPreviewScreen(
                 if (activeSlide.motionText.isNotBlank()) {
                     StudioMetaPill(label = "টেক্সট: ${activeSlide.motionText}", tint = CyanPrimary)
                 }
-                StudioMetaPill(label = "SFX: ${activeSlide.sfxCue.label}", tint = GoldPrimary)
-                StudioMetaPill(label = "${resolvedBgm.emoji} ${resolvedBgm.labelBn}", tint = CyanPrimary)
+                val activeBlueprint = remember(activeSlide.phpCustomSpecJson) {
+                    com.example.phpstudio.BlueprintCustomSpec.fromJsonString(activeSlide.phpCustomSpecJson)
+                }
+                if (activeBlueprint?.logo != null && !activeBlueprint.logo.isEmpty) {
+                    StudioMetaPill(label = "লোগো: ${activeBlueprint.logo.name.ifBlank { activeBlueprint.logo.glyph }}", tint = GoldPrimary)
+                }
+                if (activeBlueprint?.drawOps?.isNotEmpty() == true) {
+                    StudioMetaPill(label = "শেপ: ${activeBlueprint.drawOps.size}টি", tint = CyanPrimary)
+                }
+                if (activeBlueprint?.cartoon?.needed == true) {
+                    val cRole = activeBlueprint.cartoon.role.ifBlank { activeBlueprint.cartoon.type }
+                    StudioMetaPill(label = "কার্টুন: $cRole", tint = EmeraldAccent)
+                }
+                if (activeSlide.phpSfxKey.isNotBlank()) {
+                    StudioMetaPill(label = "SFX: ${activeSlide.phpSfxKey}", tint = GoldPrimary)
+                } else {
+                    StudioMetaPill(label = "SFX: ${activeSlide.sfxCue.label}", tint = GoldPrimary)
+                }
+                val bgmLabel = activeBlueprint?.soundMood?.ifBlank { activeSlide.bgmMoodKey }.orEmpty()
+                if (bgmLabel.isNotBlank() && !bgmLabel.equals("none", ignoreCase = true)) {
+                    StudioMetaPill(label = "♪ $bgmLabel", tint = CyanPrimary)
+                } else {
+                    StudioMetaPill(label = "${resolvedBgm.emoji} ${resolvedBgm.labelBn}", tint = CyanPrimary)
+                }
                 if (uiState.audioTrack?.isQuiet == true) {
                     StudioMetaPill(label = "ভয়েস কম • Auto-Boost চালু", tint = GoldPrimary)
                 }
@@ -558,7 +581,7 @@ fun StudioPreviewScreen(
                 )
             }
         } else {
-            // Empty state actions
+            // Clean empty state actions — no demo presets
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -566,24 +589,24 @@ fun StudioPreviewScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 PremiumFilledBoxButton(
-                    text = "Write Script",
+                    text = "Copy Prompt & Code",
                     icon = Icons.Default.Edit,
-                    accentStart = BtnIndigo,
-                    accentEnd = BtnIndigoDeep,
+                    accentStart = BtnAmberGold,
+                    accentEnd = BtnAmberGoldDeep,
                     onClick = onOpenScript,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("empty_open_script_button")
                 )
                 PremiumFilledBoxButton(
-                    text = "Demo Script",
-                    icon = Icons.Default.AutoAwesome,
+                    text = "Load Audio",
+                    icon = Icons.Default.AudioFile,
                     accentStart = BtnTeal,
                     accentEnd = BtnTealDeep,
-                    onClick = onLoadDemo,
+                    onClick = onPickAudio,
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("empty_load_demo_button")
+                        .testTag("empty_load_audio_button")
                 )
             }
         }

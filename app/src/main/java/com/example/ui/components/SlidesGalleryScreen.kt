@@ -147,19 +147,13 @@ fun SlidesGalleryScreen(
                     color = TextSecondary,
                     textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(20.dp))
-                Button(
-                    onClick = onLoadDemo,
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("gallery_load_demo_button"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CyanPrimary, contentColor = InkDark)
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.btn_try_sample), fontWeight = FontWeight.Bold)
-                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "Script ট্যাব থেকে 'Copy Gemini Prompt Form' কপি করে অডিওসহ Gemini-তে দিন, তারপর প্রাপ্ত পাইথন কোড পেস্ট করে Generate Slides চাপুন।",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GoldPrimary,
+                    textAlign = TextAlign.Center
+                )
             }
         }
         return
@@ -459,17 +453,36 @@ private fun SlideItemCard(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
+                val bpSpec = remember(slide.phpCustomSpecJson) {
+                    com.example.phpstudio.BlueprintCustomSpec.fromJsonString(slide.phpCustomSpecJson)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MiniTag(text = slide.layoutType.label, tint = CyanPrimary)
-                    if (slide.speakerLabel.isNotBlank()) {
+                    if (slide.phpCardStyle.isNotBlank()) {
+                        MiniTag(text = slide.phpCardStyle.uppercase(), tint = CyanPrimary)
+                    } else {
+                        MiniTag(text = slide.layoutType.label, tint = CyanPrimary)
+                    }
+                    if (bpSpec?.cartoon?.needed == true) {
+                        MiniTag(
+                            text = "কার্টুন: ${bpSpec.cartoon.role.ifBlank { bpSpec.cartoon.type }}",
+                            tint = GoldPrimary
+                        )
+                    } else if (slide.speakerLabel.isNotBlank()) {
                         MiniTag(text = slide.speakerLabel, tint = GoldPrimary)
                     } else if (slide.statusPillLabel.isNotBlank()) {
                         MiniTag(
                             text = slide.statusPillLabel,
                             tint = Color(slide.statusPillColorHex)
                         )
-                    } else {
-                        MiniTag(text = slide.animation3D.label, tint = GoldPrimary)
+                    }
+                    if (bpSpec?.logo != null && !bpSpec.logo.isEmpty) {
+                        MiniTag(text = "লোগো", tint = GoldPrimary)
+                    }
+                    if (bpSpec?.drawOps?.isNotEmpty() == true) {
+                        MiniTag(text = "${bpSpec.drawOps.size} শেপ", tint = CyanPrimary)
+                    }
+                    if (slide.phpSfxKey.isNotBlank()) {
+                        MiniTag(text = "SFX: ${slide.phpSfxKey}", tint = GoldPrimary)
                     }
                     when (FactCheckEngine.effectiveSlideVerdict(slide)) {
                         VerdictType.RIGHT -> MiniTag(text = "✅ সঠিক", tint = Color(0xFF00E676))

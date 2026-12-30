@@ -163,7 +163,8 @@ class SlideCanvasRenderer(context: Context) {
         previousSlide: MotionSlide? = null,
         promoteApp: Boolean = false,
         phpStudioMode: Boolean = false,
-        phpStudioTheme: com.example.phpstudio.PhpStudioTheme = com.example.phpstudio.PhpStudioTheme.GOLD_DARK
+        phpStudioTheme: com.example.phpstudio.PhpStudioTheme = com.example.phpstudio.PhpStudioTheme.GOLD_DARK,
+        isEmptyState: Boolean = false
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -175,7 +176,7 @@ class SlideCanvasRenderer(context: Context) {
             val overallProgress = if (totalSlides > 0) {
                 ((slide.index.coerceAtLeast(0) + clampedProgress) / totalSlides.toFloat()).coerceIn(0f, 1f)
             } else clampedProgress
-            val isFinal = totalSlides > 0 && slide.index >= totalSlides - 1
+            val isFinal = !isEmptyState && totalSlides > 0 && slide.index >= totalSlides - 1
             phpCanvasRenderer.renderFrame(
                 canvas = canvas,
                 width = width,
@@ -186,13 +187,14 @@ class SlideCanvasRenderer(context: Context) {
                 beatLevel = beatLevel,
                 theme = phpStudioTheme,
                 brandName = brandName.ifBlank { "MotionVideoPro" },
-                showCashflowCornerLogo = showCashflowCornerLogo && promoteApp,
+                showCashflowCornerLogo = showCashflowCornerLogo && promoteApp && !isEmptyState,
                 cornerLogoBitmap = null,
                 isFinalSlide = isFinal,
                 slideIndex = slide.index.coerceAtLeast(0),
                 totalSlides = totalSlides.coerceAtLeast(1),
                 overallProgress = overallProgress,
-                context = appContext
+                context = appContext,
+                isEmptyState = isEmptyState
             )
             return
         }
