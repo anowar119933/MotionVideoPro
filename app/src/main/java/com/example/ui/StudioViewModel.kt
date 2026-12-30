@@ -75,8 +75,8 @@ data class StudioUiState(
     val isProcessingStudioBg: Boolean = false,
     val brandName: String = LocalDraftStore.DEFAULT_BRAND_NAME,
     val brandPhone: String = LocalDraftStore.DEFAULT_BRAND_PHONE,
-    val showStudioWallLogo: Boolean = true,
-    val showCashflowCornerLogo: Boolean = true,
+    val showStudioWallLogo: Boolean = false,
+    val showCashflowCornerLogo: Boolean = false,
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.80f,
     val voiceVolume: Float = 1.0f,
@@ -344,7 +344,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     slides = generated,
                     isGeneratingSlides = false,
                     playbackPositionMs = 0L,
-                    statusBanner = "ক্যাশফ্লো প্রিসেট লোড হয়েছে (${generated.size}টি স্লাইড)!"
+                    statusBanner = "প্রিসেট লোড হয়েছে (${generated.size}টি স্লাইড)!"
                 )
             }
             scriptSaveJob?.cancel()
@@ -872,15 +872,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setCashflowCornerLogoEnabled(enabled: Boolean) {
-        _uiState.update { it.copy(showCashflowCornerLogo = enabled) }
-        store.saveCashflowCornerLogoEnabled(enabled)
+        _uiState.update { it.copy(showCashflowCornerLogo = false) }
+        store.saveCashflowCornerLogoEnabled(false)
         _uiState.update {
             it.copy(
-                statusBanner = if (enabled) {
-                    "ক্যাশফ্লো কর্নার লোগো ভিডিওতে চালু করা হয়েছে ✓"
-                } else {
-                    "ক্যাশফ্লো কর্নার লোগো ভিডিও থেকে বন্ধ করা হয়েছে ✓"
-                }
+                statusBanner = "ওয়াটারমার্ক বন্ধ রাখা হয়েছে (রিসেল মোড) ✓"
             )
         }
         previewSfx(SfxCueType.BUBBLE_POP)
@@ -2068,8 +2064,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             showLiveBdMap = state.showLiveBdMap,
             brandName = state.brandName.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_NAME },
             brandPhone = state.brandPhone.trim().ifBlank { LocalDraftStore.DEFAULT_BRAND_PHONE },
-            showStudioWallLogo = state.showStudioWallLogo,
-            showCashflowCornerLogo = state.showCashflowCornerLogo,
+            showStudioWallLogo = false,
+            showCashflowCornerLogo = false,
             studioBgVersion = state.studioBgVersion,
             exportFps = state.exportFps,
             exportQuality = state.exportQuality,

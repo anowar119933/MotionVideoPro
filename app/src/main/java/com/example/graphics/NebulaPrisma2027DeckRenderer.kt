@@ -72,7 +72,7 @@ object NebulaPrisma2027DeckRenderer {
         tf: Typeface,
         brandName: String = "",
         showCharacters: Boolean = true,
-        showCashflowCornerLogo: Boolean = true,
+        showCashflowCornerLogo: Boolean = false,
         promoteApp: Boolean = false
     ) {
         val w = width.toFloat()

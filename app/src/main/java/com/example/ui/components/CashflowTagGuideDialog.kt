@@ -112,7 +112,7 @@ fun CashflowTagGuideDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "ক্যাশফ্লো মাল্টি-ট্যাগ গাইড",
+                            text = "বিজনেস মাল্টি-ট্যাগ গাইড",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = GoldPrimary
@@ -482,7 +482,7 @@ fun CashflowTagGuideDialog(
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("ক্যাশফ্লো ডেমো স্ক্রিপ্ট লোড করুন", fontWeight = FontWeight.Bold)
+                        Text("বিজনেস ডেমো স্ক্রিপ্ট লোড করুন", fontWeight = FontWeight.Bold)
                     }
                 }
             }

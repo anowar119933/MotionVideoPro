@@ -250,8 +250,11 @@ class LocalDraftStore(context: Context) {
 
     fun loadBrandName(): String {
         val saved = prefs.getString(KEY_BRAND_NAME, DEFAULT_BRAND_NAME)?.trim().orEmpty()
+        val lower = saved.lowercase()
         return if (
             saved.isBlank() ||
+            saved.contains("ক্যাশফ্লো") ||
+            lower.contains("cashflow") ||
             saved.contains("আনোয়ার") ||
             saved.contains("আনোয়ার") ||
             saved.contains("বকসি") ||
@@ -274,15 +277,13 @@ class LocalDraftStore(context: Context) {
         prefs.edit().putBoolean(KEY_SHOW_STUDIO_WALL_LOGO, enabled).apply()
     }
 
-    fun loadStudioWallLogoEnabled(): Boolean =
-        prefs.getBoolean(KEY_SHOW_STUDIO_WALL_LOGO, true)
+    fun loadStudioWallLogoEnabled(): Boolean = false
 
     fun saveCashflowCornerLogoEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SHOW_CASHFLOW_CORNER_LOGO, enabled).apply()
+        prefs.edit().putBoolean(KEY_SHOW_CASHFLOW_CORNER_LOGO, false).apply()
     }
 
-    fun loadCashflowCornerLogoEnabled(): Boolean =
-        prefs.getBoolean(KEY_SHOW_CASHFLOW_CORNER_LOGO, true)
+    fun loadCashflowCornerLogoEnabled(): Boolean = false
 
     fun savePromoteApp(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_PROMOTE_APP, enabled).apply()
@@ -359,7 +360,7 @@ class LocalDraftStore(context: Context) {
         private const val KEY_PROMOTE_APP = "promote_app_v1"
         private const val KEY_PHP_STUDIO_MODE = "php_studio_mode_v1"
         private const val KEY_PHP_STUDIO_THEME = "php_studio_theme_v1"
-        const val DEFAULT_BRAND_NAME = "ক্যাশফ্লো"
+        const val DEFAULT_BRAND_NAME = ""
         const val DEFAULT_BRAND_PHONE = "01601188166"
     }
 }

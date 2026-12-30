@@ -154,10 +154,10 @@ class SlideCanvasRenderer(context: Context) {
         showDesignGraphics: Boolean = true,
         showCreatorDeskHost: Boolean = true,
         showLiveBdMap: Boolean = true,
-        brandName: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_NAME,
-        brandPhone: String = TechStudioBackdropRenderer.DEFAULT_STUDIO_LOGO_PHONE,
-        showStudioWallLogo: Boolean = true,
-        showCashflowCornerLogo: Boolean = true,
+        brandName: String = "",
+        brandPhone: String = "",
+        showStudioWallLogo: Boolean = false,
+        showCashflowCornerLogo: Boolean = false,
         studioBgVersion: Int = StudioBackgroundManager.currentVersion(),
         isPreview: Boolean = false,
         previousSlide: MotionSlide? = null,
@@ -186,8 +186,8 @@ class SlideCanvasRenderer(context: Context) {
                 globalTimeSec = globalTimeSec,
                 beatLevel = beatLevel,
                 theme = phpStudioTheme,
-                brandName = brandName.ifBlank { "MotionVideoPro" },
-                showCashflowCornerLogo = showCashflowCornerLogo && promoteApp && !isEmptyState,
+                brandName = brandName,
+                showCashflowCornerLogo = false,
                 cornerLogoBitmap = null,
                 isFinalSlide = isFinal,
                 slideIndex = slide.index.coerceAtLeast(0),
@@ -206,8 +206,8 @@ class SlideCanvasRenderer(context: Context) {
         val isFinalSlide = totalSlides > 0 && slide.index >= totalSlides - 1
         // Apply strict promote_app gating for app branding, while ALWAYS allowing uploaded screenshots
         // and the dedicated end-of-video YouTube Subscribe + Bell + Facebook Follow outro buttons.
-        val effectiveCornerLogo = promoteApp && showCashflowCornerLogo
-        val effectiveWallLogo = promoteApp && showStudioWallLogo
+        val effectiveCornerLogo = false
+        val effectiveWallLogo = false
         val effectiveBrandName = if (promoteApp) brandName else ""
         val effectiveBrandPhone = if (promoteApp) brandPhone else ""
         val effectiveDualSocialCta = promoteApp && showDualSocialCta && !isFinalSlide

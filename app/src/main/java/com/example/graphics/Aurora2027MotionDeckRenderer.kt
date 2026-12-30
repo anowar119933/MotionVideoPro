@@ -88,7 +88,7 @@ object Aurora2027MotionDeckRenderer {
         tf: Typeface,
         brandName: String = "",
         showCharacters: Boolean = true,
-        showCashflowCornerLogo: Boolean = true
+        showCashflowCornerLogo: Boolean = false
     ) {
         val w = width.toFloat()
         val h = height.toFloat()

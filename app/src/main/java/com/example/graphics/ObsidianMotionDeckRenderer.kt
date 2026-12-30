@@ -75,7 +75,7 @@ object ObsidianMotionDeckRenderer {
         globalTimeSec: Float,
         tf: Typeface,
         brandName: String = "",
-        showCashflowCornerLogo: Boolean = true
+        showCashflowCornerLogo: Boolean = false
     ) {
         val w = width.toFloat()
         val h = height.toFloat()

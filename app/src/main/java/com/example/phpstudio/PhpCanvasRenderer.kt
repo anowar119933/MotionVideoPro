@@ -96,8 +96,8 @@ class PhpCanvasRenderer(
         globalTimeSec: Float,
         beatLevel: Float,
         theme: PhpStudioTheme,
-        brandName: String = "ক্যাশফ্লো",
-        showCashflowCornerLogo: Boolean = true,
+        brandName: String = "",
+        showCashflowCornerLogo: Boolean = false,
         cornerLogoBitmap: Bitmap? = null,
         isFinalSlide: Boolean = false,
         slideIndex: Int = 0,
@@ -209,11 +209,7 @@ class PhpCanvasRenderer(
         val barAreaH = max(14f, h * 0.036f)
         val bottomSafeY = h - barAreaH - h * 0.025f
 
-        val titleLeft = if (showCashflowCornerLogo && context != null) {
-            max(padX, CashflowCornerLogoOverlay.rightEdgeWithGap(w, h, 0.022f))
-        } else {
-            padX
-        }
+        val titleLeft = padX
         val titleCardH = if (isPortrait) minDim * 0.16f else h * 0.17f
         val titleRect = RectF(titleLeft, topSafeY, w - padX, topSafeY + titleCardH)
 
@@ -300,7 +296,6 @@ class PhpCanvasRenderer(
         } else null
 
         // 2. TOP TITLE CARD BOX (Big, Bold, Single-Line, Icon on one side + Typewriter Text on other)
-        // Reserve crisp unobstructed space on the top-left for the auto-pulsing Cashflow logo
         val titleEnter = easeOutBack((slideProgress / 0.24f).coerceIn(0f, 1f))
         val titleShiftY = (1f - titleEnter) * -titleCardH * 0.65f
 
@@ -726,16 +721,7 @@ class PhpCanvasRenderer(
             compactOuterArc = showCharacters && !isPortrait
         )
 
-        // 6. Optional Cashflow Corner Logo watermark
-        if (showCashflowCornerLogo && context != null) {
-            CashflowCornerLogoOverlay.draw(
-                canvas = canvas,
-                context = context,
-                width = w,
-                height = h,
-                globalTimeSec = globalTimeSec
-            )
-        }
+        // 6. Watermark-free output (no Cashflow corner logo)
 
         // 7. Bottom animated progress bar
         val barH = max(6f, h * 0.010f)
@@ -758,14 +744,14 @@ class PhpCanvasRenderer(
             bgPaint.shader = null
         }
 
-        // 8. Final Cashflow Outro (YouTube Subscribe + Facebook Page Follow buttons & call-to-action)
+        // 8. Final Outro (YouTube Subscribe + Facebook Page Follow buttons — watermark-free)
         if (isFinalSlide && slideProgress > 0.65f) {
             val outroAlpha = easeOutCubic(((slideProgress - 0.65f) / 0.18f).coerceIn(0f, 1f))
             drawChannelOutroOverlay(
                 canvas = canvas,
                 w = w,
                 h = h,
-                brandName = "ক্যাশফ্লো",
+                brandName = "",
                 theme = theme,
                 alpha = outroAlpha,
                 minDim = minDim,
@@ -2910,12 +2896,7 @@ class PhpCanvasRenderer(
         theme: PhpStudioTheme,
         minDim: Float
     ) {
-        val label = brandName.ifBlank { "MotionVideoPro" }
-        badgeTextPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else theme.secondary, 108)
-        badgeTextPaint.textSize = minDim * 0.025f
-        badgeTextPaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText(label, w - w * 0.055f, h - h * 0.036f, badgeTextPaint)
-        badgeTextPaint.textAlign = Paint.Align.CENTER
+        // Watermark disabled intentionally for clean watermark-free resale output.
     }
 
     fun drawChannelOutroOverlay(
@@ -2985,45 +2966,17 @@ class PhpCanvasRenderer(
         }
         canvas.drawRoundRect(cardRect, cornerR, cornerR, strokeP)
 
-        // 1. Official Cashflow circular logo with pulsing gold/emerald ring
-        val logoR = min(cardW, cardH) * (if (isPortrait) 0.165f else 0.17f)
-        val logoCy = cardRect.top + cardH * 0.24f
-        val pulse = 0.5f + 0.5f * sin(globalTimeSec * 4.4f)
-        val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            color = Color.argb((110 + pulse * 120).toInt(), 250, 204, 21)
-            strokeWidth = max(2.5f, logoR * 0.075f)
-        }
-        canvas.drawCircle(0f, logoCy, logoR * (1.08f + pulse * 0.09f), haloPaint)
-
-        val bmp = context?.let { CashflowCornerLogoOverlay.getLogoBitmap(it) }
-        if (bmp != null && !bmp.isRecycled) {
-            val clipP = Path().apply { addCircle(0f, logoCy, logoR, Path.Direction.CW) }
-            canvas.save()
-            canvas.clipPath(clipP)
-            val dst = RectF(-logoR, logoCy - logoR, logoR, logoCy + logoR)
-            val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            canvas.drawBitmap(bmp, null, dst, bmpPaint)
-            canvas.restore()
-        } else {
-            fillPaint.color = 0xFF064E3B.toInt()
-            canvas.drawCircle(0f, logoCy, logoR, fillPaint)
-            badgeTextPaint.color = 0xFFFACC15.toInt()
-            badgeTextPaint.textSize = logoR * 0.56f
-            canvas.drawText("CF", 0f, logoCy + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
-        }
-        haloPaint.color = 0xFFFACC15.toInt()
-        haloPaint.strokeWidth = max(2.5f, logoR * 0.065f)
-        canvas.drawCircle(0f, logoCy, logoR, haloPaint)
-
-        // 2. Channel name: "ক্যাশফ্লো" (NO আনোয়ার বকসি!)
-        val titleY = logoCy + logoR + cardH * 0.115f
+        // 1. Clean watermark-free outro heading (no Cashflow logo, no CF badge, no Cashflow name)
+        val cleanTitle = brandName.trim().takeIf {
+            it.isNotBlank() && !it.contains("ক্যাশফ্লো") && !it.lowercase().contains("cashflow")
+        } ?: "ধন্যবাদ দেখার জন্য!"
+        val titleY = cardRect.top + cardH * (if (isPortrait) 0.24f else 0.27f)
         badgeTextPaint.textAlign = Paint.Align.CENTER
         badgeTextPaint.color = 0xFFFACC15.toInt()
-        badgeTextPaint.textSize = min(cardW * 0.105f, cardH * 0.115f)
-        canvas.drawText("ক্যাশফ্লো", 0f, titleY, badgeTextPaint)
+        badgeTextPaint.textSize = min(cardW * 0.095f, cardH * 0.115f)
+        canvas.drawText(cleanTitle, 0f, titleY, badgeTextPaint)
 
-        // 3. Call-to-action message telling viewers to Subscribe on YouTube & Follow Facebook Page
+        // 2. Call-to-action message telling viewers to Subscribe on YouTube & Follow Facebook Page
         val ctaMsgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             typeface = hindSiliguri?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
@@ -3031,34 +2984,34 @@ class PhpCanvasRenderer(
         }
         val ctaLine1 = "ইউটিউব চ্যানেল সাবস্ক্রাইব করুন"
         val ctaLine2 = "এবং ফেসবুক পেইজ ফলো করুন!"
-        val ctaSize = min(cardW * 0.056f, cardH * 0.064f)
+        val ctaSize = min(cardW * 0.058f, cardH * 0.070f)
         ctaMsgPaint.textSize = ctaSize
-        val cta1Y = titleY + cardH * 0.095f
-        val cta2Y = cta1Y + ctaSize * 1.28f
+        val cta1Y = titleY + cardH * 0.125f
+        val cta2Y = cta1Y + ctaSize * 1.32f
         canvas.drawText(ctaLine1, 0f, cta1Y, ctaMsgPaint)
         ctaMsgPaint.color = 0xFFA7F3D0.toInt()
         canvas.drawText(ctaLine2, 0f, cta2Y, ctaMsgPaint)
 
-        // 4. Animated YouTube Subscribe & Facebook Page Follow Buttons
+        // 3. Animated YouTube Subscribe & Facebook Page Follow Buttons
         val btnScaleA = 1f + sin(globalTimeSec * 5.0f).coerceAtLeast(0f) * 0.045f
         val btnScaleB = 1f + sin(globalTimeSec * 5.0f + 1.6f).coerceAtLeast(0f) * 0.045f
-        val btnsTopY = cta2Y + cardH * 0.08f
-        val btnsBottomMargin = cardRect.bottom - cardH * 0.08f
+        val btnsTopY = cta2Y + cardH * 0.10f
+        val btnsBottomMargin = cardRect.bottom - cardH * 0.10f
         val availBtnH = max(44f, btnsBottomMargin - btnsTopY)
 
         if (isPortrait) {
             val btnW = cardW * 0.80f
-            val btnH = min(availBtnH * 0.44f, minDim * 0.115f)
+            val btnH = min(availBtnH * 0.44f, minDim * 0.125f)
             val gap = btnH * 0.24f
-            val ytCy = btnsTopY + btnH * 0.52f
+            val ytCy = btnsTopY + availBtnH * 0.28f
             val fbCy = ytCy + btnH + gap
             drawYouTubeSubscribeButton(canvas, 0f, ytCy, btnW, btnH, btnScaleA, globalTimeSec)
             drawFacebookFollowButton(canvas, 0f, fbCy, btnW, btnH, btnScaleB)
         } else {
             val gap = cardW * 0.04f
             val btnW = (cardW * 0.86f - gap) / 2f
-            val btnH = min(availBtnH * 0.78f, cardH * 0.185f)
-            val btnCy = btnsTopY + availBtnH * 0.46f
+            val btnH = min(availBtnH * 0.72f, cardH * 0.205f)
+            val btnCy = btnsTopY + availBtnH * 0.48f
             drawYouTubeSubscribeButton(canvas, -(btnW + gap) / 2f, btnCy, btnW, btnH, btnScaleA, globalTimeSec)
             drawFacebookFollowButton(canvas, (btnW + gap) / 2f, btnCy, btnW, btnH, btnScaleB)
         }
