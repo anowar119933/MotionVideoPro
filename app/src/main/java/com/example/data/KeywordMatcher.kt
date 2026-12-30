@@ -536,16 +536,46 @@ object KeywordMatcher {
                 val hasMatchedProduct = ProductCatalog.matchProducts(cleanBodyText, maxResults = 1).isNotEmpty()
                 val shouldClearAutoDeck = !hasExplicitDeckTag && (scoredPlan.hasDirectLocationMatch || hasMatchedProduct)
                 val plannedSlide = if (shouldApplyWholeSentencePlan) {
-                    val plannedCharacters = listOfNotNull(
-                        scoredPlan.primaryRoleId,
-                        scoredPlan.secondaryRoleId.takeIf { it.isNotBlank() },
-                        scoredPlan.tertiaryRoleId.takeIf { it.isNotBlank() }
-                    ).distinct()
+                    val keepFinalCrowdOrMulti = finalSlide.castMode == CastMode.CROWD_RALLY ||
+                        finalSlide.crowdType.isNotBlank() ||
+                        finalSlide.charactersList.size >= 4 ||
+                        CastDirector.extractRequestedCount(cleanBodyText, "") != null
+                    val effectiveCastMode = if (keepFinalCrowdOrMulti) finalSlide.castMode else scoredPlan.castMode
+                    val effectiveCrowdType = finalSlide.crowdType.ifBlank {
+                        CastDirector.detectCrowdType(cleanBodyText, "")
+                    }
+                    val plannedCharacters = if (keepFinalCrowdOrMulti && finalSlide.charactersList.isNotEmpty()) {
+                        finalSlide.charactersList
+                    } else {
+                        listOfNotNull(
+                            scoredPlan.primaryRoleId,
+                            scoredPlan.secondaryRoleId.takeIf { it.isNotBlank() },
+                            scoredPlan.tertiaryRoleId.takeIf { it.isNotBlank() }
+                        ).distinct()
+                    }
+                    val plannedPrimary = if (keepFinalCrowdOrMulti && finalSlide.characterRoleId.isNotBlank()) {
+                        finalSlide.characterRoleId
+                    } else {
+                        scoredPlan.primaryRoleId
+                    }
+                    val plannedPrimarySpec = FullBodyCharacterRig.findById(plannedPrimary)
                     val plannedListeners = plannedCharacters.drop(1)
-                    val plannedPos = when (scoredPlan.placeType) {
-                        PlaceType.SHOP_FRONT, PlaceType.STREET_BAZAAR, PlaceType.TEA_STALL -> ScenePositioning.STANDING_FRONT_OF_SHOP
-                        PlaceType.SCHOOL_CLASS, PlaceType.OFFICIAL_VENUE, PlaceType.COURTROOM -> ScenePositioning.SEATED_MEETING
-                        PlaceType.VILLAGE_HOME -> if (scoredPlan.castMode == CastMode.GROUP_3) ScenePositioning.GROUP_CIRCLE else ScenePositioning.FACE_TO_FACE_DESK
+                    val plannedSecondary = if (keepFinalCrowdOrMulti) {
+                        finalSlide.secondaryCharacterRoleId.ifBlank { plannedListeners.getOrElse(0) { "" } }
+                    } else {
+                        scoredPlan.secondaryRoleId
+                    }
+                    val plannedTertiary = if (keepFinalCrowdOrMulti) {
+                        finalSlide.tertiaryCharacterRoleId.ifBlank { plannedListeners.getOrElse(1) { "" } }
+                    } else {
+                        scoredPlan.tertiaryRoleId
+                    }
+                    val plannedPos = when {
+                        effectiveCrowdType == "adda" || effectiveCrowdType == "salish" -> ScenePositioning.GROUP_CIRCLE
+                        effectiveCastMode == CastMode.CROWD_RALLY -> ScenePositioning.GROUP_CIRCLE
+                        scoredPlan.placeType == PlaceType.SHOP_FRONT || scoredPlan.placeType == PlaceType.STREET_BAZAAR || scoredPlan.placeType == PlaceType.TEA_STALL -> ScenePositioning.STANDING_FRONT_OF_SHOP
+                        scoredPlan.placeType == PlaceType.SCHOOL_CLASS || scoredPlan.placeType == PlaceType.OFFICIAL_VENUE || scoredPlan.placeType == PlaceType.COURTROOM -> ScenePositioning.SEATED_MEETING
+                        scoredPlan.placeType == PlaceType.VILLAGE_HOME -> if (effectiveCastMode == CastMode.GROUP_3) ScenePositioning.GROUP_CIRCLE else ScenePositioning.FACE_TO_FACE_DESK
                         else -> ScenePositioning.FACE_TO_FACE_DESK
                     }
                     val lowerClean = cleanBodyText.lowercase()
@@ -581,21 +611,22 @@ object KeywordMatcher {
                         prismaSceneKey = if (shouldClearAutoDeck) "" else finalSlide.prismaSceneKey,
                         obsidianSceneKey = if (shouldClearAutoDeck) "" else finalSlide.obsidianSceneKey,
                         auroraSceneKey = if (shouldClearAutoDeck) "" else finalSlide.auroraSceneKey,
-                        characterRoleId = scoredPlan.primaryRoleId,
-                        characterScene = plannedRoleSpec.fallbackScene,
-                        secondaryCharacterRoleId = scoredPlan.secondaryRoleId,
-                        tertiaryCharacterRoleId = scoredPlan.tertiaryRoleId,
-                        castMode = scoredPlan.castMode,
-                        isDialogue = scoredPlan.castMode != CastMode.SOLO,
+                        characterRoleId = plannedPrimary,
+                        characterScene = plannedPrimarySpec.fallbackScene,
+                        secondaryCharacterRoleId = plannedSecondary,
+                        tertiaryCharacterRoleId = plannedTertiary,
+                        castMode = effectiveCastMode,
+                        crowdType = effectiveCrowdType,
+                        isDialogue = effectiveCastMode != CastMode.SOLO,
                         charactersList = plannedCharacters,
                         targetListenersList = plannedListeners,
                         targetListener = plannedListeners.firstOrNull().orEmpty(),
-                        pose = scoredPlan.pose,
-                        isWalking = scoredPlan.pose == CharacterPose.WALKING,
+                        pose = if (effectiveCrowdType == "adda") CharacterPose.SITTING_GROUND else scoredPlan.pose,
+                        isWalking = scoredPlan.pose == CharacterPose.WALKING && effectiveCrowdType != "adda",
                         characterExpression = scoredPlan.expression,
                         actionWork = scoredPlan.actionWork,
                         positioning = plannedPos,
-                        interactionMode = if (scoredPlan.castMode == CastMode.GROUP_3) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE,
+                        interactionMode = if (effectiveCastMode == CastMode.GROUP_3 || effectiveCastMode == CastMode.CROWD_RALLY) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE,
                         settingDetails = scoredPlan.settingDetails.ifBlank { finalSlide.settingDetails },
                         visualMatchReason = scoredPlan.matchReasonBn,
                         icon3DKey = cleanIcon3D,
@@ -1182,47 +1213,28 @@ object KeywordMatcher {
         val ctaOptions = listOf("বিস্তারিত দেখুন", "সাবস্ক্রাইব করুন", "লাইক ও শেয়ার করুন", "এখনই জানুন")
         val ctaLabel = ctaOptions[index % ctaOptions.size]
 
-        // Dynamic Cast Scaling: SOLO (1), DIALOGUE_2 (2), GROUP_3 (3), or CROWD_RALLY (10-14+)
-        // STRICTLY honors explicit Gemini [কাস্ট: একক / ২ জন / ৩ জন / জনতা] tags FIRST!
-        val explicitSolo = listOf("একক", "১ জন", "1 জন", "solo", "1 person").any { castDirectiveLower.contains(it) }
-        val explicit2 = listOf("২ জন", "2 জন", "দুইজন", "দুজন", "2 people", "duo").any { castDirectiveLower.contains(it) }
-        val explicit3 = listOf("৩ জন", "3 জন", "তিনজন", "3 people", "trio").any { castDirectiveLower.contains(it) }
-        val explicitCrowd = listOf("জনতা", "ভিড়", "ভিড়", "মিছিল", "সমাবেশ", "crowd", "rally", "১০", "১২").any { castDirectiveLower.contains(it) }
-
+        // Dynamic Cast Scaling: SOLO (1), DIALOGUE_2 (2), GROUP_3 (3), or CROWD_RALLY (4-14+)
+        // STRICTLY honors explicit Gemini [কাস্ট: ...] tags, numeric Bengali/English counts, and ALL matched roles!
         val directiveMatchedRoles = if (castDirectiveLower.isNotEmpty()) {
             FullBodyCharacterRig.matchAllRolesFromText(castDirectiveLower)
         } else emptyList()
         val matchedRoles = (directiveMatchedRoles + FullBodyCharacterRig.matchAllRolesFromText(lower)).distinctBy { it.id }
 
-        // Only detect crowd from dialogue when no explicit 1/2/3 cast directive was provided!
-        val crowdScanText = if (explicitSolo || explicit2 || explicit3) "" else if (castDirectiveLower.isNotEmpty()) "$castDirectiveLower $lower" else lower
-        val crowdType = if (crowdScanText.isEmpty()) "" else when {
-            listOf("মিছিল", "ব্যানার", "ফেস্টুন", "হাত উঁচু", "প্রসেশন", "procession", "march").any { containsKeyword(crowdScanText, it) } -> "procession"
-            listOf("অফিসিয়াল মিটিং", "অফিসিয়াল মিটিং", "মিটিং", "বৈঠক", "আলোচনা সভা", "কনফারেন্স", "board meeting", "conference").any { containsKeyword(crowdScanText, it) } -> "meeting"
-            listOf("সালিশ", "বিচার সালিশ", "গ্রাম্য বিচার", "মাতব্বর", "পারিবারিক বৈঠক", "পারিবারিক সভা", "salish", "arbitration").any { containsKeyword(crowdScanText, it) } -> "salish"
-            listOf("জনসভা", "সমাবেশ", "র‍্যালি", "জনতা", "স্লোগান", "ভিড়", "ভিড়", "rally", "crowd").any { containsKeyword(crowdScanText, it) } -> "rally"
-            listOf("ভোটকেন্দ্র", "ভোটারদের লাইন", "পোলিং", "ব্যালট", "polling", "voter queue").any { containsKeyword(crowdScanText, it) } -> "polling"
-            listOf("কাঁচাবাজার", "মাছের বাজার", "সবজি বাজার", "হাট-বাজার", "bazaar", "market").any { containsKeyword(crowdScanText, it) } -> "bazaar"
-            listOf("স্কুল সমাবেশ", "ক্লাসরুম", "মাদ্রাসা ক্লাস", "classroom", "school assembly").any { containsKeyword(crowdScanText, it) } -> "school"
-            listOf("জুম্মা", "ঈদগাহ", "জামাত", "eidgah").any { containsKeyword(crowdScanText, it) } -> "mosque"
-            else -> ""
-        }
-        val hasGroup3Cue = listOf("তিনজন", "সবাই মিলে", "ডাক্তার ও নার্স", "courtroom").any { containsKeyword(lower, it) }
         val hasDialogueCue = listOf("বললেন", "জিজ্ঞেস", "উত্তর দিলেন", "সংলাপ", "কথোপকথন", "কথা বল", "সাক্ষাৎকার", "\"", "“", "ask", "reply", "dialogue", "conversation").any { containsKeyword(lower, it) }
 
-        val castMode = when {
-            explicitSolo -> CastMode.SOLO
-            explicit2 -> CastMode.DIALOGUE_2
-            explicit3 -> CastMode.GROUP_3
-            explicitCrowd || crowdType.isNotEmpty() -> CastMode.CROWD_RALLY
-            directiveMatchedRoles.size >= 3 || matchedRoles.size >= 3 || hasGroup3Cue -> CastMode.GROUP_3
-            directiveMatchedRoles.size == 2 -> CastMode.DIALOGUE_2
-            parsedDialogue.isDialogueLabeled && speakerLabel.isNotBlank() &&
-                !listOf("narrator", "উপস্থাপক", "বর্ণনাকারী").any { speakerLower.contains(it) } -> CastMode.DIALOGUE_2
-            explicitRoleplayPreset != null -> CastMode.DIALOGUE_2
-            matchedRoles.size == 2 || hasDialogueCue -> CastMode.DIALOGUE_2
-            else -> CastMode.SOLO
-        }
+        val castPlan = CastDirector.planCastForLine(
+            text = lower,
+            speakerRoleId = resolvedRoleId,
+            matchedRoleIds = matchedRoles.map { it.id },
+            castDirective = castDirectiveLower,
+            scriptGender = scriptGender,
+            hasDialogueCue = hasDialogueCue,
+            hasExplicitRoleplayPreset = explicitRoleplayPreset != null,
+            isDialogueLabeled = parsedDialogue.isDialogueLabeled,
+            speakerLabel = speakerLabel
+        )
+        val crowdType = castPlan.crowdType
+        val castMode = castPlan.castMode
 
         val genderMatchedRoles = when (scriptGender) {
             ExplicitGender.FEMALE_ONLY -> matchedRoles.filter { it.isFemale }
@@ -1231,8 +1243,9 @@ object KeywordMatcher {
         }
         val primaryIsFemale = ScriptGenderGuard.isFemaleRoleId(resolvedRoleId)
 
-        val secondaryRoleId = if (castMode == CastMode.DIALOGUE_2 || castMode == CastMode.GROUP_3) {
+        val secondaryRoleId = if (castMode == CastMode.DIALOGUE_2 || castMode == CastMode.GROUP_3 || castMode == CastMode.CROWD_RALLY) {
             explicitRoleplayPreset?.defaultRightRole?.takeIf { it != resolvedRoleId }
+                ?: castPlan.charactersList.getOrNull(1)?.takeIf { it != resolvedRoleId }
                 ?: genderMatchedRoles.firstOrNull { it.id != resolvedRoleId }?.id
                 ?: when {
                     scriptGender == ExplicitGender.FEMALE_ONLY ->
@@ -1264,8 +1277,9 @@ object KeywordMatcher {
                 }
         } else ""
 
-        val tertiaryRoleId = if (castMode == CastMode.GROUP_3) {
-            genderMatchedRoles.firstOrNull { it.id != resolvedRoleId && it.id != secondaryRoleId }?.id
+        val tertiaryRoleId = if (castMode == CastMode.GROUP_3 || castMode == CastMode.CROWD_RALLY) {
+            castPlan.charactersList.getOrNull(2)?.takeIf { it != resolvedRoleId && it != secondaryRoleId }
+                ?: genderMatchedRoles.firstOrNull { it.id != resolvedRoleId && it.id != secondaryRoleId }?.id
                 ?: when {
                     scriptGender == ExplicitGender.FEMALE_ONLY ->
                         ScriptGenderGuard.sameGenderFallback(true, setOf(resolvedRoleId, secondaryRoleId))
@@ -1365,8 +1379,16 @@ object KeywordMatcher {
         } else {
             InteractionMode.ONE_ON_ONE
         }
-        val resolvedCharacters = listOfNotNull(resolvedRoleId, secondaryRoleId.takeIf { it.isNotBlank() }, tertiaryRoleId.takeIf { it.isNotBlank() }).distinct()
-        val resolvedListeners = listOfNotNull(secondaryRoleId.takeIf { it.isNotBlank() }, tertiaryRoleId.takeIf { it.isNotBlank() }).distinct()
+        val resolvedCharacters = when {
+            castPlan.charactersList.size >= 2 -> buildList {
+                add(resolvedRoleId)
+                if (secondaryRoleId.isNotBlank()) add(secondaryRoleId)
+                if (tertiaryRoleId.isNotBlank()) add(tertiaryRoleId)
+                castPlan.charactersList.forEach { if (it.isNotBlank()) add(it) }
+            }.distinct().take(castPlan.targetCount.coerceAtLeast(3))
+            else -> listOfNotNull(resolvedRoleId, secondaryRoleId.takeIf { it.isNotBlank() }, tertiaryRoleId.takeIf { it.isNotBlank() }).distinct()
+        }
+        val resolvedListeners = resolvedCharacters.drop(1).distinct()
 
         val explicitAnimation3D = CashflowTagRegistry.resolveAnimation3D(explicitAnimationDirective)
         return MotionSlide(

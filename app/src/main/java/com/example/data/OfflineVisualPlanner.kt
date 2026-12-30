@@ -370,7 +370,31 @@ object OfflineVisualPlanner {
         }
 
         val isPlural = hasPluralPronoun || hasBoysPlural || hasGirlsPlural
+        val explicitCount = CastDirector.extractRequestedCount(clean, "")
+        val detectedCrowdType = CastDirector.detectCrowdType(clean, "")
         val (castMode, secondaryRole, tertiaryRole) = when {
+            explicitCount != null && explicitCount >= 4 -> {
+                val crowdPool = CastDirector.buildExactCastList(
+                    primaryRoleId = preferredMainRole,
+                    matchedRoleIds = rawMatchedRoles,
+                    targetCount = explicitCount,
+                    crowdType = detectedCrowdType,
+                    scriptGender = ScriptGenderGuard.detectGender(clean),
+                    text = clean
+                )
+                Triple(CastMode.CROWD_RALLY, crowdPool.getOrElse(1) { "youth" }, crowdPool.getOrElse(2) { "customer" })
+            }
+            detectedCrowdType in listOf("protest", "gate_confrontation", "adda", "laughing_group", "salish", "procession", "meeting", "polling", "rally") -> {
+                val crowdPool = CastDirector.buildExactCastList(
+                    primaryRoleId = preferredMainRole,
+                    matchedRoleIds = rawMatchedRoles,
+                    targetCount = 4,
+                    crowdType = detectedCrowdType,
+                    scriptGender = ScriptGenderGuard.detectGender(clean),
+                    text = clean
+                )
+                Triple(CastMode.CROWD_RALLY, crowdPool.getOrElse(1) { "youth" }, crowdPool.getOrElse(2) { "customer" })
+            }
             isPlural && !hasSingleNamedCue -> {
                 val othersPool = buildList {
                     rawMatchedRoles.filter { it != preferredMainRole }.forEach { add(it) }
@@ -383,7 +407,8 @@ object OfflineVisualPlanner {
                 }.distinct()
                 Triple(CastMode.GROUP_3, othersPool.getOrElse(0) { "youth" }, othersPool.getOrElse(1) { "customer" })
             }
-            rawMatchedRoles.size >= 3 -> Triple(CastMode.GROUP_3, rawMatchedRoles[1], rawMatchedRoles[2])
+            rawMatchedRoles.size >= 4 -> Triple(CastMode.CROWD_RALLY, rawMatchedRoles[1], rawMatchedRoles[2])
+            rawMatchedRoles.size == 3 -> Triple(CastMode.GROUP_3, rawMatchedRoles[1], rawMatchedRoles[2])
             rawMatchedRoles.size == 2 -> Triple(CastMode.DIALOGUE_2, rawMatchedRoles[1], "")
             else -> Triple(CastMode.SOLO, "", "")
         }
@@ -541,16 +566,44 @@ object OfflineVisualPlanner {
             }
             val plan = planSentence(slide.text, slide.motionStyle, prev)
             val roleSpec = FullBodyCharacterRig.findById(plan.primaryRoleId)
-            val charactersList = listOfNotNull(
-                plan.primaryRoleId,
-                plan.secondaryRoleId.takeIf { it.isNotBlank() },
-                plan.tertiaryRoleId.takeIf { it.isNotBlank() }
-            ).distinct()
+            val explicitCount = CastDirector.extractRequestedCount(slide.text, slide.settingDetails)
+            val detectedCrowdType = CastDirector.detectCrowdType(slide.text, slide.settingDetails)
+            val effectiveCrowdType = detectedCrowdType.ifBlank { slide.crowdType }
+            val effectiveCastMode = when {
+                explicitCount != null && explicitCount >= 4 -> CastMode.CROWD_RALLY
+                detectedCrowdType.isNotBlank() && detectedCrowdType !in listOf("bazaar") -> CastMode.CROWD_RALLY
+                plan.castMode == CastMode.CROWD_RALLY -> CastMode.CROWD_RALLY
+                else -> plan.castMode
+            }
+            val targetCount = explicitCount ?: when {
+                effectiveCastMode == CastMode.CROWD_RALLY -> maxOf(4, slide.charactersList.size)
+                effectiveCastMode == CastMode.GROUP_3 -> 3
+                effectiveCastMode == CastMode.DIALOGUE_2 -> 2
+                else -> 1
+            }
+            val rawMatched = FullBodyCharacterRig.matchAllRolesFromText(slide.text.lowercase()).map { it.id }
+            val charactersList = if (effectiveCastMode == CastMode.CROWD_RALLY || targetCount >= 4) {
+                CastDirector.buildExactCastList(
+                    primaryRoleId = plan.primaryRoleId,
+                    matchedRoleIds = (rawMatched + slide.charactersList).distinct(),
+                    targetCount = targetCount,
+                    crowdType = effectiveCrowdType,
+                    scriptGender = ScriptGenderGuard.detectGender(slide.text),
+                    text = slide.text
+                )
+            } else {
+                listOfNotNull(
+                    plan.primaryRoleId,
+                    plan.secondaryRoleId.takeIf { it.isNotBlank() },
+                    plan.tertiaryRoleId.takeIf { it.isNotBlank() }
+                ).distinct()
+            }
             val listeners = charactersList.drop(1)
-            val positioning = when (plan.placeType) {
-                PlaceType.SHOP_FRONT, PlaceType.STREET_BAZAAR, PlaceType.TEA_STALL -> ScenePositioning.STANDING_FRONT_OF_SHOP
-                PlaceType.SCHOOL_CLASS, PlaceType.OFFICIAL_VENUE, PlaceType.COURTROOM -> ScenePositioning.SEATED_MEETING
-                PlaceType.VILLAGE_HOME -> if (plan.castMode == CastMode.GROUP_3) ScenePositioning.GROUP_CIRCLE else ScenePositioning.FACE_TO_FACE_DESK
+            val positioning = when {
+                effectiveCrowdType == "adda" || effectiveCrowdType == "salish" || effectiveCastMode == CastMode.CROWD_RALLY -> ScenePositioning.GROUP_CIRCLE
+                plan.placeType == PlaceType.SHOP_FRONT || plan.placeType == PlaceType.STREET_BAZAAR || plan.placeType == PlaceType.TEA_STALL -> ScenePositioning.STANDING_FRONT_OF_SHOP
+                plan.placeType == PlaceType.SCHOOL_CLASS || plan.placeType == PlaceType.OFFICIAL_VENUE || plan.placeType == PlaceType.COURTROOM -> ScenePositioning.SEATED_MEETING
+                plan.placeType == PlaceType.VILLAGE_HOME -> if (effectiveCastMode == CastMode.GROUP_3) ScenePositioning.GROUP_CIRCLE else ScenePositioning.FACE_TO_FACE_DESK
                 else -> ScenePositioning.FACE_TO_FACE_DESK
             }
             val updated = slide.copy(
@@ -561,19 +614,20 @@ object OfflineVisualPlanner {
                 motionStyle = plan.motionStyle,
                 characterRoleId = plan.primaryRoleId,
                 characterScene = roleSpec.fallbackScene,
-                secondaryCharacterRoleId = plan.secondaryRoleId,
-                tertiaryCharacterRoleId = plan.tertiaryRoleId,
-                castMode = plan.castMode,
-                isDialogue = plan.castMode != CastMode.SOLO,
+                secondaryCharacterRoleId = charactersList.getOrNull(1).orEmpty(),
+                tertiaryCharacterRoleId = charactersList.getOrNull(2).orEmpty(),
+                castMode = effectiveCastMode,
+                crowdType = effectiveCrowdType,
+                isDialogue = effectiveCastMode != CastMode.SOLO,
                 charactersList = charactersList,
                 targetListenersList = listeners,
                 targetListener = listeners.firstOrNull().orEmpty(),
-                pose = plan.pose,
-                isWalking = plan.pose == CharacterPose.WALKING,
+                pose = if (effectiveCrowdType == "adda") CharacterPose.SITTING_GROUND else plan.pose,
+                isWalking = plan.pose == CharacterPose.WALKING && effectiveCrowdType != "adda",
                 characterExpression = plan.expression,
                 actionWork = plan.actionWork,
                 positioning = positioning,
-                interactionMode = if (plan.castMode == CastMode.GROUP_3) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE,
+                interactionMode = if (effectiveCastMode == CastMode.GROUP_3 || effectiveCastMode == CastMode.CROWD_RALLY) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE,
                 settingDetails = plan.settingDetails,
                 visualMatchReason = plan.matchReasonBn,
                 // Strip unrelated fallback icons/logos/cards when no genuine match exists

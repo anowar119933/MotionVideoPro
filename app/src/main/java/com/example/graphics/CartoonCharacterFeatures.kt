@@ -570,7 +570,9 @@ internal object CartoonCharacterFeatures {
         fillPaint: Paint,
         ink: Paint,
         stroke: Paint,
-        path: Path
+        path: Path,
+        laughingEyes: Boolean = false,
+        showSweatDrop: Boolean = false
     ) {
         val eyeY = -headR * 0.08f
         val eyeOff = headR * 0.35f
@@ -608,6 +610,19 @@ internal object CartoonCharacterFeatures {
             stroke.strokeWidth = headR * 0.055f
             canvas.drawLine(-headR * 0.56f, eyeY - headR * 0.12f, -headR * 0.38f, eyeY + headR * 0.08f, stroke)
             canvas.drawLine(headR * 0.24f, eyeY - headR * 0.12f, headR * 0.42f, eyeY + headR * 0.08f, stroke)
+        } else if (laughingEyes) {
+            // Iconic happy laughing closed-arc ^ ^ eyes (matches ref #3!)
+            val prevW = ink.strokeWidth
+            ink.strokeWidth = (headR * 0.105f).coerceAtLeast(2.0f)
+            canvas.drawArc(
+                RectF(-eyeOff - headR * 0.18f, eyeY - headR * 0.12f, -eyeOff + headR * 0.18f, eyeY + headR * 0.18f),
+                195f, 150f, false, ink
+            )
+            canvas.drawArc(
+                RectF(eyeOff - headR * 0.18f, eyeY - headR * 0.12f, eyeOff + headR * 0.18f, eyeY + headR * 0.18f),
+                195f, 150f, false, ink
+            )
+            ink.strokeWidth = prevW
         } else if (blink || expression == CharacterExpression.DUA_PRAYER) {
             val prevW = ink.strokeWidth
             ink.strokeWidth = (headR * 0.095f).coerceAtLeast(1.8f)
@@ -866,6 +881,21 @@ internal object CartoonCharacterFeatures {
             drawOutlinedPath(canvas, path, stacheColor, fillPaint, ink)
         }
 
+        // Animated nervous/shocked blue sweat drop on temple (matches ref #4!)
+        if (showSweatDrop || expression == CharacterExpression.SHOCKED) {
+            val dropBob = abs(sin(t * 3.8f)) * headR * 0.09f
+            val sx = -headR * 0.62f
+            val sy = -headR * 0.36f + dropBob
+            path.reset()
+            path.moveTo(sx, sy - headR * 0.18f)
+            path.quadTo(sx + headR * 0.14f, sy + headR * 0.02f, sx, sy + headR * 0.12f)
+            path.quadTo(sx - headR * 0.14f, sy + headR * 0.02f, sx, sy - headR * 0.18f)
+            path.close()
+            drawOutlinedPath(canvas, path, SWEAT_BLUE, fillPaint, ink)
+            fillPaint.color = 0xAAFFFFFF.toInt()
+            canvas.drawCircle(sx - headR * 0.03f, sy - headR * 0.01f, headR * 0.035f, fillPaint)
+        }
+
         // Mask or expressive cartoon lip-sync mouth
         if (spec.headgear == Headgear.MASK_BLACK || spec.headgear == Headgear.SURGICAL_MASK) {
             val maskC = if (spec.headgear == Headgear.SURGICAL_MASK) 0xFF38BDF8.toInt() else 0xFF18181B.toInt()
@@ -875,7 +905,7 @@ internal object CartoonCharacterFeatures {
                 headR * 0.16f, headR * 0.16f, maskC, fillPaint, ink
             )
         } else {
-            drawCartoonMouth(canvas, headR, t, beat, expression, isSpeaking, fillPaint, ink)
+            drawCartoonMouth(canvas, headR, t, beat, expression, isSpeaking, fillPaint, ink, laughingMouth = laughingEyes)
         }
     }
 
@@ -887,7 +917,8 @@ internal object CartoonCharacterFeatures {
         expression: CharacterExpression,
         isSpeaking: Boolean,
         fillPaint: Paint,
-        ink: Paint
+        ink: Paint,
+        laughingMouth: Boolean = false
     ) {
         val mY = headR * 0.50f
         val prevW = ink.strokeWidth
@@ -904,6 +935,22 @@ internal object CartoonCharacterFeatures {
         val talk = if (activeBeat < 0.12f) 0.05f else (activeBeat * syllableOsc).coerceIn(0.08f, 1f)
 
         when {
+            laughingMouth -> {
+                // Big hearty laughing D-mouth with white teeth & coral tongue (matches ref #3!)
+                val bounce = abs(sin(t * 8.2f)) * headR * 0.045f
+                val rw = headR * 0.33f
+                val rh = headR * 0.34f + bounce
+                val mRect = RectF(-rw, mY - rh * 0.42f, rw, mY + rh * 0.85f)
+                val path = Path().apply {
+                    addArc(mRect, 0f, 180f)
+                    close()
+                }
+                drawOutlinedPath(canvas, path, MOUTH_DARK, fillPaint, ink)
+                fillPaint.color = Color.WHITE
+                canvas.drawRect(-rw * 0.72f, mY + rh * 0.16f, rw * 0.72f, mY + rh * 0.30f, fillPaint)
+                fillPaint.color = TONGUE_CORAL
+                canvas.drawCircle(0f, mY + rh * 0.56f, headR * 0.12f, fillPaint)
+            }
             expression == CharacterExpression.SHOCKED -> {
                 // Iconic startled big vertical O-mouth with maroon interior & tongue (refs #2, #4, #10!)
                 val rw = headR * 0.20f
@@ -912,6 +959,17 @@ internal object CartoonCharacterFeatures {
                 drawOutlinedOval(canvas, mRect, MOUTH_DARK, fillPaint, ink)
                 fillPaint.color = TONGUE_CORAL
                 canvas.drawArc(RectF(-rw * 0.72f, mY + rh * 0.05f, rw * 0.72f, mY + rh * 0.74f), 0f, 180f, true, fillPaint)
+            }
+            (expression == CharacterExpression.ANGRY_WARNING || expression == CharacterExpression.SPEECH_RALLY) && isSpeaking -> {
+                // Dramatic shouting/accusing wide mouth (matches ref #1!)
+                val mh = headR * (0.34f + 0.16f * talk)
+                val rw = headR * 0.35f
+                val mRect = RectF(-rw, mY - mh * 0.52f, rw, mY + mh * 0.62f)
+                drawOutlinedOval(canvas, mRect, MOUTH_DARK, fillPaint, ink)
+                fillPaint.color = Color.WHITE
+                canvas.drawRect(-rw * 0.62f, mY - mh * 0.34f, rw * 0.62f, mY - mh * 0.16f, fillPaint)
+                fillPaint.color = TONGUE_CORAL
+                canvas.drawCircle(0f, mY + mh * 0.30f, headR * 0.125f, fillPaint)
             }
             expression == CharacterExpression.SAD_CRYING ||
                 expression == CharacterExpression.WIPING_TEARS ||

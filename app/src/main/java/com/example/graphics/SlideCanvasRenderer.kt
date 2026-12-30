@@ -1067,7 +1067,7 @@ class SlideCanvasRenderer(context: Context) {
                             genderHint = scriptGender
                         )
                     }
-                    activeRoleplay != null && slide.castMode != CastMode.CROWD_RALLY -> {
+                    activeRoleplay != null && slide.castMode != CastMode.CROWD_RALLY && slide.charactersList.size <= 2 -> {
                         RoleplayInteractionRenderer.drawRoleplayScene(
                             canvas = canvas,
                             stageZone = stageContentRect,
@@ -1078,11 +1078,14 @@ class SlideCanvasRenderer(context: Context) {
                             beat = beatLevel
                         )
                     }
-                    slide.castMode == CastMode.CROWD_RALLY -> {
+                    slide.castMode == CastMode.CROWD_RALLY || slide.charactersList.size >= 4 -> {
                         CrowdStageRenderer.drawCrowdScene(canvas, stageContentRect, slide, globalTimeSec, beatLevel)
                     }
                     slide.castMode == CastMode.GROUP_3 -> {
                         when {
+                            slide.crowdType.isNotBlank() && slide.crowdType != "rally" -> {
+                                CrowdStageRenderer.drawCrowdScene(canvas, stageContentRect, slide, globalTimeSec, beatLevel)
+                            }
                             slide.positioning == ScenePositioning.SEATED_MEETING ||
                                 slide.positioning == ScenePositioning.GROUP_CIRCLE ||
                                 slide.interactionMode == InteractionMode.ONE_TO_MANY -> {

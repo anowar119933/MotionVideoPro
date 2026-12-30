@@ -148,7 +148,14 @@ object FullBodyCharacterRig {
         raisedGreetingHand: Boolean = false,
         pose: CharacterPose = if (isWalking) CharacterPose.WALKING else CharacterPose.STANDING,
         onPhoneCall: Boolean = false,
-        heldPropKey: String = ""
+        heldPropKey: String = "",
+        pointingArm: Boolean = false,
+        handOnChest: Boolean = false,
+        armsOutstretched: Boolean = false,
+        laughingEyes: Boolean = false,
+        showSweatDrop: Boolean = false,
+        raisedProtestProp: String = "",
+        carrySuitcase: Boolean = false
     ) {
         val attachedProp = PropsCatalog.findByKey(heldPropKey)
         val effectivePose = if (pose == CharacterPose.STANDING && isWalking) CharacterPose.WALKING else pose
@@ -446,6 +453,10 @@ object FullBodyCharacterRig {
                 effectivePose == CharacterPose.COOKING -> elbowSign * (26f + sin(t * 4.5f) * 16f)
                 effectivePose == CharacterPose.RUNNING -> elbowSign * (46f + sin(t * walkSpeed) * 14f)
                 walking -> elbowSign * (18f + abs(stride) * 14f)
+                pointingArm && isRightArm -> elbowSign * 2f
+                armsOutstretched -> elbowSign * 4f
+                handOnChest && !isRightArm -> elbowSign * 82f
+                raisedProtestProp.isNotBlank() && isRightArm -> elbowSign * 14f
                 raisedGreetingHand && !isRightArm -> elbowSign * (22f + sin(t * 5.5f) * 16f)
                 expression == CharacterExpression.SPEECH_RALLY || expression == CharacterExpression.ANGRY_WARNING ->
                     elbowSign * (24f + sin(t * 6.5f) * 12f)
@@ -481,10 +492,24 @@ object FullBodyCharacterRig {
             }
 
             val handY = foreLen + armW * 0.06f
-            // Cute round mitten cartoon hand with bold ink outline
-            drawOutlinedCircle(canvas, 0f, handY, armW * 0.55f, skinColor, paint, ink)
+            // Cute round mitten cartoon hand with bold ink outline (or pointing index finger!)
+            if (pointingArm && isRightArm) {
+                drawOutlinedRoundRect(
+                    canvas,
+                    RectF(-armW * 0.44f, handY - armW * 0.25f, armW * 0.44f, handY + armW * 0.50f),
+                    armW * 0.34f, armW * 0.34f, skinColor, paint, ink
+                )
+                // Extended pointing index finger toward target!
+                drawOutlinedRoundRect(
+                    canvas,
+                    RectF(-armW * 0.16f, handY + armW * 0.36f, armW * 0.16f, handY + armW * 1.25f),
+                    armW * 0.16f, armW * 0.16f, skinColor, paint, ink
+                )
+            } else {
+                drawOutlinedCircle(canvas, 0f, handY, armW * 0.55f, skinColor, paint, ink)
+            }
 
-            if (!isRightArm && expression == CharacterExpression.HAPPY && isSpeaking) {
+            if (!isRightArm && expression == CharacterExpression.HAPPY && isSpeaking && !handOnChest) {
                 // Happy Victory V-sign fingers
                 val prevW = ink.strokeWidth
                 ink.strokeWidth = armW * 0.30f
@@ -499,6 +524,40 @@ object FullBodyCharacterRig {
 
             if (isRightArm) {
                 when {
+                    raisedProtestProp == "broom" -> {
+                        // Raised traditional yellow grass broom (ঝাড়ু) for protest crowd (ref #1!)
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.015f, handY - h * 0.04f, h * 0.015f, handY + h * 0.24f), 4f, 4f, 0xFFDC2626.toInt(), paint, ink)
+                        path.reset()
+                        path.moveTo(-h * 0.022f, handY + h * 0.20f)
+                        path.lineTo(h * 0.022f, handY + h * 0.20f)
+                        path.lineTo(h * 0.070f, handY + h * 0.39f)
+                        path.lineTo(-h * 0.070f, handY + h * 0.39f)
+                        path.close()
+                        drawOutlinedPath(canvas, path, 0xFFEAB308.toInt(), paint, ink)
+                        stroke.color = 0xFF92400E.toInt()
+                        stroke.strokeWidth = (outlineW * 0.65f).coerceAtLeast(1.1f)
+                        for (b in -2..2) {
+                            canvas.drawLine(b * h * 0.008f, handY + h * 0.21f, b * h * 0.024f, handY + h * 0.38f, stroke)
+                        }
+                    }
+                    raisedProtestProp == "stick" -> {
+                        // Raised bamboo stick (লাঠি) for protest crowd (ref #1!)
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.017f, handY - h * 0.04f, h * 0.017f, handY + h * 0.36f), 4f, 4f, 0xFF92400E.toInt(), paint, ink)
+                    }
+                    carrySuitcase -> {
+                        // Blue travel suitcase with brass lock & handle (ref #2!)
+                        val sw = h * 0.14f
+                        val sh = h * 0.11f
+                        stroke.color = 0xFF1B1410.toInt()
+                        stroke.strokeWidth = (h * 0.016f).coerceAtLeast(2.2f)
+                        canvas.drawArc(RectF(-sw * 0.28f, handY - h * 0.01f, sw * 0.28f, handY + h * 0.055f), 180f, 180f, false, stroke)
+                        val sr = RectF(-sw * 0.55f, handY + h * 0.032f, sw * 0.55f, handY + h * 0.032f + sh)
+                        drawOutlinedRoundRect(canvas, sr, 6f, 6f, 0xFF1D4ED8.toInt(), paint, ink)
+                        drawOutlinedRoundRect(canvas, RectF(-h * 0.022f, sr.top + sh * 0.34f, h * 0.022f, sr.top + sh * 0.62f), 2f, 2f, 0xFFFACC15.toInt(), paint, ink)
+                        paint.color = 0xFFD97706.toInt()
+                        canvas.drawCircle(sr.left + 8f, sr.top + 8f, h * 0.014f, paint)
+                        canvas.drawCircle(sr.right - 8f, sr.top + 8f, h * 0.014f, paint)
+                    }
                     phonePose -> {
                         val ps = h * 0.095f
                         drawOutlinedRoundRect(canvas, RectF(-ps * 0.30f, handY - ps * 0.55f, ps * 0.30f, handY + ps * 0.45f), 8f, 8f, 0xFF1E293B.toInt(), paint, ink)
@@ -630,6 +689,8 @@ object FullBodyCharacterRig {
             effectivePose == CharacterPose.PACKING -> 84f + sin(t * 5.4f) * 10f
             effectivePose == CharacterPose.SLEEPING -> 14f
             effectivePose == CharacterPose.RUNNING -> -stride * 38f
+            armsOutstretched -> 82f + sin(t * 2.8f) * 4f
+            handOnChest -> 24f + sin(t * 6.4f) * 5f
             raisedGreetingHand -> 136f + sin(t * 4.5f) * 12f
             expression == CharacterExpression.DUA_PRAYER -> 122f + sin(t * 1.8f) * 3f
             expression == CharacterExpression.WIPING_TEARS -> 146f + sin(t * 5.2f) * 8f
@@ -791,7 +852,13 @@ object FullBodyCharacterRig {
             }
         }
 
-        drawCartoonFace(canvas, spec, headR, t, beat, expression, isSpeaking && effectivePose != CharacterPose.SLEEPING, paint, ink, stroke, path)
+        drawCartoonFace(
+            canvas, spec, headR, t, beat, expression,
+            isSpeaking && effectivePose != CharacterPose.SLEEPING,
+            paint, ink, stroke, path,
+            laughingEyes = laughingEyes,
+            showSweatDrop = showSweatDrop
+        )
         when (attachedProp?.anchor) {
             PropAnchor.FACE_EYES -> {
                 PropsRenderer.drawProp(canvas, attachedProp, 0f, -headR * 0.06f, headR * 1.45f, t)
@@ -825,6 +892,9 @@ object FullBodyCharacterRig {
             effectivePose == CharacterPose.CHASING_STICK -> -138f + sin(t * 9.5f) * 24f
             effectivePose == CharacterPose.STANDING_ANGRY -> -122f + sin(t * 9.0f) * 16f
             effectivePose == CharacterPose.RUNNING -> stride * 38f
+            pointingArm -> -90f + sin(t * 3.8f) * 4f
+            armsOutstretched -> -82f + sin(t * 2.8f) * 4f
+            raisedProtestProp.isNotBlank() -> -152f + sin(t * 6.5f) * 14f
             expression == CharacterExpression.DUA_PRAYER -> -122f + sin(t * 1.8f) * 3f
             expression == CharacterExpression.WIPING_TEARS -> -24f + sin(t * 2.2f) * 4f
             expression == CharacterExpression.SILENT_SUFFERING -> -162f + sin(t * 2.0f) * 3f

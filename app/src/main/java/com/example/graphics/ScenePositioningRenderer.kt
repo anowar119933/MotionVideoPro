@@ -291,6 +291,12 @@ object ScenePositioningRenderer {
         val leftPose = if (leftSpeaking) activePose else if (slide.isPoseManual) effectivePose else CharacterPose.SITTING
         val rightPose = if (!leftSpeaking) activePose else CharacterPose.SITTING
 
+        val leftPointing = leftSpeaking && (com.example.data.CastDirector.shouldPointAccuse(slide.text, slide.characterExpression) || com.example.data.CastDirector.shouldIntroduceProudly(slide.text))
+        val rightPointing = !leftSpeaking && (com.example.data.CastDirector.shouldPointAccuse(slide.text, slide.characterExpression) || com.example.data.CastDirector.shouldIntroduceProudly(slide.text))
+        val shockedCue = com.example.data.CastDirector.isShockedCue(slide.text)
+        val laughingCue = com.example.data.CastDirector.isLaughingScene(slide.text)
+        val suitcaseCue = com.example.data.CastDirector.hasSuitcaseCue(slide.text)
+
         // Left character (facing right toward desk & listener)
         canvas.save()
         if (leftSpeaking) {
@@ -300,10 +306,15 @@ object ScenePositioningRenderer {
         drawActor(
             canvas, speaker, leftDrawX, charCy, floorY, charH, t,
             if (leftSpeaking) beat else beat * 0.12f,
-            if (leftSpeaking) slide.characterExpression else expressionForReaction(leftReaction),
+            if (leftSpeaking) slide.characterExpression else if (shockedCue) CharacterExpression.SHOCKED else expressionForReaction(leftReaction),
             facingLeft = false, pose = leftPose, isSpeaking = leftSpeaking,
             onPhoneCall = onPhoneCall && leftSpeaking,
-            reaction = if (leftSpeaking) null else leftReaction
+            reaction = if (leftSpeaking) null else leftReaction,
+            pointingArm = leftPointing,
+            showSweatDrop = !leftSpeaking && (leftReaction == ListenerReaction.SURPRISED || shockedCue),
+            laughingEyes = !leftSpeaking && laughingCue,
+            handOnChest = !leftSpeaking && laughingCue,
+            carrySuitcase = suitcaseCue && !leftSpeaking
         )
         canvas.restore()
 
@@ -316,9 +327,14 @@ object ScenePositioningRenderer {
         drawActor(
             canvas, listener, rightDrawX, charCy, floorY, charH, t + 0.8f,
             if (!leftSpeaking) beat else beat * 0.12f,
-            if (!leftSpeaking) slide.characterExpression else expressionForReaction(rightReaction),
+            if (!leftSpeaking) slide.characterExpression else if (shockedCue) CharacterExpression.SHOCKED else expressionForReaction(rightReaction),
             facingLeft = true, pose = rightPose, isSpeaking = !leftSpeaking,
-            reaction = if (!leftSpeaking) null else rightReaction
+            reaction = if (!leftSpeaking) null else rightReaction,
+            pointingArm = rightPointing,
+            showSweatDrop = leftSpeaking && (rightReaction == ListenerReaction.SURPRISED || shockedCue),
+            laughingEyes = leftSpeaking && laughingCue,
+            handOnChest = leftSpeaking && laughingCue,
+            carrySuitcase = suitcaseCue && leftSpeaking
         )
         canvas.restore()
 
@@ -376,22 +392,18 @@ object ScenePositioningRenderer {
         progress: Float,
         onPhoneCall: Boolean = false
     ) {
-        val rightRole = FullBodyCharacterRig.findById(listenerIds.getOrNull(0) ?: "farmer")
-        val centerRole = listenerIds.getOrNull(1)?.let { FullBodyCharacterRig.findById(it) }
-        val charH = (min(zone.width() * 0.50f, zone.height() * 0.90f) * framingScale).coerceIn(112f, zone.height() * 0.96f)
+        val exactCount = com.example.data.CastDirector.resolveExactCastCount(slide, defaultCrowdCount = (listenerIds.size + 1).coerceAtLeast(2)).coerceIn(2, 8)
+        val fullRoleIds = com.example.data.CastDirector.resolveRenderRolePool(slide, exactCount)
+        val charH = (min(zone.width() / (fullRoleIds.size * 0.56f), zone.height() * 0.90f) * framingScale)
+            .coerceIn(76f, zone.height() * 0.94f)
         val charCy = floorY - charH * 0.46f
 
-        val positions = if (centerRole != null) {
-            listOf(
-                Triple(speaker, zone.left + zone.width() * 0.22f, false),
-                Triple(centerRole, zone.centerX(), true),
-                Triple(rightRole, zone.right - zone.width() * 0.22f, true)
-            )
-        } else {
-            listOf(
-                Triple(speaker, zone.left + zone.width() * 0.28f, false),
-                Triple(rightRole, zone.right - zone.width() * 0.28f, true)
-            )
+        val spanLeft = zone.left + zone.width() * 0.14f
+        val spanRight = zone.right - zone.width() * 0.14f
+        val positions = fullRoleIds.mapIndexed { idx, id ->
+            val frac = if (fullRoleIds.size == 1) 0.5f else idx.toFloat() / (fullRoleIds.size - 1)
+            val x = spanLeft + (spanRight - spanLeft) * frac
+            Triple(FullBodyCharacterRig.findById(id), x, idx >= fullRoleIds.size / 2)
         }
 
         val effectivePose = resolveEffectivePose(slide)
@@ -401,6 +413,8 @@ object ScenePositioningRenderer {
         } else {
             (progress * positions.size).toInt().coerceIn(0, positions.lastIndex)
         }
+        val laughingCue = com.example.data.CastDirector.isLaughingScene(slide.text)
+        val shockedCue = com.example.data.CastDirector.isShockedCue(slide.text)
 
         val tagTopY = (floorY - charH * 1.04f)
         positions.forEachIndexed { idx, (role, x, facingLeft) ->
@@ -411,20 +425,25 @@ object ScenePositioningRenderer {
             drawActor(
                 canvas, role, x, charCy, floorY, charH,
                 t + idx * 0.7f, if (isActive) beat else beat * 0.12f,
-                if (isActive) slide.characterExpression else expressionForReaction(reaction ?: ListenerReaction.NODDING),
+                if (isActive) slide.characterExpression else if (shockedCue) CharacterExpression.SHOCKED else expressionForReaction(reaction ?: ListenerReaction.NODDING),
                 facingLeft = facingLeft,
                 pose = actorPose,
                 isSpeaking = isActive,
                 onPhoneCall = onPhoneCall && isActive,
-                reaction = reaction
+                reaction = reaction,
+                laughingEyes = !isActive && laughingCue,
+                handOnChest = !isActive && laughingCue,
+                showSweatDrop = !isActive && (reaction == ListenerReaction.SURPRISED || shockedCue)
             )
-            drawActorRoleStateTag(
-                canvas, x, tagTopY, charH,
-                roleText = shortRoleLabel(role, if (idx == 0) slide.speakerLabel else ""),
-                statusText = if (isActive) "কথা বলছে" else listenerReactionShort(reaction),
-                isSpeaking = isActive,
-                zone = zone
-            )
+            if (positions.size <= 4) {
+                drawActorRoleStateTag(
+                    canvas, x, tagTopY, charH,
+                    roleText = shortRoleLabel(role, if (idx == 0) slide.speakerLabel else ""),
+                    statusText = if (isActive) "কথা বলছে" else listenerReactionShort(reaction),
+                    isSpeaking = isActive,
+                    zone = zone
+                )
+            }
         }
 
         // Formal conference table spanning seated participants
@@ -548,7 +567,12 @@ object ScenePositioningRenderer {
         framingScale: Float,
         onPhoneCall: Boolean = false
     ) {
-        val groupRoles = listenerIds.take(3).map { FullBodyCharacterRig.findById(it) }.ifEmpty {
+        val desiredListenerCount = (com.example.data.CastDirector.resolveExactCastCount(slide, defaultCrowdCount = (listenerIds.size + 1).coerceAtLeast(3)) - 1)
+            .coerceIn(1, 10)
+        val groupRoles = com.example.data.CastDirector.resolveRenderRolePool(
+            slide,
+            desiredListenerCount + 1
+        ).drop(1).map { FullBodyCharacterRig.findById(it) }.ifEmpty {
             listOf(
                 FullBodyCharacterRig.findById("farmer"),
                 FullBodyCharacterRig.findById("youth"),
@@ -556,14 +580,19 @@ object ScenePositioningRenderer {
             )
         }
 
+        val isPointing = com.example.data.CastDirector.shouldPointAccuse(slide.text, slide.characterExpression)
+        val isLaughing = com.example.data.CastDirector.isLaughingScene(slide.text)
+        val isShocked = com.example.data.CastDirector.isShockedCue(slide.text)
+
         // Active speaker stands left/center facing the attentive listening group
-        val speakerH = (min(zone.width() * 0.46f, zone.height() * 0.86f) * framingScale).coerceIn(112f, zone.height() * 0.92f)
-        val speakerX = zone.left + zone.width() * 0.22f
+        val speakerH = (min(zone.width() * 0.44f, zone.height() * 0.84f) * framingScale).coerceIn(92f, zone.height() * 0.90f)
+        val speakerX = zone.left + zone.width() * 0.20f
         val speakerCy = floorY - speakerH * 0.46f
         val effectivePose = resolveEffectivePose(slide)
         val hasActionPose = slide.isPoseManual || CharacterActionDetector.isExplicitStoryAction(effectivePose)
         val speakerPose = when {
             hasActionPose -> effectivePose
+            slide.crowdType == "adda" -> CharacterPose.SITTING_GROUND
             slide.positioning == ScenePositioning.GROUP_CIRCLE -> CharacterPose.SITTING
             else -> CharacterPose.STANDING
         }
@@ -574,7 +603,8 @@ object ScenePositioningRenderer {
             facingLeft = false,
             pose = speakerPose,
             isSpeaking = true,
-            onPhoneCall = onPhoneCall
+            onPhoneCall = onPhoneCall,
+            pointingArm = isPointing
         )
         drawActorRoleStateTag(
             canvas, speakerX, floorY - speakerH * 1.04f, speakerH,
@@ -584,26 +614,39 @@ object ScenePositioningRenderer {
             zone = zone
         )
 
-        // Curved arc of attentive reactive listeners turning gaze toward speaker
-        val listenerH = speakerH * 0.88f
-        val startX = zone.left + zone.width() * 0.48f
-        val endX = zone.right - zone.width() * 0.14f
+        // Curved arc / 2-row formation rendering ALL requested listeners without dropping anyone!
+        val listenerH = (speakerH * if (groupRoles.size <= 3) 0.88f else if (groupRoles.size <= 5) 0.78f else 0.66f)
+            .coerceAtLeast(62f)
+        val startX = zone.left + zone.width() * 0.42f
+        val endX = zone.right - zone.width() * 0.10f
         val span = (endX - startX).coerceAtLeast(40f)
+        val listenerPose = when {
+            slide.crowdType == "adda" -> CharacterPose.SITTING_GROUND
+            slide.positioning == ScenePositioning.GROUP_CIRCLE -> CharacterPose.SITTING
+            else -> CharacterPose.STANDING
+        }
         groupRoles.forEachIndexed { idx, role ->
-            val frac = if (groupRoles.size == 1) 0.5f else idx.toFloat() / (groupRoles.size - 1)
+            val twoRows = groupRoles.size >= 6
+            val rowIdx = if (twoRows) idx / ((groupRoles.size + 1) / 2) else 0
+            val colsInRow = if (twoRows) ((groupRoles.size + 1) / 2) else groupRoles.size
+            val colIdx = if (twoRows) idx % colsInRow else idx
+            val frac = if (colsInRow <= 1) 0.5f else colIdx.toFloat() / (colsInRow - 1)
             val lx = startX + span * frac
-            val arcLift = sin(frac * Math.PI).toFloat() * 14f
+            val arcLift = sin(frac * Math.PI).toFloat() * 14f + (if (twoRows && rowIdx == 0) zone.height() * 0.12f else 0f)
             val lFloor = floorY - arcLift
             val reaction = resolveListenerReaction(slide, role)
             drawGroundShadow(canvas, lx, lFloor, listenerH * 0.24f)
             drawActor(
                 canvas, role, lx, lFloor - listenerH * 0.46f, lFloor, listenerH,
                 t + (idx + 1) * 0.9f, beat * 0.10f,
-                expressionForReaction(reaction),
+                if (isLaughing) CharacterExpression.HAPPY else if (isShocked) CharacterExpression.SHOCKED else expressionForReaction(reaction),
                 facingLeft = true,
-                pose = if (slide.positioning == ScenePositioning.GROUP_CIRCLE) CharacterPose.SITTING else CharacterPose.STANDING,
+                pose = listenerPose,
                 isSpeaking = false,
-                reaction = reaction
+                reaction = reaction,
+                laughingEyes = isLaughing,
+                handOnChest = isLaughing,
+                showSweatDrop = isShocked || reaction == ListenerReaction.SURPRISED
             )
         }
     }
@@ -622,7 +665,12 @@ object ScenePositioningRenderer {
         pose: CharacterPose,
         isSpeaking: Boolean,
         onPhoneCall: Boolean = false,
-        reaction: ListenerReaction? = null
+        reaction: ListenerReaction? = null,
+        pointingArm: Boolean = false,
+        handOnChest: Boolean = false,
+        laughingEyes: Boolean = false,
+        showSweatDrop: Boolean = false,
+        carrySuitcase: Boolean = false
     ) {
         // Active Speaker spotlight focus halo beneath feet
         if (isSpeaking) {
@@ -681,7 +729,12 @@ object ScenePositioningRenderer {
             isWalking = pose == CharacterPose.WALKING,
             isSpeaking = isSpeaking,
             pose = pose,
-            onPhoneCall = onPhoneCall
+            onPhoneCall = onPhoneCall,
+            pointingArm = pointingArm,
+            handOnChest = handOnChest,
+            laughingEyes = laughingEyes,
+            showSweatDrop = showSweatDrop,
+            carrySuitcase = carrySuitcase
         )
         canvas.restore()
     }

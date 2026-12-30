@@ -615,9 +615,10 @@ object PipeScriptParser {
         val roleParts = roleRaw.split(Regex("""\s*(?:,|&|\+|এবং|ও|vs)\s*"""))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-        val primaryRole = resolveRoleSpec(roleParts.firstOrNull().orEmpty(), spokenText)
-        val secondaryRole = roleParts.getOrNull(1)?.let { resolveRoleSpec(it, "") }
-        val tertiaryRole = roleParts.getOrNull(2)?.let { resolveRoleSpec(it, "") }
+        val parsedRoleSpecs = roleParts.map { resolveRoleSpec(it, if (it === roleParts.firstOrNull()) spokenText else "") }
+        val primaryRole = parsedRoleSpecs.firstOrNull() ?: resolveRoleSpec("", spokenText)
+        val secondaryRole = parsedRoleSpecs.getOrNull(1)
+        val tertiaryRole = parsedRoleSpecs.getOrNull(2)
 
         val moodLower = moodRaw.lowercase()
         val businessExpression = detectBusinessExpression(spokenText, moodRaw)
@@ -701,11 +702,19 @@ object PipeScriptParser {
             slideIndex = index
         )
 
-        val castMode = when {
-            tertiaryRole != null -> CastMode.GROUP_3
-            secondaryRole != null -> CastMode.DIALOGUE_2
-            else -> CastMode.SOLO
-        }
+        val pipeGender = ScriptGenderGuard.detectGender("$roleRaw $spokenText")
+        val allMatchedRoleIds = (parsedRoleSpecs.map { it.id } + FullBodyCharacterRig.matchAllRolesFromText(spokenText.lowercase()).map { it.id }).distinct()
+        val pipeCastPlan = CastDirector.planCastForLine(
+            text = spokenText,
+            speakerRoleId = primaryRole.id,
+            matchedRoleIds = allMatchedRoleIds,
+            castDirective = roleRaw,
+            scriptGender = pipeGender,
+            isDialogueLabeled = roleRaw.isNotBlank(),
+            speakerLabel = roleRaw.trim()
+        )
+        val castMode = pipeCastPlan.castMode
+        val crowdType = pipeCastPlan.crowdType
         val theme = when (actingMood) {
             ActingMood.WARNING_SCAM -> NewspaperTheme.BREAKING_CRIMSON
             ActingMood.SUCCESS -> NewspaperTheme.EDITORIAL_CREAM
@@ -726,14 +735,16 @@ object PipeScriptParser {
             else -> PlaceType.OFFICE_INTERIOR
         }
         val positioning = when {
-            castMode == CastMode.GROUP_3 -> ScenePositioning.GROUP_CIRCLE
+            castMode == CastMode.GROUP_3 || castMode == CastMode.CROWD_RALLY -> ScenePositioning.GROUP_CIRCLE
             placeType == PlaceType.SHOP_FRONT || placeType == PlaceType.TEA_STALL || placeType == PlaceType.STREET_BAZAAR ->
                 ScenePositioning.STANDING_FRONT_OF_SHOP
             pose == CharacterPose.SITTING -> ScenePositioning.SEATED_MEETING
             else -> ScenePositioning.FACE_TO_FACE_DESK
         }
-        val charactersList = listOfNotNull(primaryRole.id, secondaryRole?.id, tertiaryRole?.id).distinct()
-        val listenersList = listOfNotNull(secondaryRole?.id, tertiaryRole?.id).distinct()
+        val charactersList = pipeCastPlan.charactersList.ifEmpty {
+            listOfNotNull(primaryRole.id, secondaryRole?.id, tertiaryRole?.id).distinct()
+        }
+        val listenersList = charactersList.drop(1).distinct()
         val bdLocations = BangladeshGeoData.matchLocationsInText(combinedLower, maxResults = 5)
         val hasBengali = spokenText.any { it in '\u0980'..'\u09FF' }
 
@@ -769,9 +780,10 @@ object PipeScriptParser {
             transitionStyle = if (actingMood == ActingMood.WARNING_SCAM) TransitionStyle.WHIP_PAN else TransitionStyle.ZOOM_BURST,
             characterScene = primaryRole.fallbackScene,
             characterRoleId = primaryRole.id,
-            secondaryCharacterRoleId = secondaryRole?.id.orEmpty(),
-            tertiaryCharacterRoleId = tertiaryRole?.id.orEmpty(),
+            secondaryCharacterRoleId = charactersList.getOrNull(1).orEmpty(),
+            tertiaryCharacterRoleId = charactersList.getOrNull(2).orEmpty(),
             castMode = castMode,
+            crowdType = crowdType,
             isDialogue = castMode != CastMode.SOLO,
             speakerLabel = roleRaw.trim(),
             paymentBrandKey = matchedBrand?.key.orEmpty(),
@@ -800,12 +812,12 @@ object PipeScriptParser {
             locationKey = placeType.key,
             pose = pose,
             activeSpeaker = roleRaw.trim().ifBlank { primaryRole.id },
-            targetListener = secondaryRole?.id.orEmpty(),
+            targetListener = listenersList.firstOrNull().orEmpty(),
             cameraFraming = if (castMode == CastMode.DIALOGUE_2) CameraFraming.OVER_SHOULDER else CameraFraming.MEDIUM,
             placeType = placeType,
             settingDetails = settingHint,
             positioning = positioning,
-            interactionMode = if (castMode == CastMode.GROUP_3) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE,
+            interactionMode = if (castMode == CastMode.GROUP_3 || castMode == CastMode.CROWD_RALLY) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE,
             charactersList = charactersList,
             targetListenersList = listenersList,
             lighting = com.example.graphics.scenes.WorldSceneCatalog.detectLighting("$bgRaw $moodRaw $spokenText"),
