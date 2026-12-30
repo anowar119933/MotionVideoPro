@@ -36,7 +36,7 @@ object CashflowCornerLogoOverlay {
     @Volatile
     private var cachedLogoBitmap: Bitmap? = null
 
-    private fun getLogoBitmap(context: Context): Bitmap? {
+    fun getLogoBitmap(context: Context): Bitmap? {
         cachedLogoBitmap?.let { if (!it.isRecycled) return it }
         synchronized(this) {
             cachedLogoBitmap?.let { if (!it.isRecycled) return it }
@@ -93,19 +93,19 @@ object CashflowCornerLogoOverlay {
         val cy = bounds.centerY()
         val radius = bounds.width() * 0.5f
 
-        // Periodic animation cycle: calm for ~3.2s, polished 1.6s shimmer/pop burst every 4.8s
-        val cycleSec = 4.8f
+        // Periodic auto-pulse cycle: calm for ~1.7s, lively 1.5s pulse/shimmer burst every 3.2s
+        val cycleSec = 3.2f
         val phase = ((globalTimeSec % cycleSec) + cycleSec) % cycleSec
-        val burstActive = phase >= 3.2f
-        val burstT = if (burstActive) ((phase - 3.2f) / 1.6f).coerceIn(0f, 1f) else 0f
+        val burstActive = phase >= 1.7f
+        val burstT = if (burstActive) ((phase - 1.7f) / 1.5f).coerceIn(0f, 1f) else 0f
 
-        // Smooth bell curve (0 -> 1 -> 0) during burst
-        val bell = if (burstActive) sin(burstT * PI).toFloat().pow(1.1f) else 0f
-        // Gentle elastic pop & subtle tilt wobble during burst
-        val scale = 1f + bell * 0.11f
-        val tiltDeg = if (burstActive) sin(burstT * PI * 2.0).toFloat() * 6.5f * bell else 0f
+        // Smooth bell curve (0 -> 1 -> 0) during pulse burst
+        val bell = if (burstActive) sin(burstT * PI).toFloat().pow(1.05f) else 0f
+        // Noticeable elastic scale pop & subtle tilt wobble during periodic pulse
+        val scale = 1f + bell * 0.16f
+        val tiltDeg = if (burstActive) sin(burstT * PI * 2.0).toFloat() * 5.5f * bell else 0f
         // Soft breathing alpha ripple when calm
-        val idlePulse = 0.5f + 0.5f * sin(globalTimeSec * 1.9f)
+        val idlePulse = 0.5f + 0.5f * sin(globalTimeSec * 2.4f)
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }

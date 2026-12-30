@@ -88,8 +88,8 @@ class PhpCanvasRenderer(
         globalTimeSec: Float,
         beatLevel: Float,
         theme: PhpStudioTheme,
-        brandName: String = "MotionVideoPro",
-        showCashflowCornerLogo: Boolean = false,
+        brandName: String = "ক্যাশফ্লো",
+        showCashflowCornerLogo: Boolean = true,
         cornerLogoBitmap: Bitmap? = null,
         isFinalSlide: Boolean = false,
         slideIndex: Int = 0,
@@ -200,8 +200,14 @@ class PhpCanvasRenderer(
         val bottomSafeY = h - barAreaH - h * 0.025f
 
         // 2. TOP TITLE CARD BOX (Big, Bold, Single-Line, Icon on one side + Typewriter Text on other)
-        val titleCardH = if (isPortrait) minDim * 0.17f else h * 0.175f
-        val titleRect = RectF(padX, topSafeY, w - padX, topSafeY + titleCardH)
+        // Reserve crisp unobstructed space on the top-left for the auto-pulsing Cashflow logo
+        val titleLeft = if (showCashflowCornerLogo && context != null) {
+            max(padX, CashflowCornerLogoOverlay.rightEdgeWithGap(w, h, 0.022f))
+        } else {
+            padX
+        }
+        val titleCardH = if (isPortrait) minDim * 0.16f else h * 0.17f
+        val titleRect = RectF(titleLeft, topSafeY, w - padX, topSafeY + titleCardH)
         val titleEnter = easeOutBack((slideProgress / 0.24f).coerceIn(0f, 1f))
         val titleShiftY = (1f - titleEnter) * -titleCardH * 0.65f
 
@@ -644,10 +650,20 @@ class PhpCanvasRenderer(
             bgPaint.shader = null
         }
 
-        // 8. Final outro banner
-        if (isFinalSlide && slideProgress > 0.72f) {
-            val outroAlpha = easeOutCubic(((slideProgress - 0.72f) / 0.22f).coerceIn(0f, 1f))
-            drawChannelOutroOverlay(canvas, w, h, brandName, theme, outroAlpha, minDim)
+        // 8. Final Cashflow Outro (YouTube Subscribe + Facebook Page Follow buttons & call-to-action)
+        if (isFinalSlide && slideProgress > 0.65f) {
+            val outroAlpha = easeOutCubic(((slideProgress - 0.65f) / 0.18f).coerceIn(0f, 1f))
+            drawChannelOutroOverlay(
+                canvas = canvas,
+                w = w,
+                h = h,
+                brandName = "ক্যাশফ্লো",
+                theme = theme,
+                alpha = outroAlpha,
+                minDim = minDim,
+                context = context,
+                globalTimeSec = globalTimeSec
+            )
         }
     }
 
@@ -2278,22 +2294,292 @@ class PhpCanvasRenderer(
         brandName: String,
         theme: PhpStudioTheme,
         alpha: Float,
-        minDim: Float
+        minDim: Float,
+        context: android.content.Context? = null,
+        globalTimeSec: Float = 0f
     ) {
-        val a = (alpha.coerceIn(0f, 1f) * 235).toInt()
-        if (a <= 4) return
-        val bannerH = minDim * 0.14f
-        val rect = RectF(w * 0.09f, h * 0.42f, w * 0.91f, h * 0.42f + bannerH)
-        fillPaint.color = withAlpha(theme.primary, a)
-        canvas.drawRoundRect(rect, bannerH * 0.34f, bannerH * 0.34f, fillPaint)
-        badgeTextPaint.color = withAlpha(if (theme.isDark) 0xFF0A0A0A.toInt() else Color.WHITE, a)
-        badgeTextPaint.textSize = bannerH * 0.33f
-        canvas.drawText(
-            "ফলো ও সাবস্ক্রাইব করুন • ${brandName.ifBlank { "MotionVideoPro" }}",
-            rect.centerX(),
-            rect.centerY() + badgeTextPaint.textSize * 0.34f,
-            badgeTextPaint
+        val t = alpha.coerceIn(0f, 1f)
+        if (t <= 0.02f) return
+        val isPortrait = h > w * 1.05f
+
+        // Soft full-frame dim backdrop so the Cashflow Subscribe & Follow outro pops crisply
+        fillPaint.color = Color.argb((t * 198).toInt(), 3, 18, 20)
+        canvas.drawRect(0f, 0f, w, h, fillPaint)
+
+        val cardW = if (isPortrait) w * 0.88f else min(w * 0.78f, minDim * 1.18f)
+        val cardH = if (isPortrait) min(h * 0.56f, cardW * 1.05f) else h * 0.74f
+        val cx = w / 2f
+        val cy = h / 2f
+        val pop = easeOutBack(t).coerceIn(0.6f, 1.08f)
+
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.scale(pop, pop)
+
+        val cardRect = RectF(-cardW / 2f, -cardH / 2f, cardW / 2f, cardH / 2f)
+        val cornerR = min(cardW, cardH) * 0.075f
+
+        // Outer ambient emerald/gold shadow
+        fillPaint.color = Color.argb((t * 110).toInt(), 16, 185, 129)
+        val glowRect = RectF(cardRect.left - 10f, cardRect.top - 10f, cardRect.right + 10f, cardRect.bottom + 10f)
+        canvas.drawRoundRect(glowRect, cornerR + 8f, cornerR + 8f, fillPaint)
+
+        // Card background (rich deep Cashflow emerald-navy gradient)
+        bgPaint.shader = LinearGradient(
+            cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
+            intArrayOf(0xF5072A2C.toInt(), 0xF5041719.toInt(), 0xF50A3330.toInt()),
+            null, Shader.TileMode.CLAMP
         )
+        canvas.drawRoundRect(cardRect, cornerR, cornerR, bgPaint)
+        bgPaint.shader = null
+
+        // Rotating gold/emerald glowing card border
+        val sweep = SweepGradient(
+            0f, 0f,
+            intArrayOf(
+                0xFFFACC15.toInt(),
+                0xFF10B981.toInt(),
+                0xFFFEF08A.toInt(),
+                0xFF1877F2.toInt(),
+                0xFFFF0000.toInt(),
+                0xFFFACC15.toInt()
+            ),
+            null
+        )
+        sweep.setLocalMatrix(Matrix().apply { setRotate((globalTimeSec * 48f) % 360f, 0f, 0f) })
+        val strokeP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = max(3.5f, minDim * 0.0085f)
+            shader = sweep
+        }
+        canvas.drawRoundRect(cardRect, cornerR, cornerR, strokeP)
+
+        // 1. Official Cashflow circular logo with pulsing gold/emerald ring
+        val logoR = min(cardW, cardH) * (if (isPortrait) 0.165f else 0.17f)
+        val logoCy = cardRect.top + cardH * 0.24f
+        val pulse = 0.5f + 0.5f * sin(globalTimeSec * 4.4f)
+        val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.argb((110 + pulse * 120).toInt(), 250, 204, 21)
+            strokeWidth = max(2.5f, logoR * 0.075f)
+        }
+        canvas.drawCircle(0f, logoCy, logoR * (1.08f + pulse * 0.09f), haloPaint)
+
+        val bmp = context?.let { CashflowCornerLogoOverlay.getLogoBitmap(it) }
+        if (bmp != null && !bmp.isRecycled) {
+            val clipP = Path().apply { addCircle(0f, logoCy, logoR, Path.Direction.CW) }
+            canvas.save()
+            canvas.clipPath(clipP)
+            val dst = RectF(-logoR, logoCy - logoR, logoR, logoCy + logoR)
+            val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(bmp, null, dst, bmpPaint)
+            canvas.restore()
+        } else {
+            fillPaint.color = 0xFF064E3B.toInt()
+            canvas.drawCircle(0f, logoCy, logoR, fillPaint)
+            badgeTextPaint.color = 0xFFFACC15.toInt()
+            badgeTextPaint.textSize = logoR * 0.56f
+            canvas.drawText("CF", 0f, logoCy + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+        }
+        haloPaint.color = 0xFFFACC15.toInt()
+        haloPaint.strokeWidth = max(2.5f, logoR * 0.065f)
+        canvas.drawCircle(0f, logoCy, logoR, haloPaint)
+
+        // 2. Channel name: "ক্যাশফ্লো" (NO আনোয়ার বকসি!)
+        val titleY = logoCy + logoR + cardH * 0.115f
+        badgeTextPaint.textAlign = Paint.Align.CENTER
+        badgeTextPaint.color = 0xFFFACC15.toInt()
+        badgeTextPaint.textSize = min(cardW * 0.105f, cardH * 0.115f)
+        canvas.drawText("ক্যাশফ্লো", 0f, titleY, badgeTextPaint)
+
+        // 3. Call-to-action message telling viewers to Subscribe on YouTube & Follow Facebook Page
+        val ctaMsgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = hindSiliguri?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            color = Color.WHITE
+        }
+        val ctaLine1 = "ইউটিউব চ্যানেল সাবস্ক্রাইব করুন"
+        val ctaLine2 = "এবং ফেসবুক পেইজ ফলো করুন!"
+        val ctaSize = min(cardW * 0.056f, cardH * 0.064f)
+        ctaMsgPaint.textSize = ctaSize
+        val cta1Y = titleY + cardH * 0.095f
+        val cta2Y = cta1Y + ctaSize * 1.28f
+        canvas.drawText(ctaLine1, 0f, cta1Y, ctaMsgPaint)
+        ctaMsgPaint.color = 0xFFA7F3D0.toInt()
+        canvas.drawText(ctaLine2, 0f, cta2Y, ctaMsgPaint)
+
+        // 4. Animated YouTube Subscribe & Facebook Page Follow Buttons
+        val btnScaleA = 1f + sin(globalTimeSec * 5.0f).coerceAtLeast(0f) * 0.045f
+        val btnScaleB = 1f + sin(globalTimeSec * 5.0f + 1.6f).coerceAtLeast(0f) * 0.045f
+        val btnsTopY = cta2Y + cardH * 0.08f
+        val btnsBottomMargin = cardRect.bottom - cardH * 0.08f
+        val availBtnH = max(44f, btnsBottomMargin - btnsTopY)
+
+        if (isPortrait) {
+            val btnW = cardW * 0.80f
+            val btnH = min(availBtnH * 0.44f, minDim * 0.115f)
+            val gap = btnH * 0.24f
+            val ytCy = btnsTopY + btnH * 0.52f
+            val fbCy = ytCy + btnH + gap
+            drawYouTubeSubscribeButton(canvas, 0f, ytCy, btnW, btnH, btnScaleA, globalTimeSec)
+            drawFacebookFollowButton(canvas, 0f, fbCy, btnW, btnH, btnScaleB)
+        } else {
+            val gap = cardW * 0.04f
+            val btnW = (cardW * 0.86f - gap) / 2f
+            val btnH = min(availBtnH * 0.78f, cardH * 0.185f)
+            val btnCy = btnsTopY + availBtnH * 0.46f
+            drawYouTubeSubscribeButton(canvas, -(btnW + gap) / 2f, btnCy, btnW, btnH, btnScaleA, globalTimeSec)
+            drawFacebookFollowButton(canvas, (btnW + gap) / 2f, btnCy, btnW, btnH, btnScaleB)
+        }
+
+        canvas.restore()
+    }
+
+    private fun drawYouTubeSubscribeButton(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        w: Float,
+        h: Float,
+        scale: Float,
+        timeSec: Float
+    ) {
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.scale(scale, scale)
+        val rect = RectF(-w / 2f, -h / 2f, w / 2f, h / 2f)
+        val r = h * 0.5f
+
+        // Soft red glow shadow
+        fillPaint.color = 0x66FF0000
+        canvas.drawRoundRect(RectF(rect.left - 4f, rect.top + 2f, rect.right + 4f, rect.bottom + 7f), r, r, fillPaint)
+
+        // Vivid YouTube red gradient button body
+        bgPaint.shader = LinearGradient(rect.left, rect.top, rect.right, rect.bottom, 0xFFFF1A1A.toInt(), 0xFFCC0000.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(rect, r, r, bgPaint)
+        bgPaint.shader = null
+
+        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = 0x99FFFFFF.toInt()
+            strokeWidth = max(1.8f, h * 0.045f)
+        }
+        canvas.drawRoundRect(rect, r, r, rim)
+
+        // Crisp white YouTube icon on left
+        val ytW = h * 0.58f
+        val ytH = h * 0.42f
+        val ytX = rect.left + h * 0.58f
+        val ytRect = RectF(ytX - ytW / 2f, -ytH / 2f, ytX + ytW / 2f, ytH / 2f)
+        fillPaint.color = Color.WHITE
+        canvas.drawRoundRect(ytRect, ytH * 0.28f, ytH * 0.28f, fillPaint)
+        val tri = Path().apply {
+            moveTo(ytX - ytW * 0.14f, -ytH * 0.24f)
+            lineTo(ytX + ytW * 0.22f, 0f)
+            lineTo(ytX - ytW * 0.14f, ytH * 0.24f)
+            close()
+        }
+        fillPaint.color = 0xFFDD0000.toInt()
+        canvas.drawPath(tri, fillPaint)
+
+        // Label: "সাবস্ক্রাইব করুন"
+        val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            color = Color.WHITE
+            typeface = hindSiliguri?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            textSize = (h * 0.36f).coerceAtMost(w * 0.115f)
+        }
+        canvas.drawText("সাবস্ক্রাইব করুন", h * 0.16f, txtPaint.textSize * 0.34f, txtPaint)
+
+        // Ringing golden notification bell icon on right
+        val bellX = rect.right - h * 0.44f
+        val bellRot = sin(timeSec * 9f) * 14f
+        canvas.save()
+        canvas.translate(bellX, 0f)
+        canvas.rotate(bellRot)
+        val bs = h * 0.19f
+        val bellPath = Path().apply {
+            moveTo(-bs * 0.9f, bs * 0.7f)
+            lineTo(-bs * 0.65f, -bs * 0.15f)
+            quadTo(-bs * 0.65f, -bs * 1.0f, 0f, -bs * 1.0f)
+            quadTo(bs * 0.65f, -bs * 1.0f, bs * 0.65f, -bs * 0.15f)
+            lineTo(bs * 0.9f, bs * 0.7f)
+            close()
+        }
+        fillPaint.color = 0xFFFACC15.toInt()
+        canvas.drawPath(bellPath, fillPaint)
+        canvas.drawCircle(0f, bs * 0.95f, bs * 0.26f, fillPaint)
+        canvas.restore()
+
+        canvas.restore()
+    }
+
+    private fun drawFacebookFollowButton(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        w: Float,
+        h: Float,
+        scale: Float
+    ) {
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.scale(scale, scale)
+        val rect = RectF(-w / 2f, -h / 2f, w / 2f, h / 2f)
+        val r = h * 0.5f
+
+        // Soft Facebook blue glow shadow
+        fillPaint.color = 0x661877F2
+        canvas.drawRoundRect(RectF(rect.left - 4f, rect.top + 2f, rect.right + 4f, rect.bottom + 7f), r, r, fillPaint)
+
+        // Vivid Facebook blue gradient button body
+        bgPaint.shader = LinearGradient(rect.left, rect.top, rect.right, rect.bottom, 0xFF2585FF.toInt(), 0xFF0D5AC1.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(rect, r, r, bgPaint)
+        bgPaint.shader = null
+
+        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = 0x99FFFFFF.toInt()
+            strokeWidth = max(1.8f, h * 0.045f)
+        }
+        canvas.drawRoundRect(rect, r, r, rim)
+
+        // Crisp white circular Facebook 'f' icon on left
+        val fbCx = rect.left + h * 0.54f
+        val fbR = h * 0.29f
+        fillPaint.color = Color.WHITE
+        canvas.drawCircle(fbCx, 0f, fbR, fillPaint)
+        val fPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            color = 0xFF1877F2.toInt()
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = fbR * 1.65f
+        }
+        canvas.drawText("f", fbCx + fbR * 0.06f, fbR * 0.62f, fPaint)
+
+        // Label: "ফলো করুন"
+        val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            color = Color.WHITE
+            typeface = hindSiliguri?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            textSize = (h * 0.37f).coerceAtMost(w * 0.12f)
+        }
+        canvas.drawText("ফলো করুন", h * 0.14f, txtPaint.textSize * 0.34f, txtPaint)
+
+        // Crisp checkmark/plus badge on right
+        val plusX = rect.right - h * 0.44f
+        val plusR = h * 0.21f
+        fillPaint.color = 0x38FFFFFF
+        canvas.drawCircle(plusX, 0f, plusR, fillPaint)
+        val pPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            color = Color.WHITE
+            typeface = Typeface.DEFAULT_BOLD
+            textSize = plusR * 1.55f
+        }
+        canvas.drawText("+", plusX, plusR * 0.52f, pPaint)
+
+        canvas.restore()
     }
 
     private fun buildStaticLayout(

@@ -248,8 +248,20 @@ class LocalDraftStore(context: Context) {
         prefs.edit().putString(KEY_BRAND_NAME, name).apply()
     }
 
-    fun loadBrandName(): String =
-        prefs.getString(KEY_BRAND_NAME, DEFAULT_BRAND_NAME) ?: DEFAULT_BRAND_NAME
+    fun loadBrandName(): String {
+        val saved = prefs.getString(KEY_BRAND_NAME, DEFAULT_BRAND_NAME)?.trim().orEmpty()
+        return if (
+            saved.isBlank() ||
+            saved.contains("আনোয়ার") ||
+            saved.contains("আনোয়ার") ||
+            saved.contains("বকসি") ||
+            saved.contains("বকসী")
+        ) {
+            DEFAULT_BRAND_NAME
+        } else {
+            saved
+        }
+    }
 
     fun saveBrandPhone(phone: String) {
         prefs.edit().putString(KEY_BRAND_PHONE, phone).apply()
@@ -347,7 +359,7 @@ class LocalDraftStore(context: Context) {
         private const val KEY_PROMOTE_APP = "promote_app_v1"
         private const val KEY_PHP_STUDIO_MODE = "php_studio_mode_v1"
         private const val KEY_PHP_STUDIO_THEME = "php_studio_theme_v1"
-        const val DEFAULT_BRAND_NAME = "মো: আনোয়ার বকসী"
+        const val DEFAULT_BRAND_NAME = "ক্যাশফ্লো"
         const val DEFAULT_BRAND_PHONE = "01601188166"
     }
 }

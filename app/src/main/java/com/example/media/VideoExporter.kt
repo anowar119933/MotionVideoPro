@@ -161,7 +161,7 @@ class VideoExporter(private val context: Context) {
         showDesignGraphics: Boolean = true,
         showCreatorDeskHost: Boolean = true,
         showLiveBdMap: Boolean = true,
-        brandName: String = "মো: আনোয়ার বকসী",
+        brandName: String = "ক্যাশফ্লো",
         brandPhone: String = "01601188166",
         showStudioWallLogo: Boolean = true,
         showCashflowCornerLogo: Boolean = true,
