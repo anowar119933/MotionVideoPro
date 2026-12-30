@@ -112,7 +112,10 @@ data class StudioUiState(
     val showPromoteAppWarningDialog: Boolean = false,
     val pendingAppPromoCount: Int = 0,
     val silenceSplitProposals: List<Long> = emptyList(),
-    val showVisualPlanReview: Boolean = false
+    val showVisualPlanReview: Boolean = false,
+    val phpStudioMode: Boolean = false,
+    val phpStudioTheme: com.example.phpstudio.PhpStudioTheme = com.example.phpstudio.PhpStudioTheme.GOLD_DARK,
+    val speechPausesMs: List<Long> = emptyList()
 ) {
     val scriptDurationMs: Long
         get() = (slides.maxOfOrNull { it.endMs } ?: 0L).coerceAtLeast(0L)
@@ -188,7 +191,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             exportState = VideoExportService.exportStateFlow.value,
             promoteApp = store.loadPromoteApp(),
             appScreenshotIds = AppScreenshotManager.listIds(application),
-            appScreenshotVersion = AppScreenshotManager.currentVersion()
+            appScreenshotVersion = AppScreenshotManager.currentVersion(),
+            phpStudioMode = store.loadPhpStudioMode(),
+            phpStudioTheme = com.example.phpstudio.PhpStudioTheme.fromKey(store.loadPhpStudioTheme())
         )
     )
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
@@ -360,8 +365,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isGeneratingSlides = true) }
+            val isPhpJson = com.example.phpstudio.PhpScriptParser.isPhpJsonScript(rawScript)
+            val usePhp = isPhpJson || _uiState.value.phpStudioMode
+            val theme = _uiState.value.phpStudioTheme
             val parsed = withContext(Dispatchers.Default) {
-                KeywordMatcher.parseScript(rawScript)
+                if (usePhp) {
+                    val phpSlides = com.example.phpstudio.PhpScriptParser.parseScript(rawScript, theme)
+                    if (phpSlides.isNotEmpty()) {
+                        com.example.phpstudio.PhpStudioSyncHelper.phpSlidesToMotionSlides(phpSlides, theme)
+                    } else {
+                        KeywordMatcher.parseScript(rawScript)
+                    }
+                } else {
+                    KeywordMatcher.parseScript(rawScript)
+                }
             }
             if (parsed.isEmpty()) {
                 _uiState.update {
@@ -377,20 +394,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 autoAlignSlidesIfNeeded(parsed, audioDur)
             }
             val aligned = applyAutoScreenshotMatchIfActive(alignedRaw)
+            if (isPhpJson) store.savePhpStudioMode(true)
             _uiState.update {
                 it.copy(
                     slides = aligned,
                     isGeneratingSlides = false,
                     playbackPositionMs = 0L,
                     activeTab = StudioTab.STUDIO,
-                    statusBanner = "Generated ${aligned.size} live-motion 3D slides!"
+                    phpStudioMode = if (isPhpJson) true else it.phpStudioMode,
+                    statusBanner = "Generated ${aligned.size} ${if (usePhp) "24 FPS Studio" else "live-motion 3D"} slides!"
                 )
             }
             withContext(Dispatchers.IO) {
                 store.saveScript(rawScript)
                 store.saveSlides(aligned)
             }
-            previewSfx(SfxCueType.FAST_AIR_WHOOSH)
+            if (usePhp) previewPhpSfx(com.example.phpstudio.PhpStudioSfx.TITLE_IN)
+            else previewSfx(SfxCueType.FAST_AIR_WHOOSH)
             AppAnalyticsTracker.logSlidesGenerated(aligned.size)
             startPlayback()
         }
@@ -407,8 +427,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.isGeneratingSlides) return
         _uiState.update { it.copy(isGeneratingSlides = true) }
         viewModelScope.launch {
+            val isPhpJson = com.example.phpstudio.PhpScriptParser.isPhpJsonScript(rawScript)
+            val usePhp = isPhpJson || _uiState.value.phpStudioMode
+            val theme = _uiState.value.phpStudioTheme
             val parsed = withContext(Dispatchers.Default) {
-                KeywordMatcher.parseScript(rawScript)
+                if (usePhp) {
+                    val phpSlides = com.example.phpstudio.PhpScriptParser.parseScript(rawScript, theme)
+                    if (phpSlides.isNotEmpty()) {
+                        com.example.phpstudio.PhpStudioSyncHelper.phpSlidesToMotionSlides(phpSlides, theme)
+                    } else {
+                        KeywordMatcher.parseScript(rawScript)
+                    }
+                } else {
+                    KeywordMatcher.parseScript(rawScript)
+                }
             }
             if (parsed.isEmpty()) {
                 _uiState.update {
@@ -424,16 +456,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val alignedRaw = autoAlignSlidesIfNeeded(parsed, audioDur)
             val didAutoSync = alignedRaw !== parsed
             val aligned = applyAutoScreenshotMatchIfActive(alignedRaw)
+            if (isPhpJson) store.savePhpStudioMode(true)
             _uiState.update {
                 it.copy(
                     isGeneratingSlides = false,
                     slides = aligned,
                     playbackPositionMs = 0L,
                     activeTab = StudioTab.STUDIO,
+                    phpStudioMode = if (isPhpJson) true else it.phpStudioMode,
                     statusBanner = if (didAutoSync) {
                         "Generated ${aligned.size} slides • অডিওর সাথে অটো সিঙ্ক করা হয়েছে (${com.example.data.formatTimeMs(audioDur)}) ✓"
                     } else {
-                        "Generated ${aligned.size} live-motion 3D slides!"
+                        "Generated ${aligned.size} ${if (usePhp) "24 FPS Studio" else "live-motion 3D"} slides!"
                     }
                 )
             }
@@ -442,7 +476,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 store.saveScript(rawScript)
                 store.saveSlides(aligned)
             }
-            previewSfx(SfxCueType.FAST_AIR_WHOOSH)
+            if (usePhp) previewPhpSfx(com.example.phpstudio.PhpStudioSfx.TITLE_IN)
+            else previewSfx(SfxCueType.FAST_AIR_WHOOSH)
             AppAnalyticsTracker.logSlidesGenerated(aligned.size)
             startPlayback()
             onResult(aligned.size)
@@ -457,6 +492,67 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setCharactersEnabled(enabled: Boolean) {
         _uiState.update { it.copy(showCharacters = enabled) }
         store.saveCharactersEnabled(enabled)
+    }
+
+    fun setPhpStudioMode(enabled: Boolean) {
+        _uiState.update {
+            it.copy(
+                phpStudioMode = enabled,
+                statusBanner = if (enabled) "24 FPS Studio Motion mode enabled ✓" else "Cartoon Stage mode enabled ✓"
+            )
+        }
+        store.savePhpStudioMode(enabled)
+    }
+
+    fun setPhpStudioTheme(theme: com.example.phpstudio.PhpStudioTheme) {
+        _uiState.update {
+            it.copy(
+                phpStudioTheme = theme,
+                phpStudioMode = true,
+                statusBanner = "Theme applied: ${theme.label} (${theme.labelBn}) ✓"
+            )
+        }
+        store.savePhpStudioTheme(theme.key)
+        store.savePhpStudioMode(true)
+    }
+
+    fun loadPhpDemoScript() {
+        val demo = com.example.phpstudio.PhpScriptParser.SAMPLE_DEMO_SCRIPT
+        val theme = _uiState.value.phpStudioTheme
+        val parsed = com.example.phpstudio.PhpStudioSyncHelper.phpSlidesToMotionSlides(
+            com.example.phpstudio.PhpScriptParser.parseScript(demo, theme),
+            theme
+        )
+        store.savePhpStudioMode(true)
+        store.saveScript(demo)
+        store.saveSlides(parsed)
+        _uiState.update {
+            it.copy(
+                scriptText = demo,
+                slides = parsed,
+                phpStudioMode = true,
+                playbackPositionMs = 0L,
+                activeTab = StudioTab.STUDIO,
+                statusBanner = "Loaded ${parsed.size} Motion Studio demo slides ✓"
+            )
+        }
+        previewPhpSfx(com.example.phpstudio.PhpStudioSfx.SHIMMER)
+        startPlayback()
+    }
+
+    fun clearScript() {
+        scriptSaveJob?.cancel()
+        store.saveScript("")
+        _uiState.update {
+            it.copy(scriptText = "", statusBanner = "Script cleared.")
+        }
+    }
+
+    fun previewPhpSfx(sfx: com.example.phpstudio.PhpStudioSfx) {
+        if (!_uiState.value.sfxEnabled) return
+        viewModelScope.launch {
+            com.example.phpstudio.PhpSfxEngine.play(sfx, volume = _uiState.value.sfxVolume)
+        }
     }
 
     fun setDualSocialCtaEnabled(enabled: Boolean) {
@@ -883,7 +979,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setExportFps(fps: Int) {
-        val clean = if (fps >= 60) 60 else 30
+        val clean = when {
+            fps >= 60 -> 60
+            fps <= 24 -> 24
+            else -> 30
+        }
         _uiState.update { it.copy(exportFps = clean) }
         store.saveExportFps(clean)
     }
@@ -932,12 +1032,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val quietNote = if (track.isQuiet) {
                     " • অডিও সাউন্ড কম (${track.loudnessDb.toInt()} dB) — অটো বুস্ট চালু ✓"
                 } else ""
+                val pauses = audioEngine.detectedSpeechPausesMs()
                 _uiState.update {
                     it.copy(
                         audioTrack = track,
                         slides = alignedSlides,
                         isLoadingAudio = false,
                         playbackPositionMs = 0L,
+                        speechPausesMs = pauses,
                         statusBanner = "Loaded ${track.fileName}$syncNote$quietNote"
                     )
                 }
@@ -1060,14 +1162,30 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     if (updated.sfxEnabled) {
                         if (activeIdx != lastSfxSlideIdx) {
                             lastSfxSlideIdx = activeIdx
-                            val isIslamic = SemanticSfxMatcher.isIslamicText(slide.text.lowercase())
-                            val cue = SfxCatalog.pickNonRepeating(
-                                candidates = listOf(slide.sfxCue),
-                                previousCue = lastPlayedSfxCue,
-                                isIslamicContext = isIslamic
-                            )
-                            lastPlayedSfxCue = cue
-                            launch { sfxEngine.play(cue, duckForVoiceover = hasVoice) }
+                            val phpSfxKey = slide.phpSfxKey.takeIf { it.isNotBlank() }
+                            val phpSfx = if (updated.phpStudioMode || phpSfxKey != null) {
+                                com.example.phpstudio.PhpStudioSfx.fromKey(phpSfxKey)
+                                    ?: if (activeIdx == 0) com.example.phpstudio.PhpStudioSfx.TITLE_IN
+                                    else com.example.phpstudio.PhpStudioSfx.TRANSITION_SWOOSH
+                            } else null
+                            if (phpSfx != null) {
+                                launch {
+                                    com.example.phpstudio.PhpSfxEngine.play(
+                                        sfx = phpSfx,
+                                        volume = updated.sfxVolume,
+                                        duckForVoiceover = hasVoice
+                                    )
+                                }
+                            } else {
+                                val isIslamic = SemanticSfxMatcher.isIslamicText(slide.text.lowercase())
+                                val cue = SfxCatalog.pickNonRepeating(
+                                    candidates = listOf(slide.sfxCue),
+                                    previousCue = lastPlayedSfxCue,
+                                    isIslamicContext = isIslamic
+                                )
+                                lastPlayedSfxCue = cue
+                                launch { sfxEngine.play(cue, duckForVoiceover = hasVoice) }
+                            }
                         }
 
                         // Secondary mid-scene ambience / action SFX for longer slides (>= 3.2s)
@@ -1202,6 +1320,22 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) { store.saveSlides(list) }
     }
 
+    fun moveSlide(fromIndex: Int, toIndex: Int) {
+        val current = _uiState.value.slides.toMutableList()
+        if (fromIndex !in current.indices || toIndex !in current.indices || fromIndex == toIndex) return
+        val moved = current.removeAt(fromIndex)
+        current.add(toIndex, moved)
+        var cursor = 0L
+        val reindexed = current.mapIndexed { idx, s ->
+            val dur = s.durationMs.coerceAtLeast(1000L)
+            val updated = s.copy(index = idx, startMs = cursor, endMs = cursor + dur)
+            cursor += dur
+            updated
+        }
+        _uiState.update { it.copy(slides = reindexed, statusBanner = "Slide reordered (#${toIndex + 1})") }
+        viewModelScope.launch(Dispatchers.IO) { store.saveSlides(reindexed) }
+    }
+
     fun nudgeSlideTiming(slideId: String, startDeltaMs: Long, endDeltaMs: Long) {
         val current = _uiState.value.slides
         val idx = current.indexOfFirst { it.id == slideId }
@@ -1292,9 +1426,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         viewModelScope.launch {
-            // Exact spoken-duration weighting + full-length 50ms speech-pause snapping off main thread!
+            val pauses = state.speechPausesMs.ifEmpty { audioEngine.detectedSpeechPausesMs() }
             val synced = withContext(Dispatchers.Default) {
-                computeWeightedSyncedSlides(slides, targetTotalMs)
+                if (audioDur > 500L && pauses.isNotEmpty()) {
+                    com.example.phpstudio.PhpStudioSyncHelper.autoSyncSlidesToPauses(slides, targetTotalMs, pauses)
+                } else {
+                    computeWeightedSyncedSlides(slides, targetTotalMs)
+                }
             }
 
             val totalSecLabel = com.example.data.formatTimeMs(targetTotalMs)
@@ -1909,7 +2047,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             autoDuckingEnabled = state.autoDuckingEnabled,
             duckDepth = state.duckDepth,
             promoteApp = state.promoteApp,
-            excludedAudioRangesMs = excludedAudioRangesMs
+            excludedAudioRangesMs = excludedAudioRangesMs,
+            phpStudioMode = state.phpStudioMode,
+            phpStudioThemeKey = state.phpStudioTheme.key
         )
         VideoExportService.start(getApplication(), req)
     }

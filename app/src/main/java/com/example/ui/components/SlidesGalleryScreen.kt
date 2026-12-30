@@ -100,6 +100,7 @@ fun SlidesGalleryScreen(
     onPreviewSfx: (SfxCueType) -> Unit,
     onLoadDemo: () -> Unit,
     onOpenVisualPlanReview: () -> Unit = {},
+    onMoveSlide: (Int, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var rolePickerSlide by remember { mutableStateOf<MotionSlide?>(null) }
@@ -248,7 +249,11 @@ fun SlidesGalleryScreen(
                         FactCheckOverride.AUTO -> onPreviewSfx(SfxCueType.BUBBLE_POP)
                     }
                 },
-                onDelete = { onDeleteSlide(slide.id) }
+                onDelete = { onDeleteSlide(slide.id) },
+                canMoveUp = slide.index > 0,
+                canMoveDown = slide.index < slides.lastIndex,
+                onMoveUp = { onMoveSlide(slide.index, slide.index - 1) },
+                onMoveDown = { onMoveSlide(slide.index, slide.index + 1) }
             )
         }
 
@@ -322,7 +327,11 @@ private fun SlideItemCard(
     onTapEmojiBadge: () -> Unit,
     onTapSfxBadge: () -> Unit,
     onSelectFactCheck: (FactCheckOverride) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    canMoveUp: Boolean = false,
+    canMoveDown: Boolean = false,
+    onMoveUp: () -> Unit = {},
+    onMoveDown: () -> Unit = {}
 ) {
     val borderColor = if (isActive) CyanPrimary else StudioBorder
     Surface(
@@ -471,27 +480,91 @@ private fun SlideItemCard(
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IconButton(
-                    onClick = onTapCustomize,
-                    modifier = Modifier.testTag("edit_slide_btn_${slide.index}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = stringResource(R.string.cd_edit_slide),
-                        tint = CyanPrimary,
-                        modifier = Modifier.size(19.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                    IconButton(
+                        onClick = onMoveUp,
+                        enabled = canMoveUp,
+                        modifier = Modifier.testTag("move_slide_up_${slide.index}")
+                    ) {
+                        Text(
+                            text = "↑",
+                            color = if (canMoveUp) GoldPrimary else TextMuted.copy(alpha = 0.35f),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp
+                        )
+                    }
+                    IconButton(
+                        onClick = onMoveDown,
+                        enabled = canMoveDown,
+                        modifier = Modifier.testTag("move_slide_down_${slide.index}")
+                    ) {
+                        Text(
+                            text = "↓",
+                            color = if (canMoveDown) GoldPrimary else TextMuted.copy(alpha = 0.35f),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp
+                        )
+                    }
                 }
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.testTag("delete_slide_btn_${slide.index}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = stringResource(R.string.cd_delete_slide),
-                        tint = TextMuted,
-                        modifier = Modifier.size(19.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                    IconButton(
+                        onClick = onTapCustomize,
+                        modifier = Modifier.testTag("edit_slide_btn_${slide.index}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = stringResource(R.string.cd_edit_slide),
+                            tint = CyanPrimary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.testTag("delete_slide_btn_${slide.index}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = stringResource(R.string.cd_delete_slide),
+                            tint = TextMuted,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+            }
+        }
+        if (slide.phpCardStyle.isNotBlank() || slide.phpSfxKey.isNotBlank()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (slide.phpCardStyle.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = GoldPrimary.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "Card: ${slide.phpCardStyle}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = GoldPrimary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                if (slide.phpSfxKey.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = CyanPrimary.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "SFX: ${slide.phpSfxKey}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = CyanPrimary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
         }

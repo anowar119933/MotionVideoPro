@@ -119,6 +119,7 @@ class SlideCanvasRenderer(context: Context) {
     private val path = Path()
     private val appContext = context.applicationContext
     private val creatorDeskHost = CreatorDeskHostRenderer(context)
+    private val phpCanvasRenderer by lazy { com.example.phpstudio.PhpCanvasRenderer(hindSiliguri) }
 
     private data class CachedTextLayout(
         val layout: StaticLayout,
@@ -160,13 +161,41 @@ class SlideCanvasRenderer(context: Context) {
         studioBgVersion: Int = StudioBackgroundManager.currentVersion(),
         isPreview: Boolean = false,
         previousSlide: MotionSlide? = null,
-        promoteApp: Boolean = false
+        promoteApp: Boolean = false,
+        phpStudioMode: Boolean = false,
+        phpStudioTheme: com.example.phpstudio.PhpStudioTheme = com.example.phpstudio.PhpStudioTheme.GOLD_DARK
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
         val isPortrait = h > w * 1.05f
         val clampedProgress = slideProgress.coerceIn(0f, 1f)
         val tf = typefaceFor(slide.fontStyle)
+
+        if (phpStudioMode) {
+            val overallProgress = if (totalSlides > 0) {
+                ((slide.index.coerceAtLeast(0) + clampedProgress) / totalSlides.toFloat()).coerceIn(0f, 1f)
+            } else clampedProgress
+            val isFinal = totalSlides > 0 && slide.index >= totalSlides - 1
+            phpCanvasRenderer.renderFrame(
+                canvas = canvas,
+                width = width,
+                height = height,
+                slide = slide,
+                slideProgress = clampedProgress,
+                globalTimeSec = globalTimeSec,
+                beatLevel = beatLevel,
+                theme = phpStudioTheme,
+                brandName = brandName.ifBlank { "MotionVideoPro" },
+                showCashflowCornerLogo = showCashflowCornerLogo && promoteApp,
+                cornerLogoBitmap = null,
+                isFinalSlide = isFinal,
+                slideIndex = slide.index.coerceAtLeast(0),
+                totalSlides = totalSlides.coerceAtLeast(1),
+                overallProgress = overallProgress,
+                context = appContext
+            )
+            return
+        }
 
         // Ensure offline custom transparent PNG character cutouts are ready for both preview & MP4
         com.example.data.CustomCharacterManager.ensureInitialized(appContext)

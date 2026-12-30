@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import com.example.data.AudioTrackInfo
+import com.example.phpstudio.PhpStudioSyncHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -53,17 +54,30 @@ class AudioEngine(private val context: Context) {
                 )
             }
 
-            // Query display filename from SAF ContentResolver
+            // Query display filename & size from SAF ContentResolver
             var displayName = "audio_track.mp3"
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                        if (idx >= 0) {
-                            displayName = cursor.getString(idx) ?: displayName
-                        }
+            var fileSizeBytes = 0L
+            context.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIdx >= 0) {
+                        displayName = cursor.getString(nameIdx) ?: displayName
+                    }
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                        fileSizeBytes = cursor.getLong(sizeIdx)
                     }
                 }
+            }
+
+            val validation = PhpStudioSyncHelper.validateAudioFile(displayName, fileSizeBytes)
+            require(validation.isValid) { validation.errorMessage }
 
             val ext = displayName.substringAfterLast('.', "mp3").lowercase()
                 .filter { it.isLetterOrDigit() }.take(6).ifBlank { "mp3" }
@@ -71,8 +85,20 @@ class AudioEngine(private val context: Context) {
             persistentAudioDir.listFiles()?.forEach { runCatching { it.delete() } }
             val localFile = File(persistentAudioDir, "active_audio.$ext")
             context.contentResolver.openInputStream(uri)?.use { input ->
+                var totalBytes = 0L
+                val buf = ByteArray(16 * 1024)
                 localFile.outputStream().use { output ->
-                    input.copyTo(output)
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        totalBytes += read
+                        if (totalBytes > PhpStudioSyncHelper.MAX_AUDIO_BYTES) {
+                            output.close()
+                            runCatching { localFile.delete() }
+                            error("Audio file exceeds the 25MB maximum limit (mp3, wav, ogg, m4a).")
+                        }
+                        output.write(buf, 0, read)
+                    }
                 }
             } ?: error("Unable to open selected audio file.")
 
@@ -580,6 +606,13 @@ class AudioEngine(private val context: Context) {
             }
         }
         return proposals
+    }
+
+    fun detectedSpeechPausesMs(): List<Long> {
+        return PhpStudioSyncHelper.detectSpeechPauses(
+            envelope = cachedSpeechEnvelope.toList(),
+            totalDurationMs = cachedDurationMs
+        )
     }
 
     fun release() {

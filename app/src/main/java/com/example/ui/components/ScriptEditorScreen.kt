@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -98,6 +99,10 @@ fun ScriptEditorScreen(
     onShowMessage: (String) -> Unit = {},
     onLoadDemoScript: () -> Unit,
     onLoadCashflowPreset: () -> Unit = {},
+    onLoadPhpDemoScript: () -> Unit = {},
+    onClearScript: () -> Unit = {},
+    onTogglePhpStudioMode: (Boolean) -> Unit = {},
+    onSelectPhpTheme: (com.example.phpstudio.PhpStudioTheme) -> Unit = {},
     onGenerateSlides: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -426,6 +431,59 @@ fun ScriptEditorScreen(
                         text = masterStats.summaryBadgeBn,
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // 24 FPS Studio JSON AI Prompt + Demo + Clear buttons
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                clipboard?.setPrimaryClip(
+                                    ClipData.newPlainText(
+                                        "Motion Studio JSON Prompt",
+                                        com.example.phpstudio.PhpScriptParser.COPY_AI_PROMPT
+                                    )
+                                )
+                                onPromptCopied()
+                            },
+                            modifier = Modifier
+                                .weight(1.3f)
+                                .heightIn(min = 48.dp)
+                                .testTag("copy_php_ai_prompt_button")
+                        ) {
+                            Text("Copy AI Prompt", fontSize = 11.sp, maxLines = 1)
+                        }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onLoadPhpDemoScript,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("load_php_demo_button")
+                        ) {
+                            Text("Studio Demo", fontSize = 11.sp, color = GoldPrimary, maxLines = 1)
+                        }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onClearScript,
+                            modifier = Modifier
+                                .weight(0.8f)
+                                .heightIn(min = 48.dp)
+                                .testTag("clear_script_button")
+                        ) {
+                            Text("Clear", fontSize = 11.sp, color = TextSecondary, maxLines = 1)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    com.example.phpstudio.PhpThemePickerBar(
+                        activeTheme = uiState.phpStudioTheme,
+                        phpStudioMode = uiState.phpStudioMode,
+                        onSelectTheme = onSelectPhpTheme,
+                        onTogglePhpMode = onTogglePhpStudioMode
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))

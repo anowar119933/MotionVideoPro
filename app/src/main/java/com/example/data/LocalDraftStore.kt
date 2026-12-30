@@ -210,10 +210,15 @@ class LocalDraftStore(context: Context) {
     fun loadDuckDepth(): Float = prefs.getFloat(KEY_DUCK_DEPTH, 0.24f).coerceIn(0.08f, 0.60f)
 
     fun saveExportFps(fps: Int) {
-        prefs.edit().putInt(KEY_EXPORT_FPS, if (fps >= 60) 60 else 30).apply()
+        val safeFps = when {
+            fps >= 60 -> 60
+            fps <= 24 -> 24
+            else -> 30
+        }
+        prefs.edit().putInt(KEY_EXPORT_FPS, safeFps).apply()
     }
 
-    fun loadExportFps(): Int = prefs.getInt(KEY_EXPORT_FPS, 30)
+    fun loadExportFps(): Int = prefs.getInt(KEY_EXPORT_FPS, 24)
 
     fun saveExportIncludeAudio(include: Boolean) {
         prefs.edit().putBoolean(KEY_EXPORT_INCLUDE_AUDIO, include).apply()
@@ -274,6 +279,20 @@ class LocalDraftStore(context: Context) {
     fun loadPromoteApp(): Boolean =
         prefs.getBoolean(KEY_PROMOTE_APP, false)
 
+    fun savePhpStudioMode(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PHP_STUDIO_MODE, enabled).apply()
+    }
+
+    fun loadPhpStudioMode(): Boolean =
+        prefs.getBoolean(KEY_PHP_STUDIO_MODE, false)
+
+    fun savePhpStudioTheme(themeKey: String) {
+        prefs.edit().putString(KEY_PHP_STUDIO_THEME, themeKey).apply()
+    }
+
+    fun loadPhpStudioTheme(): String =
+        prefs.getString(KEY_PHP_STUDIO_THEME, "gold_dark") ?: "gold_dark"
+
     fun clearAll() {
         val keepName = loadBrandName()
         val keepPhone = loadBrandPhone()
@@ -326,6 +345,8 @@ class LocalDraftStore(context: Context) {
         private const val KEY_SHOW_STUDIO_WALL_LOGO = "show_studio_wall_logo_v1"
         private const val KEY_SHOW_CASHFLOW_CORNER_LOGO = "show_cashflow_corner_logo_v1"
         private const val KEY_PROMOTE_APP = "promote_app_v1"
+        private const val KEY_PHP_STUDIO_MODE = "php_studio_mode_v1"
+        private const val KEY_PHP_STUDIO_THEME = "php_studio_theme_v1"
         const val DEFAULT_BRAND_NAME = "মো: আনোয়ার বকসী"
         const val DEFAULT_BRAND_PHONE = "01601188166"
     }

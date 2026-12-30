@@ -757,7 +757,15 @@ data class MotionSlide(
     val transition: String = "",
     val promoImages: List<String> = emptyList(),
     val isUserLocked: Boolean = false,
-    val visualMatchReason: String = ""
+    val visualMatchReason: String = "",
+    val phpSubtitle: String = "",
+    val phpCardStyle: String = "",
+    val phpBackdropKey: String = "",
+    val phpSfxKey: String = "",
+    val phpCustomCardColorsJson: String = "",
+    val phpCustomSvgIcon: String = "",
+    val phpVerdictHint: String = "",
+    val phpUiHint: String = ""
 ) {
     val durationMs: Long get() = (endMs - startMs).coerceAtLeast(1000L)
     val isAppPromo: Boolean get() = sceneType.trim().equals("app_promo", ignoreCase = true)
@@ -882,6 +890,14 @@ data class MotionSlide(
         put("promo_images", JSONArray(promoImages))
         put("isUserLocked", isUserLocked)
         put("visualMatchReason", visualMatchReason)
+        put("phpSubtitle", phpSubtitle)
+        put("phpCardStyle", phpCardStyle)
+        put("phpBackdropKey", phpBackdropKey)
+        put("phpSfxKey", phpSfxKey)
+        put("phpCustomCardColorsJson", phpCustomCardColorsJson)
+        put("phpCustomSvgIcon", phpCustomSvgIcon)
+        put("phpVerdictHint", phpVerdictHint)
+        put("phpUiHint", phpUiHint)
     }
 
     companion object {
@@ -1045,7 +1061,15 @@ data class MotionSlide(
                     (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
                 } ?: emptyList(),
                 isUserLocked = obj.optBoolean("isUserLocked", false),
-                visualMatchReason = obj.optString("visualMatchReason", "")
+                visualMatchReason = obj.optString("visualMatchReason", ""),
+                phpSubtitle = obj.optString("phpSubtitle", ""),
+                phpCardStyle = obj.optString("phpCardStyle", ""),
+                phpBackdropKey = obj.optString("phpBackdropKey", ""),
+                phpSfxKey = obj.optString("phpSfxKey", ""),
+                phpCustomCardColorsJson = obj.optString("phpCustomCardColorsJson", ""),
+                phpCustomSvgIcon = obj.optString("phpCustomSvgIcon", ""),
+                phpVerdictHint = obj.optString("phpVerdictHint", ""),
+                phpUiHint = obj.optString("phpUiHint", "")
             )
         }
     }

@@ -182,6 +182,57 @@ fun SlideCustomizerSheet(
                 modifier = Modifier.fillMaxWidth().testTag("customizer_text_field")
             )
 
+            // Studio Motion Slide Fields (subtitle, cardStyle, exact 13 SFX)
+            SectionLabel("24 FPS Studio Motion (Subtitle • Card Style • 13 SFX)")
+            OutlinedTextField(
+                value = draft.phpSubtitle,
+                onValueChange = { draft = draft.copy(phpSubtitle = it) },
+                label = { Text("Studio Subtitle (ঐচ্ছিক সাবটাইটেল)") },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = HindSiliguriFamily),
+                minLines = 1,
+                maxLines = 3,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().testTag("customizer_php_subtitle")
+            )
+            Text(text = "Card Style", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf("spotlight", "split", "vs", "checklist", "hero", "flow", "quote", "stat").forEach { cs ->
+                    val selected = draft.phpCardStyle.equals(cs, ignoreCase = true)
+                    FilterChip(
+                        selected = selected,
+                        onClick = { draft = draft.copy(phpCardStyle = cs) },
+                        label = { Text(cs, fontSize = 11.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("php_card_style_$cs"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GoldPrimary.copy(alpha = 0.24f),
+                            selectedLabelColor = GoldPrimary
+                        )
+                    )
+                }
+            }
+            Text(text = "Studio 44.1kHz SFX (13 Exact Effects)", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                com.example.phpstudio.PhpStudioSfx.entries.forEach { sfx ->
+                    val selected = draft.phpSfxKey.equals(sfx.key, ignoreCase = true)
+                    FilterChip(
+                        selected = selected,
+                        onClick = { draft = draft.copy(phpSfxKey = sfx.key) },
+                        label = { Text(sfx.label, fontSize = 11.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("php_sfx_${sfx.key}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CyanPrimary.copy(alpha = 0.22f),
+                            selectedLabelColor = CyanPrimary
+                        )
+                    )
+                }
+            }
+
             // Scene Type & Optional Override Controls
             SectionLabel("সিনের ধরন ও ঐচ্ছিক মান (অটো-ম্যাচের চেয়ে অগ্রাধিকার)")
             Row(

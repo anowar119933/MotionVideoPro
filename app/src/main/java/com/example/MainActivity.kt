@@ -378,7 +378,9 @@ private fun MotionVideoProApp(
                             onUpdateActiveSlide = viewModel::updateSlideQuick,
                             onPreviewSfx = viewModel::previewSfx,
                             onAutoRematchAll = viewModel::autoRematchAllSlides,
-                            onOpenVisualPlanReview = viewModel::openVisualPlanReview
+                            onOpenVisualPlanReview = viewModel::openVisualPlanReview,
+                            onTogglePhpStudioMode = viewModel::setPhpStudioMode,
+                            onSelectPhpTheme = viewModel::setPhpStudioTheme
                         )
 
                         StudioTab.SCRIPT -> ScriptEditorScreen(
@@ -394,6 +396,10 @@ private fun MotionVideoProApp(
                             onShowMessage = viewModel::showMessage,
                             onLoadDemoScript = viewModel::loadDemoScript,
                             onLoadCashflowPreset = viewModel::loadCashflowPreset,
+                            onLoadPhpDemoScript = viewModel::loadPhpDemoScript,
+                            onClearScript = viewModel::clearScript,
+                            onTogglePhpStudioMode = viewModel::setPhpStudioMode,
+                            onSelectPhpTheme = viewModel::setPhpStudioTheme,
                             onGenerateSlides = {
                                 viewModel.generateSlidesFromScriptAsync {}
                             }
@@ -415,7 +421,8 @@ private fun MotionVideoProApp(
                             onQuickUpdateSlide = viewModel::updateSlideQuick,
                             onPreviewSfx = viewModel::previewSfx,
                             onLoadDemo = viewModel::loadDemoScript,
-                            onOpenVisualPlanReview = viewModel::openVisualPlanReview
+                            onOpenVisualPlanReview = viewModel::openVisualPlanReview,
+                            onMoveSlide = viewModel::moveSlide
                         )
 
                         StudioTab.EXPORT -> ExportScreen(
@@ -464,7 +471,9 @@ private fun MotionVideoProApp(
                             onAutoSyncAudio = viewModel::autoSyncSlidesToAudioPauses,
                             onStartExport = requestPermissionsAndExport,
                             onCancelExport = viewModel::cancelExport,
-                            onResetExport = viewModel::resetExportState
+                            onResetExport = viewModel::resetExportState,
+                            onTogglePhpStudioMode = viewModel::setPhpStudioMode,
+                            onSelectPhpTheme = viewModel::setPhpStudioTheme
                         )
 
                         StudioTab.GUIDE -> GuidePageScreen(

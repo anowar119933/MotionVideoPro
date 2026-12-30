@@ -153,6 +153,8 @@ fun StudioPreviewScreen(
     onPreviewSfx: (SfxCueType) -> Unit = {},
     onAutoRematchAll: () -> Unit = {},
     onOpenVisualPlanReview: () -> Unit = {},
+    onTogglePhpStudioMode: (Boolean) -> Unit = {},
+    onSelectPhpTheme: (com.example.phpstudio.PhpStudioTheme) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -326,13 +328,28 @@ fun StudioPreviewScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Live 3D Canvas Preview Frame (100% watermark-free across all 4 social sizes!)
+        // 24 FPS Studio Motion / Cartoon Stage Mode + 5 Exact Themes Picker
+        com.example.phpstudio.PhpThemePickerBar(
+            activeTheme = uiState.phpStudioTheme,
+            phpStudioMode = uiState.phpStudioMode,
+            onSelectTheme = onSelectPhpTheme,
+            onTogglePhpMode = onTogglePhpStudioMode,
+            modifier = Modifier
+                .widthIn(max = 580.dp)
+                .fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Live 3D / 24 FPS Studio Canvas Preview Frame (100% watermark-free across all 4 social sizes!)
         val maxPreviewWidth = when (uiState.aspectRatio) {
             AspectRatioMode.PORTRAIT_9_16 -> 300.dp
             AspectRatioMode.INSTAGRAM_4_5 -> 340.dp
             AspectRatioMode.FACEBOOK_1_1 -> 380.dp
             AspectRatioMode.LANDSCAPE_16_9 -> 560.dp
         }
+        val frameAccent = if (uiState.phpStudioMode) uiState.phpStudioTheme.primaryColor else CyanPrimary
+        val frameBorder = if (uiState.phpStudioMode) uiState.phpStudioTheme.borderColor else StudioBorder
         Box(
             modifier = Modifier
                 .widthIn(max = maxPreviewWidth)
@@ -341,11 +358,11 @@ fun StudioPreviewScreen(
                 .shadow(
                     elevation = 20.dp,
                     shape = RoundedCornerShape(22.dp),
-                    ambientColor = CyanPrimary.copy(alpha = 0.45f),
-                    spotColor = CyanPrimary.copy(alpha = 0.45f)
+                    ambientColor = frameAccent.copy(alpha = 0.45f),
+                    spotColor = frameAccent.copy(alpha = 0.45f)
                 )
                 .clip(RoundedCornerShape(22.dp))
-                .border(1.5.dp, StudioBorder, RoundedCornerShape(22.dp))
+                .border(1.5.dp, frameBorder, RoundedCornerShape(22.dp))
                 .clickable { if (uiState.slides.isNotEmpty()) onEditActiveSlide() }
                 .testTag("video_preview_canvas")
         ) {
@@ -388,7 +405,9 @@ fun StudioPreviewScreen(
                             studioBgVersion = bgVer,
                             isPreview = true,
                             previousSlide = prevSlide,
-                            promoteApp = uiState.promoteApp
+                            promoteApp = uiState.promoteApp,
+                            phpStudioMode = uiState.phpStudioMode,
+                            phpStudioTheme = uiState.phpStudioTheme
                         )
                         native.restore()
                     }

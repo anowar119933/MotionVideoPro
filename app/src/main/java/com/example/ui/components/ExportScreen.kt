@@ -151,6 +151,8 @@ fun ExportScreen(
     onStartExport: () -> Unit,
     onCancelExport: () -> Unit,
     onResetExport: () -> Unit,
+    onTogglePhpStudioMode: (Boolean) -> Unit = {},
+    onSelectPhpTheme: (com.example.phpstudio.PhpStudioTheme) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -410,8 +412,9 @@ fun ExportScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         listOf(
+                            24 to "Cinema • Studio",
                             30 to "Smooth • Balanced",
-                            60 to "Ultra • Live Motion"
+                            60 to "Ultra • Live"
                         ).forEach { (fps, desc) ->
                             val selected = uiState.exportFps == fps
                             Column(
@@ -444,6 +447,14 @@ fun ExportScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    com.example.phpstudio.PhpThemePickerBar(
+                        activeTheme = uiState.phpStudioTheme,
+                        phpStudioMode = uiState.phpStudioMode,
+                        onSelectTheme = onSelectPhpTheme,
+                        onTogglePhpMode = onTogglePhpStudioMode
+                    )
 
                     Spacer(modifier = Modifier.height(14.dp))
 

@@ -180,6 +180,8 @@ class VideoExporter(private val context: Context) {
         duckDepth: Float = 0.24f,
         promoteApp: Boolean = false,
         excludedAudioRangesMs: List<Pair<Long, Long>> = emptyList(),
+        phpStudioMode: Boolean = false,
+        phpStudioTheme: com.example.phpstudio.PhpStudioTheme = com.example.phpstudio.PhpStudioTheme.GOLD_DARK,
         onProgress: (Float, String) -> Unit
     ): Result<ExportResult> = withContext(Dispatchers.IO) {
         runCatching {
@@ -203,7 +205,11 @@ class VideoExporter(private val context: Context) {
                 "কম RAM ফোনে ক্র্যাশ এড়াতে স্বয়ংক্রিয়ভাবে ${exportQuality.badge} থেকে 720p HD-তে নামানো হয়েছে।"
             } else null
 
-            val fps = if (exportFps >= 60) 60 else 30
+            val fps = when {
+                exportFps >= 60 -> 60
+                exportFps <= 24 -> 24
+                else -> 30
+            }
             val durationMs = totalDurationMs.coerceAtLeast(slides.maxOf { it.endMs }).coerceAtLeast(1000L)
             val totalFrames = ((durationMs * fps) / 1000L).toInt().coerceAtLeast(fps)
 
@@ -258,7 +264,8 @@ class VideoExporter(private val context: Context) {
                             bgmVolume = bgmVolume,
                             autoDuckingEnabled = autoDuckingEnabled,
                             duckDepth = duckDepth,
-                            excludedAudioRangesMs = excludedAudioRangesMs
+                            excludedAudioRangesMs = excludedAudioRangesMs,
+                            phpStudioMode = phpStudioMode
                         )
                         val mixedPcm = mixed.first
                         val hasContent = mixed.second
@@ -306,6 +313,8 @@ class VideoExporter(private val context: Context) {
                     showCashflowCornerLogo = showCashflowCornerLogo,
                     studioBgVersion = studioBgVersion,
                     promoteApp = promoteApp,
+                    phpStudioMode = phpStudioMode,
+                    phpStudioTheme = phpStudioTheme,
                     onProgress = onProgress
                 )
 
@@ -344,6 +353,8 @@ class VideoExporter(private val context: Context) {
                         showCashflowCornerLogo = showCashflowCornerLogo,
                         studioBgVersion = studioBgVersion,
                         promoteApp = promoteApp,
+                        phpStudioMode = phpStudioMode,
+                        phpStudioTheme = phpStudioTheme,
                         onProgress = onProgress
                     )
                 }
@@ -466,6 +477,8 @@ class VideoExporter(private val context: Context) {
         showCashflowCornerLogo: Boolean = true,
         studioBgVersion: Int,
         promoteApp: Boolean = false,
+        phpStudioMode: Boolean = false,
+        phpStudioTheme: com.example.phpstudio.PhpStudioTheme = com.example.phpstudio.PhpStudioTheme.GOLD_DARK,
         onProgress: (Float, String) -> Unit
     ): Pair<Boolean, Boolean> {
         val width = plan.width
@@ -639,7 +652,9 @@ class VideoExporter(private val context: Context) {
                             showStudioWallLogo = showStudioWallLogo,
                             showCashflowCornerLogo = showCashflowCornerLogo,
                             studioBgVersion = studioBgVersion,
-                            promoteApp = promoteApp
+                            promoteApp = promoteApp,
+                            phpStudioMode = phpStudioMode,
+                            phpStudioTheme = phpStudioTheme
                         )
 
                         val item = RenderedSlot(slot, frameIdx, isEos = false)
@@ -749,6 +764,8 @@ class VideoExporter(private val context: Context) {
         showCashflowCornerLogo: Boolean = true,
         studioBgVersion: Int,
         promoteApp: Boolean = false,
+        phpStudioMode: Boolean = false,
+        phpStudioTheme: com.example.phpstudio.PhpStudioTheme = com.example.phpstudio.PhpStudioTheme.GOLD_DARK,
         onProgress: (Float, String) -> Unit
     ): Boolean {
         val width = plan.width
@@ -877,7 +894,9 @@ class VideoExporter(private val context: Context) {
                     showStudioWallLogo = showStudioWallLogo,
                     showCashflowCornerLogo = showCashflowCornerLogo,
                     studioBgVersion = studioBgVersion,
-                    promoteApp = promoteApp
+                    promoteApp = promoteApp,
+                    phpStudioMode = phpStudioMode,
+                    phpStudioTheme = phpStudioTheme
                 )
 
                 val sCanvas = try {
@@ -1264,7 +1283,9 @@ class VideoExporter(private val context: Context) {
         showStudioWallLogo: Boolean,
         showCashflowCornerLogo: Boolean = true,
         studioBgVersion: Int,
-        promoteApp: Boolean = false
+        promoteApp: Boolean = false,
+        phpStudioMode: Boolean = false,
+        phpStudioTheme: com.example.phpstudio.PhpStudioTheme = com.example.phpstudio.PhpStudioTheme.GOLD_DARK
     ) {
         val posMs = posMsDouble.toLong()
         val activeIdx = slides.indexOfFirst { posMs in it.startMs until it.endMs }
@@ -1307,7 +1328,9 @@ class VideoExporter(private val context: Context) {
             showCashflowCornerLogo = showCashflowCornerLogo,
             studioBgVersion = studioBgVersion,
             previousSlide = prevSlide,
-            promoteApp = promoteApp
+            promoteApp = promoteApp,
+            phpStudioMode = phpStudioMode,
+            phpStudioTheme = phpStudioTheme
         )
     }
 
@@ -1511,7 +1534,8 @@ class VideoExporter(private val context: Context) {
         bgmVolume: Float = 0.55f,
         autoDuckingEnabled: Boolean = true,
         duckDepth: Float = 0.24f,
-        excludedAudioRangesMs: List<Pair<Long, Long>> = emptyList()
+        excludedAudioRangesMs: List<Pair<Long, Long>> = emptyList(),
+        phpStudioMode: Boolean = false
     ): Pair<ShortArray, Boolean> {
         val totalSamples = (((durationMs / 1000.0) * targetSampleRate).toInt()).coerceAtLeast(targetSampleRate)
         val mixFloat = FloatArray(totalSamples)
@@ -1674,7 +1698,62 @@ class VideoExporter(private val context: Context) {
                     }
                 }
 
-                mixCueAtMs(cue, slide.startMs)
+                val phpSfxKey = slide.phpSfxKey.takeIf { it.isNotBlank() }
+                val phpSfx = if (phpStudioMode || phpSfxKey != null) {
+                    com.example.phpstudio.PhpStudioSfx.fromKey(phpSfxKey)
+                        ?: if (slide.index == 0) com.example.phpstudio.PhpStudioSfx.TITLE_IN
+                        else com.example.phpstudio.PhpStudioSfx.TRANSITION_SWOOSH
+                } else null
+
+                if (phpSfx != null) {
+                    val startFrame = ((slide.startMs / 1000.0) * targetSampleRate).toInt().coerceAtLeast(0)
+                    com.example.phpstudio.PhpSfxEngine.mixIntoFloatBuffer(
+                        mixBuffer = mixFloat,
+                        sampleRate = targetSampleRate,
+                        offsetFrames = startFrame,
+                        sfx = phpSfx,
+                        gain = (gain * 0.85f).coerceIn(0.12f, 0.72f),
+                        channels = 1
+                    )
+                    // Secondary synchronized card entrance & verdict/UI cues for 24 FPS PHP Studio feel
+                    if (slide.durationMs >= 1600L) {
+                        val cardFrame = (((slide.startMs + 180L) / 1000.0) * targetSampleRate).toInt()
+                        com.example.phpstudio.PhpSfxEngine.mixIntoFloatBuffer(
+                            mixFloat, targetSampleRate, cardFrame,
+                            com.example.phpstudio.PhpStudioSfx.CARD_IN,
+                            gain = (gain * 0.48f).coerceIn(0.08f, 0.42f), channels = 1
+                        )
+                    }
+                    val verdict = com.example.phpstudio.PhpBrandCatalog.detectVerdictAndUi(
+                        slide.headline.ifBlank { slide.text }, slide.phpSubtitle, slide.phpVerdictHint, slide.phpUiHint
+                    )
+                    if (verdict.verdict == com.example.phpstudio.VerdictKind.CORRECT && phpSfx != com.example.phpstudio.PhpStudioSfx.CORRECT) {
+                        val vFrame = (((slide.startMs + (slide.durationMs * 0.25f).toLong()) / 1000.0) * targetSampleRate).toInt()
+                        com.example.phpstudio.PhpSfxEngine.mixIntoFloatBuffer(
+                            mixFloat, targetSampleRate, vFrame,
+                            com.example.phpstudio.PhpStudioSfx.CORRECT,
+                            gain = (gain * 0.62f).coerceIn(0.10f, 0.50f), channels = 1
+                        )
+                    } else if (verdict.verdict == com.example.phpstudio.VerdictKind.WRONG && phpSfx != com.example.phpstudio.PhpStudioSfx.WRONG) {
+                        val vFrame = (((slide.startMs + (slide.durationMs * 0.25f).toLong()) / 1000.0) * targetSampleRate).toInt()
+                        com.example.phpstudio.PhpSfxEngine.mixIntoFloatBuffer(
+                            mixFloat, targetSampleRate, vFrame,
+                            com.example.phpstudio.PhpStudioSfx.WRONG,
+                            gain = (gain * 0.62f).coerceIn(0.10f, 0.50f), channels = 1
+                        )
+                    }
+                    if (verdict.showUiMockup && verdict.mockupType == "button" && slide.durationMs >= 2600L) {
+                        val clickFrame = (((slide.startMs + (slide.durationMs * 0.66f).toLong()) / 1000.0) * targetSampleRate).toInt()
+                        com.example.phpstudio.PhpSfxEngine.mixIntoFloatBuffer(
+                            mixFloat, targetSampleRate, clickFrame,
+                            com.example.phpstudio.PhpStudioSfx.MOUSE_CLICK,
+                            gain = (gain * 0.55f).coerceIn(0.08f, 0.45f), channels = 1
+                        )
+                    }
+                    hasRealAudio = true
+                } else {
+                    mixCueAtMs(cue, slide.startMs)
+                }
 
                 // Subtle secondary mid-scene ambience / action SFX on longer slides
                 val secondaryCue = slide.secondarySfxKey.takeIf { it.isNotBlank() }?.let { key ->
