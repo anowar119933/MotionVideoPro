@@ -230,6 +230,15 @@ fun SlidesGalleryScreen(
             )
         }
 
+        item {
+            com.example.ads.NativeAdvancedAdCard(
+                adUnitId = com.example.ads.AdMobConfig.NATIVE_ADVANCED_ID,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 600.dp)
+            )
+        }
+
         item { Spacer(modifier = Modifier.height(12.dp)) }
     }
 

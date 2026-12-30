@@ -586,6 +586,13 @@ fun StudioPreviewScreen(
             }
         }
 
+        Spacer(modifier = Modifier.height(12.dp))
+        com.example.ads.NativeAdvancedAdCard(
+            adUnitId = com.example.ads.AdMobConfig.NATIVE_ADVANCED_ID,
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 600.dp)
+        )
         Spacer(modifier = Modifier.height(16.dp))
     }
 }

@@ -555,6 +555,10 @@ fun ScriptEditorScreen(
                 }
             }
 
+            com.example.ads.AdaptiveBannerAd(
+                adUnitId = com.example.ads.AdMobConfig.BANNER_SECONDARY_ID,
+                modifier = Modifier.fillMaxWidth()
+            )
             Spacer(modifier = Modifier.height(12.dp))
         }
     }

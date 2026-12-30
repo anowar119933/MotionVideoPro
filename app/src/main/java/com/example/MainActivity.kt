@@ -86,6 +86,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ads.AdaptiveBannerAd
+import com.example.ads.AdMobConfig
+import com.example.ads.AdMobManager
+import com.example.ads.RewardedInterstitialPromptDialog
 import com.example.analytics.AppAnalyticsTracker
 import com.example.data.ExportState
 import com.example.data.StudioTab
@@ -158,7 +162,18 @@ class MainActivity : ComponentActivity() {
             AppAnalyticsTracker.init(this)
             AppAnalyticsTracker.logAppOpen()
             AppAnalyticsTracker.logScreenView("STUDIO")
+            AdMobManager.init(this)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AdMobManager.onAppForegrounded(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AdMobManager.onAppBackgrounded()
     }
 }
 
@@ -172,18 +187,29 @@ private fun MotionVideoProApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val copiedPromptMsg = stringResource(R.string.btn_copied_prompt)
     val context = LocalContext.current
+    val activity = context as? Activity
     val isExporting = uiState.exportState is ExportState.Rendering
+    val showRewardedPrompt = remember { mutableStateOf(false) }
 
-    // Keep screen awake while video export is actively rendering
+    // Keep screen awake & pause full-screen ads while video export is actively rendering
     DisposableEffect(isExporting, context) {
-        val window = (context as? Activity)?.window
+        AdMobManager.setExportInProgress(isExporting)
+        val window = activity?.window
         if (isExporting) {
             window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         onDispose {
+            AdMobManager.setExportInProgress(false)
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    // Show Interstitial once export finishes successfully (respects cooldown)
+    LaunchedEffect(uiState.exportState) {
+        if (uiState.exportState is ExportState.Success && activity != null) {
+            AdMobManager.showInterstitialIfReady(activity, ignoreCooldown = false)
         }
     }
 
@@ -206,7 +232,7 @@ private fun MotionVideoProApp(
         }
     }
 
-    val requestPermissionsAndExport: () -> Unit = {
+    val proceedWithExport: () -> Unit = {
         when {
             Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
                 ContextCompat.checkSelfPermission(
@@ -225,6 +251,18 @@ private fun MotionVideoProApp(
             else -> {
                 viewModel.startExport()
             }
+        }
+    }
+
+    val requestPermissionsAndExport: () -> Unit = {
+        if (
+            activity != null &&
+            !AdMobManager.isPriorityPassActive() &&
+            AdMobManager.hasRewardedInterstitialReady()
+        ) {
+            showRewardedPrompt.value = true
+        } else {
+            proceedWithExport()
         }
     }
 
@@ -314,10 +352,27 @@ private fun MotionVideoProApp(
             },
             bottomBar = {
                 if (!useRail) {
-                    StudioBottomBar(
-                        activeTab = uiState.activeTab,
-                        slideCount = uiState.slides.size,
-                        onSelectTab = viewModel::selectTab
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        AdaptiveBannerAd(
+                            adUnitId = AdMobConfig.BANNER_PRIMARY_ID,
+                            isBottomDocked = true,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                        StudioBottomBar(
+                            activeTab = uiState.activeTab,
+                            slideCount = uiState.slides.size,
+                            onSelectTab = { tab ->
+                                if (tab != uiState.activeTab && activity != null) {
+                                    AdMobManager.maybeShowTabInterstitial(activity)
+                                }
+                                viewModel.selectTab(tab)
+                            }
+                        )
+                    }
+                } else {
+                    AdaptiveBannerAd(
+                        adUnitId = AdMobConfig.BANNER_PRIMARY_ID,
+                        isBottomDocked = true
                     )
                 }
             }
@@ -401,7 +456,11 @@ private fun MotionVideoProApp(
                             onTogglePhpStudioMode = viewModel::setPhpStudioMode,
                             onSelectPhpTheme = viewModel::setPhpStudioTheme,
                             onGenerateSlides = {
-                                viewModel.generateSlidesFromScriptAsync {}
+                                viewModel.generateSlidesFromScriptAsync {
+                                    if (activity != null) {
+                                        AdMobManager.showInterstitialIfReady(activity, ignoreCooldown = false)
+                                    }
+                                }
                             }
                         )
 
@@ -681,6 +740,25 @@ private fun MotionVideoProApp(
                 ) {
                     Text("বাতিল", color = TextSecondary)
                 }
+            }
+        )
+    }
+
+    // Policy-compliant Rewarded Interstitial prompt before free video export
+    if (showRewardedPrompt.value) {
+        RewardedInterstitialPromptDialog(
+            onWatchAndExport = {
+                showRewardedPrompt.value = false
+                if (activity != null) {
+                    AdMobManager.showRewardedInterstitial(activity) {
+                        proceedWithExport()
+                    }
+                } else {
+                    proceedWithExport()
+                }
+            },
+            onDismiss = {
+                showRewardedPrompt.value = false
             }
         )
     }
