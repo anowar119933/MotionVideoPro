@@ -716,11 +716,9 @@ private fun StudioTopHeader(
             MotionVideoProLogo(iconSize = 26.dp, compact = true)
 
             Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
             ) {
                 PremiumCompactBoxButton(
                     text = "Projects",
@@ -731,22 +729,6 @@ private fun StudioTopHeader(
                     modifier = Modifier.testTag("open_projects_button")
                 )
                 PremiumCompactBoxButton(
-                    text = "FB Ad",
-                    icon = Icons.Default.Campaign,
-                    accentStart = BtnEmerald,
-                    accentEnd = BtnEmeraldDeep,
-                    onClick = onFbAdClick,
-                    modifier = Modifier.testTag("open_fb_ad_studio_button")
-                )
-                PremiumCompactBoxButton(
-                    text = "Map",
-                    icon = Icons.Default.Map,
-                    accentStart = BtnRoyalBlue,
-                    accentEnd = BtnRoyalBlueDeep,
-                    onClick = onMapClick,
-                    modifier = Modifier.testTag("open_bd_map_button")
-                )
-                PremiumCompactBoxButton(
                     text = "New",
                     icon = Icons.Default.Refresh,
                     accentStart = BtnSunsetOrange,
@@ -754,27 +736,6 @@ private fun StudioTopHeader(
                     onClick = onRestoreClick,
                     modifier = Modifier.testTag("restore_new_project_button")
                 )
-                IconButton(
-                    onClick = onInfoClick,
-                    modifier = Modifier.testTag("app_info_button")
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(30.dp)
-                            .background(
-                                Brush.linearGradient(listOf(BtnViolet, BtnVioletDeep)),
-                                RoundedCornerShape(9.dp)
-                            )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = stringResource(R.string.cd_app_info),
-                            tint = androidx.compose.ui.graphics.Color.White,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                }
             }
         }
     }
@@ -791,7 +752,8 @@ private fun StudioBottomBar(
         windowInsets = WindowInsets.navigationBars,
         modifier = Modifier.border(width = 1.dp, color = StudioBorder, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
     ) {
-        StudioTab.entries.forEach { tab ->
+        val essentialTabs = listOf(StudioTab.STUDIO, StudioTab.SCRIPT, StudioTab.SLIDES, StudioTab.EXPORT)
+        essentialTabs.forEach { tab ->
             val selected = activeTab == tab
             val icon = tabIcon(tab, selected)
             val tabColor = tabAccentColor(tab)
@@ -847,7 +809,8 @@ private fun StudioSideRail(
             .windowInsetsPadding(WindowInsets.navigationBars)
     ) {
         Spacer(modifier = Modifier.size(12.dp))
-        StudioTab.entries.forEach { tab ->
+        val essentialTabs = listOf(StudioTab.STUDIO, StudioTab.SCRIPT, StudioTab.SLIDES, StudioTab.EXPORT)
+        essentialTabs.forEach { tab ->
             val selected = activeTab == tab
             val icon = tabIcon(tab, selected)
             val tabColor = tabAccentColor(tab)

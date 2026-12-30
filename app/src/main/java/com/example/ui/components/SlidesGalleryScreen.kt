@@ -179,39 +179,18 @@ fun SlidesGalleryScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${slides.size} Animated Slides",
+                        text = "${slides.size} Slides",
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary
                     )
-                    Text(
-                        text = "Tap card to customize style",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CyanPrimary
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
                     PremiumFilledBoxButton(
-                        text = "প্ল্যান রিভিউ",
-                        icon = Icons.Default.FactCheck,
-                        accentStart = BtnEmerald,
-                        accentEnd = BtnEmeraldDeep,
-                        onClick = onOpenVisualPlanReview,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("gallery_visual_plan_review_btn")
-                    )
-                    PremiumFilledBoxButton(
-                        text = "অডিও সিঙ্ক",
+                        text = "Auto-Sync",
                         icon = Icons.Default.AutoAwesome,
                         accentStart = BtnSunsetOrange,
                         accentEnd = BtnSunsetOrangeDeep,
                         onClick = onAutoSyncAudio,
                         modifier = Modifier
-                            .weight(1f)
+                            .widthIn(min = 132.dp)
                             .testTag("auto_sync_audio_button")
                     )
                 }
@@ -540,42 +519,6 @@ private fun SlideItemCard(
                             contentDescription = stringResource(R.string.cd_delete_slide),
                             tint = TextMuted,
                             modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-            }
-        }
-        if (slide.phpCardStyle.isNotBlank() || slide.phpSfxKey.isNotBlank()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (slide.phpCardStyle.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = GoldPrimary.copy(alpha = 0.16f)
-                    ) {
-                        Text(
-                            text = "Card: ${slide.phpCardStyle}",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = GoldPrimary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-                if (slide.phpSfxKey.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = CyanPrimary.copy(alpha = 0.16f)
-                    ) {
-                        Text(
-                            text = "SFX: ${slide.phpSfxKey}",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = CyanPrimary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }

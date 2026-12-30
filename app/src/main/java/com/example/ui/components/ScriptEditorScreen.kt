@@ -384,12 +384,12 @@ fun ScriptEditorScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Gemini Python Code & Script Box",
+                                    text = "Gemini Prompt & Code",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = "কোনো ডেমো দৃশ্য নেই • আপনার অডিও থেকে Gemini-র কোড পেস্ট করুন",
+                                    text = "অডিও + ফর্ম Gemini-তে দিন, পাওয়া কোড নিচে পেস্ট করুন",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary
                                 )
@@ -399,10 +399,10 @@ fun ScriptEditorScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Primary 1-Click Copy Gemini Prompt Form (Python Code Blueprint — 100% Offline)
+                    // Primary 1-Click Copy Gemini Prompt Form
                     PremiumBoxIconButton(
                         text = stringResource(R.string.btn_copy_prompt),
-                        subtitle = "অডিও + এই ফর্ম Gemini-তে দিন → Python কোড কপি করে নিচে পেস্ট করুন",
+                        subtitle = "১০০% অফলাইন • অডিও থেকে Python কোড নিন",
                         icon = Icons.Default.ContentCopy,
                         accentStart = BtnAmberGold,
                         accentEnd = BtnAmberGoldDeep,
@@ -418,157 +418,10 @@ fun ScriptEditorScreen(
                         },
                         modifier = Modifier.testTag("copy_gemini_prompt_button")
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "সিন, আইকন, লোগো, ইমেজ শেপ, কার্টুন রোল, BGM ও SFX — সব Gemini-র Python কোড থেকে তৈরি হবে।",
-                        fontFamily = HindSiliguriFamily,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Secondary Prompt Options & Clear Row (no demo presets!)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = {
-                                val clipboard = context.getSystemService(ClipboardManager::class.java)
-                                clipboard?.setPrimaryClip(
-                                    ClipData.newPlainText(
-                                        "Motion Studio JSON Prompt",
-                                        com.example.phpstudio.PhpScriptParser.COPY_AI_PROMPT
-                                    )
-                                )
-                                onPromptCopied()
-                            },
-                            modifier = Modifier
-                                .weight(1.1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("copy_php_ai_prompt_button")
-                        ) {
-                            Text("JSON Prompt", fontSize = 11.sp, maxLines = 1)
-                        }
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = {
-                                val clipboard = context.getSystemService(ClipboardManager::class.java)
-                                val fullPrompt = com.example.data.MasterGeminiPromptBuilder.buildFullPrompt(geminiPrompt)
-                                clipboard?.setPrimaryClip(
-                                    ClipData.newPlainText("Text Script Prompt", fullPrompt)
-                                )
-                                onPromptCopied()
-                            },
-                            modifier = Modifier
-                                .weight(1.1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("copy_text_prompt_button")
-                        ) {
-                            Text("Text Prompt", fontSize = 11.sp, maxLines = 1)
-                        }
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = onClearScript,
-                            modifier = Modifier
-                                .weight(0.8f)
-                                .heightIn(min = 48.dp)
-                                .testTag("clear_script_button")
-                        ) {
-                            Text("Clear", fontSize = 11.sp, color = TextSecondary, maxLines = 1)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    com.example.phpstudio.PhpThemePickerBar(
-                        activeTheme = uiState.phpStudioTheme,
-                        phpStudioMode = uiState.phpStudioMode,
-                        onSelectTheme = onSelectPhpTheme,
-                        onTogglePhpMode = onTogglePhpStudioMode
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Clean 4-step workflow guide card (no built-in demo scenes/icons)
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = StudioSurfaceElevated,
-                        border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.28f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = "কিভাবে ব্যবহার করবেন (১০০% অফলাইন):",
-                                fontFamily = HindSiliguriFamily,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = GoldPrimary
-                            )
-                            Text(
-                                text = "১. উপরে 'Copy Gemini Prompt Form' চাপুন → ২. অডিওসহ Gemini-তে দিন → ৩. Gemini-র দেওয়া Python কোড (SLIDES = [...]) নিচে পেস্ট করুন → ৪. Slide Generate চাপুন — অডিওর সাথে অটো ম্যাচ হবে!",
-                                fontFamily = HindSiliguriFamily,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary,
-                                lineHeight = 17.sp
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PremiumCompactBoxButton(
-                            text = "অডিও সিঙ্ক",
-                            icon = Icons.Default.AutoAwesome,
-                            accentStart = BtnEmerald,
-                            accentEnd = BtnEmeraldDeep,
-                            onClick = onAutoSyncAudio,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("script_auto_sync_button")
-                        )
-                        PremiumCompactBoxButton(
-                            text = "ট্যাগ গাইড",
-                            icon = Icons.Default.MenuBook,
-                            accentStart = BtnViolet,
-                            accentEnd = BtnVioletDeep,
-                            onClick = { showTagGuide = true },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("open_tag_guide_button")
-                        )
-                    }
-
-                    if (showTagGuide) {
-                        CashflowTagGuideDialog(
-                            onDismiss = { showTagGuide = false },
-                            onLoadPreset = onLoadCashflowPreset,
-                            onCopyMessage = onShowMessage,
-                            onLoadObsidianPreset = {
-                                onScriptChange(com.example.data.ObsidianMotionCatalog.SAMPLE_OBSIDIAN_SCRIPT)
-                                onShowMessage("✓ অবসিডিয়ান ২৭ মোশন ডেমো স্ক্রিপ্ট লোড হয়েছে!")
-                            },
-                            onLoadAuroraPreset = {
-                                onScriptChange(com.example.data.Aurora2027MotionCatalog.SAMPLE_AURORA_SCRIPT)
-                                onShowMessage("✓ অরোরা ২০২৭ প্রিমিয়াম কার্ড ডেমো লোড হয়েছে!")
-                            },
-                            onLoadPrismaPreset = {
-                                onScriptChange(com.example.data.NebulaPrisma2027Catalog.SAMPLE_PRISMA_SCRIPT)
-                                onShowMessage("✓ প্রিজমা ২০২৭ কাইনেটিক ডেমো স্ক্রিপ্ট লোড হয়েছে!")
-                            }
-                        )
-                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // One-Tap Unlimited Paste & Append Bar (also supports native manual long-press paste inside the box)
+                    // Clean Paste + Clear Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -600,48 +453,20 @@ fun ScriptEditorScreen(
                         )
 
                         if (uiState.scriptText.isNotEmpty()) {
-                            PremiumCompactBoxButton(
-                                text = stringResource(R.string.btn_append_script),
-                                icon = Icons.Default.PostAdd,
-                                accentStart = com.example.ui.theme.BtnMagenta,
-                                accentEnd = com.example.ui.theme.BtnMagentaDeep,
-                                onClick = {
-                                    val readResult = readFullClipboardText(context)
-                                    when {
-                                        readResult.failed -> onShowMessage(clipboardErrorMsg)
-                                        readResult.text.isBlank() -> onShowMessage(clipboardEmptyMsg)
-                                        else -> {
-                                            val existing = uiState.scriptText.trimEnd('\r', '\n')
-                                            val combined = if (existing.isEmpty()) {
-                                                readResult.text
-                                            } else {
-                                                "$existing\n${readResult.text}"
-                                            }
-                                            onScriptChange(combined)
-                                            val totalLines = countNonEmptyLinesFast(combined)
-                                            onShowMessage(
-                                                String.format(scriptAppendedTpl, totalLines, combined.length)
-                                            )
-                                        }
-                                    }
-                                },
+                            OutlinedButton(
+                                onClick = onClearScript,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, StudioBorder),
                                 modifier = Modifier
-                                    .height(50.dp)
-                                    .testTag("append_script_button")
-                            )
+                                    .height(48.dp)
+                                    .testTag("clear_script_button")
+                            ) {
+                                Text("Clear", color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = stringResource(R.string.script_paste_hint),
-                        fontFamily = HindSiliguriFamily,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = EmeraldAccent.copy(alpha = 0.9f)
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     OutlinedTextField(
                         value = uiState.scriptText,
@@ -661,7 +486,7 @@ fun ScriptEditorScreen(
                             lineHeight = 22.sp,
                             color = TextPrimary
                         ),
-                        minLines = 8,
+                        minLines = 7,
                         maxLines = 14,
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -676,33 +501,16 @@ fun ScriptEditorScreen(
                             .testTag("script_input_field")
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "$lineCount লাইন • $charCount অক্ষর • আনলিমিটেড সাপোর্ট",
-                            fontFamily = HindSiliguriFamily,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondary,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (uiState.scriptText.isNotEmpty()) {
-                            TextButton(
-                                onClick = { onScriptChange("") },
-                                modifier = Modifier.testTag("clear_script_button")
-                            ) {
-                                Text("Clear", color = TextMuted, fontSize = 12.sp)
-                            }
-                        }
-                    }
+                    Text(
+                        text = "$lineCount লাইন • $charCount অক্ষর",
+                        fontFamily = HindSiliguriFamily,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     if (uiState.isGeneratingSlides) {
                         Button(

@@ -277,63 +277,13 @@ fun StudioPreviewScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Quick live toggle pills right on the Studio screen (scrollable so small phones never clip!)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            listOf(
-                Triple("প্রোমো", uiState.promoteApp, onTogglePromoteApp) to "quick_toggle_promote_app",
-                Triple("স্ক্রিনশট (${uiState.appScreenshotIds.size})", uiState.appScreenshotIds.isNotEmpty(), { _: Boolean -> onOpenAppScreenshots() }) to "quick_open_app_screenshots",
-                Triple("চরিত্র", uiState.showCharacters, onToggleCharacters) to "quick_toggle_characters",
-                Triple("আইকন", uiState.showDesignGraphics, onToggleDesignGraphics) to "quick_toggle_graphics",
-                Triple("লোগো", uiState.showCashflowCornerLogo, onToggleCashflowCornerLogo) to "quick_toggle_cashflow_logo",
-                Triple("হোস্ট", uiState.showCreatorDeskHost, onToggleCreatorDeskHost) to "quick_toggle_host",
-                Triple("Safe", uiState.showFbSafeZone, onToggleSafeZone) to "quick_toggle_safe_zone"
-            ).forEach { (item, tag) ->
-                val (label, enabled, callback) = item
-                Surface(
-                    onClick = { callback(!enabled) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (enabled) CyanPrimary.copy(alpha = 0.18f) else StudioSurface,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .border(
-                            1.dp,
-                            if (enabled) CyanPrimary else StudioBorder,
-                            RoundedCornerShape(12.dp)
-                        )
-                        .testTag(tag)
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (enabled) "✓ $label" else label,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (enabled) CyanPrimary else TextMuted,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // 24 FPS Studio Motion / Cartoon Stage Mode + 5 Exact Themes Picker
+        // 5 Exact Studio Themes Picker
         com.example.phpstudio.PhpThemePickerBar(
             activeTheme = uiState.phpStudioTheme,
             phpStudioMode = uiState.phpStudioMode,
             onSelectTheme = onSelectPhpTheme,
             onTogglePhpMode = onTogglePhpStudioMode,
+            showModeToggle = false,
             modifier = Modifier
                 .widthIn(max = 580.dp)
                 .fillMaxWidth()
@@ -448,7 +398,7 @@ fun StudioPreviewScreen(
                             color = GoldPrimary
                         )
                         Text(
-                            text = "${activeSlide.emoji} ${activeSlide.characterScene.shortLabel} • ${activeSlide.castMode.label} • ${activeSlide.positioning.label} • ${activeSlide.theme.label}",
+                            text = activeSlide.text.ifBlank { uiState.phpStudioTheme.label },
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary,
                             maxLines = 1,
@@ -471,115 +421,18 @@ fun StudioPreviewScreen(
                     }
                 }
             }
-            // Auto-matched work, direction, motion text, SFX & BGM badges
-            val resolvedBgm = remember(activeSlide.id, activeSlide.bgmMoodKey, activeSlide.backdrop, activeSlide.characterExpression, activeSlide.text) {
-                BgmAutoMatcher.resolveForSlide(activeSlide)
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
+            Spacer(modifier = Modifier.height(10.dp))
+            PremiumFilledBoxButton(
+                text = "Auto-Sync Audio",
+                icon = Icons.Default.AutoAwesome,
+                accentStart = BtnSunsetOrange,
+                accentEnd = BtnSunsetOrangeDeep,
+                onClick = onAutoSyncAudio,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val activeRoleBundle = remember(activeSlide.characterRoleId) {
-                    com.example.data.CashflowTagRegistry.findBundleByRoleId(activeSlide.characterRoleId)
-                }
-                val rolePillText = activeRoleBundle?.displayTitle
-                    ?: activeSlide.speakerLabel.ifBlank { activeSlide.characterRoleId }
-                if (rolePillText.isNotBlank()) {
-                    StudioMetaPill(label = "রোল: $rolePillText", tint = EmeraldAccent)
-                }
-                StudioMetaPill(label = "পজিশন: ${activeSlide.positioning.label}", tint = GoldPrimary)
-                if (activeSlide.actionWork.isNotBlank()) {
-                    StudioMetaPill(label = "কাজ: ${activeSlide.actionWork}", tint = CyanPrimary)
-                }
-                if (activeSlide.directionHint.isNotBlank()) {
-                    StudioMetaPill(label = "ডিরেকশন: ${activeSlide.directionHint}", tint = GoldPrimary)
-                }
-                if (activeSlide.motionText.isNotBlank()) {
-                    StudioMetaPill(label = "টেক্সট: ${activeSlide.motionText}", tint = CyanPrimary)
-                }
-                val activeBlueprint = remember(activeSlide.phpCustomSpecJson) {
-                    com.example.phpstudio.BlueprintCustomSpec.fromJsonString(activeSlide.phpCustomSpecJson)
-                }
-                if (activeBlueprint?.logo != null && !activeBlueprint.logo.isEmpty) {
-                    StudioMetaPill(label = "লোগো: ${activeBlueprint.logo.name.ifBlank { activeBlueprint.logo.glyph }}", tint = GoldPrimary)
-                }
-                if (activeBlueprint?.drawOps?.isNotEmpty() == true) {
-                    StudioMetaPill(label = "শেপ: ${activeBlueprint.drawOps.size}টি", tint = CyanPrimary)
-                }
-                if (activeBlueprint?.cartoon?.needed == true) {
-                    val cRole = activeBlueprint.cartoon.role.ifBlank { activeBlueprint.cartoon.type }
-                    StudioMetaPill(label = "কার্টুন: $cRole", tint = EmeraldAccent)
-                }
-                if (activeSlide.phpSfxKey.isNotBlank()) {
-                    StudioMetaPill(label = "SFX: ${activeSlide.phpSfxKey}", tint = GoldPrimary)
-                } else {
-                    StudioMetaPill(label = "SFX: ${activeSlide.sfxCue.label}", tint = GoldPrimary)
-                }
-                val bgmLabel = activeBlueprint?.soundMood?.ifBlank { activeSlide.bgmMoodKey }.orEmpty()
-                if (bgmLabel.isNotBlank() && !bgmLabel.equals("none", ignoreCase = true)) {
-                    StudioMetaPill(label = "♪ $bgmLabel", tint = CyanPrimary)
-                } else {
-                    StudioMetaPill(label = "${resolvedBgm.emoji} ${resolvedBgm.labelBn}", tint = CyanPrimary)
-                }
-                if (uiState.audioTrack?.isQuiet == true) {
-                    StudioMetaPill(label = "ভয়েস কম • Auto-Boost চালু", tint = GoldPrimary)
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PremiumCompactBoxButton(
-                    text = "-0.5s",
-                    icon = Icons.Default.Replay,
-                    accentStart = BtnOceanCyan,
-                    accentEnd = BtnOceanCyanDeep,
-                    onClick = { onNudgeActiveSlide(-500L, -500L) },
-                    modifier = Modifier.testTag("studio_shift_early_btn")
-                )
-                PremiumCompactBoxButton(
-                    text = "+0.5s",
-                    icon = Icons.Default.FastForward,
-                    accentStart = BtnTeal,
-                    accentEnd = BtnTealDeep,
-                    onClick = { onNudgeActiveSlide(500L, 500L) },
-                    modifier = Modifier.testTag("studio_shift_late_btn")
-                )
-                PremiumCompactBoxButton(
-                    text = "অটো ম্যাচ",
-                    icon = Icons.Default.Tune,
-                    accentStart = BtnViolet,
-                    accentEnd = BtnVioletDeep,
-                    onClick = onAutoRematchAll,
-                    modifier = Modifier.testTag("studio_auto_rematch_btn")
-                )
-                PremiumCompactBoxButton(
-                    text = "প্ল্যান রিভিউ",
-                    icon = Icons.Default.FactCheck,
-                    accentStart = BtnEmerald,
-                    accentEnd = BtnEmeraldDeep,
-                    onClick = onOpenVisualPlanReview,
-                    modifier = Modifier.testTag("studio_visual_plan_review_btn")
-                )
-                PremiumFilledBoxButton(
-                    text = "Auto-Sync",
-                    icon = Icons.Default.AutoAwesome,
-                    accentStart = BtnSunsetOrange,
-                    accentEnd = BtnSunsetOrangeDeep,
-                    onClick = onAutoSyncAudio,
-                    modifier = Modifier.testTag("studio_auto_sync_btn")
-                )
-            }
+                    .testTag("studio_auto_sync_btn")
+            )
         } else {
             // Clean empty state actions — no demo presets
             Row(
