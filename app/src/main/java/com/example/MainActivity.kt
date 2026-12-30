@@ -68,12 +68,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -90,12 +94,15 @@ import com.example.analytics.AppAnalyticsTracker
 import com.example.data.ExportState
 import com.example.data.StudioTab
 import com.example.ui.StudioViewModel
+import com.example.licensing.LicenseManager
+import com.example.licensing.LicenseState
 import com.example.ui.components.AppInfoDialog
 import com.example.ui.components.AppScreenshotsDialog
 import com.example.ui.components.BangladeshMapExplorerDialog
 import com.example.ui.components.ExportScreen
 import com.example.ui.components.FacebookAdStudioScreen
 import com.example.ui.components.GuidePageScreen
+import com.example.ui.components.LicenseActivationScreen
 import com.example.ui.components.MotionVideoProLogo
 import com.example.ui.components.ProjectsDialog
 import com.example.ui.components.ScriptEditorScreen
@@ -145,19 +152,87 @@ class MainActivity : ComponentActivity() {
                 )
             }
             MotionVideoProTheme(themeMode = uiThemeModeState.value) {
-                MotionVideoProApp(
-                    uiThemeMode = uiThemeModeState.value,
-                    onSelectUiThemeMode = { mode ->
-                        uiThemeModeState.value = mode
-                        prefs.edit().putString("ui_theme_mode", mode.prefValue).apply()
-                    }
-                )
+                LicenseGateContainer {
+                    MotionVideoProApp(
+                        uiThemeMode = uiThemeModeState.value,
+                        onSelectUiThemeMode = { mode ->
+                            uiThemeModeState.value = mode
+                            prefs.edit().putString("ui_theme_mode", mode.prefValue).apply()
+                        }
+                    )
+                }
             }
         }
         window.decorView.post {
             AppAnalyticsTracker.init(this)
             AppAnalyticsTracker.logAppOpen()
             AppAnalyticsTracker.logScreenView("STUDIO")
+        }
+    }
+}
+
+@Composable
+private fun LicenseGateContainer(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var licenseState by remember {
+        mutableStateOf<LicenseState>(
+            if (LicenseManager.isLicenseGateEnabled()) LicenseState.Checking else LicenseState.Unlocked
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        if (LicenseManager.isLicenseGateEnabled()) {
+            licenseState = LicenseManager.verifySavedLicense(context)
+        }
+    }
+
+    when (val current = licenseState) {
+        LicenseState.Unlocked -> content()
+        LicenseState.Checking -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(StudioBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = GoldPrimary)
+                    Spacer(modifier = Modifier.padding(top = 12.dp))
+                    Text(
+                        text = "লাইসেন্স যাচাই করা হচ্ছে...",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+        is LicenseState.NeedsActivation -> {
+            val triggerActivation: (String) -> Unit = { phoneInput ->
+                licenseState = current.copy(
+                    savedPhone = phoneInput,
+                    isSubmitting = true
+                )
+                scope.launch {
+                    val res = LicenseManager.requestActivation(context, phoneInput)
+                    licenseState = if (res.ok && res.status == "approved") {
+                        LicenseState.Unlocked
+                    } else {
+                        LicenseState.NeedsActivation(
+                            savedPhone = LicenseManager.normalizePhone(phoneInput).ifBlank { phoneInput },
+                            status = res.status,
+                            message = res.message,
+                            remainingAttempts = res.remainingAttempts,
+                            isSubmitting = false
+                        )
+                    }
+                }
+            }
+            LicenseActivationScreen(
+                state = current,
+                onActivate = triggerActivation,
+                onRefreshStatus = triggerActivation
+            )
         }
     }
 }
