@@ -653,6 +653,25 @@ object NebulaPrisma2027DeckRenderer {
         val cx = if (isPortrait) area.centerX() else area.left + w * 0.30f
         val cy = if (isPortrait) area.top + h * 0.30f else area.centerY()
 
+        // Draw full-size background character FIRST behind logo lockup, headline card & step rail
+        if (showCharacters && !isPortrait) {
+            val roleSpec = FullBodyCharacterRig.findById(slide.characterRoleId.ifBlank { "cashflow_host" })
+            FullBodyCharacterRig.drawFullBody(
+                canvas = canvas,
+                spec = roleSpec,
+                cx = area.left + w * 0.12f,
+                cy = area.bottom - h * 0.22f,
+                totalHeight = h * 0.46f,
+                t = t,
+                beat = 0.25f,
+                expression = CharacterExpression.EXPLAINING,
+                isWalking = false,
+                isSpeaking = true,
+                raisedGreetingHand = false,
+                pose = CharacterPose.STANDING
+            )
+        }
+
         // Giant Exact Number + Exact Brand Logo halo
         val pop = easeOutBack((prog / 0.32f).coerceIn(0f, 1f))
         canvas.save(); canvas.scale(pop.coerceAtLeast(0.01f), pop.coerceAtLeast(0.01f), cx, cy)
@@ -693,23 +712,6 @@ object NebulaPrisma2027DeckRenderer {
                 }
                 drawStaticText(canvas, ScriptNumberExtractor.toBengaliDigits(k.toString()), tile.left, tile.centerY() - rSize * 0.28f, rSize, rSize * 0.44f, if (active) mood.badgeInk else 0xFFCBD5E1.toInt(), tf, true, Layout.Alignment.ALIGN_CENTER, 1)
             }
-        }
-        if (showCharacters && !isPortrait) {
-            val roleSpec = FullBodyCharacterRig.findById(slide.characterRoleId.ifBlank { "cashflow_host" })
-            FullBodyCharacterRig.drawFullBody(
-                canvas = canvas,
-                spec = roleSpec,
-                cx = area.left + w * 0.12f,
-                cy = area.bottom - h * 0.16f,
-                totalHeight = h * 0.28f,
-                t = t,
-                beat = 0.25f,
-                expression = CharacterExpression.EXPLAINING,
-                isWalking = false,
-                isSpeaking = true,
-                raisedGreetingHand = false,
-                pose = CharacterPose.STANDING
-            )
         }
     }
 

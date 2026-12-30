@@ -742,11 +742,12 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel
             )
         } else {
-            // Alternating zero-overlap split layout: Text Slide on one side + Animated Card Box on the other!
+            // Detect contextual Scene / Shop / Govt / Visual Motion elements for this slide
+            // (Default split card layout for non-character pure infographics/maps/docs)
             val charFirst = slide.index % 2 == 0
             val splitGap = if (isPortrait) 14f else 20f
-            val charRect: RectF
-            val dialogueRect: RectF
+            val splitCharRect: RectF
+            val splitDialogueRect: RectF
             val activePromoForLayout = ProductPromoDetector.resolvePromoIfActive(slide)
             if (isPortrait) {
                 val charH = when {
@@ -755,22 +756,22 @@ class SlideCanvasRenderer(context: Context) {
                     else -> stageH * 0.55f
                 }
                 if (charFirst) {
-                    charRect = RectF(stageLeft, stageTop, stageRight, stageTop + charH)
-                    dialogueRect = RectF(portraitBottomLeft, charRect.bottom + splitGap, stageRight, stageBottom)
+                    splitCharRect = RectF(stageLeft, stageTop, stageRight, stageTop + charH)
+                    splitDialogueRect = RectF(portraitBottomLeft, splitCharRect.bottom + splitGap, stageRight, stageBottom)
                 } else {
                     val txtH = stageH - charH - splitGap
-                    dialogueRect = RectF(stageLeft, stageTop, stageRight, stageTop + txtH)
-                    charRect = RectF(portraitBottomLeft, dialogueRect.bottom + splitGap, stageRight, stageBottom)
+                    splitDialogueRect = RectF(stageLeft, stageTop, stageRight, stageTop + txtH)
+                    splitCharRect = RectF(portraitBottomLeft, splitDialogueRect.bottom + splitGap, stageRight, stageBottom)
                 }
             } else {
                 val charW = if (activePromoForLayout != null) stageW * 0.57f else stageW * 0.55f
                 if (charFirst) {
-                    charRect = RectF(stageLeft, stageTop, stageLeft + charW, stageBottom)
-                    dialogueRect = RectF(charRect.right + splitGap, stageTop, stageRight, stageBottom)
+                    splitCharRect = RectF(stageLeft, stageTop, stageLeft + charW, stageBottom)
+                    splitDialogueRect = RectF(splitCharRect.right + splitGap, stageTop, stageRight, stageBottom)
                 } else {
                     val txtW = stageW - charW - splitGap
-                    dialogueRect = RectF(stageLeft, stageTop, stageLeft + txtW, stageBottom)
-                    charRect = RectF(dialogueRect.right + splitGap, stageTop, stageRight, stageBottom)
+                    splitDialogueRect = RectF(stageLeft, stageTop, stageLeft + txtW, stageBottom)
+                    splitCharRect = RectF(splitDialogueRect.right + splitGap, stageTop, stageRight, stageBottom)
                 }
             }
 
@@ -918,6 +919,42 @@ class SlideCanvasRenderer(context: Context) {
                     hasExplicitProduct
                 )
 
+            // FULL-BACKGROUND CHARACTER LAYERING:
+            // When cartoon characters act, give them the ENTIRE background scene (FULL & BIG!)
+            // strictly clipped behind the slide card box, brand logos, icons, and search overlay.
+            // Pure infographic/doc/map slides keep the clean side-by-side split card layout.
+            val isSeatedLowScene = slide.crowdType == "adda" || slide.pose == CharacterPose.SITTING_GROUND
+            val charRect: RectF
+            val dialogueRect: RectF
+            if (shouldShowCharacterActors) {
+                charRect = RectF(stageLeft, stageTop, stageRight, stageBottom)
+                val overlayW = if (isPortrait) {
+                    (stageRight - portraitBottomLeft).coerceAtLeast(220f)
+                } else {
+                    (stageW * 0.88f).coerceAtLeast(320f)
+                }
+                val overlayLeft = if (isPortrait) {
+                    portraitBottomLeft
+                } else {
+                    stageLeft + (stageW - overlayW) * 0.5f
+                }
+                val overlayRight = (overlayLeft + overlayW).coerceAtMost(stageRight)
+                val overlayH = when {
+                    hasBrandOrSearch && isPortrait -> (stageH * 0.36f).coerceIn(180f, 340f)
+                    hasBrandOrSearch -> (stageH * 0.40f).coerceIn(170f, 290f)
+                    isPortrait -> (stageH * 0.25f).coerceIn(124f, 250f)
+                    else -> (stageH * 0.27f).coerceIn(108f, 210f)
+                }
+                dialogueRect = if (isSeatedLowScene) {
+                    RectF(overlayLeft, stageTop, overlayRight, stageTop + overlayH)
+                } else {
+                    RectF(overlayLeft, stageBottom - overlayH, overlayRight, stageBottom)
+                }
+            } else {
+                charRect = splitCharRect
+                dialogueRect = splitDialogueRect
+            }
+
             // Smooth entrance animation without trapping characters in a boxed frame!
             val cardCorner = min(charRect.width(), charRect.height()).let { (it * 0.055f).coerceIn(18f, 30f) }
             val boxEnter = DynamicMotionWidgets.easeOutBack((clampedProgress / 0.28f).coerceIn(0f, 1f))
@@ -961,12 +998,14 @@ class SlideCanvasRenderer(context: Context) {
                 paint.shader = null
             }
 
-            canvas.save() // #B: Clip non-character cards; characters blend freely on the open scene!
-            if (!useOpenSceneBlending) {
+            canvas.save() // #B: Strictly clip actors & cards inside their layer bounds so nothing bleeds over logos/card UI!
+            if (useOpenSceneBlending) {
+                canvas.clipRect(charRect)
+            } else {
                 canvas.clipPath(cardPath)
             }
 
-            // Characters blend directly onto the full open stage with NO boxed top bar or bottom bar trapping them!
+            // Characters blend directly onto the full open background scene (NO boxed top bar or bottom bar trapping them!)
             val bottomBarH = if (!useOpenSceneBlending && !willDrawFullBoxExplainer && charRect.height() >= 150f && !isDalalAlert) {
                 (min(charRect.width(), charRect.height()) * 0.115f).coerceIn(28f, 38f)
             } else 0f
@@ -1231,15 +1270,21 @@ class SlideCanvasRenderer(context: Context) {
 
             canvas.restore() // #A: End scene entrance transform
 
-            val finalDialogueRect = if (hasBrandOrSearch && dialogueRect.height() >= 190f) {
-                val bandH = (dialogueRect.height() * (if (isPortrait) 0.30f else 0.28f)).coerceIn(66f, 156f)
+            val finalDialogueRect = if (hasBrandOrSearch && dialogueRect.height() >= 165f) {
+                val bandH = (dialogueRect.height() * (if (isPortrait) 0.34f else 0.38f)).coerceIn(66f, 152f)
                 brandSearchBand = RectF(dialogueRect.left, dialogueRect.top, dialogueRect.right, dialogueRect.top + bandH)
                 RectF(dialogueRect.left, dialogueRect.top + bandH + 10f, dialogueRect.right, dialogueRect.bottom)
             } else {
                 dialogueRect
             }
-            val showInlineBrand = !hasBrandOrSearch && !showDesignGraphics && activeBrandLogoKey.isNotBlank() &&
-                slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP
+            val usesBubbleCard = slide.layoutType !in setOf(
+                SlideLayoutType.STEP_CARDS,
+                SlideLayoutType.COMPARISON_CHECKLIST,
+                SlideLayoutType.PHONE_CALL_OVERLAY
+            )
+            val showInlineBrand = !hasBrandOrSearch && activeBrandLogoKey.isNotBlank() &&
+                slide.positioning != ScenePositioning.STANDING_FRONT_OF_SHOP &&
+                (!usesBubbleCard || !showDesignGraphics)
             renderTextWithOptionalBrandLogo(
                 canvas = canvas,
                 zone = finalDialogueRect,
@@ -2612,24 +2657,30 @@ class SlideCanvasRenderer(context: Context) {
             val phraseStartProg = idx.toFloat() / count
             val phraseLocalProg = ((progress - phraseStartProg) * count).coerceIn(0f, 1f)
 
-            // STRICT icon matching: show separate mini icon box ONLY when a real meaning match exists!
-            // If no match is found (and no verdict / user hint), HIDE the icon box completely!
+            // ORIGINAL BRAND LOGO FIRST -> STRICT SEMANTIC ICON SECOND:
+            // When script text names a real company/app/AI/payment brand, ALWAYS show its exact original logo!
             val userIconHint = slide.icons.getOrNull(idx)?.trim().orEmpty()
-            val matchedIcon: MatchedIcon? = when {
-                userIconHint.isNotEmpty() -> SmartIconMatcher.matchStrict(userIconHint)
-                verdict == VerdictType.RIGHT -> MatchedIcon.Universal(UniversalIconCatalog.get(UniversalIconId.DAY_CHECK_RIGHT))
-                verdict == VerdictType.WRONG -> MatchedIcon.Universal(UniversalIconCatalog.get(UniversalIconId.DAY_CROSS_WRONG))
-                else -> SmartIconMatcher.matchStrict(phrase)
-            }
-            val showIconBox = matchedIcon != null
-            val iconBoxSize = if (showIconBox) min(bRect.height() * 0.74f, bRect.width() * 0.22f).coerceIn(38f, 106f) else 0f
+            val explicitSlideBrandHint = if (idx == 0) {
+                slide.brandLogoKey.ifBlank { slide.socialPlatformKey.ifBlank { slide.paymentBrandKey } }
+            } else ""
+            val matchedBrandLogo: ResolvedIcon? = ExactLogoResolver.matchStrictBrandOnly(phrase, userIconHint)
+                ?: if (explicitSlideBrandHint.isNotBlank()) ExactLogoResolver.matchStrictBrandOnly("", explicitSlideBrandHint) else null
+            val matchedIcon: MatchedIcon? = if (matchedBrandLogo == null) {
+                when {
+                    userIconHint.isNotEmpty() -> SmartIconMatcher.matchStrict(userIconHint)
+                    verdict == VerdictType.RIGHT -> MatchedIcon.Universal(UniversalIconCatalog.get(UniversalIconId.DAY_CHECK_RIGHT))
+                    verdict == VerdictType.WRONG -> MatchedIcon.Universal(UniversalIconCatalog.get(UniversalIconId.DAY_CROSS_WRONG))
+                    else -> SmartIconMatcher.matchStrict(phrase)
+                }
+            } else null
+            val showIconBox = matchedBrandLogo != null || matchedIcon != null
+            val iconBoxSize = if (showIconBox) min(bRect.height() * 0.78f, bRect.width() * 0.22f).coerceIn(40f, 110f) else 0f
             val iconTextGap = if (showIconBox) (bRect.width() * 0.028f).coerceIn(10f, 20f) else 0f
             val sidePad = (bRect.width() * 0.042f).coerceAtLeast(14f)
 
             val contentLeftPad: Float
             val contentRightPad: Float
-            if (showIconBox && matchedIcon != null) {
-                usedIconKeys.add(matchedIcon.key)
+            if (showIconBox) {
                 val iconCx: Float
                 if (design.iconOnRight && !hasVerdictBorder) {
                     iconCx = bRect.right - sidePad - iconBoxSize * 0.5f
@@ -2641,27 +2692,42 @@ class SlideCanvasRenderer(context: Context) {
                     contentRightPad = sidePad
                 }
                 val iconCy = bRect.centerY()
-                val iconHalf = iconBoxSize * 0.5f
-                rect.set(iconCx - iconHalf, iconCy - iconHalf, iconCx + iconHalf, iconCy + iconHalf)
-                paint.shader = null
-                paint.color = if (design.isLightBg) withAlpha(design.borderHex, (alpha * 0.14f).toInt()) else Color.argb((alpha * 0.55f).toInt(), 2, 6, 23)
-                canvas.drawRoundRect(rect, iconBoxSize * 0.24f, iconBoxSize * 0.24f, paint)
-                strokePaint.color = withAlpha(design.accentHex, (alpha * 0.9f).toInt())
-                strokePaint.strokeWidth = 2.4f
-                canvas.drawRoundRect(rect, iconBoxSize * 0.24f, iconBoxSize * 0.24f, strokePaint)
+                if (matchedBrandLogo != null) {
+                    usedIconKeys.add(matchedBrandLogo.key)
+                    ExactLogoResolver.drawResolvedIcon(
+                        canvas = canvas,
+                        icon = matchedBrandLogo,
+                        cx = iconCx,
+                        cy = iconCy,
+                        size = iconBoxSize * 0.94f,
+                        tf = hindSiliguri ?: tf,
+                        drawTileBg = true,
+                        t = t
+                    )
+                } else if (matchedIcon != null) {
+                    usedIconKeys.add(matchedIcon.key)
+                    val iconHalf = iconBoxSize * 0.5f
+                    rect.set(iconCx - iconHalf, iconCy - iconHalf, iconCx + iconHalf, iconCy + iconHalf)
+                    paint.shader = null
+                    paint.color = if (design.isLightBg) withAlpha(design.borderHex, (alpha * 0.14f).toInt()) else Color.argb((alpha * 0.55f).toInt(), 2, 6, 23)
+                    canvas.drawRoundRect(rect, iconBoxSize * 0.24f, iconBoxSize * 0.24f, paint)
+                    strokePaint.color = withAlpha(design.accentHex, (alpha * 0.9f).toInt())
+                    strokePaint.strokeWidth = 2.4f
+                    canvas.drawRoundRect(rect, iconBoxSize * 0.24f, iconBoxSize * 0.24f, strokePaint)
 
-                PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
-                    canvas = canvas,
-                    icon = matchedIcon,
-                    cx = iconCx,
-                    cy = iconCy,
-                    boxSize = iconBoxSize * 0.86f,
-                    t = t,
-                    beat = if (isActivePhrase) maxOf(beat, 0.55f) else beat,
-                    showBadgePill = false,
-                    phaseOffset = idx * 0.65f + slide.index * 0.4f,
-                    badgeTypeface = hindSiliguri ?: tf
-                )
+                    PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
+                        canvas = canvas,
+                        icon = matchedIcon,
+                        cx = iconCx,
+                        cy = iconCy,
+                        boxSize = iconBoxSize * 0.86f,
+                        t = t,
+                        beat = if (isActivePhrase) maxOf(beat, 0.55f) else beat,
+                        showBadgePill = false,
+                        phaseOffset = idx * 0.65f + slide.index * 0.4f,
+                        badgeTypeface = hindSiliguri ?: tf
+                    )
+                }
             } else {
                 contentLeftPad = sidePad
                 contentRightPad = sidePad

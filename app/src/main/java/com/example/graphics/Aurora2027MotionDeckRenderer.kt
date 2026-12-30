@@ -511,6 +511,13 @@ object Aurora2027MotionDeckRenderer {
         val cardBot = stage.bottom - (if (isPortrait && showCharacters) stage.height() * 0.25f else 18f)
         val cardH = (cardBot - cardTop).coerceAtLeast(160f)
 
+        if (showCharacters) {
+            val spec = pickCharacterForSlide(slide)
+            val chX = if (isPortrait) stage.right - stage.width() * 0.18f else stage.right - stage.width() * 0.11f
+            val chH = if (isPortrait) stage.height() * 0.44f else stage.height() * 0.84f
+            drawCharacterWithPedestal(canvas, spec, chX, stage.bottom - 4f, chH, slide, tf, pr, t)
+        }
+
         val accents = listOf(CYAN to MINT, AMBER to CORAL, VIOLET to CYAN)
         for (i in 0 until cols) {
             val itemText = cards.getOrNull(i) ?: "পয়েন্ট ${ObsidianMotionCatalog.toBengaliDigits((i + 1).toString())}"
@@ -557,13 +564,6 @@ object Aurora2027MotionDeckRenderer {
                     ly += 16f
                 }
             }
-        }
-
-        if (showCharacters) {
-            val spec = pickCharacterForSlide(slide)
-            val chX = if (isPortrait) stage.right - stage.width() * 0.18f else stage.right - stage.width() * 0.11f
-            val chH = if (isPortrait) stage.height() * 0.30f else stage.height() * 0.76f
-            drawCharacterWithPedestal(canvas, spec, chX, stage.bottom - 4f, chH, slide, tf, pr, t)
         }
     }
 
@@ -795,6 +795,13 @@ object Aurora2027MotionDeckRenderer {
         val ch = stage.height() * 0.56f
         val cy = stage.top + stage.height() * 0.44f
 
+        if (showCharacters) {
+            val spec = pickCharacterForSlide(slide)
+            val chX = if (isPortrait) stage.right - stage.width() * 0.16f else stage.right - stage.width() * 0.11f
+            val chH = if (isPortrait) stage.height() * 0.44f else stage.height() * 0.84f
+            drawCharacterWithPedestal(canvas, spec, chX, stage.bottom - 4f, chH, slide, tf, pr, t)
+        }
+
         items.forEachIndexed { i, lbl ->
             val left = stage.left + i * (cw + gap)
             val enter = easeOutBack(((pr - i * 0.12f) / 0.24f).coerceIn(0f, 1f))
@@ -822,13 +829,6 @@ object Aurora2027MotionDeckRenderer {
             }
             canvas.restore()
         }
-
-        if (showCharacters) {
-            val spec = pickCharacterForSlide(slide)
-            val chX = if (isPortrait) stage.right - stage.width() * 0.16f else stage.right - stage.width() * 0.11f
-            val chH = if (isPortrait) stage.height() * 0.30f else stage.height() * 0.74f
-            drawCharacterWithPedestal(canvas, spec, chX, stage.bottom - 4f, chH, slide, tf, pr, t)
-        }
     }
 
     // ---- SCENE 6: Alternating Spring Bento Checklist Cascade ----
@@ -849,6 +849,13 @@ object Aurora2027MotionDeckRenderer {
         val gap = 14f
         val rowH = ((stage.height() - gap * (items.size - 1) - 16f) / items.size).coerceAtMost(96f)
         val startY = stage.top + (stage.height() - (rowH * items.size + gap * (items.size - 1))) * 0.5f
+
+        if (showCharacters) {
+            val spec = pickCharacterForSlide(slide)
+            val chX = if (isPortrait) stage.right - stage.width() * 0.16f else stage.right - stage.width() * 0.11f
+            val chH = if (isPortrait) stage.height() * 0.44f else stage.height() * 0.84f
+            drawCharacterWithPedestal(canvas, spec, chX, stage.bottom - 4f, chH, slide, tf, pr, t)
+        }
 
         items.forEachIndexed { i, item ->
             val fromRight = i % 2 == 1
@@ -874,13 +881,6 @@ object Aurora2027MotionDeckRenderer {
                 p.color = INK_DARK; p.textAlign = Paint.Align.CENTER; p.textSize = 18f
                 canvas.drawText("✓", rRect.right - 34f, rRect.centerY() + 6f, p)
             }
-        }
-
-        if (showCharacters) {
-            val spec = pickCharacterForSlide(slide)
-            val chX = if (isPortrait) stage.right - stage.width() * 0.16f else stage.right - stage.width() * 0.11f
-            val chH = if (isPortrait) stage.height() * 0.28f else stage.height() * 0.76f
-            drawCharacterWithPedestal(canvas, spec, chX, stage.bottom - 4f, chH, slide, tf, pr, t)
         }
     }
 

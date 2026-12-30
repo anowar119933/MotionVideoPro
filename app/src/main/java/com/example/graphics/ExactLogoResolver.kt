@@ -78,6 +78,11 @@ object ExactLogoResolver {
         BrandAlias("fiverr", "Fiverr", listOf("fiverr", "ফাইভার", "ফাইবার")),
         BrandAlias("upwork", "Upwork", listOf("upwork", "আপওয়ার্ক", "আপওয়ার্ক")),
         BrandAlias("amazon", "Amazon", listOf("amazon", "অ্যামাজন", "আমাজন", "এ্যামাজন")),
+        BrandAlias("meta", "Meta", listOf("meta", "মেটা")),
+        BrandAlias("microsoft", "Microsoft", listOf("microsoft", "মাইক্রোসফট")),
+        BrandAlias("apple", "Apple", listOf("apple", "অ্যাপল")),
+        BrandAlias("tesla", "Tesla", listOf("tesla", "টেসলা")),
+        BrandAlias("samsung", "Samsung", listOf("samsung", "স্যামসাং")),
         BrandAlias("wifi", "Wi-Fi", listOf("wi-fi", "wifi", "ওয়াইফাই", "ওয়াইফাই", "ওয়াই-ফাই", "ওয়াই-ফাই"))
     )
 
@@ -538,30 +543,276 @@ object ExactLogoResolver {
                 p.color = colors[3]; canvas.drawCircle(cx + c * 0.85f, cy, c * 0.78f, p)
                 p.color = colors[4]; canvas.drawCircle(cx - c * 0.85f, cy + c * 1.25f, c * 0.78f, p)
             }
+            "capcut" -> {
+                // Iconic black rounded square with white scissor/ribbon hourglass cross
+                val hs = r * 1.02f
+                rect.set(cx - hs, cy - hs, cx + hs, cy + hs)
+                p.shader = null
+                p.color = 0xFF111827.toInt()
+                canvas.drawRoundRect(rect, r * 0.34f, r * 0.34f, p)
+                sp.shader = null
+                sp.color = Color.WHITE
+                sp.strokeWidth = (size * 0.068f).coerceAtLeast(2.2f)
+                val x1 = cx - r * 0.56f; val x2 = cx + r * 0.56f
+                val y1 = cy - r * 0.42f; val y2 = cy + r * 0.42f
+                // Upper bowtie line
+                canvas.drawLine(x1, y1, x2, y2, sp)
+                canvas.drawLine(x1, y2, x2, y1, sp)
+                // Inner ribbon bars
+                sp.strokeWidth = (size * 0.048f).coerceAtLeast(1.8f)
+                canvas.drawLine(x1, y1, cx - r * 0.14f, y1, sp)
+                canvas.drawLine(x1, y2, cx - r * 0.14f, y2, sp)
+            }
+            "shopify" -> {
+                // Iconic Shopify green shopping bag with curved handle and crisp bold 'S'
+                p.shader = null
+                sp.shader = null
+                // Bag handle arch
+                sp.color = 0xFF5E8E3E.toInt()
+                sp.strokeWidth = (size * 0.052f).coerceAtLeast(1.8f)
+                rect.set(cx - r * 0.32f, cy - r * 0.98f, cx + r * 0.32f, cy - r * 0.28f)
+                canvas.drawArc(rect, 180f, 180f, false, sp)
+                // Bag trapezoid body
+                path.reset()
+                path.moveTo(cx - r * 0.62f, cy - r * 0.52f)
+                path.lineTo(cx + r * 0.46f, cy - r * 0.56f)
+                path.lineTo(cx + r * 0.72f, cy + r * 0.86f)
+                path.lineTo(cx - r * 0.78f, cy + r * 0.90f)
+                path.close()
+                p.color = 0xFF95BF47.toInt()
+                canvas.drawPath(path, p)
+                // Right shaded fold
+                path.reset()
+                path.moveTo(cx + r * 0.46f, cy - r * 0.56f)
+                path.lineTo(cx + r * 0.72f, cy + r * 0.86f)
+                path.lineTo(cx + r * 0.26f, cy + r * 0.88f)
+                path.lineTo(cx + r * 0.20f, cy - r * 0.55f)
+                path.close()
+                p.color = 0xFF5E8E3E.toInt()
+                canvas.drawPath(path, p)
+                // Crisp white S
+                p.color = Color.WHITE
+                p.typeface = Typeface.create(tf, Typeface.BOLD_ITALIC)
+                p.textAlign = Paint.Align.CENTER
+                p.textSize = r * 1.05f
+                canvas.drawText("S", cx - r * 0.08f, cy + p.textSize * 0.42f, p)
+            }
+            "wordpress" -> {
+                // Iconic WordPress blue circle ring with crisp serif W
+                p.shader = null
+                p.color = 0xFF21759B.toInt()
+                canvas.drawCircle(cx, cy, r * 1.04f, p)
+                sp.shader = null
+                sp.color = Color.WHITE
+                sp.strokeWidth = (size * 0.048f).coerceAtLeast(1.8f)
+                canvas.drawCircle(cx, cy, r * 0.84f, sp)
+                p.color = Color.WHITE
+                p.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                p.textAlign = Paint.Align.CENTER
+                p.textSize = r * 1.18f
+                canvas.drawText("W", cx, cy + p.textSize * 0.36f, p)
+            }
+            "notion" -> {
+                // Iconic Notion 3D paper cube with thick dark ink border and serif N
+                path.reset()
+                path.moveTo(cx - r * 0.76f, cy - r * 0.60f)
+                path.lineTo(cx + r * 0.48f, cy - r * 0.88f)
+                path.lineTo(cx + r * 0.84f, cy - r * 0.54f)
+                path.lineTo(cx + r * 0.84f, cy + r * 0.74f)
+                path.lineTo(cx - r * 0.48f, cy + r * 0.90f)
+                path.lineTo(cx - r * 0.76f, cy + r * 0.56f)
+                path.close()
+                p.shader = null
+                p.color = Color.WHITE
+                canvas.drawPath(path, p)
+                sp.shader = null
+                sp.color = 0xFF111827.toInt()
+                sp.strokeWidth = (size * 0.055f).coerceAtLeast(2f)
+                canvas.drawPath(path, sp)
+                // Top cube bevel line
+                canvas.drawLine(cx - r * 0.76f, cy - r * 0.60f, cx - r * 0.48f, cy - r * 0.28f, sp)
+                canvas.drawLine(cx - r * 0.48f, cy - r * 0.28f, cx + r * 0.84f, cy - r * 0.54f, sp)
+                p.color = 0xFF111827.toInt()
+                p.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                p.textAlign = Paint.Align.CENTER
+                p.textSize = r * 1.05f
+                canvas.drawText("N", cx + r * 0.14f, cy + r * 0.52f, p)
+            }
+            "excel" -> {
+                // Iconic Microsoft Excel green grid sheet + dark green front 'X' badge
+                p.shader = null
+                rect.set(cx - r * 0.24f, cy - r * 0.86f, cx + r * 0.96f, cy + r * 0.86f)
+                p.color = 0xFF21A366.toInt()
+                canvas.drawRoundRect(rect, r * 0.18f, r * 0.18f, p)
+                // Lighter top cells
+                p.color = 0xFF33C481.toInt()
+                rect.set(cx - r * 0.24f, cy - r * 0.86f, cx + r * 0.96f, cy - r * 0.28f)
+                canvas.drawRoundRect(rect, r * 0.14f, r * 0.14f, p)
+                // Darker bottom band
+                p.color = 0xFF107C41.toInt()
+                rect.set(cx - r * 0.24f, cy + r * 0.28f, cx + r * 0.96f, cy + r * 0.86f)
+                canvas.drawRoundRect(rect, r * 0.14f, r * 0.14f, p)
+                // Front dark-green square with bold white X
+                rect.set(cx - r * 0.98f, cy - r * 0.56f, cx + r * 0.24f, cy + r * 0.62f)
+                p.color = 0xFF185C37.toInt()
+                canvas.drawRoundRect(rect, r * 0.18f, r * 0.18f, p)
+                p.color = Color.WHITE
+                p.typeface = Typeface.create(tf, Typeface.BOLD)
+                p.textAlign = Paint.Align.CENTER
+                p.textSize = r * 0.88f
+                canvas.drawText("X", rect.centerX(), rect.centerY() + p.textSize * 0.34f, p)
+            }
+            "daraz" -> {
+                // Iconic Daraz vibrant orange rounded tile with white geometric D-arrow mark
+                val hs = r * 1.02f
+                rect.set(cx - hs, cy - hs, cx + hs, cy + hs)
+                p.shader = LinearGradient(
+                    rect.left, rect.top, rect.right, rect.bottom,
+                    intArrayOf(0xFFFF6E20.toInt(), 0xFFF85606.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRoundRect(rect, r * 0.36f, r * 0.36f, p)
+                p.shader = null
+                path.reset()
+                path.moveTo(cx - r * 0.44f, cy - r * 0.58f)
+                path.lineTo(cx + r * 0.18f, cy - r * 0.42f)
+                path.quadTo(cx + r * 0.68f, cy, cx + r * 0.18f, cy + r * 0.48f)
+                path.lineTo(cx - r * 0.44f, cy + r * 0.62f)
+                path.close()
+                p.color = Color.WHITE
+                canvas.drawPath(path, p)
+                path.reset()
+                path.moveTo(cx - r * 0.12f, cy - r * 0.24f)
+                path.lineTo(cx + r * 0.24f, cy + r * 0.02f)
+                path.lineTo(cx - r * 0.12f, cy + r * 0.28f)
+                path.close()
+                p.color = 0xFFF85606.toInt()
+                canvas.drawPath(path, p)
+            }
+            "amazon" -> {
+                // Iconic Amazon dark 'a' + orange curved smile arrow
+                p.shader = null
+                p.color = 0xFF111827.toInt()
+                p.typeface = Typeface.create(tf, Typeface.BOLD)
+                p.textAlign = Paint.Align.CENTER
+                p.textSize = r * 1.48f
+                canvas.drawText("a", cx, cy + r * 0.22f, p)
+                sp.shader = null
+                sp.color = 0xFFFF9900.toInt()
+                sp.strokeWidth = (size * 0.068f).coerceAtLeast(2.2f)
+                rect.set(cx - r * 0.72f, cy + r * 0.08f, cx + r * 0.68f, cy + r * 0.74f)
+                canvas.drawArc(rect, 20f, 138f, false, sp)
+                // Arrow head tip on right
+                val ax = cx + r * 0.66f
+                val ay = cy + r * 0.46f
+                canvas.drawLine(ax - r * 0.22f, ay - r * 0.08f, ax, ay, sp)
+                canvas.drawLine(ax - r * 0.08f, ay + r * 0.20f, ax, ay, sp)
+            }
+            "fiverr" -> {
+                // Iconic Fiverr emerald green circle with bold white 'fi' + bright dot
+                p.shader = null
+                p.color = 0xFF1DBF73.toInt()
+                canvas.drawCircle(cx, cy, r * 1.04f, p)
+                p.color = Color.WHITE
+                p.typeface = Typeface.create(tf, Typeface.BOLD)
+                p.textAlign = Paint.Align.CENTER
+                p.textSize = r * 1.18f
+                canvas.drawText("fi", cx - r * 0.06f, cy + p.textSize * 0.36f, p)
+                canvas.drawCircle(cx + r * 0.56f, cy + r * 0.32f, r * 0.14f, p)
+            }
+            "upwork" -> {
+                // Iconic Upwork vivid green rounded badge with clean white 'Up' lockup
+                val hs = r * 1.02f
+                rect.set(cx - hs, cy - hs, cx + hs, cy + hs)
+                p.shader = null
+                p.color = 0xFF14A800.toInt()
+                canvas.drawRoundRect(rect, r * 0.36f, r * 0.36f, p)
+                p.color = Color.WHITE
+                p.typeface = Typeface.create(tf, Typeface.BOLD)
+                p.textAlign = Paint.Align.CENTER
+                p.textSize = r * 0.98f
+                canvas.drawText("Up", cx, cy + p.textSize * 0.34f, p)
+            }
+            "midjourney" -> {
+                // Iconic Midjourney deep navy tile with white sailboat sails + wave lines
+                val hs = r * 1.02f
+                rect.set(cx - hs, cy - hs, cx + hs, cy + hs)
+                p.shader = null
+                p.color = 0xFF0F172A.toInt()
+                canvas.drawRoundRect(rect, r * 0.32f, r * 0.32f, p)
+                sp.shader = null
+                sp.color = Color.WHITE
+                sp.strokeWidth = (size * 0.048f).coerceAtLeast(1.8f)
+                // Big sail
+                path.reset()
+                path.moveTo(cx - r * 0.32f, cy + r * 0.34f)
+                path.quadTo(cx + r * 0.18f, cy - r * 0.14f, cx - r * 0.08f, cy - r * 0.68f)
+                canvas.drawPath(path, sp)
+                // Front sail
+                path.reset()
+                path.moveTo(cx + r * 0.18f, cy + r * 0.32f)
+                path.quadTo(cx + r * 0.52f, cy - r * 0.06f, cx + r * 0.28f, cy - r * 0.44f)
+                canvas.drawPath(path, sp)
+                // Hull & waves
+                canvas.drawLine(cx - r * 0.58f, cy + r * 0.40f, cx + r * 0.58f, cy + r * 0.40f, sp)
+                rect.set(cx - r * 0.62f, cy + r * 0.52f, cx + r * 0.02f, cy + r * 0.78f)
+                canvas.drawArc(rect, 200f, 140f, false, sp)
+                rect.set(cx - r * 0.02f, cy + r * 0.52f, cx + r * 0.62f, cy + r * 0.78f)
+                canvas.drawArc(rect, 200f, 140f, false, sp)
+            }
+            "microsoft" -> {
+                // Iconic 4-pane Microsoft window grid
+                val sq = r * 0.68f
+                val gap = r * 0.14f
+                p.shader = null
+                p.color = 0xFFF25022.toInt(); canvas.drawRect(cx - sq - gap * 0.5f, cy - sq - gap * 0.5f, cx - gap * 0.5f, cy - gap * 0.5f, p)
+                p.color = 0xFF7FBA00.toInt(); canvas.drawRect(cx + gap * 0.5f, cy - sq - gap * 0.5f, cx + sq + gap * 0.5f, cy - gap * 0.5f, p)
+                p.color = 0xFF00A4EF.toInt(); canvas.drawRect(cx - sq - gap * 0.5f, cy + gap * 0.5f, cx - gap * 0.5f, cy + sq + gap * 0.5f, p)
+                p.color = 0xFFFFB900.toInt(); canvas.drawRect(cx + gap * 0.5f, cy + gap * 0.5f, cx + sq + gap * 0.5f, cy + sq + gap * 0.5f, p)
+            }
+            "apple" -> {
+                // Clean vector silhouette inspired by Apple mark (never private-use glyph!)
+                p.shader = null
+                p.color = 0xFF111827.toInt()
+                canvas.drawCircle(cx - r * 0.24f, cy + r * 0.12f, r * 0.48f, p)
+                canvas.drawCircle(cx + r * 0.24f, cy + r * 0.12f, r * 0.48f, p)
+                canvas.drawRect(cx - r * 0.40f, cy - r * 0.10f, cx + r * 0.40f, cy + r * 0.54f, p)
+                // Leaf
+                path.reset()
+                path.moveTo(cx, cy - r * 0.36f)
+                path.quadTo(cx + r * 0.08f, cy - r * 0.86f, cx + r * 0.42f, cy - r * 0.84f)
+                path.quadTo(cx + r * 0.34f, cy - r * 0.38f, cx, cy - r * 0.36f)
+                path.close()
+                canvas.drawPath(path, p)
+            }
+            "meta" -> {
+                // Iconic Meta blue infinity loop
+                sp.shader = null
+                sp.color = 0xFF0081FB.toInt()
+                sp.strokeWidth = (size * 0.075f).coerceAtLeast(2.4f)
+                path.reset()
+                path.moveTo(cx, cy)
+                path.cubicTo(cx - r * 0.42f, cy - r * 0.72f, cx - r * 0.96f, cy - r * 0.10f, cx - r * 0.76f, cy + r * 0.44f)
+                path.cubicTo(cx - r * 0.58f, cy + r * 0.84f, cx - r * 0.16f, cy + r * 0.38f, cx, cy)
+                path.cubicTo(cx + r * 0.16f, cy - r * 0.38f, cx + r * 0.58f, cy - r * 0.84f, cx + r * 0.76f, cy - r * 0.44f)
+                path.cubicTo(cx + r * 0.96f, cy + r * 0.10f, cx + r * 0.42f, cy + r * 0.72f, cx, cy)
+                canvas.drawPath(path, sp)
+            }
             else -> {
                 // Crisp high-contrast monogram badge using real brand color
                 val mono = when (key) {
-                    "claude" -> "C"
-                    "capcut" -> "CC"
-                    "midjourney" -> "MJ"
-                    "shopify" -> "S"
-                    "wordpress" -> "W"
-                    "notion" -> "N"
-                    "excel" -> "X"
-                    "daraz" -> "D"
-                    "fiverr" -> "fi"
-                    "upwork" -> "Up"
-                    "amazon" -> "a"
+                    "tesla" -> "T"
+                    "samsung" -> "S"
                     else -> key.take(2).uppercase()
                 }
                 p.shader = null
                 p.color = accent
-                canvas.drawCircle(cx, cy, r * 1.06f, p)
+                canvas.drawCircle(cx, cy, r * 1.04f, p)
                 p.color = Color.WHITE
                 p.typeface = tf
                 p.isFakeBoldText = true
                 p.textAlign = Paint.Align.CENTER
-                p.textSize = if (mono.length > 1) r * 0.92f else r * 1.2f
+                p.textSize = if (mono.length > 1) r * 0.90f else r * 1.18f
                 canvas.drawText(mono, cx, cy + p.textSize * 0.35f, p)
             }
         }

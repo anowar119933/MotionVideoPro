@@ -227,26 +227,12 @@ object MotionTemplateRenderer {
             safe.top += pillH + 14f
         }
 
-        when (styleKey) {
-            "title_reveal" -> drawTitleReveal(canvas, safe, isPortrait, slide, progress, t, tf, theme)
-            "card_stack" -> drawCardStack(canvas, safe, isPortrait, slide, progress, t, tf, theme)
-            "step_timeline" -> drawStepTimeline(canvas, safe, isPortrait, slide, progress, t, tf, theme)
-            "number_counter" -> drawNumberCounter(canvas, safe, isPortrait, slide, progress, t, tf, theme)
-            "compare_two" -> drawCompareTwo(canvas, safe, isPortrait, slide, progress, t, tf, theme)
-            "problem_solution" -> drawProblemSolution(canvas, safe, isPortrait, slide, progress, t, tf, theme)
-            "checklist" -> drawChecklist(canvas, safe, isPortrait, slide, progress, t, tf, theme)
-            "chart_grow" -> drawChartGrow(canvas, safe, isPortrait, slide, progress, t, tf, theme)
-            "phone_mockup" -> drawPhoneMockup(canvas, context, safe, isPortrait, slide, progress, t, tf, theme, promoteApp)
-            "quote" -> drawQuote(canvas, safe, isPortrait, slide, progress, t, tf, theme)
-            else -> drawTitleReveal(canvas, safe, isPortrait, slide, progress, t, tf, theme)
-        }
-
-        // Optional compact presenter character tucked cleanly at bottom-right for templates that have room
+        // Background presenter character drawn FIRST on the scene behind all cards/logos/text!
         if (showCharacters && styleKey in setOf("title_reveal", "quote", "number_counter", "checklist")) {
             val role = FullBodyCharacterRig.findById(slide.characterRoleId)
-            val charH = if (isPortrait) h * 0.19f else h * 0.34f
-            val charX = if (isPortrait) safe.right - charH * 0.32f else safe.right - charH * 0.35f
-            val charY = safe.bottom - charH * 0.42f
+            val charH = if (isPortrait) h * 0.34f else h * 0.56f
+            val charX = if (isPortrait) safe.right - charH * 0.28f else safe.right - charH * 0.30f
+            val charY = safe.bottom - charH * 0.44f
             val enter = easeInOutCubic((progress / 0.25f).coerceIn(0f, 1f))
             canvas.save()
             canvas.translate((1f - enter) * charH * 0.5f, 0f)
@@ -265,6 +251,20 @@ object MotionTemplateRenderer {
                 heldPropKey = slide.propKey
             )
             canvas.restore()
+        }
+
+        when (styleKey) {
+            "title_reveal" -> drawTitleReveal(canvas, safe, isPortrait, slide, progress, t, tf, theme)
+            "card_stack" -> drawCardStack(canvas, safe, isPortrait, slide, progress, t, tf, theme)
+            "step_timeline" -> drawStepTimeline(canvas, safe, isPortrait, slide, progress, t, tf, theme)
+            "number_counter" -> drawNumberCounter(canvas, safe, isPortrait, slide, progress, t, tf, theme)
+            "compare_two" -> drawCompareTwo(canvas, safe, isPortrait, slide, progress, t, tf, theme)
+            "problem_solution" -> drawProblemSolution(canvas, safe, isPortrait, slide, progress, t, tf, theme)
+            "checklist" -> drawChecklist(canvas, safe, isPortrait, slide, progress, t, tf, theme)
+            "chart_grow" -> drawChartGrow(canvas, safe, isPortrait, slide, progress, t, tf, theme)
+            "phone_mockup" -> drawPhoneMockup(canvas, context, safe, isPortrait, slide, progress, t, tf, theme, promoteApp)
+            "quote" -> drawQuote(canvas, safe, isPortrait, slide, progress, t, tf, theme)
+            else -> drawTitleReveal(canvas, safe, isPortrait, slide, progress, t, tf, theme)
         }
 
         canvas.restore()
