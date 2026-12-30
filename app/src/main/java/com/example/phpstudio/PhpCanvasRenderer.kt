@@ -217,34 +217,77 @@ class PhpCanvasRenderer(
         val titleCardH = if (isPortrait) minDim * 0.16f else h * 0.17f
         val titleRect = RectF(titleLeft, topSafeY, w - padX, topSafeY + titleCardH)
 
-        // Precompute split-stage target rects so Layer 1.5 background characters walk/act cleanly in open scenic view
-        val stageTop = titleRect.bottom + h * (if (isPortrait) 0.032f else 0.044f)
+        // Precompute split-stage target rects (reserving crisp presenter lanes on both sides when showCharacters is true)
+        val stagePadX = if (showCharacters && !isPortrait) w * 0.132f else padX
+        val stageInnerW = w - stagePadX * 2f
+        val stageTop = titleRect.bottom + h * (if (isPortrait) 0.028f else 0.044f)
         val availH = max(120f, bottomSafeY - stageTop)
-        val gapX = innerW * 0.036f
-        val subCardW = innerW * (if (isPortrait) 0.46f else 0.48f)
-        val contentH = if (isPortrait) min(availH * 0.68f, w * 0.92f) else availH * 0.94f
-        val contentTop = stageTop + (availH - contentH) * 0.44f
+        val gapX = stageInnerW * 0.036f
+        val subCardW = stageInnerW * (if (isPortrait) 0.48f else 0.50f)
+        val contentH = if (showCharacters && isPortrait) {
+            min(availH * 0.54f, w * 0.80f)
+        } else if (isPortrait) {
+            min(availH * 0.68f, w * 0.92f)
+        } else {
+            availH * 0.94f
+        }
+        val contentTop = if (showCharacters && isPortrait) {
+            stageTop + availH * 0.04f
+        } else {
+            stageTop + (availH - contentH) * 0.44f
+        }
         val contentBottom = contentTop + contentH
         val subTargetRect = if (subtitleOnLeft) {
-            RectF(padX, contentTop, padX + subCardW, contentBottom)
+            RectF(stagePadX, contentTop, stagePadX + subCardW, contentBottom)
         } else {
-            RectF(w - padX - subCardW, contentTop, w - padX, contentBottom)
+            RectF(w - stagePadX - subCardW, contentTop, w - stagePadX, contentBottom)
         }
         val visTargetRect = if (subtitleOnLeft) {
-            RectF(subTargetRect.right + gapX, contentTop, w - padX, contentBottom)
+            RectF(subTargetRect.right + gapX, contentTop, w - stagePadX, contentBottom)
         } else {
-            RectF(padX, contentTop, subTargetRect.left - gapX, contentBottom)
+            RectF(stagePadX, contentTop, subTargetRect.left - gapX, contentBottom)
         }
 
-        // 1.5. FULL-SIZE BACKGROUND CARTOON ROLEPLAY CAST (STRICTLY ON SCENIC WORLD,
-        //      ALWAYS BEHIND Title Card, Subtitle Card, Charts, Logos, Icons, Arrows & Mouse Cursor!)
-        if (showCharacters) {
+        // Synced walk-in carrying motion:
+        // Character 1 carries the Subtitle Card Box in from its outer edge -> stands beside it speaking!
+        // Character 2 carries the Logo/Banner/Image Showcase in from the opposite edge -> stands beside it pointing!
+        val carryDuration = 0.34f
+        val carryEnter = easeOutCubic((slideProgress / carryDuration).coerceIn(0f, 1f))
+        val isCarryingWalk = showCharacters && slideProgress < carryDuration
+        val carryDist = w * 0.62f
+        val subSlideX = if (showCharacters) {
+            if (subtitleOnLeft) -(1f - carryEnter) * carryDist else (1f - carryEnter) * carryDist
+        } else {
+            val slideEnter = easeOutCubic((slideProgress / 0.30f).coerceIn(0f, 1f))
+            if (subtitleOnLeft) (1f - slideEnter) * w * 0.96f else -(1f - slideEnter) * w * 0.96f
+        }
+        val visSlideX = if (showCharacters) {
+            if (subtitleOnLeft) (1f - carryEnter) * carryDist else -(1f - carryEnter) * carryDist
+        } else {
+            val slideEnter = easeOutCubic((slideProgress / 0.30f).coerceIn(0f, 1f))
+            if (subtitleOnLeft) -(1f - slideEnter) * w * 0.96f else (1f - slideEnter) * w * 0.96f
+        }
+        val subBobY = if (isCarryingWalk) -abs(sin(globalTimeSec * 7.5f)) * h * 0.014f * (1f - carryEnter * 0.6f) else 0f
+        val visBobY = if (isCarryingWalk) -abs(sin(globalTimeSec * 7.5f + 0.9f)) * h * 0.014f * (1f - carryEnter * 0.6f) else 0f
+
+        // 1.5. FULL-SIZE BACKGROUND CARTOON PRESENTERS & ROLEPLAY CAST
+        //      (Character 1 carries & stands speaking beside Text Card Box;
+        //       Character 2 carries & stands pointing beside Logo/Banner/Brand Image;
+        //       Strictly BEHIND Title Card, Subtitle Card, Charts, Logos, Icons, Arrows & Mouse Cursor!)
+        val presenterSkins = if (showCharacters) {
             drawBackgroundRoleplayCast(
                 canvas = canvas,
                 w = w,
                 h = h,
                 isPortrait = isPortrait,
-                openRect = visTargetRect,
+                subRect = subTargetRect,
+                visRect = visTargetRect,
+                subtitleOnLeft = subtitleOnLeft,
+                subSlideX = subSlideX,
+                visSlideX = visSlideX,
+                subBobY = subBobY,
+                visBobY = visBobY,
+                isCarryingWalk = isCarryingWalk,
                 title = title,
                 subtitle = subtitle,
                 slide = slide,
@@ -254,7 +297,7 @@ class PhpCanvasRenderer(
                 beatLevel = beatLevel,
                 effectiveIsDark = effectiveIsDark
             )
-        }
+        } else null
 
         // 2. TOP TITLE CARD BOX (Big, Bold, Single-Line, Icon on one side + Typewriter Text on other)
         // Reserve crisp unobstructed space on the top-left for the auto-pulsing Cashflow logo
@@ -318,23 +361,7 @@ class PhpCanvasRenderer(
         )
         canvas.restore()
 
-        // 3. LOWER ALTERNATING SPLIT STAGE (metrics already computed above for background cast framing)
-
-        // Opposite-direction slide-in motion!
-        // Card on LEFT -> slides in from RIGHT (+w); Logo/Visual slides in from LEFT (-w)
-        // Card on RIGHT -> slides in from LEFT (-w); Logo/Visual slides in from RIGHT (+w)
-        val slideEnter = easeOutCubic((slideProgress / 0.30f).coerceIn(0f, 1f))
-        val slideOffsetDist = w * 0.96f
-        val subSlideX = if (subtitleOnLeft) {
-            (1f - slideEnter) * slideOffsetDist // enters from RIGHT into LEFT resting position
-        } else {
-            -(1f - slideEnter) * slideOffsetDist // enters from LEFT into RIGHT resting position
-        }
-        val visSlideX = if (subtitleOnLeft) {
-            -(1f - slideEnter) * slideOffsetDist // enters from LEFT into RIGHT resting position
-        } else {
-            (1f - slideEnter) * slideOffsetDist // enters from RIGHT into LEFT resting position
-        }
+        // 3. LOWER ALTERNATING SPLIT STAGE (metrics & synced carrying offsets computed above)
 
         // Subtle scene indicator dot row below the split stage (clean, minimal)
         if (totalSlides > 1) {
@@ -358,9 +385,9 @@ class PhpCanvasRenderer(
             }
         }
 
-        // 4. DRAW SUBTITLE CARD BOX (auto-sized strictly inside padded box)
+        // 4. DRAW SUBTITLE CARD BOX (carried in by Character 1, auto-sized strictly inside padded box)
         canvas.save()
-        canvas.translate(subSlideX, 0f)
+        canvas.translate(subSlideX, subBobY)
         val subRadius = minDim * 0.044f
         drawPremiumAnimatedCard(
             canvas = canvas,
@@ -470,12 +497,24 @@ class PhpCanvasRenderer(
         )
 
         canvas.restore() // end clipPath
+        // Subtle rim-gripping cartoon hands on the outer card edge while Character 1 carries & supports it
+        if (presenterSkins != null && !isPortrait) {
+            drawCarrierRimHands(
+                canvas = canvas,
+                rect = subTargetRect,
+                onLeftEdge = subtitleOnLeft,
+                skinColor = presenterSkins.first,
+                isCarrying = isCarryingWalk,
+                minDim = minDim,
+                bobPhase = sin(globalTimeSec * 4.2f)
+            )
+        }
         canvas.restore() // end subSlideX
 
-        // 5. DRAW OPPOSITE SHOWCASE STAGE (Logo/Brand/AI/Social/MFS/Product w/ Name, Website/App UI, Custom Shapes/Cartoon)
+        // 5. DRAW OPPOSITE SHOWCASE STAGE (carried in by Character 2 & presented with hand pointing!)
         // + Computer Mouse Cursor Click & Zoom-Highlight!
         canvas.save()
-        canvas.translate(visSlideX, 0f)
+        canvas.translate(visSlideX, visBobY)
 
         val clickStart = 0.40f
         val clickPeak = 0.58f
@@ -643,6 +682,30 @@ class PhpCanvasRenderer(
             }
         }
 
+        // Subtle rim-gripping cartoon hands on the outer visual banner edge while carrying in,
+        // transitioning cleanly into a pointing hand gesturing straight at the logo/banner once set down!
+        if (presenterSkins != null && !isPortrait) {
+            if (isCarryingWalk) {
+                drawCarrierRimHands(
+                    canvas = canvas,
+                    rect = visTargetRect,
+                    onLeftEdge = !subtitleOnLeft,
+                    skinColor = presenterSkins.second,
+                    isCarrying = true,
+                    minDim = minDim,
+                    bobPhase = sin(globalTimeSec * 4.6f + 0.8f)
+                )
+            } else {
+                drawPresenterPointingHand(
+                    canvas = canvas,
+                    rect = visTargetRect,
+                    fromLeftEdge = !subtitleOnLeft,
+                    skinColor = presenterSkins.second,
+                    minDim = minDim,
+                    timeSec = globalTimeSec
+                )
+            }
+        }
         canvas.restore() // end visSlideX
 
         // 5B. BOLD MULTI-COLORED CURVED PEN-FLOW ARROWS:
@@ -659,7 +722,8 @@ class PhpCanvasRenderer(
             slideProgress = slideProgress,
             globalTimeSec = globalTimeSec,
             minDim = minDim,
-            canvasWidth = w
+            canvasWidth = w,
+            compactOuterArc = showCharacters && !isPortrait
         )
 
         // 6. Optional Cashflow Corner Logo watermark
@@ -728,7 +792,8 @@ class PhpCanvasRenderer(
         slideProgress: Float,
         globalTimeSec: Float,
         minDim: Float,
-        canvasWidth: Float
+        canvasWidth: Float,
+        compactOuterArc: Boolean = false
     ) {
         val dir = if (subtitleOnLeft) 1f else -1f
         val visMin = min(visRect.width(), visRect.height())
@@ -736,14 +801,14 @@ class PhpCanvasRenderer(
         val strokeW = max(9f, minDim * 0.0205f)
         val edgePad = strokeW * 1.15f
 
-        // Arrow 1 progress (draws like a bold marker pen right from the Title Card Box to the Icon/Logo)
-        val p1 = easeOutCubic(((slideProgress - 0.16f) / 0.26f).coerceIn(0f, 1f))
+        // Arrow 1 progress (draws right as presenters set the card & logo down)
+        val p1 = easeOutCubic(((slideProgress - 0.24f) / 0.26f).coerceIn(0f, 1f))
         // Arrow 2 progress (draws sequentially from the Icon/Logo curving into the Subtitle Card Box)
-        val p2 = easeOutCubic(((slideProgress - 0.38f) / 0.28f).coerceIn(0f, 1f))
+        val p2 = easeOutCubic(((slideProgress - 0.42f) / 0.28f).coerceIn(0f, 1f))
 
         if (p1 <= 0.01f && p2 <= 0.01f) return
 
-        // --- Arrow 1: Title Card Box -> Open Icon/Logo/Image (curves wide over open side, never crosses Subtitle card) ---
+        // --- Arrow 1: Title Card Box -> Open Icon/Logo/Image (curves cleanly inside presenter lane) ---
         val a1StartX = (visualCx - dir * visRect.width() * 0.18f)
             .coerceIn(titleRect.left + minDim * 0.09f, titleRect.right - minDim * 0.09f)
         val a1StartY = titleRect.bottom - 2f
@@ -754,11 +819,19 @@ class PhpCanvasRenderer(
             .coerceAtLeast(titleRect.bottom + strokeW * 3.8f)
 
         val outerX = if (subtitleOnLeft) {
-            (visRect.right + (canvasWidth - visRect.right) * 0.40f)
-                .coerceIn(a1EndX + visMin * 0.14f, canvasWidth - edgePad)
+            if (compactOuterArc) {
+                (visRect.right + visMin * 0.055f).coerceIn(a1EndX + visMin * 0.08f, canvasWidth - edgePad)
+            } else {
+                (visRect.right + (canvasWidth - visRect.right) * 0.40f)
+                    .coerceIn(a1EndX + visMin * 0.14f, canvasWidth - edgePad)
+            }
         } else {
-            (visRect.left * 0.60f)
-                .coerceIn(edgePad, a1EndX - visMin * 0.14f)
+            if (compactOuterArc) {
+                (visRect.left - visMin * 0.055f).coerceIn(edgePad, a1EndX - visMin * 0.08f)
+            } else {
+                (visRect.left * 0.60f)
+                    .coerceIn(edgePad, a1EndX - visMin * 0.14f)
+            }
         }
         val arrow1Path = Path().apply {
             moveTo(a1StartX, a1StartY)
@@ -2136,15 +2209,27 @@ class PhpCanvasRenderer(
     }
 
     /**
-     * Layer 1.5: Full-size animated Bangladeshi cartoon cast walking & roleplaying directly
-     * on the scenic background behind EVERY card box, logo, icon, chart, arrow, and mouse cursor.
+     * Layer 1.5: Dual Presenter & Full-Cast Cartoon Choreography:
+     * - Character 1 (Card Carrier & Speaker): walks in carrying the Subtitle Text Card Box,
+     *   then stands right beside it speaking with live lip-sync and expressive gestures.
+     * - Character 2 (Logo/Banner Carrier & Hand-Pointer): walks in carrying the Logo/Banner/Brand Image
+     *   showcase from the opposite edge, then stands right beside it pointing straight at it!
+     * - Any extra script-matched cast (3..12) stage behind across the scenic background.
+     * Returns Pair(cardCarrierSkinHex, logoCarrierSkinHex) so subtle rim-gripping hands match each actor.
      */
     private fun drawBackgroundRoleplayCast(
         canvas: Canvas,
         w: Float,
         h: Float,
         isPortrait: Boolean,
-        openRect: RectF,
+        subRect: RectF,
+        visRect: RectF,
+        subtitleOnLeft: Boolean,
+        subSlideX: Float,
+        visSlideX: Float,
+        subBobY: Float,
+        visBobY: Float,
+        isCarryingWalk: Boolean,
         title: String,
         subtitle: String,
         slide: MotionSlide,
@@ -2153,7 +2238,7 @@ class PhpCanvasRenderer(
         globalTimeSec: Float,
         beatLevel: Float,
         effectiveIsDark: Boolean
-    ) {
+    ): Pair<Int, Int> {
         val fullText = "$title $subtitle ${slide.settingDetails} ${customSpec?.cartoon?.action.orEmpty()}".trim()
         val lower = fullText.lowercase()
         val cartoonSpec = customSpec?.cartoon
@@ -2190,23 +2275,22 @@ class PhpCanvasRenderer(
             speakerRoleId = hintPrimaryRole,
             matchedRoleIds = seededRoles,
             castDirective = slide.settingDetails,
-            hasDialogueCue = hintPartnerRole.isNotBlank() || blueprintMode == "dialogue" || slide.castMode == CastMode.DIALOGUE_2,
-            hasExplicitRoleplayPreset = slide.castMode != CastMode.SOLO || blueprintMode in listOf("dialogue", "group", "crowd")
+            hasDialogueCue = true,
+            hasExplicitRoleplayPreset = true
         )
 
+        // Always keep at least 2 distinct presenters (1 for Text Card + 1 for Logo/Banner)!
         val resolvedCount = when {
-            castPlan.hasExplicitCount -> castPlan.targetCount
+            castPlan.hasExplicitCount && castPlan.targetCount >= 2 -> castPlan.targetCount
             blueprintMode == "crowd" -> max(6, castPlan.targetCount)
             blueprintMode == "group" -> max(3, castPlan.targetCount)
-            blueprintMode == "dialogue" -> max(2, castPlan.targetCount)
             slide.castMode == CastMode.CROWD_RALLY -> max(6, slide.charactersList.size.coerceAtLeast(castPlan.targetCount))
             slide.castMode == CastMode.GROUP_3 -> max(3, castPlan.targetCount)
-            slide.castMode == CastMode.DIALOGUE_2 -> max(2, castPlan.targetCount)
-            else -> castPlan.targetCount
-        }.coerceIn(1, 12)
+            else -> max(2, castPlan.targetCount)
+        }.coerceIn(2, 12)
 
         val gender = ScriptGenderGuard.detectGender("${slide.speakerLabel} ${slide.settingDetails} $fullText")
-        val roleIds = CastDirector.buildExactCastList(
+        val rawRoles = CastDirector.buildExactCastList(
             primaryRoleId = hintPrimaryRole,
             matchedRoleIds = seededRoles,
             targetCount = resolvedCount,
@@ -2214,13 +2298,22 @@ class PhpCanvasRenderer(
             scriptGender = gender,
             text = fullText
         )
+        val roleIds = if (rawRoles.size >= 2) {
+            rawRoles
+        } else {
+            val first = rawRoles.firstOrNull() ?: "youth"
+            val partner = when {
+                first.contains("business") -> "youth"
+                first.contains("farmer") -> "businessman"
+                first.contains("doctor") -> "mother"
+                first.contains("teacher") -> "student"
+                first.contains("mother") || first.contains("sister") -> "father"
+                else -> "businessman"
+            }
+            listOf(first, partner)
+        }
 
         val crowdType = castPlan.crowdType.ifBlank { slide.crowdType }
-        val basePose = CharacterActionDetector.detectPose(
-            text = fullText,
-            hint = "${cartoonSpec?.pose.orEmpty()} ${cartoonSpec?.action.orEmpty()} ${slide.settingDetails}",
-            fallback = if (resolvedCount <= 2) CharacterPose.WALKING else CharacterPose.STANDING
-        )
         val baseExpr = resolveBackgroundExpression(
             exprHint = cartoonSpec?.expression.orEmpty(),
             text = fullText,
@@ -2229,225 +2322,235 @@ class PhpCanvasRenderer(
         val isLaughing = crowdType == "laughing_group" || CastDirector.isLaughingScene(fullText)
         val isShocked = CastDirector.isShockedCue(fullText)
         val hasSuitcase = CastDirector.hasSuitcaseCue(fullText)
-        val isPointingScene = CastDirector.shouldPointAccuse(fullText, baseExpr)
-        val isMediatorScene = CastDirector.shouldStretchArmsMediator(fullText, roleIds.size)
-        val isProudIntro = CastDirector.shouldIntroduceProudly(fullText)
         val isProtest = crowdType == "protest"
-        val isGateScene = crowdType == "gate_confrontation"
         val isAdda = crowdType == "adda"
 
-        // Anchor feet solidly near bottom scenic ground
-        val floorY = h * (if (isPortrait) 0.905f else 0.935f)
-        val openCx = openRect.centerX()
-        val openSpan = max(w * 0.22f, openRect.width() * 0.44f)
-        val enterP = easeOutCubic((slideProgress / 0.26f).coerceIn(0f, 1f))
+        val floorY = h * (if (isPortrait) 0.925f else 0.935f)
+        val enterP = easeOutCubic((slideProgress / 0.34f).coerceIn(0f, 1f))
 
-        // Subtle atmospheric grounding scrim behind showcase so vivid characters feel integrated into night/light worlds
+        // Subtle atmospheric grounding gradient along scenic floor
         canvas.save()
         if (effectiveIsDark) {
             fillPaint.shader = LinearGradient(
                 0f, floorY - h * 0.14f, 0f, h,
-                Color.TRANSPARENT, withAlpha(0xFF000000.toInt(), 88), Shader.TileMode.CLAMP
+                Color.TRANSPARENT, withAlpha(0xFF000000.toInt(), 92), Shader.TileMode.CLAMP
             )
             canvas.drawRect(0f, floorY - h * 0.14f, w, h, fillPaint)
             fillPaint.shader = null
         }
 
-        // Compute layout slots (FULL-SIZE background actors!)
-        when {
-            roleIds.size == 1 -> {
-                val spec = FullBodyCharacterRig.findById(roleIds[0])
-                val charH = if (isPortrait) h * 0.44f else h * 0.72f
-                val walkExplicit = CharacterActionDetector.isWalkingOrMoving(basePose)
-                // Walk smoothly across open scenic space, alternating brief natural speaking pauses
-                val phase = globalTimeSec * (if (walkExplicit) 0.85f else 0.56f)
-                val paceSin = sin(phase)
-                val paceVel = cos(phase)
-                val walkOffset = paceSin * openSpan * (if (walkExplicit) 0.76f else 0.52f)
-                val entryOffset = (1f - enterP) * (if (openCx < w * 0.5f) -w * 0.30f else w * 0.30f)
-                val actorX = (openCx + walkOffset + entryOffset).coerceIn(w * 0.08f, w * 0.92f)
-                val walkingNow = walkExplicit || enterP < 0.96f || abs(paceVel) > 0.34f
-                val facingLeft = if (enterP < 0.96f) (openCx >= w * 0.5f) else (paceVel < -0.05f)
-                val pose = when {
-                    basePose == CharacterPose.SITTING || basePose == CharacterPose.SITTING_GROUND ||
-                        basePose == CharacterPose.PRAYING || basePose == CharacterPose.COOKING ||
-                        basePose == CharacterPose.READING || basePose == CharacterPose.EATING_RICE ||
-                        basePose == CharacterPose.DRINKING_TEA || basePose == CharacterPose.PHONE_CALL -> basePose
-                    walkingNow -> CharacterPose.WALKING
-                    else -> basePose
-                }
-                val cy = floorY - charH * spec.heightScale * 0.46f
+        // Extra script crowd members (index 2..N-1) rendered behind the two main presenters
+        val extraCount = (roleIds.size - 2).coerceAtLeast(0)
+        if (extraCount > 0) {
+            val backH = if (isPortrait) h * 0.25f else h * 0.42f
+            val backFloorY = floorY - h * (if (isPortrait) 0.16f else 0.14f)
+            for (i in 0 until extraCount) {
+                val spec = FullBodyCharacterRig.findById(roleIds[2 + i])
+                val frac = if (extraCount == 1) 0.5f else i.toFloat() / (extraCount - 1)
+                val sway = sin(globalTimeSec * 0.55f + i * 1.1f) * w * 0.014f
+                val x = w * (0.20f + frac * 0.60f) + sway
+                val moving = isProtest || crowdType == "procession" || crowdType == "rally" || isCarryingWalk
                 drawBackgroundRigActor(
                     canvas = canvas,
                     spec = spec,
-                    cx = actorX,
-                    cy = cy,
-                    totalHeight = charH,
-                    facingLeft = facingLeft,
-                    t = globalTimeSec,
-                    beat = beatLevel,
-                    expression = if (isLaughing) CharacterExpression.HAPPY else baseExpr,
-                    isWalking = walkingNow && pose == CharacterPose.WALKING,
-                    isSpeaking = true,
-                    raisedGreetingHand = !walkingNow && !isPointingScene && sin(globalTimeSec * 1.4f) > 0.15f,
-                    pose = pose,
-                    onPhoneCall = pose == CharacterPose.PHONE_CALL,
-                    pointingArm = isPointingScene,
+                    cx = x,
+                    cy = backFloorY - backH * spec.heightScale * 0.46f,
+                    totalHeight = backH,
+                    facingLeft = x > w * 0.5f,
+                    t = globalTimeSec + i * 0.45f,
+                    beat = beatLevel * 0.3f,
+                    expression = if (isLaughing) CharacterExpression.HAPPY else if (isProtest) CharacterExpression.ANGRY_WARNING else baseExpr,
+                    isWalking = moving && !isAdda,
+                    isSpeaking = false,
+                    raisedGreetingHand = !isProtest && i % 2 == 0,
+                    pose = if (isAdda) CharacterPose.SITTING_GROUND else if (moving) CharacterPose.WALKING else CharacterPose.STANDING,
                     handOnChest = isLaughing,
                     laughingEyes = isLaughing,
-                    showSweatDrop = isShocked,
-                    carrySuitcase = hasSuitcase,
-                    raisedProtestProp = if (isProtest) "stick" else ""
+                    raisedProtestProp = if (isProtest) (if (i % 2 == 0) "broom" else "stick") else ""
                 )
             }
+        }
 
-            roleIds.size == 2 -> {
-                val charH = if (isPortrait) h * 0.39f else h * 0.64f
-                val spread = max(w * 0.11f, openRect.width() * 0.25f)
-                val leftSpec = FullBodyCharacterRig.findById(roleIds[0])
-                val rightSpec = FullBodyCharacterRig.findById(roleIds[1])
-                val walkIn = (1f - enterP) * w * 0.24f
-                val bobWalk = sin(globalTimeSec * 0.65f) * w * 0.028f
-                val x0 = (openCx - spread - walkIn + bobWalk).coerceIn(w * 0.06f, w * 0.90f)
-                val x1 = (openCx + spread + walkIn - bobWalk).coerceIn(w * 0.10f, w * 0.94f)
-                val walkingNow = enterP < 0.96f || CharacterActionDetector.isWalkingOrMoving(basePose)
-                val turnSpeaker = ((globalTimeSec / 2.8f).toInt() % 2 == 0)
+        // === MAIN PRESENTER 1: TEXT CARD CARRIER & SPEAKER ===
+        // Walks in from Subtitle Card's outer edge carrying the card in outstretched hands,
+        // then stands right beside the card box speaking with live lip-sync & hand gestures!
+        val cardCarrierSpec = FullBodyCharacterRig.findById(roleIds[0])
+        val logoPresenterSpec = FullBodyCharacterRig.findById(roleIds[1])
+        val presenterH = if (isPortrait) h * 0.34f else h * 0.66f
 
-                drawBackgroundRigActor(
-                    canvas = canvas,
-                    spec = leftSpec,
-                    cx = x0,
-                    cy = floorY - charH * leftSpec.heightScale * 0.46f,
-                    totalHeight = charH,
-                    facingLeft = false,
-                    t = globalTimeSec,
-                    beat = if (turnSpeaker) beatLevel else beatLevel * 0.2f,
-                    expression = if (isLaughing) CharacterExpression.HAPPY else baseExpr,
-                    isWalking = walkingNow,
-                    isSpeaking = turnSpeaker,
-                    raisedGreetingHand = !isPointingScene && !isProudIntro && turnSpeaker,
-                    pose = if (walkingNow) CharacterPose.WALKING else if (isAdda) CharacterPose.SITTING_GROUND else basePose,
-                    pointingArm = isPointingScene || isProudIntro,
-                    handOnChest = isLaughing && !turnSpeaker,
-                    laughingEyes = isLaughing,
-                    showSweatDrop = isShocked && !turnSpeaker,
-                    carrySuitcase = hasSuitcase && !isPointingScene,
-                    raisedProtestProp = if (isProtest) "stick" else ""
-                )
-                drawBackgroundRigActor(
-                    canvas = canvas,
-                    spec = rightSpec,
-                    cx = x1,
-                    cy = floorY - charH * rightSpec.heightScale * 0.46f,
-                    totalHeight = charH,
-                    facingLeft = true,
-                    t = globalTimeSec + 0.7f,
-                    beat = if (!turnSpeaker) beatLevel else beatLevel * 0.2f,
-                    expression = if (isShocked) CharacterExpression.SHOCKED else if (isLaughing) CharacterExpression.HAPPY else baseExpr,
-                    isWalking = walkingNow,
-                    isSpeaking = !turnSpeaker,
-                    raisedGreetingHand = !isShocked && !isPointingScene && !turnSpeaker,
-                    pose = if (walkingNow) CharacterPose.WALKING else if (isAdda) CharacterPose.SITTING_GROUND else CharacterPose.STANDING,
-                    pointingArm = isPointingScene && !turnSpeaker,
-                    handOnChest = isLaughing,
-                    laughingEyes = isLaughing,
-                    showSweatDrop = isShocked || (isPointingScene && turnSpeaker),
-                    carrySuitcase = hasSuitcase && isPointingScene,
-                    raisedProtestProp = if (isProtest) "broom" else ""
-                )
-            }
+        val cardCarrierRestX = if (isPortrait) {
+            if (subtitleOnLeft) w * 0.23f else w * 0.77f
+        } else {
+            if (subtitleOnLeft) subRect.left * 0.53f else subRect.right + (w - subRect.right) * 0.47f
+        }
+        val logoPresenterRestX = if (isPortrait) {
+            if (subtitleOnLeft) w * 0.77f else w * 0.23f
+        } else {
+            if (subtitleOnLeft) visRect.right + (w - visRect.right) * 0.47f else visRect.left * 0.53f
+        }
 
-            else -> {
-                // 3 to 12 characters: cinematic full-width two-row crowd/group staging on scenic ground!
-                val count = roleIds.size
-                val isGroup3 = count == 3
-                val frontCount = if (isGroup3) 3 else (count + 1) / 2
-                val backCount = count - frontCount
-                val frontH = when {
-                    isGroup3 -> if (isPortrait) h * 0.36f else h * 0.58f
-                    count <= 6 -> if (isPortrait) h * 0.33f else h * 0.52f
-                    else -> if (isPortrait) h * 0.29f else h * 0.46f
-                }
-                val backH = frontH * 0.80f
-                val backFloorY = floorY - h * 0.14f
+        val cardCarrierX = cardCarrierRestX + subSlideX
+        val cardCarrierCy = floorY - presenterH * cardCarrierSpec.heightScale * 0.46f + subBobY
+        val cardCarrierFacingLeft = !subtitleOnLeft
 
-                // Back row first (for proper painter's depth)
-                if (backCount > 0) {
-                    for (i in 0 until backCount) {
-                        val roleId = roleIds[frontCount + i]
-                        val spec = FullBodyCharacterRig.findById(roleId)
-                        val frac = if (backCount == 1) 0.5f else i.toFloat() / (backCount - 1)
-                        val sway = sin(globalTimeSec * 0.6f + i * 1.1f) * w * 0.015f
-                        val x = w * (0.09f + frac * 0.82f) + sway
-                        val moving = isProtest || crowdType == "procession" || crowdType == "rally" || CharacterActionDetector.isWalkingOrMoving(basePose)
-                        drawBackgroundRigActor(
-                            canvas = canvas,
-                            spec = spec,
-                            cx = x,
-                            cy = backFloorY - backH * spec.heightScale * 0.46f,
-                            totalHeight = backH,
-                            facingLeft = x > w * 0.5f,
-                            t = globalTimeSec + i * 0.45f,
-                            beat = beatLevel * 0.3f,
-                            expression = if (isLaughing) CharacterExpression.HAPPY else if (isProtest) CharacterExpression.ANGRY_WARNING else baseExpr,
-                            isWalking = moving && !isAdda,
-                            isSpeaking = false,
-                            raisedGreetingHand = !isProtest && i % 2 == 0,
-                            pose = if (isAdda) CharacterPose.SITTING_GROUND else if (moving) CharacterPose.WALKING else CharacterPose.STANDING,
-                            handOnChest = isLaughing,
-                            laughingEyes = isLaughing,
-                            raisedProtestProp = if (isProtest) (if (i % 2 == 0) "broom" else "stick") else ""
-                        )
-                    }
-                }
+        // Gentle alive step/gesture settle after setting card down
+        val speakPose = when {
+            isCarryingWalk -> CharacterPose.WALKING
+            isAdda -> CharacterPose.SITTING_GROUND
+            else -> CharacterPose.STANDING
+        }
+        drawBackgroundRigActor(
+            canvas = canvas,
+            spec = cardCarrierSpec,
+            cx = cardCarrierX,
+            cy = cardCarrierCy,
+            totalHeight = presenterH,
+            facingLeft = cardCarrierFacingLeft,
+            t = globalTimeSec,
+            beat = if (isCarryingWalk) beatLevel * 0.4f else beatLevel.coerceAtLeast(0.32f),
+            expression = if (isLaughing) CharacterExpression.HAPPY else if (isProtest) CharacterExpression.ANGRY_WARNING else baseExpr,
+            isWalking = isCarryingWalk,
+            isSpeaking = !isCarryingWalk,
+            raisedGreetingHand = !isCarryingWalk && sin(globalTimeSec * 2.2f) > 0.35f,
+            pose = speakPose,
+            pointingArm = false,
+            armsOutstretched = isCarryingWalk,
+            handOnChest = isLaughing && !isCarryingWalk,
+            laughingEyes = isLaughing && !isCarryingWalk,
+            showSweatDrop = isShocked && !isCarryingWalk,
+            carrySuitcase = hasSuitcase && !isCarryingWalk,
+            raisedProtestProp = if (isProtest && !isCarryingWalk) "stick" else ""
+        )
 
-                // Front row (lead & visible open-stage actors HUGE and lively!)
-                for (i in 0 until frontCount) {
-                    val roleId = roleIds[i]
-                    val spec = FullBodyCharacterRig.findById(roleId)
-                    val isCenterMediator = isMediatorScene && frontCount == 3 && i == 1
-                    val isGateAccuser = isGateScene && i == 0
-                    val isGateSuitcase = isGateScene && i == 1
-                    val baseX = if (isGroup3) {
-                        val span3 = max(w * 0.22f, openRect.width() * 0.64f)
-                        (openCx + (i - 1) * span3 * 0.55f).coerceIn(w * 0.08f, w * 0.92f)
-                    } else {
-                        val frac = if (frontCount == 1) 0.5f else i.toFloat() / (frontCount - 1)
-                        w * (0.07f + frac * 0.86f)
-                    }
-                    val pace = if (isAdda || isCenterMediator) 0f else sin(globalTimeSec * 0.55f + i * 1.4f) * w * 0.022f
-                    val actorX = (baseX + pace).coerceIn(w * 0.06f, w * 0.94f)
-                    val active = (i == (globalTimeSec / 2.2f).toInt() % frontCount)
-                    val walking = !isAdda && !isCenterMediator && (crowdType == "procession" || enterP < 0.94f || CharacterActionDetector.isWalkingOrMoving(basePose))
-                    drawBackgroundRigActor(
-                        canvas = canvas,
-                        spec = spec,
-                        cx = actorX,
-                        cy = floorY - frontH * spec.heightScale * 0.46f,
-                        totalHeight = frontH,
-                        facingLeft = if (isGroup3) i > 1 else actorX > w * 0.52f,
-                        t = globalTimeSec + i * 0.6f,
-                        beat = if (active) beatLevel else beatLevel * 0.25f,
-                        expression = when {
-                            isLaughing -> CharacterExpression.HAPPY
-                            isGateAccuser || isProtest -> CharacterExpression.ANGRY_WARNING
-                            isGateSuitcase || isShocked -> CharacterExpression.SAD_CRYING
-                            else -> baseExpr
-                        },
-                        isWalking = walking,
-                        isSpeaking = active || isCenterMediator || isGateAccuser,
-                        raisedGreetingHand = !isProtest && !isCenterMediator && !isGateAccuser && active,
-                        pose = if (isAdda) CharacterPose.SITTING_GROUND else if (walking) CharacterPose.WALKING else CharacterPose.STANDING,
-                        pointingArm = isGateAccuser || (isPointingScene && i == 0),
-                        armsOutstretched = isCenterMediator,
-                        handOnChest = isLaughing && !isCenterMediator,
-                        laughingEyes = isLaughing,
-                        showSweatDrop = isGateSuitcase || (isShocked && i == 1),
-                        carrySuitcase = isGateSuitcase || (hasSuitcase && i == 1),
-                        raisedProtestProp = if (isProtest) (if (i % 2 == 0) "stick" else "broom") else ""
-                    )
-                }
-            }
+        // === MAIN PRESENTER 2: LOGO / BANNER / BRAND IMAGE CARRIER & HAND-POINTER ===
+        // Walks in from opposite outer edge carrying the Logo/Banner/Image Showcase,
+        // then stands right beside it pointing straight AT the logo/banner with their hand!
+        val logoPresenterX = logoPresenterRestX + visSlideX
+        val logoPresenterCy = floorY - presenterH * logoPresenterSpec.heightScale * 0.46f + visBobY
+        val logoPresenterFacingLeft = subtitleOnLeft
+
+        drawBackgroundRigActor(
+            canvas = canvas,
+            spec = logoPresenterSpec,
+            cx = logoPresenterX,
+            cy = logoPresenterCy,
+            totalHeight = presenterH,
+            facingLeft = logoPresenterFacingLeft,
+            t = globalTimeSec + 0.65f,
+            beat = if (isCarryingWalk) beatLevel * 0.3f else beatLevel * 0.55f,
+            expression = when {
+                isLaughing -> CharacterExpression.HAPPY
+                isShocked && !isCarryingWalk -> CharacterExpression.SHOCKED
+                else -> CharacterExpression.HAPPY
+            },
+            isWalking = isCarryingWalk,
+            isSpeaking = !isCarryingWalk && enterP > 0.9f && (sin(globalTimeSec * 1.8f) > 0.4f),
+            raisedGreetingHand = false,
+            pose = if (isCarryingWalk) CharacterPose.WALKING else CharacterPose.STANDING,
+            pointingArm = !isCarryingWalk, // Hand points directly AT the brand logo/banner/image!
+            armsOutstretched = isCarryingWalk, // Both hands out carrying the brand logo/banner in!
+            handOnChest = false,
+            laughingEyes = isLaughing && !isCarryingWalk,
+            showSweatDrop = false,
+            carrySuitcase = false,
+            raisedProtestProp = if (isProtest && !isCarryingWalk) "broom" else ""
+        )
+
+        canvas.restore()
+        return Pair(cardCarrierSpec.skinHex, logoPresenterSpec.skinHex)
+    }
+
+    /**
+     * Draws clean rounded cartoon mitten hands gripping the very outer rim of the Subtitle Card Box
+     * or Logo/Banner Showcase during carry-in so the object visibly rides inside the presenter's hands
+     * without ever covering any text or logo center.
+     */
+    private fun drawCarrierRimHands(
+        canvas: Canvas,
+        rect: RectF,
+        onLeftEdge: Boolean,
+        skinColor: Int,
+        isCarrying: Boolean,
+        minDim: Float,
+        bobPhase: Float
+    ) {
+        val handR = max(9f, minDim * (if (isCarrying) 0.023f else 0.019f))
+        val olW = max(2f, handR * 0.19f)
+        val edgeX = if (onLeftEdge) rect.left + handR * 0.12f else rect.right - handR * 0.12f
+        val topY = rect.top + rect.height() * 0.46f + bobPhase * handR * 0.25f
+        val botY = rect.top + rect.height() * (if (isCarrying) 0.66f else 0.56f) + bobPhase * handR * 0.18f
+
+        fillPaint.color = skinColor
+        borderPaint.color = 0xFF1F1A17.toInt()
+        borderPaint.strokeWidth = olW
+
+        val drawSingleHand = { cy: Float ->
+            val rx = handR * 1.15f
+            val ry = handR * 0.88f
+            val palm = RectF(edgeX - rx, cy - ry, edgeX + rx, cy + ry)
+            canvas.drawOval(palm, fillPaint)
+            canvas.drawOval(palm, borderPaint)
+            // Subtle inner finger crease lines
+            linePaint.color = 0x881F1A17.toInt()
+            linePaint.strokeWidth = max(1.2f, olW * 0.55f)
+            val gripDir = if (onLeftEdge) 1f else -1f
+            canvas.drawLine(edgeX + gripDir * rx * 0.15f, cy - ry * 0.32f, edgeX + gripDir * rx * 0.62f, cy - ry * 0.32f, linePaint)
+            canvas.drawLine(edgeX + gripDir * rx * 0.15f, cy + ry * 0.05f, edgeX + gripDir * rx * 0.66f, cy + ry * 0.05f, linePaint)
+            canvas.drawLine(edgeX + gripDir * rx * 0.15f, cy + ry * 0.38f, edgeX + gripDir * rx * 0.56f, cy + ry * 0.38f, linePaint)
+        }
+
+        drawSingleHand(topY)
+        if (isCarrying) {
+            drawSingleHand(botY)
+        }
+    }
+
+    /**
+     * Draws Character 2's pointing hand resting strictly on the outer rim of the Logo/Banner/Image
+     * Showcase and gesturing gently inward toward the logo so it always reads clearly—even beside
+     * opaque website/app mockups—without ever covering the logo center.
+     */
+    private fun drawPresenterPointingHand(
+        canvas: Canvas,
+        rect: RectF,
+        fromLeftEdge: Boolean,
+        skinColor: Int,
+        minDim: Float,
+        timeSec: Float
+    ) {
+        val dir = if (fromLeftEdge) 1f else -1f
+        val unit = max(8f, minDim * 0.0185f)
+        val olW = max(1.9f, unit * 0.19f)
+        val nudge = sin(timeSec * 4.2f) * unit * 0.38f
+        val baseX = (if (fromLeftEdge) rect.left - unit * 0.15f else rect.right + unit * 0.15f) + dir * nudge
+        val baseY = rect.top + rect.height() * 0.44f
+
+        canvas.save()
+        canvas.translate(baseX, baseY)
+        if (!fromLeftEdge) {
+            canvas.scale(-1f, 1f)
+        }
+
+        fillPaint.color = skinColor
+        borderPaint.color = 0xFF1F1A17.toInt()
+        borderPaint.strokeWidth = olW
+
+        // Rounded palm at the rim edge
+        val palm = RectF(-unit * 0.9f, -unit * 0.72f, unit * 0.75f, unit * 0.72f)
+        canvas.drawRoundRect(palm, unit * 0.48f, unit * 0.48f, fillPaint)
+        canvas.drawRoundRect(palm, unit * 0.48f, unit * 0.48f, borderPaint)
+
+        // Extended index finger pointing straight inward toward the logo/banner
+        val finger = RectF(unit * 0.15f, -unit * 0.56f, unit * 1.95f, -unit * 0.04f)
+        canvas.drawRoundRect(finger, unit * 0.28f, unit * 0.28f, fillPaint)
+        canvas.drawRoundRect(finger, unit * 0.28f, unit * 0.28f, borderPaint)
+
+        // Folded middle & ring knuckle bumps
+        for (k in 0..1) {
+            val ky = unit * (0.08f + k * 0.34f)
+            val kn = RectF(unit * 0.25f, ky - unit * 0.15f, unit * 0.95f, ky + unit * 0.15f)
+            canvas.drawRoundRect(kn, unit * 0.15f, unit * 0.15f, fillPaint)
+            canvas.drawRoundRect(kn, unit * 0.15f, unit * 0.15f, borderPaint)
         }
         canvas.restore()
     }
