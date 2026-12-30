@@ -49,8 +49,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -415,37 +413,6 @@ fun ExportScreen(
                 }
             }
 
-            // 3b. Rewarded Video Ad — Voluntary 2-Hour Priority Pass
-            val passUntilMs by com.example.ads.AdMobManager.priorityPassUntilMs.collectAsStateWithLifecycle()
-            val isPassActive = System.currentTimeMillis() < passUntilMs
-            val remainingMin = if (isPassActive) ((passUntilMs - System.currentTimeMillis() + 59_999L) / 60_000L).toInt() else 0
-            com.example.ads.RewardedSupportCard(
-                isPassActive = isPassActive,
-                remainingMinutes = remainingMin,
-                onWatchRewarded = {
-                    val act = context as? android.app.Activity
-                    if (act != null) {
-                        com.example.ads.AdMobManager.showRewardedAd(
-                            activity = act,
-                            onRewardEarned = {
-                                android.widget.Toast.makeText(
-                                    context,
-                                    "ধন্যবাদ! ২ ঘণ্টার ফ্রি প্রায়োরিটি পাস চালু হয়েছে।",
-                                    android.widget.Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            onNotReady = {
-                                android.widget.Toast.makeText(
-                                    context,
-                                    "বিজ্ঞাপন লোড হচ্ছে, কয়েক সেকেন্ড পরে আবার চেষ্টা করুন।",
-                                    android.widget.Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        )
-                    }
-                }
-            )
-
             // 4. Export Action / Progress / Result
             when (val state = uiState.exportState) {
                 ExportState.Idle -> {
@@ -640,15 +607,6 @@ fun ExportScreen(
                     }
                 }
             }
-
-            com.example.ads.AdaptiveBannerAd(
-                adUnitId = com.example.ads.AdMobConfig.BANNER_SECONDARY_ID,
-                modifier = Modifier.fillMaxWidth()
-            )
-            com.example.ads.NativeAdvancedAdCard(
-                adUnitId = com.example.ads.AdMobConfig.NATIVE_ADVANCED_ID,
-                modifier = Modifier.fillMaxWidth()
-            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }
