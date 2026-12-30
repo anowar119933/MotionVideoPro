@@ -172,15 +172,16 @@ class PhpCanvasRenderer(
             primaryColor
         )
 
-        // 1. Ultra-clean, crisp scenic or studio background (zero noisy grid lines or cluttered mosaic)
+        // 1. Dynamic animated rotating scenic backdrop (changes automatically on every slide!)
         val sceneMoodHint = "$title $subtitle ${customSpec?.sceneDescription.orEmpty()} $backdropKey"
-        BanglaCartoonRenderer.drawCleanScenicBackdrop(
+        DynamicWorldBackdrops.drawAnimatedWorldBackdrop(
             canvas = canvas,
             w = w,
             h = h,
             backdrop = backdrop,
             theme = theme,
             sceneHint = sceneMoodHint,
+            slideIndex = slideIndex,
             timeSec = globalTimeSec,
             beatLevel = beatLevel
         )
@@ -363,6 +364,17 @@ class PhpCanvasRenderer(
         }
         canvas.save()
         canvas.clipPath(clipPath)
+
+        // Living premium graphic design interior inside the Subtitle Card Box
+        DynamicWorldBackdrops.drawLivingSubtitleCardGraphics(
+            canvas = canvas,
+            rect = subTargetRect,
+            radius = subRadius,
+            primaryColor = primaryColor,
+            effectiveIsDark = effectiveIsDark,
+            timeSec = globalTimeSec,
+            minDim = minDim
+        )
 
         val innerPadX = subTargetRect.width() * 0.085f
         val innerPadY = subTargetRect.height() * 0.085f
