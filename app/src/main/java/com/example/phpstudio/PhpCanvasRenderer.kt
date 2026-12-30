@@ -105,8 +105,10 @@ class PhpCanvasRenderer(
         overallProgress: Float = slideProgress,
         context: android.content.Context? = null,
         isEmptyState: Boolean = false,
-        showCharacters: Boolean = true
+        showCharacters: Boolean = false
     ) {
+        @Suppress("NAME_SHADOWING")
+        val showCharacters = false
         val w = width.toFloat()
         val h = height.toFloat()
         val minDim = min(w, h)

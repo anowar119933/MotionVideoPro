@@ -128,7 +128,7 @@ class VideoExportService : Service() {
                 audioFile = request.audioFile,
                 waveform = request.waveform,
                 totalDurationMs = request.totalDurationMs,
-                showCharacters = request.showCharacters,
+                showCharacters = false,
                 showDualSocialCta = request.showDualSocialCta,
                 showDesignGraphics = request.showDesignGraphics,
                 showCreatorDeskHost = request.showCreatorDeskHost,

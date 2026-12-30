@@ -149,7 +149,7 @@ class SlideCanvasRenderer(context: Context) {
         slideProgress: Float,
         globalTimeSec: Float,
         beatLevel: Float,
-        showCharacters: Boolean = true,
+        showCharacters: Boolean = false,
         showDualSocialCta: Boolean = true,
         showDesignGraphics: Boolean = true,
         showCreatorDeskHost: Boolean = true,
@@ -166,6 +166,8 @@ class SlideCanvasRenderer(context: Context) {
         phpStudioTheme: com.example.phpstudio.PhpStudioTheme = com.example.phpstudio.PhpStudioTheme.GOLD_DARK,
         isEmptyState: Boolean = false
     ) {
+        @Suppress("NAME_SHADOWING")
+        val showCharacters = false
         val w = width.toFloat()
         val h = height.toFloat()
         val isPortrait = h > w * 1.05f

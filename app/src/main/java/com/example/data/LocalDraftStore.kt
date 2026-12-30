@@ -132,10 +132,10 @@ class LocalDraftStore(context: Context) {
     }
 
     fun saveCharactersEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_CHARACTERS_ENABLED, enabled).apply()
+        prefs.edit().putBoolean(KEY_CHARACTERS_ENABLED, false).apply()
     }
 
-    fun loadCharactersEnabled(): Boolean = prefs.getBoolean(KEY_CHARACTERS_ENABLED, true)
+    fun loadCharactersEnabled(): Boolean = false
 
     fun saveDualSocialCtaEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_DUAL_SOCIAL_CTA, enabled).apply()

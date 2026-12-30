@@ -90,20 +90,22 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ads.AdMobBannerBar
+import com.example.ads.AdMobConfig
+import com.example.ads.AdMobManager
 import com.example.analytics.AppAnalyticsTracker
 import com.example.data.ExportState
 import com.example.data.StudioTab
 import com.example.ui.StudioViewModel
-import com.example.licensing.LicenseManager
-import com.example.licensing.LicenseState
 import com.example.ui.components.AppInfoDialog
 import com.example.ui.components.AppScreenshotsDialog
 import com.example.ui.components.BangladeshMapExplorerDialog
 import com.example.ui.components.ExportScreen
 import com.example.ui.components.FacebookAdStudioScreen
 import com.example.ui.components.GuidePageScreen
-import com.example.ui.components.LicenseActivationScreen
 import com.example.ui.components.MotionVideoProLogo
+import com.example.ui.components.PremiumUpgradeDialog
+import kotlinx.coroutines.delay
 import com.example.ui.components.ProjectsDialog
 import com.example.ui.components.ScriptEditorScreen
 import com.example.ui.components.SlideCustomizerSheet
@@ -152,88 +154,26 @@ class MainActivity : ComponentActivity() {
                 )
             }
             MotionVideoProTheme(themeMode = uiThemeModeState.value) {
-                LicenseGateContainer {
-                    MotionVideoProApp(
-                        uiThemeMode = uiThemeModeState.value,
-                        onSelectUiThemeMode = { mode ->
-                            uiThemeModeState.value = mode
-                            prefs.edit().putString("ui_theme_mode", mode.prefValue).apply()
-                        }
-                    )
-                }
+                MotionVideoProApp(
+                    uiThemeMode = uiThemeModeState.value,
+                    onSelectUiThemeMode = { mode ->
+                        uiThemeModeState.value = mode
+                        prefs.edit().putString("ui_theme_mode", mode.prefValue).apply()
+                    }
+                )
             }
         }
         window.decorView.post {
             AppAnalyticsTracker.init(this)
             AppAnalyticsTracker.logAppOpen()
             AppAnalyticsTracker.logScreenView("STUDIO")
-        }
-    }
-}
-
-@Composable
-private fun LicenseGateContainer(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var licenseState by remember {
-        mutableStateOf<LicenseState>(
-            if (LicenseManager.isLicenseGateEnabled()) LicenseState.Checking else LicenseState.Unlocked
-        )
-    }
-
-    LaunchedEffect(Unit) {
-        if (LicenseManager.isLicenseGateEnabled()) {
-            licenseState = LicenseManager.verifySavedLicense(context)
+            AdMobManager.initialize(this, activityForLaunchAd = this)
         }
     }
 
-    when (val current = licenseState) {
-        LicenseState.Unlocked -> content()
-        LicenseState.Checking -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(StudioBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = GoldPrimary)
-                    Spacer(modifier = Modifier.padding(top = 12.dp))
-                    Text(
-                        text = "লাইসেন্স যাচাই করা হচ্ছে...",
-                        color = TextSecondary,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-        }
-        is LicenseState.NeedsActivation -> {
-            val triggerActivation: (String) -> Unit = { phoneInput ->
-                licenseState = current.copy(
-                    savedPhone = phoneInput,
-                    isSubmitting = true
-                )
-                scope.launch {
-                    val res = LicenseManager.requestActivation(context, phoneInput)
-                    licenseState = if (res.ok && res.status == "approved") {
-                        LicenseState.Unlocked
-                    } else {
-                        LicenseState.NeedsActivation(
-                            savedPhone = LicenseManager.normalizePhone(phoneInput).ifBlank { phoneInput },
-                            status = res.status,
-                            message = res.message,
-                            remainingAttempts = res.remainingAttempts,
-                            isSubmitting = false
-                        )
-                    }
-                }
-            }
-            LicenseActivationScreen(
-                state = current,
-                onActivate = triggerActivation,
-                onRefreshStatus = triggerActivation
-            )
-        }
+    override fun onStart() {
+        super.onStart()
+        AdMobManager.showAppOpenIfAvailable(this)
     }
 }
 
@@ -305,7 +245,18 @@ private fun MotionVideoProApp(
     }
 
     val requestPermissionsAndExport: () -> Unit = {
-        proceedWithExport()
+        AdMobManager.showAdBeforeExport(activity) {
+            proceedWithExport()
+        }
+    }
+
+    // 3-minute recurring Lifetime Premium (990 BDT) upgrade popup
+    var showPremiumPopup by remember { mutableStateOf(false) }
+    LaunchedEffect(showPremiumPopup) {
+        if (!showPremiumPopup) {
+            delay(AdMobConfig.PREMIUM_POPUP_INTERVAL_MS)
+            showPremiumPopup = true
+        }
     }
 
     // Zero-permission SAF audio file picker (supports MP3, WAV, M4A)
@@ -393,12 +344,18 @@ private fun MotionVideoProApp(
                 )
             },
             bottomBar = {
-                if (!useRail) {
-                    StudioBottomBar(
-                        activeTab = uiState.activeTab,
-                        slideCount = uiState.slides.size,
-                        onSelectTab = viewModel::selectTab
-                    )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    AdMobBannerBar(adUnitId = AdMobConfig.BANNER_PRIMARY_ID)
+                    if (!useRail) {
+                        StudioBottomBar(
+                            activeTab = uiState.activeTab,
+                            slideCount = uiState.slides.size,
+                            onSelectTab = { nextTab ->
+                                viewModel.selectTab(nextTab)
+                                AdMobManager.showInterstitialIfReady(activity)
+                            }
+                        )
+                    }
                 }
             }
         ) { innerPadding ->
@@ -481,7 +438,9 @@ private fun MotionVideoProApp(
                             onTogglePhpStudioMode = viewModel::setPhpStudioMode,
                             onSelectPhpTheme = viewModel::setPhpStudioTheme,
                             onGenerateSlides = {
-                                viewModel.generateSlidesFromScriptAsync {}
+                                viewModel.generateSlidesFromScriptAsync {
+                                    AdMobManager.showInterstitialIfReady(activity)
+                                }
                             }
                         )
 
@@ -641,7 +600,7 @@ private fun MotionVideoProApp(
             audioTrack = uiState.audioTrack,
             brandName = uiState.brandName,
             brandPhone = uiState.brandPhone,
-            showCharacters = uiState.showCharacters,
+            showCharacters = false,
             showDualSocialCta = uiState.showDualSocialCta,
             showDesignGraphics = uiState.showDesignGraphics,
             showCreatorDeskHost = uiState.showCreatorDeskHost,
@@ -696,6 +655,21 @@ private fun MotionVideoProApp(
                     onClick = { viewModel.setRestoreDialogVisible(false) }
                 ) {
                     Text("Cancel", color = TextSecondary)
+                }
+            }
+        )
+    }
+
+    // 3-minute recurring Lifetime Premium Upgrade Popup (990 BDT + WhatsApp 01601188166)
+    if (showPremiumPopup) {
+        PremiumUpgradeDialog(
+            onDismiss = { showPremiumPopup = false },
+            onWatchRewardedClick = {
+                showPremiumPopup = false
+                AdMobManager.showRewardedAd(activity) { earned ->
+                    if (earned) {
+                        viewModel.showMessage("ধন্যবাদ! আপনি ফ্রি ব্যবহার চালিয়ে যেতে পারবেন ✓")
+                    }
                 }
             }
         )

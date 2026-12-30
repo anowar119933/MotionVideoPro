@@ -57,7 +57,7 @@ data class StudioUiState(
     val scriptText: String = "",
     val slides: List<MotionSlide> = emptyList(),
     val aspectRatio: AspectRatioMode = AspectRatioMode.PORTRAIT_9_16,
-    val showCharacters: Boolean = true,
+    val showCharacters: Boolean = false,
     val showDualSocialCta: Boolean = true,
     val showDesignGraphics: Boolean = true,
     val showCreatorDeskHost: Boolean = true,
@@ -527,8 +527,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setCharactersEnabled(enabled: Boolean) {
-        _uiState.update { it.copy(showCharacters = enabled) }
-        store.saveCharactersEnabled(enabled)
+        _uiState.update {
+            it.copy(
+                showCharacters = false,
+                statusBanner = if (enabled) "কার্টুন ক্যারেক্টার প্রিমিয়াম ভার্সনে (৯৯০ টাকা) আনলকড ✓" else null
+            )
+        }
+        store.saveCharactersEnabled(false)
     }
 
     fun setPhpStudioMode(enabled: Boolean) {
@@ -1585,7 +1590,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         scriptText = data.scriptText,
                         slides = data.slides,
                         aspectRatio = data.aspectRatio,
-                        showCharacters = data.showCharacters,
+                        showCharacters = false,
                         showDualSocialCta = data.showDualSocialCta,
                         showDesignGraphics = data.showDesignGraphics,
                         showCreatorDeskHost = data.showCreatorDeskHost,
@@ -2057,7 +2062,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             audioFile = if (state.exportIncludeAudio) audioEngine.cachedFile else null,
             waveform = state.audioTrack?.waveform ?: FloatArray(0),
             totalDurationMs = exportDurationMs,
-            showCharacters = state.showCharacters,
+            showCharacters = false,
             showDualSocialCta = state.showDualSocialCta,
             showDesignGraphics = state.showDesignGraphics,
             showCreatorDeskHost = state.showCreatorDeskHost,

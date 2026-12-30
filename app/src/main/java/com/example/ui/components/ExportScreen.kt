@@ -61,6 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ads.AdMobBannerBar
+import com.example.ads.AdMobConfig
+import com.example.ads.AdMobNativeAdCard
 import com.example.data.AspectRatioMode
 import com.example.data.BgmMood
 import com.example.data.ExportCodec
@@ -142,6 +145,8 @@ fun ExportScreen(
                 .widthIn(max = 600.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            AdMobBannerBar(adUnitId = AdMobConfig.BANNER_SECONDARY_ID)
+
             // 1. Video Format Card
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -608,6 +613,7 @@ fun ExportScreen(
                 }
             }
 
+            AdMobNativeAdCard()
             Spacer(modifier = Modifier.height(16.dp))
         }
     }

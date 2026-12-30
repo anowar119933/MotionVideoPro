@@ -50,6 +50,7 @@ import com.example.data.CharacterScene
 import com.example.data.EmojiIconDatabase
 import com.example.data.FactCheckEngine
 import com.example.data.FactCheckOverride
+import com.example.ads.AdMobNativeAdCard
 import com.example.data.MotionSlide
 import com.example.data.VerdictType
 import androidx.compose.foundation.horizontalScroll
@@ -195,6 +196,14 @@ fun SlidesGalleryScreen(
                     )
                 }
             }
+        }
+
+        item {
+            AdMobNativeAdCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 600.dp)
+            )
         }
 
         items(slides, key = { it.id }) { slide ->
