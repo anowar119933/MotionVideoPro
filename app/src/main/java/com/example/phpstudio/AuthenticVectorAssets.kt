@@ -567,7 +567,10 @@ object AuthenticVectorAssets {
                 stroke.color = Color.WHITE; stroke.strokeWidth = max(2.5f, r * 0.08f)
                 canvas.drawCircle(0f, 0f, r * 0.84f, stroke)
                 val cleanGlyph = GeminiCodeBlueprint.cleanToken(brand.shortGlyph)
-                    .replace(Regex("""[{}[\]"'`\\:]"""), "")
+                    .filterNot {
+                        it == '{' || it == '}' || it == '[' || it == ']' ||
+                            it == '"' || it == '\'' || it == '`' || it == '\\' || it == ':'
+                    }
                     .trim()
                     .ifBlank {
                         GeminiCodeBlueprint.cleanToken(brand.displayName)

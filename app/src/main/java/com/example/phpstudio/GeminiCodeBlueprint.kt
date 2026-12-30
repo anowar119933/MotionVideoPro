@@ -374,17 +374,19 @@ Output ONLY `SLIDES = [ ... ]` synced to my attached audio from 0.0 seconds to t
         if (t.isBlank()) return ""
         // If it looks like a stringified Python/JSON dict, try extracting name/brand/label/emoji value
         if (t.contains("{") || t.contains("}") || (t.contains(":") && (t.contains("'") || t.contains("\"")))) {
-            val match = Regex("""["']?(?:name|brand|label|title|emoji|value|text|glyph)["']?\s*:\s*["']([^"'{}\[\]]+)["']""", RegexOption.IGNORE_CASE)
+            val match = Regex("""["']?(?:name|brand|label|title|emoji|value|text|glyph)["']?\s*:\s*["']([^"'\{\}\[\]]+)["']""", RegexOption.IGNORE_CASE)
                 .find(t)?.groupValues?.getOrNull(1)
             if (!match.isNullOrBlank()) {
                 return match.trim()
             }
-            val cleaned = t.replace(Regex("""[{}[\]"'`\\]"""), " ")
+            val cleaned = t.map { ch ->
+                if (ch == '{' || ch == '}' || ch == '[' || ch == ']' || ch == '"' || ch == '\'' || ch == '`' || ch == '\\') ' ' else ch
+            }.joinToString("")
                 .replace(Regex("""\s+"""), " ")
                 .trim()
             return if (cleaned.contains(":") || cleaned.length <= 1 && !cleaned.any { it.isLetterOrDigit() }) "" else cleaned
         }
-        return t.replace(Regex("""[{}[\]]"""), "").trim()
+        return t.filterNot { it == '{' || it == '}' || it == '[' || it == ']' }.trim()
     }
 
     /**
@@ -799,7 +801,7 @@ Output ONLY `SLIDES = [ ... ]` synced to my attached audio from 0.0 seconds to t
         }
         // Remove trailing commas before } or ] and quote bare unquoted keys if any
         return sb.toString()
-            .replace(Regex(""",\s*([}\]])"""), "$1")
-            .replace(Regex("""([{\[,]\s*)([a-zA-Z_][a-zA-Z0-9_]*)\s*:"""), "$1\"$2\":")
+            .replace(Regex(""",\s*([\}\]])"""), "$1")
+            .replace(Regex("""([\{\[,]\s*)([a-zA-Z_][a-zA-Z0-9_]*)\s*:"""), "$1\"$2\":")
     }
 }

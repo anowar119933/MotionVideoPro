@@ -157,7 +157,9 @@ object PhpBrandCatalog {
         // If it actually matches a preset brand, return the real brand directly!
         resolveBrands(rawClean, "", maxCount = 1).firstOrNull()?.let { return it }
 
-        val clean = rawClean.replace(Regex("""[{}[\]"'`\\]"""), "").trim().take(28).ifBlank { "Brand" }
+        val clean = rawClean.filterNot {
+            it == '{' || it == '}' || it == '[' || it == ']' || it == '"' || it == '\'' || it == '`' || it == '\\'
+        }.trim().take(28).ifBlank { "Brand" }
         val key = "custom_" + clean.lowercase().replace(Regex("[^a-z0-9\u0980-\u09FF]+"), "_").trim('_').ifBlank { "item" }
         return customBrandCache.getOrPut(key) {
             val hash = clean.hashCode()
