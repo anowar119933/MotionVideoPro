@@ -254,49 +254,6 @@ fun InteractiveWaveformTimeline(
             )
         }
 
-        // Control buttons row: পরের সিন | SRT | বিরতি খুঁজুন
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PremiumFilledBoxButton(
-                text = "পরের সিন",
-                icon = Icons.Rounded.SkipNext,
-                accentStart = com.example.ui.theme.BtnAmberGold,
-                accentEnd = com.example.ui.theme.BtnAmberGoldDeep,
-                enabled = slides.size >= 2,
-                onClick = onMarkNextScene,
-                modifier = Modifier
-                    .weight(1.25f)
-                    .testTag("next_scene_sync_button")
-            )
-
-            PremiumCompactBoxButton(
-                text = "SRT",
-                icon = Icons.Rounded.Subtitles,
-                accentStart = com.example.ui.theme.BtnRoyalBlue,
-                accentEnd = com.example.ui.theme.BtnRoyalBlueDeep,
-                onClick = onImportSrt,
-                modifier = Modifier
-                    .weight(0.95f)
-                    .height(48.dp)
-                    .testTag("import_srt_button")
-            )
-
-            PremiumCompactBoxButton(
-                text = "বিরতি",
-                icon = Icons.Rounded.AutoFixHigh,
-                accentStart = com.example.ui.theme.BtnViolet,
-                accentEnd = com.example.ui.theme.BtnVioletDeep,
-                onClick = onDetectSilence,
-                modifier = Modifier
-                    .weight(1.05f)
-                    .height(48.dp)
-                    .testTag("detect_silence_button")
-            )
-        }
-
         // Proposed silence split confirmation strip
         if (silenceSplitProposals.isNotEmpty()) {
             Surface(
@@ -343,11 +300,5 @@ fun InteractiveWaveformTimeline(
                 }
             }
         }
-
-        Text(
-            text = "টিপস: সাদা দাগ টেনে সিনের সময় ঠিক করুন • হলুদ = app_promo • নীল = content",
-            color = TextMuted,
-            fontSize = 10.sp
-        )
     }
 }

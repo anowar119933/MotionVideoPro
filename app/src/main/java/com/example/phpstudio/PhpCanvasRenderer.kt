@@ -4,12 +4,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
@@ -17,6 +19,7 @@ import android.text.TextPaint
 import com.example.data.MotionSlide
 import com.example.graphics.CashflowCornerLogoOverlay
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -24,16 +27,14 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * Native 24 FPS Motion Graphics Canvas Renderer faithfully implementing motion_video.php primitives:
- * - drawPremiumStudioBackground & drawAiUniverseMosaic
- * - drawPremiumGraphicCard & drawSquareIconBadge
- * - drawOriginalBrandOrProduct (with safe custom SVG path parser — zero JS eval)
- * - drawSpotlightShowcase & drawAudioEqRing
- * - drawGlowingConnectorArrow & drawLogoDrawOnTrace
- * - drawAnimatedMouseCursor & drawInteractiveUiMockup
- * - drawFittedTypedText (Hind Siliguri Bengali shaping + auto-fit + typing animation)
- * - drawCashflowWatermark, drawChannelOutroOverlay & themed bottom progress bar
- * - easeOutBack spring animations
+ * Native 24/30/60 FPS Motion Graphics Canvas Renderer featuring:
+ * - Top full-width single-line Title Card Box (auto-sized bold + matching icon + typewriter animation)
+ * - Alternating Left/Right Subtitle Card Box (auto-sized strictly inside padded box, never overflows)
+ * - Opposite-side Visual Showcase (Brand, AI Tool, Social Media, MFS/bKash/Nagad, Product w/ Name, Website/App UI, Gemini custom drawOps/cartoon)
+ * - Opposite-direction slide-in entrances (LEFT box glides from RIGHT; RIGHT box glides from LEFT)
+ * - Computer mouse cursor gliding onto the logo/visual, clicking with ripple + sparkle, and zooming larger to highlight
+ * - Premium multi-color animated SweepGradient borders & layered shadows on every card box
+ * - Zero built-in demo clutter when isEmptyState == true
  */
 class PhpCanvasRenderer(
     private val hindSiliguri: Typeface? = null
@@ -57,6 +58,7 @@ class PhpCanvasRenderer(
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(hindSiliguri ?: Typeface.DEFAULT_BOLD, Typeface.BOLD)
     }
+    private val borderMatrix = Matrix()
 
     fun easeOutBack(x: Float): Float {
         val t = x.coerceIn(0f, 1f)
@@ -68,6 +70,11 @@ class PhpCanvasRenderer(
     fun easeOutCubic(x: Float): Float {
         val t = x.coerceIn(0f, 1f)
         return 1f - (1f - t).pow(3)
+    }
+
+    fun easeInOutCubic(x: Float): Float {
+        val t = x.coerceIn(0f, 1f)
+        return if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).pow(3) / 2f
     }
 
     fun renderFrame(
@@ -93,7 +100,6 @@ class PhpCanvasRenderer(
         val h = height.toFloat()
         val minDim = min(w, h)
         val isPortrait = h >= w * 1.15f
-        val isSquare = kotlin.math.abs(w - h) < minDim * 0.16f
 
         if (isEmptyState) {
             drawEmptyBlueprintState(canvas, w, h, theme, globalTimeSec, minDim)
@@ -101,8 +107,16 @@ class PhpCanvasRenderer(
         }
 
         val customSpec = BlueprintCustomSpec.fromJsonString(slide.phpCustomSpecJson)
-        val title = slide.headline.ifBlank { slide.text }.trim()
-        val subtitle = slide.phpSubtitle.trim()
+        val rawTitle = slide.headline.ifBlank { slide.text }.trim()
+        val rawSubtitle = slide.phpSubtitle.trim().ifBlank {
+            if (slide.headline.isNotBlank() && slide.text.isNotBlank() && slide.text.trim() != slide.headline.trim()) {
+                slide.text.trim()
+            } else {
+                ""
+            }
+        }
+        val title = rawTitle.replace('\n', ' ').trim()
+        val subtitle = rawSubtitle.ifBlank { rawTitle }
         val cardStyle = slide.phpCardStyle.trim().lowercase().ifBlank { "spotlight" }
         val customColors = CustomCardColors.fromJsonString(slide.phpCustomCardColorsJson)
         val backdropKey = slide.phpBackdropKey.ifBlank {
@@ -120,276 +134,478 @@ class PhpCanvasRenderer(
                 topColor = resolvedTop,
                 midColor = resolvedMid,
                 bottomColor = resolvedBot,
-                glowPrimary = customAcc?.let { withAlpha(it, 78) } ?: baseBackdrop.glowPrimary,
+                glowPrimary = customAcc?.let { withAlpha(it, 84) } ?: baseBackdrop.glowPrimary,
                 isDark = isColorDark(resolvedMid)
             )
         } else baseBackdrop
 
         val effectiveIsDark = if (theme == PhpStudioTheme.LIGHT_CLEAN && customTop == null) false else backdrop.isDark
-        val hasExplicitCustomVisual = customSpec != null && (
-            customSpec.logo != null ||
-                customSpec.drawOps.isNotEmpty() ||
-                (customSpec.cartoon?.needed == true) ||
-                slide.phpCustomSvgIcon.isNotBlank()
-            )
-        val showcase = if (hasExplicitCustomVisual) {
-            ShowcaseMatch(
-                primaryBrand = null,
-                brands = emptyList(),
-                contextIcons = emptyList(),
-                isComparison = false,
-                isFlow = false
-            )
-        } else {
-            PhpBrandCatalog.resolveShowcase(title, subtitle, cardStyle)
-        }
+
+        // Always resolve brand/AI/social/MFS/product & context icon matches so logo+name shine automatically
+        val showcase = PhpBrandCatalog.resolveShowcase(
+            title = "$title ${customSpec?.logo?.name.orEmpty()} ${customSpec?.visualLabel.orEmpty()}",
+            subtitle = subtitle,
+            cardStyle = cardStyle
+        )
+        val titleIconMatch = PhpBrandCatalog.resolveShowcase(title = title, subtitle = "", cardStyle = cardStyle)
         val verdictUi = PhpBrandCatalog.detectVerdictAndUi(
             title = title,
             subtitle = subtitle,
             verdictHint = slide.phpVerdictHint,
-            uiHint = slide.phpUiHint
+            uiHint = slide.phpUiHint.ifBlank { customSpec?.uiMockup.orEmpty() }
         )
 
         val primaryColor = customColors?.accent ?: customAcc ?: theme.primary
-        val borderColor = customColors?.border ?: customAcc?.let { withAlpha(it, 150) } ?: theme.cardBorder
-        val textPrimary = customColors?.titleColor ?: if (effectiveIsDark) theme.textPrimary else 0xFF0F172A.toInt()
-        val textSecondary = customColors?.subtitleColor ?: if (effectiveIsDark) theme.textSecondary else 0xFF334155.toInt()
+        val secondaryColor = theme.secondary
+        val textPrimary = customColors?.titleColor ?: if (effectiveIsDark) 0xFFFFFFFF.toInt() else 0xFF0F172A.toInt()
+        val textSecondary = customColors?.subtitleColor ?: if (effectiveIsDark) 0xFFF1F5F9.toInt() else 0xFF1E293B.toInt()
 
-        // 1. Studio Backdrop + optional AI Universe Mosaic
+        // Alternating border palette for lively multi-color motion
+        val motionColors = intArrayOf(
+            primaryColor,
+            0xFF38BDF8.toInt(),
+            0xFFA855F7.toInt(),
+            0xFF10B981.toInt(),
+            0xFFF43F5E.toInt(),
+            primaryColor
+        )
+
+        // 1. Studio Backdrop + optional AI Universe Mosaic + floating ambient bokeh
         drawPremiumStudioBackground(canvas, w, h, backdrop, theme, globalTimeSec, beatLevel)
         if (backdrop.showMosaic || backdrop.key == "studio_ai_mosaic") {
             drawAiUniverseMosaic(canvas, w, h, globalTimeSec, primaryColor)
         }
+        drawAmbientBokehParticles(canvas, w, h, globalTimeSec, primaryColor, effectiveIsDark)
 
-        // 2. Top metadata bar (slide pill + scene/BGM indicator + live EQ dot)
-        val padX = w * 0.065f
-        val topY = h * if (isPortrait) 0.055f else 0.06f
-        val chipH = minDim * 0.062f
-        val pillText = buildString {
-            append("${slideIndex + 1} / ${max(1, totalSlides)} • ${cardStyle.uppercase()}")
-            val bgm = customSpec?.soundMood?.ifBlank { slide.bgmMoodKey }.orEmpty()
-            if (bgm.isNotBlank() && !bgm.equals("none", ignoreCase = true)) {
-                append(" • ♪ ${bgm.uppercase().take(10)}")
-            }
+        // Determine alternating side per scene (unless Gemini explicitly overrides)
+        val subtitleOnLeft = when (customSpec?.side?.lowercase()) {
+            "left" -> true
+            "right" -> false
+            else -> (slideIndex % 2 == 0)
         }
-        badgeTextPaint.textSize = chipH * 0.40f
-        val pillW = (badgeTextPaint.measureText(pillText) + chipH * 1.1f).coerceAtMost(w * 0.72f)
-        val pillPaintRect = RectF(padX, topY, padX + pillW, topY + chipH)
-        fillPaint.color = withAlpha(primaryColor, if (effectiveIsDark) 42 else 28)
-        canvas.drawRoundRect(pillPaintRect, chipH / 2f, chipH / 2f, fillPaint)
-        borderPaint.color = withAlpha(primaryColor, 130)
-        borderPaint.strokeWidth = max(1.5f, minDim * 0.0028f)
-        canvas.drawRoundRect(pillPaintRect, chipH / 2f, chipH / 2f, borderPaint)
-        badgeTextPaint.color = if (effectiveIsDark) theme.accent else theme.primary
-        canvas.drawText(
-            pillText,
-            pillPaintRect.centerX(),
-            pillPaintRect.centerY() + badgeTextPaint.textSize * 0.34f,
-            badgeTextPaint
-        )
 
-        // Subtle animated live equalizer dot on top-right
-        val eqCx = w - padX - minDim * 0.03f
-        val eqCy = topY + chipH / 2f
-        drawAudioEqRing(canvas, eqCx, eqCy, minDim * 0.028f, beatLevel, globalTimeSec, primaryColor, bars = 12)
+        // Safe layout frame metrics
+        val padX = w * 0.048f
+        val innerW = w - padX * 2f
+        val topSafeY = h * (if (isPortrait) 0.055f else 0.052f)
+        val barAreaH = max(14f, h * 0.036f)
+        val bottomSafeY = h - barAreaH - h * 0.025f
 
-        // 3. Main Hero Graphic Card with easeOutBack spring entrance
-        val cardEnter = easeOutBack((slideProgress / 0.26f).coerceIn(0f, 1f))
-        val cardMarginTop = topY + chipH + h * (if (isPortrait) 0.038f else 0.042f)
-        val cardBottom = h * (if (isPortrait) 0.875f else 0.86f)
-        val cardRect = RectF(padX, cardMarginTop, w - padX, cardBottom)
+        // 2. TOP TITLE CARD BOX (Big, Bold, Single-Line, Icon on one side + Typewriter Text on other)
+        val titleCardH = if (isPortrait) minDim * 0.17f else h * 0.175f
+        val titleRect = RectF(padX, topSafeY, w - padX, topSafeY + titleCardH)
+        val titleEnter = easeOutBack((slideProgress / 0.24f).coerceIn(0f, 1f))
+        val titleShiftY = (1f - titleEnter) * -titleCardH * 0.65f
 
         canvas.save()
-        val scale = 0.90f + 0.10f * cardEnter
-        val shiftY = (1f - cardEnter) * h * 0.04f
-        canvas.translate(cardRect.centerX(), cardRect.centerY() + shiftY)
-        canvas.scale(scale, scale)
-        canvas.translate(-cardRect.centerX(), -cardRect.centerY())
-
-        drawPremiumGraphicCard(
+        canvas.translate(0f, titleShiftY)
+        drawPremiumAnimatedCard(
             canvas = canvas,
-            rect = cardRect,
+            rect = titleRect,
+            radius = titleCardH * 0.28f,
             theme = theme,
             customColors = customColors,
             effectiveIsDark = effectiveIsDark,
-            primaryColor = primaryColor,
-            borderColor = borderColor,
+            motionColors = motionColors,
+            timeSec = globalTimeSec,
+            phaseOffset = 0f,
             beatLevel = beatLevel,
             minDim = minDim
         )
 
-        // 4. Showcase Visual Stage (Gemini Blueprint drawOps / custom logo / cartoon actor / SVG / EQ)
-        val stageRect = if (isPortrait) {
-            RectF(cardRect.left + cardRect.width() * 0.07f, cardRect.top + cardRect.height() * 0.05f, cardRect.right - cardRect.width() * 0.07f, cardRect.top + cardRect.height() * 0.44f)
-        } else if (isSquare) {
-            RectF(cardRect.left + cardRect.width() * 0.06f, cardRect.top + cardRect.height() * 0.05f, cardRect.right - cardRect.width() * 0.06f, cardRect.top + cardRect.height() * 0.44f)
+        // Title icon badge on LEFT side of the top card box
+        val iconPad = titleCardH * 0.14f
+        val iconSize = titleCardH - iconPad * 2f
+        val iconCx = titleRect.left + iconPad + iconSize / 2f
+        val iconCy = titleRect.centerY()
+        drawTitleMatchingIcon(
+            canvas = canvas,
+            cx = iconCx,
+            cy = iconCy,
+            size = iconSize,
+            titleMatch = titleIconMatch,
+            overallShowcase = showcase,
+            customSpec = customSpec,
+            customSvgIcon = slide.phpCustomSvgIcon,
+            emojiFallback = slide.emoji,
+            primaryColor = primaryColor,
+            secondaryColor = secondaryColor,
+            enterProgress = ((slideProgress - 0.03f) / 0.22f).coerceIn(0f, 1f),
+            globalTimeSec = globalTimeSec
+        )
+
+        // Single-line BIG auto-sized typewriter title on RIGHT side of the top card box
+        val titleTextLeft = titleRect.left + iconPad * 2f + iconSize + iconPad * 0.4f
+        val titleTextRight = titleRect.right - titleCardH * 0.24f
+        val titleTextW = max(60f, titleTextRight - titleTextLeft)
+        val titleReveal = ((slideProgress - 0.06f) / 0.36f).coerceIn(0f, 1f)
+        drawSingleLineTypedAutoFitText(
+            canvas = canvas,
+            text = title,
+            left = titleTextLeft,
+            centerY = titleRect.centerY(),
+            maxWidth = titleTextW,
+            maxTextSize = titleCardH * 0.56f,
+            minTextSize = titleCardH * 0.21f,
+            color = textPrimary,
+            accentColor = primaryColor,
+            revealProgress = titleReveal,
+            globalTimeSec = globalTimeSec
+        )
+        canvas.restore()
+
+        // 3. LOWER ALTERNATING SPLIT STAGE (Subtitle Card Box + Opposite Visual Showcase)
+        val stageTop = titleRect.bottom + h * (if (isPortrait) 0.032f else 0.044f)
+        val availH = max(120f, bottomSafeY - stageTop)
+        val gapX = innerW * 0.038f
+        val subCardW = innerW * (if (isPortrait) 0.50f else 0.52f)
+        val visStageW = innerW - subCardW - gapX
+
+        // Keep vertical balance lush and crisp in both Landscape & Portrait
+        val contentH = if (isPortrait) min(availH * 0.68f, w * 0.92f) else availH * 0.94f
+        val contentTop = stageTop + (availH - contentH) * 0.44f
+        val contentBottom = contentTop + contentH
+
+        val subTargetRect = if (subtitleOnLeft) {
+            RectF(padX, contentTop, padX + subCardW, contentBottom)
         } else {
-            RectF(cardRect.left + cardRect.width() * 0.045f, cardRect.top + cardRect.height() * 0.09f, cardRect.left + cardRect.width() * 0.44f, cardRect.bottom - cardRect.height() * 0.09f)
+            RectF(w - padX - subCardW, contentTop, w - padX, contentBottom)
+        }
+        val visTargetRect = if (subtitleOnLeft) {
+            RectF(subTargetRect.right + gapX, contentTop, w - padX, contentBottom)
+        } else {
+            RectF(padX, contentTop, subTargetRect.left - gapX, contentBottom)
         }
 
-        if (customSpec != null && hasExplicitCustomVisual) {
-            drawBlueprintVisualStage(
-                canvas = canvas,
-                rect = stageRect,
-                spec = customSpec,
-                customSvgIcon = slide.phpCustomSvgIcon,
-                emojiFallback = slide.emoji,
-                primaryColor = primaryColor,
-                secondaryColor = theme.secondary,
-                slideProgress = slideProgress,
-                globalTimeSec = globalTimeSec,
-                beatLevel = beatLevel,
-                effectiveIsDark = effectiveIsDark,
-                minDim = minDim
-            )
+        // Opposite-direction slide-in motion!
+        // Card on LEFT -> slides in from RIGHT (+w); Logo/Visual slides in from LEFT (-w)
+        // Card on RIGHT -> slides in from LEFT (-w); Logo/Visual slides in from RIGHT (+w)
+        val slideEnter = easeOutCubic((slideProgress / 0.30f).coerceIn(0f, 1f))
+        val slideOffsetDist = w * 0.96f
+        val subSlideX = if (subtitleOnLeft) {
+            (1f - slideEnter) * slideOffsetDist // enters from RIGHT into LEFT resting position
         } else {
-            drawSpotlightShowcase(
-                canvas = canvas,
-                rect = stageRect,
-                showcase = showcase,
-                customSvgIcon = slide.phpCustomSvgIcon,
-                emojiFallback = slide.emoji,
-                primaryColor = primaryColor,
-                secondaryColor = theme.secondary,
-                slideProgress = slideProgress,
-                globalTimeSec = globalTimeSec,
-                beatLevel = beatLevel,
-                effectiveIsDark = effectiveIsDark,
-                minDim = minDim
-            )
+            -(1f - slideEnter) * slideOffsetDist // enters from LEFT into RIGHT resting position
+        }
+        val visSlideX = if (subtitleOnLeft) {
+            -(1f - slideEnter) * slideOffsetDist // enters from LEFT into RIGHT resting position
+        } else {
+            (1f - slideEnter) * slideOffsetDist // enters from RIGHT into LEFT resting position
         }
 
-        // 5. Text Area (Title + Subtitle + Verdict Badge + Interactive UI Mockup)
-        val textLeft = if (isPortrait || isSquare) cardRect.left + cardRect.width() * 0.07f else stageRect.right + cardRect.width() * 0.045f
-        val textRight = cardRect.right - cardRect.width() * 0.07f
-        val textTop = if (isPortrait || isSquare) stageRect.bottom + cardRect.height() * 0.03f else cardRect.top + cardRect.height() * 0.12f
-        val textWidth = max(80f, textRight - textLeft)
+        // Subtle scene indicator dot row below the split stage (clean, minimal)
+        if (totalSlides > 1) {
+            val dotY = min(bottomSafeY - minDim * 0.014f, contentBottom + h * 0.025f)
+            val dotR = max(4f, minDim * 0.007f)
+            val dotGap = dotR * 3.1f
+            val totalDotsW = (totalSlides - 1) * dotGap
+            val startDotX = w / 2f - totalDotsW / 2f
+            for (i in 0 until min(totalSlides, 18)) {
+                val dx = startDotX + i * dotGap
+                val isCurrent = i == slideIndex
+                fillPaint.color = if (isCurrent) primaryColor else withAlpha(textPrimary, 70)
+                if (isCurrent) {
+                    canvas.drawRoundRect(
+                        RectF(dx - dotR * 2.1f, dotY - dotR, dx + dotR * 2.1f, dotY + dotR),
+                        dotR, dotR, fillPaint
+                    )
+                } else {
+                    canvas.drawCircle(dx, dotY, dotR * 0.78f, fillPaint)
+                }
+            }
+        }
 
-        var cursorY = textTop
+        // 4. DRAW SUBTITLE CARD BOX (auto-sized strictly inside padded box)
+        canvas.save()
+        canvas.translate(subSlideX, 0f)
+        val subRadius = minDim * 0.044f
+        drawPremiumAnimatedCard(
+            canvas = canvas,
+            rect = subTargetRect,
+            radius = subRadius,
+            theme = theme,
+            customColors = customColors,
+            effectiveIsDark = effectiveIsDark,
+            motionColors = intArrayOf(
+                0xFF38BDF8.toInt(),
+                primaryColor,
+                0xFFEC4899.toInt(),
+                0xFF10B981.toInt(),
+                0xFFFACC15.toInt(),
+                0xFF38BDF8.toInt()
+            ),
+            timeSec = globalTimeSec,
+            phaseOffset = 140f,
+            beatLevel = beatLevel,
+            minDim = minDim
+        )
 
-        // Verdict pill badge
+        // Strictly clip content inside the subtitle card box so text NEVER goes outside!
+        val clipPath = Path().apply {
+            addRoundRect(
+                RectF(subTargetRect.left + 4f, subTargetRect.top + 4f, subTargetRect.right - 4f, subTargetRect.bottom - 4f),
+                subRadius, subRadius, Path.Direction.CW
+            )
+        }
+        canvas.save()
+        canvas.clipPath(clipPath)
+
+        val innerPadX = subTargetRect.width() * 0.085f
+        val innerPadY = subTargetRect.height() * 0.085f
+        val subTextLeft = subTargetRect.left + innerPadX
+        val subTextW = max(60f, subTargetRect.width() - innerPadX * 2f)
+        var subCursorY = subTargetRect.top + innerPadY
+
+        // Compact verdict badge if present (e.g., ✓ সঠিক / ✕ ভুল / ★ অফার)
         if (verdictUi.verdict != VerdictKind.NONE && verdictUi.badgeText.isNotBlank()) {
-            val badgePop = easeOutBack(((slideProgress - 0.10f) / 0.22f).coerceIn(0f, 1f))
+            val badgeH = min(minDim * 0.056f, subTargetRect.height() * 0.13f)
+            val badgePop = easeOutBack(((slideProgress - 0.18f) / 0.20f).coerceIn(0f, 1f))
             if (badgePop > 0.02f) {
-                val bh = minDim * 0.062f
-                badgeTextPaint.textSize = bh * 0.44f
-                val bw = (badgeTextPaint.measureText(verdictUi.badgeText) + bh * 0.9f).coerceAtMost(textWidth)
-                val bx = if (isPortrait || isSquare) cardRect.centerX() - bw / 2f else textLeft
-                val br = RectF(bx, cursorY, bx + bw, cursorY + bh)
+                badgeTextPaint.textSize = badgeH * 0.44f
+                val badgeW = (badgeTextPaint.measureText(verdictUi.badgeText) + badgeH * 0.85f).coerceAtMost(subTextW)
+                val bx = subTextLeft
+                val br = RectF(bx, subCursorY, bx + badgeW, subCursorY + badgeH)
                 canvas.save()
                 canvas.scale(badgePop, badgePop, br.centerX(), br.centerY())
-                fillPaint.color = withAlpha(verdictUi.badgeColor, if (effectiveIsDark) 52 else 36)
-                canvas.drawRoundRect(br, bh / 2f, bh / 2f, fillPaint)
+                fillPaint.color = withAlpha(verdictUi.badgeColor, if (effectiveIsDark) 62 else 36)
+                canvas.drawRoundRect(br, badgeH / 2f, badgeH / 2f, fillPaint)
                 borderPaint.color = verdictUi.badgeColor
-                borderPaint.strokeWidth = max(2f, minDim * 0.0032f)
-                canvas.drawRoundRect(br, bh / 2f, bh / 2f, borderPaint)
+                borderPaint.strokeWidth = max(1.8f, minDim * 0.0028f)
+                canvas.drawRoundRect(br, badgeH / 2f, badgeH / 2f, borderPaint)
                 badgeTextPaint.color = if (effectiveIsDark) Color.WHITE else verdictUi.badgeColor
                 canvas.drawText(verdictUi.badgeText, br.centerX(), br.centerY() + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
                 canvas.restore()
-                cursorY += bh + minDim * 0.028f
+                subCursorY += badgeH + innerPadY * 0.48f
             }
         }
 
-        // Accent divider bar under badge
-        val barProgress = easeOutCubic(((slideProgress - 0.08f) / 0.28f).coerceIn(0f, 1f))
-        val barW = textWidth * 0.22f * barProgress
-        val barX = if (isPortrait || isSquare) cardRect.centerX() - barW / 2f else textLeft
-        fillPaint.color = primaryColor
-        canvas.drawRoundRect(
-            RectF(barX, cursorY, barX + barW, cursorY + max(4f, minDim * 0.008f)),
-            8f, 8f, fillPaint
-        )
-        cursorY += minDim * 0.032f
-
-        // Title with auto-fit + typing animation + Hind Siliguri shaping
-        val align = if (isPortrait || isSquare) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL
-        val titleMaxH = if (subtitle.isNotBlank()) cardRect.bottom - cursorY - minDim * 0.26f else cardRect.bottom - cursorY - minDim * 0.14f
-        val titleUsedH = drawFittedTypedText(
-            canvas = canvas,
-            text = title,
-            left = textLeft,
-            top = cursorY,
-            maxWidth = textWidth,
-            maxHeight = max(60f, titleMaxH),
-            baseTextSize = minDim * (if (isPortrait) 0.086f else 0.072f),
-            minTextSize = minDim * 0.036f,
-            color = textPrimary,
-            alignment = align,
-            bold = true,
-            revealProgress = ((slideProgress - 0.05f) / 0.38f).coerceIn(0f, 1f)
-        )
-        cursorY += titleUsedH + minDim * 0.026f
-
-        // Subtitle
-        if (subtitle.isNotBlank()) {
-            val subUsedH = drawFittedTypedText(
-                canvas = canvas,
-                text = subtitle,
-                left = textLeft,
-                top = cursorY,
-                maxWidth = textWidth,
-                maxHeight = max(48f, cardRect.bottom - cursorY - minDim * 0.14f),
-                baseTextSize = minDim * (if (isPortrait) 0.044f else 0.038f),
-                minTextSize = minDim * 0.024f,
-                color = textSecondary,
-                alignment = align,
-                bold = false,
-                revealProgress = ((slideProgress - 0.20f) / 0.40f).coerceIn(0f, 1f)
+        // Animated glowing accent divider bar
+        val accentBarH = max(4f, minDim * 0.0085f)
+        val accentBarW = subTextW * 0.36f * easeOutCubic(((slideProgress - 0.14f) / 0.24f).coerceIn(0f, 1f))
+        if (accentBarW > 2f) {
+            bgPaint.shader = LinearGradient(
+                subTextLeft, subCursorY, subTextLeft + max(10f, accentBarW), subCursorY,
+                primaryColor, 0xFF38BDF8.toInt(), Shader.TileMode.CLAMP
             )
-            cursorY += subUsedH + minDim * 0.024f
+            canvas.drawRoundRect(
+                RectF(subTextLeft, subCursorY, subTextLeft + accentBarW, subCursorY + accentBarH),
+                accentBarH / 2f, accentBarH / 2f, bgPaint
+            )
+            bgPaint.shader = null
         }
+        subCursorY += accentBarH + innerPadY * 0.55f
 
-        // Subtle scene/cartoon direction tag from Gemini blueprint (when present)
-        val dirNote = buildString {
-            val c = customSpec?.cartoon
-            if (c != null && c.needed) {
-                val roleLabel = c.role.ifBlank { c.type }.trim()
-                if (roleLabel.isNotBlank()) append("● $roleLabel")
-                if (c.pose.isNotBlank()) append(" • ${c.pose}")
-                if (c.action.isNotBlank()) append(" — ${c.action.take(28)}")
-            } else if (!customSpec?.sceneDescription.isNullOrBlank()) {
-                append(customSpec?.sceneDescription?.take(46).orEmpty())
-            }
-        }
-        if (dirNote.isNotBlank() && cursorY + minDim * 0.055f < cardRect.bottom - minDim * 0.03f) {
-            val tagH = minDim * 0.052f
-            badgeTextPaint.textSize = tagH * 0.42f
-            val tagW = (badgeTextPaint.measureText(dirNote) + tagH * 0.85f).coerceAtMost(textWidth)
-            val tagX = if (isPortrait || isSquare) cardRect.centerX() - tagW / 2f else textLeft
-            val tagRect = RectF(tagX, cursorY, tagX + tagW, cursorY + tagH)
-            fillPaint.color = withAlpha(primaryColor, if (effectiveIsDark) 34 else 24)
-            canvas.drawRoundRect(tagRect, tagH / 2f, tagH / 2f, fillPaint)
-            borderPaint.color = withAlpha(primaryColor, 110)
-            borderPaint.strokeWidth = 1.6f
-            canvas.drawRoundRect(tagRect, tagH / 2f, tagH / 2f, borderPaint)
-            badgeTextPaint.color = if (effectiveIsDark) textSecondary else textPrimary
-            canvas.drawText(dirNote, tagRect.centerX(), tagRect.centerY() + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
-            cursorY += tagH + minDim * 0.022f
-        }
+        // Auto-sized BIG subtitle text strictly fitted to fill the remaining card box height & width
+        val subAvailH = max(48f, (subTargetRect.bottom - innerPadY) - subCursorY)
+        val subReveal = ((slideProgress - 0.16f) / 0.40f).coerceIn(0f, 1f)
+        drawFittedBoxText(
+            canvas = canvas,
+            text = subtitle,
+            left = subTextLeft,
+            top = subCursorY,
+            maxWidth = subTextW,
+            maxHeight = subAvailH,
+            maxTextSize = min(subAvailH * 0.38f, minDim * 0.105f),
+            minTextSize = minDim * 0.025f,
+            color = textSecondary,
+            alignment = Layout.Alignment.ALIGN_NORMAL,
+            bold = true,
+            revealProgress = subReveal,
+            accentColor = primaryColor,
+            globalTimeSec = globalTimeSec
+        )
 
-        // Interactive UI Mockup + Animated Mouse Cursor
-        if (verdictUi.showUiMockup && verdictUi.mockupType.isNotBlank()) {
-            val mockH = minDim * 0.086f
-            if (cursorY + mockH < cardRect.bottom - minDim * 0.028f) {
-                val mockW = min(textWidth, minDim * 0.62f)
-                val mockX = if (isPortrait || isSquare) cardRect.centerX() - mockW / 2f else textLeft
-                val mockRect = RectF(mockX, cursorY, mockX + mockW, cursorY + mockH)
-                drawInteractiveUiMockup(
-                    canvas = canvas,
-                    rect = mockRect,
-                    verdictUi = verdictUi,
-                    primaryColor = primaryColor,
-                    effectiveIsDark = effectiveIsDark,
-                    slideProgress = slideProgress,
-                    globalTimeSec = globalTimeSec
-                )
-            }
-        }
+        canvas.restore() // end clipPath
+        canvas.restore() // end subSlideX
 
+        // 5. DRAW OPPOSITE SHOWCASE STAGE (Logo/Brand/AI/Social/MFS/Product w/ Name, Website/App UI, Custom Shapes/Cartoon)
+        // + Computer Mouse Cursor Click & Zoom-Highlight!
+        canvas.save()
+        canvas.translate(visSlideX, 0f)
+
+        val clickStart = 0.40f
+        val clickPeak = 0.58f
+        val cursorGlideP = easeInOutCubic(((slideProgress - 0.24f) / 0.28f).coerceIn(0f, 1f))
+        val isPressing = slideProgress in 0.52f..0.60f
+        val zoomP = easeOutBack(((slideProgress - 0.53f) / 0.22f).coerceIn(0f, 1f))
+        val breathe = 1f + sin(globalTimeSec * 2.8f) * 0.018f * zoomP
+        val showcaseZoom = (1.0f + 0.19f * zoomP) * breathe
+
+        // Soft glowing spotlight card frame behind the showcase
+        drawPremiumAnimatedCard(
+            canvas = canvas,
+            rect = visTargetRect,
+            radius = minDim * 0.044f,
+            theme = theme,
+            customColors = null,
+            effectiveIsDark = effectiveIsDark,
+            motionColors = intArrayOf(
+                0xFFF59E0B.toInt(),
+                0xFFEC4899.toInt(),
+                0xFF38BDF8.toInt(),
+                primaryColor,
+                0xFF10B981.toInt(),
+                0xFFF59E0B.toInt()
+            ),
+            timeSec = globalTimeSec,
+            phaseOffset = 220f,
+            beatLevel = beatLevel + zoomP * 0.25f,
+            minDim = minDim
+        )
+
+        // Bright spotlight glow bloom inside showcase once zoomed/clicked
+        val glowCenterY = visTargetRect.top + visTargetRect.height() * 0.44f
+        val spotR = min(visTargetRect.width(), visTargetRect.height()) * (0.48f + zoomP * 0.16f)
+        glowPaint.shader = RadialGradient(
+            visTargetRect.centerX(), glowCenterY, spotR,
+            withAlpha(primaryColor, (50 + zoomP * 68).toInt().coerceIn(0, 140)),
+            Color.TRANSPARENT, Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(visTargetRect.centerX(), glowCenterY, spotR, glowPaint)
+        glowPaint.shader = null
+
+        // Audio-reactive EQ ring orbiting behind showcase visual
+        drawAudioEqRing(
+            canvas = canvas,
+            cx = visTargetRect.centerX(),
+            cy = glowCenterY,
+            radius = min(visTargetRect.width(), visTargetRect.height()) * 0.36f,
+            beatLevel = beatLevel,
+            timeSec = globalTimeSec,
+            color = withAlpha(primaryColor, if (effectiveIsDark) 130 else 95),
+            bars = 24
+        )
+
+        // Render the zoomed showcase centerpiece (clipped softly inside outer bounds with room for zoom highlight)
+        val visualCx = visTargetRect.centerX()
+        val visualCy = glowCenterY
+        canvas.save()
+        canvas.translate(visualCx, visualCy)
+        canvas.scale(showcaseZoom, showcaseZoom)
+        canvas.translate(-visualCx, -visualCy)
+
+        val resolvedVisualName = drawHeroVisualShowcase(
+            canvas = canvas,
+            rect = visTargetRect,
+            visualCx = visualCx,
+            visualCy = visualCy,
+            customSpec = customSpec,
+            showcase = showcase,
+            verdictUi = verdictUi,
+            customSvgIcon = slide.phpCustomSvgIcon,
+            emojiFallback = slide.emoji,
+            primaryColor = primaryColor,
+            secondaryColor = secondaryColor,
+            effectiveIsDark = effectiveIsDark,
+            slideProgress = slideProgress,
+            globalTimeSec = globalTimeSec,
+            beatLevel = beatLevel,
+            minDim = minDim
+        )
         canvas.restore()
 
-        // 6. Watermark & optional Cashflow Corner Logo
-        drawCashflowWatermark(canvas, w, h, brandName, effectiveIsDark, theme, minDim)
+        // Bold name pill BELOW the zoomed logo/image/UI (stays crystal-clear & unclipped)
+        val labelToShow = resolvedVisualName.ifBlank {
+            customSpec?.visualLabel.orEmpty()
+        }.ifBlank {
+            customSpec?.logo?.name.orEmpty()
+        }.ifBlank {
+            customSpec?.imageLabel.orEmpty()
+        }
+        if (labelToShow.isNotBlank()) {
+            val pillH = min(minDim * 0.068f, visTargetRect.height() * 0.14f)
+            val pillMaxW = visTargetRect.width() * 0.88f
+            val pillBottom = visTargetRect.bottom - visTargetRect.height() * 0.06f
+            val pillRect = RectF(
+                visTargetRect.centerX() - pillMaxW / 2f,
+                pillBottom - pillH,
+                visTargetRect.centerX() + pillMaxW / 2f,
+                pillBottom
+            )
+            // Auto-measure pill width
+            badgeTextPaint.textSize = pillH * 0.48f
+            val measured = badgeTextPaint.measureText(labelToShow)
+            if (measured > pillMaxW * 0.78f) {
+                badgeTextPaint.textSize = (pillH * 0.48f * (pillMaxW * 0.78f / measured)).coerceAtLeast(pillH * 0.26f)
+            }
+            val actualW = (badgeTextPaint.measureText(labelToShow) + pillH * 0.9f).coerceIn(pillH * 2.2f, pillMaxW)
+            val tightPill = RectF(
+                visTargetRect.centerX() - actualW / 2f,
+                pillRect.top,
+                visTargetRect.centerX() + actualW / 2f,
+                pillRect.bottom
+            )
+            val popS = 1f + 0.08f * zoomP
+            canvas.save()
+            canvas.scale(popS, popS, tightPill.centerX(), tightPill.centerY())
+            fillPaint.color = if (effectiveIsDark) 0xEE0F172A.toInt() else 0xF8FFFFFF.toInt()
+            canvas.drawRoundRect(tightPill, pillH / 2f, pillH / 2f, fillPaint)
+            borderPaint.color = if (zoomP > 0.3f) primaryColor else withAlpha(primaryColor, 145)
+            borderPaint.strokeWidth = max(2f, minDim * 0.0036f)
+            canvas.drawRoundRect(tightPill, pillH / 2f, pillH / 2f, borderPaint)
+            badgeTextPaint.color = if (effectiveIsDark) Color.WHITE else 0xFF0F172A.toInt()
+            canvas.drawText(labelToShow, tightPill.centerX(), tightPill.centerY() + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+            canvas.restore()
+        }
+
+        // Animated Computer Mouse Cursor gliding onto the logo/visual and clicking to zoom!
+        if (slideProgress >= 0.24f && slideProgress <= 0.95f) {
+            val startX = if (subtitleOnLeft) visTargetRect.right + minDim * 0.05f else visTargetRect.left - minDim * 0.05f
+            val startY = visTargetRect.bottom + minDim * 0.04f
+            val clickX = visualCx + min(visTargetRect.width(), visTargetRect.height()) * 0.08f
+            val clickY = visualCy + min(visTargetRect.width(), visTargetRect.height()) * 0.06f
+            val curX = startX + (clickX - startX) * cursorGlideP
+            val curY = startY + (clickY - startY) * cursorGlideP
+            val cursorSize = max(28f, minDim * 0.072f)
+
+            // Expanding multi-ring click ripple + sparkle burst right after cursor clicks
+            if (slideProgress >= clickStart + 0.12f) {
+                val ripP = ((slideProgress - (clickStart + 0.12f)) / 0.28f).coerceIn(0f, 1f)
+                if (ripP in 0.01f..0.99f) {
+                    val maxR = min(visTargetRect.width(), visTargetRect.height()) * 0.42f
+                    val alpha1 = ((1f - ripP) * 210).toInt()
+                    linePaint.color = withAlpha(primaryColor, alpha1)
+                    linePaint.strokeWidth = max(3f, minDim * 0.006f * (1f - ripP * 0.5f))
+                    canvas.drawCircle(clickX, clickY, maxR * ripP, linePaint)
+
+                    val rip2 = ((ripP - 0.18f) / 0.82f).coerceIn(0f, 1f)
+                    if (rip2 > 0.02f) {
+                        linePaint.color = withAlpha(0xFF38BDF8.toInt(), ((1f - rip2) * 165).toInt())
+                        linePaint.strokeWidth = max(2f, minDim * 0.004f)
+                        canvas.drawCircle(clickX, clickY, maxR * 0.72f * rip2, linePaint)
+                    }
+
+                    // 8 tiny radial click sparkles
+                    val sparkCount = 8
+                    for (s in 0 until sparkCount) {
+                        val ang = s * (2.0 * PI / sparkCount) + 0.3
+                        val d1 = maxR * 0.28f * ripP
+                        val d2 = maxR * 0.48f * ripP
+                        linePaint.color = withAlpha(Color.WHITE, ((1f - ripP) * 220).toInt())
+                        linePaint.strokeWidth = max(2.2f, minDim * 0.004f)
+                        canvas.drawLine(
+                            clickX + (cos(ang) * d1).toFloat(),
+                            clickY + (sin(ang) * d1).toFloat(),
+                            clickX + (cos(ang) * d2).toFloat(),
+                            clickY + (sin(ang) * d2).toFloat(),
+                            linePaint
+                        )
+                    }
+                }
+            }
+
+            // Draw crisp white/black computer mouse cursor pointer
+            val cursorFade = if (slideProgress > 0.84f) (1f - (slideProgress - 0.84f) / 0.11f).coerceIn(0f, 1f) else 1f
+            if (cursorFade > 0.05f) {
+                canvas.save()
+                drawAnimatedMouseCursor(canvas, curX, curY, cursorSize, isPressing, primaryColor, cursorFade)
+                canvas.restore()
+            }
+        }
+
+        canvas.restore() // end visSlideX
+
+        // 6. Optional Cashflow Corner Logo watermark
         if (showCashflowCornerLogo && context != null) {
             CashflowCornerLogoOverlay.draw(
                 canvas = canvas,
@@ -400,26 +616,647 @@ class PhpCanvasRenderer(
             )
         }
 
-        // 7. Outro Overlay on the last slide (last 35% of slide)
-        if (isFinalSlide && slideProgress > 0.62f) {
-            val outroAlpha = easeOutCubic(((slideProgress - 0.62f) / 0.26f).coerceIn(0f, 1f))
-            drawChannelOutroOverlay(canvas, w, h, brandName, theme, outroAlpha, minDim)
-        }
-
-        // 8. Bottom Progress Bar
+        // 7. Bottom animated progress bar
         val barH = max(6f, h * 0.010f)
-        val barY = h - barH - max(8f, h * 0.012f)
+        val barY = h - barH - max(10f, h * 0.014f)
         val trackRect = RectF(padX, barY, w - padX, barY + barH)
-        fillPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else Color.BLACK, 38)
+        fillPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else Color.BLACK, 42)
         canvas.drawRoundRect(trackRect, barH / 2f, barH / 2f, fillPaint)
         val fillW = trackRect.width() * overallProgress.coerceIn(0f, 1f)
         if (fillW > 2f) {
             bgPaint.shader = LinearGradient(
                 trackRect.left, barY, trackRect.left + fillW, barY,
-                theme.progressStart, theme.progressEnd, Shader.TileMode.CLAMP
+                intArrayOf(theme.progressStart, 0xFF38BDF8.toInt(), theme.progressEnd),
+                null,
+                Shader.TileMode.CLAMP
             )
-            canvas.drawRoundRect(RectF(trackRect.left, barY, trackRect.left + fillW, barY + barH), barH / 2f, barH / 2f, bgPaint)
+            canvas.drawRoundRect(
+                RectF(trackRect.left, barY, trackRect.left + fillW, barY + barH),
+                barH / 2f, barH / 2f, bgPaint
+            )
             bgPaint.shader = null
+        }
+
+        // 8. Final outro banner
+        if (isFinalSlide && slideProgress > 0.72f) {
+            val outroAlpha = easeOutCubic(((slideProgress - 0.72f) / 0.22f).coerceIn(0f, 1f))
+            drawChannelOutroOverlay(canvas, w, h, brandName, theme, outroAlpha, minDim)
+        }
+    }
+
+    /**
+     * Draws a luxury card box with soft drop shadow, deep gradient interior, top specular sheen,
+     * diagonal shimmer, and a continuously rotating multi-color SweepGradient glowing border.
+     */
+    private fun drawPremiumAnimatedCard(
+        canvas: Canvas,
+        rect: RectF,
+        radius: Float,
+        theme: PhpStudioTheme,
+        customColors: CustomCardColors?,
+        effectiveIsDark: Boolean,
+        motionColors: IntArray,
+        timeSec: Float,
+        phaseOffset: Float,
+        beatLevel: Float,
+        minDim: Float
+    ) {
+        // Layered soft ambient drop shadow
+        val shadowExpand = max(4f, minDim * 0.012f)
+        val shadowDrop = max(8f, minDim * 0.022f)
+        glowPaint.shader = null
+        glowPaint.color = withAlpha(0xFF000000.toInt(), if (effectiveIsDark) 105 else 48)
+        canvas.drawRoundRect(
+            RectF(rect.left - shadowExpand * 0.4f, rect.top + shadowDrop * 0.7f, rect.right + shadowExpand * 0.4f, rect.bottom + shadowDrop),
+            radius + 4f, radius + 4f, glowPaint
+        )
+        glowPaint.color = withAlpha(motionColors.first(), (if (effectiveIsDark) 42 else 26) + (beatLevel * 24).toInt())
+        canvas.drawRoundRect(
+            RectF(rect.left - shadowExpand, rect.top + shadowDrop * 0.35f, rect.right + shadowExpand, rect.bottom + shadowDrop * 0.6f),
+            radius + 8f, radius + 8f, glowPaint
+        )
+
+        // Deep premium interior fill
+        val topBg = customColors?.bg ?: if (effectiveIsDark) blendColor(theme.cardBg, 0xFF0F172A.toInt(), 0.35f) else 0xF7FFFFFF.toInt()
+        val botBg = customColors?.bgAlt ?: if (effectiveIsDark) blendColor(theme.cardBgAlt, 0xFF020617.toInt(), 0.45f) else 0xF7EEF2FF.toInt()
+        cardPaint.shader = LinearGradient(rect.left, rect.top, rect.right, rect.bottom, topBg, botBg, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(rect, radius, radius, cardPaint)
+        cardPaint.shader = null
+
+        // Moving subtle glass sheen diagonally across the card
+        val sheenClip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(sheenClip)
+        val gloss = RectF(rect.left + radius * 0.25f, rect.top + 2f, rect.right - radius * 0.25f, rect.top + rect.height() * 0.22f)
+        fillPaint.shader = LinearGradient(
+            gloss.left, gloss.top, gloss.left, gloss.bottom,
+            withAlpha(Color.WHITE, if (effectiveIsDark) 32 else 135),
+            Color.TRANSPARENT,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRoundRect(gloss, radius * 0.5f, radius * 0.5f, fillPaint)
+        fillPaint.shader = null
+
+        // Travelling shimmer ribbon
+        val sweepPos = ((timeSec * 0.28f + phaseOffset * 0.005f) % 1.6f) - 0.3f
+        val sx = rect.left + rect.width() * sweepPos
+        val bandW = rect.width() * 0.24f
+        fillPaint.shader = LinearGradient(
+            sx - bandW, rect.top, sx + bandW, rect.bottom,
+            intArrayOf(Color.TRANSPARENT, withAlpha(Color.WHITE, if (effectiveIsDark) 20 else 44), Color.TRANSPARENT),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(rect, fillPaint)
+        fillPaint.shader = null
+        canvas.restore()
+
+        // Outer soft glowing multi-color border
+        val sweep = SweepGradient(rect.centerX(), rect.centerY(), motionColors, null)
+        borderMatrix.reset()
+        borderMatrix.postRotate((timeSec * 56f + phaseOffset) % 360f, rect.centerX(), rect.centerY())
+        sweep.setLocalMatrix(borderMatrix)
+
+        borderPaint.shader = sweep
+        borderPaint.strokeWidth = max(6f, minDim * 0.011f)
+        borderPaint.alpha = 85
+        canvas.drawRoundRect(rect, radius, radius, borderPaint)
+
+        // Crisp sharp rotating multi-color border stroke
+        borderPaint.strokeWidth = max(2.6f, minDim * 0.0052f)
+        borderPaint.alpha = 255
+        canvas.drawRoundRect(rect, radius, radius, borderPaint)
+        borderPaint.shader = null
+    }
+
+    /**
+     * Draws the matching icon tile on one side of the top Title Card Box.
+     */
+    private fun drawTitleMatchingIcon(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        size: Float,
+        titleMatch: ShowcaseMatch,
+        overallShowcase: ShowcaseMatch,
+        customSpec: BlueprintCustomSpec?,
+        customSvgIcon: String,
+        emojiFallback: String,
+        primaryColor: Int,
+        secondaryColor: Int,
+        enterProgress: Float,
+        globalTimeSec: Float
+    ) {
+        val brand = titleMatch.brands.firstOrNull() ?: overallShowcase.brands.firstOrNull()
+        val ctxIcon = titleMatch.contextIcons.firstOrNull() ?: overallShowcase.contextIcons.firstOrNull()
+        val logo = customSpec?.logo?.takeIf { !it.isEmpty }
+        val bob = sin(globalTimeSec * 3.2f) * size * 0.03f
+        val scale = easeOutBack(enterProgress)
+
+        when {
+            logo != null -> {
+                val lp = parseSafeColor(logo.primaryHex) ?: primaryColor
+                val ls = parseSafeColor(logo.secondaryHex) ?: secondaryColor
+                drawSquareIconBadge(
+                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
+                    primaryColor = lp, secondaryColor = ls,
+                    glyph = logo.glyph.ifBlank { logo.name.take(2).uppercase() },
+                    label = "",
+                    textColor = if (isColorDark(lp)) Color.WHITE else 0xFF0A0A0A.toInt(),
+                    scale = scale,
+                    customSvgPath = logo.svgPath,
+                    drawTraceProgress = 1f
+                )
+            }
+            brand != null -> {
+                drawSquareIconBadge(
+                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
+                    primaryColor = brand.primaryColor, secondaryColor = brand.secondaryColor,
+                    glyph = brand.shortGlyph, label = "",
+                    textColor = brand.textColor, scale = scale,
+                    customSvgPath = customSvgIcon, drawTraceProgress = 1f
+                )
+            }
+            customSvgIcon.isNotBlank() -> {
+                drawSquareIconBadge(
+                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
+                    primaryColor = primaryColor, secondaryColor = secondaryColor,
+                    glyph = "", label = "", textColor = Color.WHITE,
+                    scale = scale, customSvgPath = customSvgIcon, drawTraceProgress = 1f
+                )
+            }
+            ctxIcon != null -> {
+                drawSquareIconBadge(
+                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
+                    primaryColor = ctxIcon.accentColor, secondaryColor = secondaryColor,
+                    glyph = ctxIcon.emoji, label = "", textColor = Color.WHITE, scale = scale
+                )
+            }
+            emojiFallback.isNotBlank() -> {
+                drawSquareIconBadge(
+                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
+                    primaryColor = primaryColor, secondaryColor = secondaryColor,
+                    glyph = emojiFallback, label = "", textColor = Color.WHITE, scale = scale
+                )
+            }
+            else -> {
+                drawSquareIconBadge(
+                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
+                    primaryColor = primaryColor, secondaryColor = secondaryColor,
+                    glyph = "✦", label = "", textColor = Color.WHITE, scale = scale
+                )
+            }
+        }
+    }
+
+    /**
+     * Draws the hero showcase visual opposite the subtitle card (logo / brand / AI / social / MFS /
+     * product / website-or-app UI mockup / Gemini drawOps / cartoon) and returns its display name.
+     */
+    private fun drawHeroVisualShowcase(
+        canvas: Canvas,
+        rect: RectF,
+        visualCx: Float,
+        visualCy: Float,
+        customSpec: BlueprintCustomSpec?,
+        showcase: ShowcaseMatch,
+        verdictUi: VerdictUiResult,
+        customSvgIcon: String,
+        emojiFallback: String,
+        primaryColor: Int,
+        secondaryColor: Int,
+        effectiveIsDark: Boolean,
+        slideProgress: Float,
+        globalTimeSec: Float,
+        beatLevel: Float,
+        minDim: Float
+    ): String {
+        val stageMin = min(rect.width(), rect.height())
+        val logo = customSpec?.logo?.takeIf { !it.isEmpty }
+        val hasShapes = customSpec?.drawOps?.isNotEmpty() == true
+        val hasCartoon = customSpec?.cartoon?.needed == true
+        val uiMockupType = customSpec?.uiMockup?.trim()?.lowercase().orEmpty()
+        val enter = easeOutBack((slideProgress / 0.30f).coerceIn(0f, 1f))
+
+        return when {
+            // 1. Gemini custom Website / App / Payment / Social UI mockup frame
+            uiMockupType in listOf("website", "app", "payment", "social") -> {
+                val brand = showcase.brands.firstOrNull()
+                val label = customSpec?.visualLabel.orEmpty()
+                    .ifBlank { logo?.name.orEmpty() }
+                    .ifBlank { brand?.displayName.orEmpty() }
+                    .ifBlank { uiMockupType.replaceFirstChar { it.uppercase() } }
+                val accent = parseSafeColor(logo?.primaryHex) ?: brand?.primaryColor ?: primaryColor
+                drawRichWebsiteOrAppMockup(
+                    canvas = canvas,
+                    cx = visualCx,
+                    cy = visualCy,
+                    boxW = rect.width() * 0.72f,
+                    boxH = rect.height() * 0.56f,
+                    kind = uiMockupType,
+                    brandGlyph = logo?.glyph?.ifBlank { brand?.shortGlyph.orEmpty() }.orEmpty().ifBlank { "★" },
+                    title = label,
+                    ctaText = verdictUi.buttonLabel.ifBlank { "দেখুন →" },
+                    accentColor = accent,
+                    effectiveIsDark = effectiveIsDark,
+                    timeSec = globalTimeSec
+                )
+                label
+            }
+
+            // 2. Gemini custom procedural shapes / cartoon blueprint
+            hasShapes || hasCartoon -> {
+                val drawW = rect.width() * 0.74f
+                val drawH = rect.height() * 0.58f
+                val drawRect = RectF(visualCx - drawW / 2f, visualCy - drawH / 2f, visualCx + drawW / 2f, visualCy + drawH / 2f)
+                drawBlueprintVisualStage(
+                    canvas = canvas,
+                    rect = drawRect,
+                    spec = customSpec!!,
+                    customSvgIcon = customSvgIcon,
+                    emojiFallback = emojiFallback,
+                    primaryColor = primaryColor,
+                    secondaryColor = secondaryColor,
+                    slideProgress = slideProgress,
+                    globalTimeSec = globalTimeSec,
+                    beatLevel = beatLevel,
+                    effectiveIsDark = effectiveIsDark,
+                    minDim = minDim,
+                    drawCaptionInside = false
+                )
+                customSpec.visualLabel.ifBlank { logo?.name.orEmpty() }.ifBlank { customSpec.imageLabel }
+            }
+
+            // 3. Explicit Gemini custom logo spec (brand, AI tool, social, MFS, product)
+            logo != null -> {
+                val lp = parseSafeColor(logo.primaryHex) ?: primaryColor
+                val ls = parseSafeColor(logo.secondaryHex) ?: secondaryColor
+                val badgeSize = stageMin * 0.50f
+                drawSquareIconBadge(
+                    canvas = canvas, cx = visualCx, cy = visualCy, size = badgeSize,
+                    primaryColor = lp, secondaryColor = ls,
+                    glyph = logo.glyph.ifBlank { logo.name.take(3).uppercase() },
+                    label = "",
+                    textColor = if (isColorDark(lp)) Color.WHITE else 0xFF0A0A0A.toInt(),
+                    scale = enter,
+                    customSvgPath = logo.svgPath,
+                    drawTraceProgress = ((slideProgress - 0.06f) / 0.36f).coerceIn(0f, 1f)
+                )
+                logo.name
+            }
+
+            // 4. Two or more auto-matched brands (e.g., bKash vs Nagad, ChatGPT vs Gemini)
+            showcase.brands.size >= 2 -> {
+                val b1 = showcase.brands[0]
+                val b2 = showcase.brands[1]
+                val bs = stageMin * 0.36f
+                val dx = rect.width() * 0.21f
+                drawOriginalBrandOrProduct(canvas, visualCx - dx, visualCy, bs, b1, "", (slideProgress / 0.28f).coerceIn(0f, 1f), 1f, showLabel = false)
+                drawOriginalBrandOrProduct(canvas, visualCx + dx, visualCy, bs, b2, "", ((slideProgress - 0.10f) / 0.28f).coerceIn(0f, 1f), 1f, showLabel = false)
+                if (showcase.isComparison) {
+                    val vr = stageMin * 0.10f
+                    fillPaint.color = 0xFFEF233C.toInt()
+                    canvas.drawCircle(visualCx, visualCy, vr * enter, fillPaint)
+                    badgeTextPaint.color = Color.WHITE
+                    badgeTextPaint.textSize = vr * 0.85f
+                    canvas.drawText("VS", visualCx, visualCy + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+                } else {
+                    drawGlowingConnectorArrow(canvas, visualCx - dx + bs * 0.54f, visualCy, visualCx + dx - bs * 0.54f, visualCy, (slideProgress / 0.36f).coerceIn(0f, 1f), primaryColor)
+                }
+                "${b1.displayName} ${if (showcase.isComparison) "vs" else "&"} ${b2.displayName}"
+            }
+
+            // 5. Single auto-matched brand / AI tool / Social Media / MFS / Product / Currency / Flag
+            showcase.brands.size == 1 -> {
+                val b = showcase.brands[0]
+                drawOriginalBrandOrProduct(
+                    canvas = canvas, cx = visualCx, cy = visualCy,
+                    size = stageMin * 0.50f, brand = b,
+                    customSvgPath = customSvgIcon,
+                    enterProgress = (slideProgress / 0.28f).coerceIn(0f, 1f),
+                    traceProgress = ((slideProgress - 0.05f) / 0.40f).coerceIn(0f, 1f),
+                    showLabel = false
+                )
+                b.displayName
+            }
+
+            // 6. Auto-detected UI mockup (website/search/checkout/toggle/button)
+            verdictUi.mockupType in listOf("search", "checkout", "toggle", "button") -> {
+                val uiKind = when (verdictUi.mockupType) {
+                    "checkout" -> "payment"
+                    "search" -> "website"
+                    else -> "app"
+                }
+                drawRichWebsiteOrAppMockup(
+                    canvas = canvas, cx = visualCx, cy = visualCy,
+                    boxW = rect.width() * 0.70f, boxH = rect.height() * 0.54f,
+                    kind = uiKind,
+                    brandGlyph = emojiFallback.ifBlank { "★" },
+                    title = verdictUi.buttonLabel.ifBlank { "App Interface" },
+                    ctaText = verdictUi.buttonLabel.ifBlank { "ক্লিক করুন →" },
+                    accentColor = primaryColor,
+                    effectiveIsDark = effectiveIsDark,
+                    timeSec = globalTimeSec
+                )
+                customSpec?.visualLabel.orEmpty().ifBlank { verdictUi.buttonLabel }
+            }
+
+            // 7. Custom SVG Icon
+            customSvgIcon.isNotBlank() -> {
+                drawSquareIconBadge(
+                    canvas = canvas, cx = visualCx, cy = visualCy, size = stageMin * 0.50f,
+                    primaryColor = primaryColor, secondaryColor = secondaryColor,
+                    glyph = "", label = "", textColor = Color.WHITE,
+                    scale = enter, customSvgPath = customSvgIcon,
+                    drawTraceProgress = ((slideProgress - 0.04f) / 0.38f).coerceIn(0f, 1f)
+                )
+                customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }
+            }
+
+            // 8. Matched context icon
+            showcase.contextIcons.isNotEmpty() -> {
+                val icon = showcase.contextIcons.first()
+                drawSquareIconBadge(
+                    canvas = canvas, cx = visualCx, cy = visualCy, size = stageMin * 0.50f,
+                    primaryColor = icon.accentColor, secondaryColor = secondaryColor,
+                    glyph = icon.emoji, label = "", textColor = Color.WHITE, scale = enter
+                )
+                customSpec?.visualLabel.orEmpty().ifBlank { icon.label }
+            }
+
+            // 9. Emoji or clean fallback custom visual badge
+            emojiFallback.isNotBlank() -> {
+                drawSquareIconBadge(
+                    canvas = canvas, cx = visualCx, cy = visualCy, size = stageMin * 0.48f,
+                    primaryColor = primaryColor, secondaryColor = secondaryColor,
+                    glyph = emojiFallback, label = "", textColor = Color.WHITE, scale = enter
+                )
+                customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }
+            }
+
+            else -> {
+                val fallbackName = customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }
+                if (fallbackName.isNotBlank()) {
+                    val b = PhpBrandCatalog.getOrCreateCustomBrand(fallbackName)
+                    drawOriginalBrandOrProduct(
+                        canvas = canvas, cx = visualCx, cy = visualCy,
+                        size = stageMin * 0.48f, brand = b,
+                        customSvgPath = "", enterProgress = enter, traceProgress = 1f, showLabel = false
+                    )
+                    b.displayName
+                } else {
+                    drawSquareIconBadge(
+                        canvas = canvas, cx = visualCx, cy = visualCy, size = stageMin * 0.46f,
+                        primaryColor = primaryColor, secondaryColor = secondaryColor,
+                        glyph = "✦", label = "", textColor = Color.WHITE, scale = enter
+                    )
+                    ""
+                }
+            }
+        }
+    }
+
+    /**
+     * Draws a polished Website Browser or Mobile App Interface mockup frame (for app/website scenes).
+     */
+    private fun drawRichWebsiteOrAppMockup(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        boxW: Float,
+        boxH: Float,
+        kind: String,
+        brandGlyph: String,
+        title: String,
+        ctaText: String,
+        accentColor: Int,
+        effectiveIsDark: Boolean,
+        timeSec: Float
+    ) {
+        val isPhone = kind == "app" || kind == "payment"
+        val w = if (isPhone) min(boxW * 0.68f, boxH * 0.68f) else boxW
+        val h = if (isPhone) boxH else min(boxH * 0.90f, boxW * 0.72f)
+        val r = RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+        val cr = min(w, h) * (if (isPhone) 0.14f else 0.08f)
+
+        // Device/window frame shadow
+        glowPaint.color = 0x77000000
+        canvas.drawRoundRect(RectF(r.left - 3f, r.top + 8f, r.right + 3f, r.bottom + 14f), cr, cr, glowPaint)
+
+        // Frame body
+        fillPaint.color = if (effectiveIsDark) 0xFF0F172A.toInt() else 0xFFFFFFFF.toInt()
+        canvas.drawRoundRect(r, cr, cr, fillPaint)
+        borderPaint.color = accentColor
+        borderPaint.strokeWidth = max(2.6f, min(w, h) * 0.022f)
+        canvas.drawRoundRect(r, cr, cr, borderPaint)
+
+        // Top chrome (traffic dots for website, notch for app)
+        val headerH = h * 0.17f
+        fillPaint.color = withAlpha(accentColor, if (effectiveIsDark) 48 else 28)
+        canvas.drawRoundRect(RectF(r.left + 4f, r.top + 4f, r.right - 4f, r.top + headerH), cr * 0.7f, cr * 0.7f, fillPaint)
+        if (isPhone) {
+            fillPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else Color.BLACK, 90)
+            canvas.drawRoundRect(RectF(cx - w * 0.18f, r.top + headerH * 0.34f, cx + w * 0.18f, r.top + headerH * 0.56f), 8f, 8f, fillPaint)
+        } else {
+            val dr = headerH * 0.18f
+            val dotCols = intArrayOf(0xFFEF4444.toInt(), 0xFFF59E0B.toInt(), 0xFF10B981.toInt())
+            dotCols.forEachIndexed { idx, col ->
+                fillPaint.color = col
+                canvas.drawCircle(r.left + headerH * (0.55f + idx * 0.42f), r.top + headerH * 0.5f, dr, fillPaint)
+            }
+            // URL bar
+            fillPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else 0xFF0F172A.toInt(), 28)
+            canvas.drawRoundRect(
+                RectF(r.left + headerH * 1.9f, r.top + headerH * 0.25f, r.right - headerH * 0.35f, r.top + headerH * 0.75f),
+                headerH * 0.25f, headerH * 0.25f, fillPaint
+            )
+        }
+
+        // Mini brand icon in center
+        val iconR = min(w, h) * 0.18f
+        val iconCy = r.top + headerH + (h - headerH) * 0.30f
+        fillPaint.color = accentColor
+        canvas.drawCircle(cx, iconCy, iconR, fillPaint)
+        badgeTextPaint.color = Color.WHITE
+        badgeTextPaint.textSize = iconR * 0.85f
+        canvas.drawText(brandGlyph.take(3), cx, iconCy + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+
+        // Skeleton content bars
+        val lineW = w * 0.68f
+        val ly = iconCy + iconR + h * 0.08f
+        fillPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else 0xFF334155.toInt(), 85)
+        canvas.drawRoundRect(RectF(cx - lineW / 2f, ly, cx + lineW / 2f, ly + h * 0.055f), 6f, 6f, fillPaint)
+        fillPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else 0xFF64748B.toInt(), 48)
+        canvas.drawRoundRect(RectF(cx - lineW * 0.38f, ly + h * 0.085f, cx + lineW * 0.38f, ly + h * 0.125f), 6f, 6f, fillPaint)
+
+        // Glowing CTA button inside frame
+        val btnW = w * 0.76f
+        val btnH = h * 0.16f
+        val btnTop = r.bottom - h * 0.08f - btnH
+        val btnRect = RectF(cx - btnW / 2f, btnTop, cx + btnW / 2f, btnTop + btnH)
+        val pulse = 0.92f + 0.08f * sin(timeSec * 4.5f)
+        fillPaint.color = accentColor
+        canvas.drawRoundRect(btnRect, btnH / 2f, btnH / 2f, fillPaint)
+        badgeTextPaint.color = if (isColorDark(accentColor)) Color.WHITE else 0xFF0A0A0A.toInt()
+        badgeTextPaint.textSize = btnH * 0.42f * pulse
+        canvas.drawText(ctaText.take(16), cx, btnRect.centerY() + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+    }
+
+    /**
+     * Single-line BIG bold auto-sized title with typewriter reveal & blinking caret.
+     */
+    private fun drawSingleLineTypedAutoFitText(
+        canvas: Canvas,
+        text: String,
+        left: Float,
+        centerY: Float,
+        maxWidth: Float,
+        maxTextSize: Float,
+        minTextSize: Float,
+        color: Int,
+        accentColor: Int,
+        revealProgress: Float,
+        globalTimeSec: Float
+    ) {
+        if (text.isBlank()) return
+        badgeTextPaint.textAlign = Paint.Align.LEFT
+        badgeTextPaint.typeface = Typeface.create(hindSiliguri ?: Typeface.DEFAULT_BOLD, Typeface.BOLD)
+        badgeTextPaint.color = color
+
+        // Auto-fit strictly to 1 line inside maxWidth!
+        var chosenSize = maxTextSize
+        badgeTextPaint.textSize = chosenSize
+        val fullMeasured = badgeTextPaint.measureText(text)
+        if (fullMeasured > maxWidth && fullMeasured > 1f) {
+            chosenSize = (chosenSize * (maxWidth / fullMeasured) * 0.97f).coerceAtLeast(minTextSize)
+            badgeTextPaint.textSize = chosenSize
+        }
+
+        val p = revealProgress.coerceIn(0f, 1f)
+        val display = if (p >= 0.98f) text else {
+            val count = (text.length * p).toInt().coerceIn(1, text.length)
+            text.substring(0, count)
+        }
+
+        // Strict clip safety so even extremely long titles never bleed outside the card box
+        val halfH = chosenSize * 1.15f
+        canvas.save()
+        canvas.clipRect(left - 2f, centerY - halfH, left + maxWidth + 4f, centerY + halfH)
+
+        // Subtle crisp text shadow for instant legibility
+        badgeTextPaint.setShadowLayer(6f, 0f, 3f, withAlpha(0xFF000000.toInt(), 95))
+        val fm = badgeTextPaint.fontMetrics
+        val baseline = centerY - (fm.ascent + fm.descent) / 2f
+        canvas.drawText(display, left, baseline, badgeTextPaint)
+        badgeTextPaint.clearShadowLayer()
+
+        // Blinking typing cursor bar while typing
+        if (p < 0.98f && sin(globalTimeSec * 16f) > -0.2f) {
+            val caretX = (left + badgeTextPaint.measureText(display) + 4f).coerceAtMost(left + maxWidth - 4f)
+            fillPaint.color = accentColor
+            canvas.drawRoundRect(
+                RectF(caretX, centerY - chosenSize * 0.48f, caretX + max(4f, chosenSize * 0.08f), centerY + chosenSize * 0.48f),
+                3f, 3f, fillPaint
+            )
+        }
+        canvas.restore()
+        badgeTextPaint.textAlign = Paint.Align.CENTER
+    }
+
+    /**
+     * Auto-sizes multi-line subtitle text as BIG as comfortably fits strictly inside [maxWidth] x [maxHeight]
+     * with smooth typing reveal + subtle cursor bar.
+     */
+    private fun drawFittedBoxText(
+        canvas: Canvas,
+        text: String,
+        left: Float,
+        top: Float,
+        maxWidth: Float,
+        maxHeight: Float,
+        maxTextSize: Float,
+        minTextSize: Float,
+        color: Int,
+        alignment: Layout.Alignment,
+        bold: Boolean,
+        revealProgress: Float,
+        accentColor: Int,
+        globalTimeSec: Float
+    ) {
+        if (text.isBlank()) return
+        val safeW = max(64, maxWidth.toInt())
+        textPaint.color = color
+        textPaint.typeface = if (bold) {
+            Typeface.create(hindSiliguri ?: Typeface.DEFAULT_BOLD, Typeface.BOLD)
+        } else {
+            hindSiliguri ?: Typeface.DEFAULT
+        }
+
+        // Binary-search largest text size that fits cleanly inside maxHeight
+        var lo = minTextSize
+        var hi = max(minTextSize, maxTextSize)
+        var bestSize = minTextSize
+        var bestLayout = buildStaticLayout(text, safeW, bestSize, alignment)
+        repeat(10) {
+            val mid = (lo + hi) / 2f
+            val lay = buildStaticLayout(text, safeW, mid, alignment)
+            if (lay.height <= maxHeight * 0.96f) {
+                bestSize = mid
+                bestLayout = lay
+                lo = mid
+            } else {
+                hi = mid
+            }
+        }
+
+        val p = revealProgress.coerceIn(0f, 1f)
+        val display = if (p >= 0.98f) text else {
+            val count = (text.length * p).toInt().coerceIn(1, text.length)
+            text.substring(0, count)
+        }
+        val drawLayout = if (display == text) bestLayout else buildStaticLayout(display, safeW, bestSize, alignment)
+
+        // Vertically center the auto-sized block inside the card space for balanced premium typography
+        val offsetY = ((maxHeight - bestLayout.height) * 0.36f).coerceAtLeast(0f)
+        canvas.save()
+        canvas.translate(left, top + offsetY)
+        textPaint.setShadowLayer(4f, 0f, 2f, withAlpha(0xFF000000.toInt(), 70))
+        drawLayout.draw(canvas)
+        textPaint.clearShadowLayer()
+        canvas.restore()
+
+        // Tiny glowing underline typing progress indicator
+        if (p < 0.98f) {
+            val barY = top + offsetY + drawLayout.height + 6f
+            if (barY < top + maxHeight) {
+                fillPaint.color = withAlpha(accentColor, 180)
+                val pulse = 0.5f + 0.5f * sin(globalTimeSec * 12f)
+                canvas.drawRoundRect(RectF(left, barY, left + maxWidth * p * (0.85f + 0.15f * pulse), barY + 4f), 2f, 2f, fillPaint)
+            }
+        }
+    }
+
+    private fun drawAmbientBokehParticles(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        timeSec: Float,
+        primaryColor: Int,
+        effectiveIsDark: Boolean
+    ) {
+        val count = 12
+        for (i in 0 until count) {
+            val seed = (i * 73.1f)
+            val px = ((sin(seed) * 0.5f + 0.5f) * w + sin(timeSec * (0.25f + (i % 4) * 0.08f) + seed) * w * 0.04f)
+            val py = ((cos(seed * 1.3f) * 0.5f + 0.5f) * h + cos(timeSec * (0.22f + (i % 3) * 0.07f) + seed) * h * 0.05f)
+            val rad = min(w, h) * (0.012f + (i % 4) * 0.009f)
+            val col = when (i % 3) {
+                0 -> primaryColor
+                1 -> 0xFF38BDF8.toInt()
+                else -> 0xFFA855F7.toInt()
+            }
+            fillPaint.color = withAlpha(col, if (effectiveIsDark) 26 else 18)
+            canvas.drawCircle(px, py, rad, fillPaint)
         }
     }
 
@@ -433,7 +1270,7 @@ class PhpCanvasRenderer(
         beatLevel: Float
     ) {
         val top = if (theme == PhpStudioTheme.LIGHT_CLEAN) theme.bgTop else backdrop.topColor
-        val mid = if (theme == PhpStudioTheme.LIGHT_CLEAN) Color.rgb(240, 244, 250) else backdrop.midColor
+        val mid = if (theme == PhpStudioTheme.LIGHT_CLEAN) Color.rgb(240, 244, 252) else backdrop.midColor
         val bot = if (theme == PhpStudioTheme.LIGHT_CLEAN) theme.bgBottom else backdrop.bottomColor
         bgPaint.shader = LinearGradient(
             0f, 0f, 0f, h,
@@ -444,24 +1281,22 @@ class PhpCanvasRenderer(
         canvas.drawRect(0f, 0f, w, h, bgPaint)
         bgPaint.shader = null
 
-        // Subtle moving ambient glows
-        val g1x = w * (0.22f + 0.08f * sin(timeSec * 0.45f))
-        val g1y = h * (0.24f + 0.05f * cos(timeSec * 0.35f))
-        val g1r = max(w, h) * (0.48f + beatLevel * 0.05f)
+        val g1x = w * (0.20f + 0.09f * sin(timeSec * 0.45f))
+        val g1y = h * (0.24f + 0.06f * cos(timeSec * 0.35f))
+        val g1r = max(w, h) * (0.50f + beatLevel * 0.05f)
         glowPaint.shader = RadialGradient(g1x, g1y, g1r, backdrop.glowPrimary, Color.TRANSPARENT, Shader.TileMode.CLAMP)
         canvas.drawCircle(g1x, g1y, g1r, glowPaint)
 
-        val g2x = w * (0.80f + 0.07f * cos(timeSec * 0.38f))
+        val g2x = w * (0.82f + 0.08f * cos(timeSec * 0.38f))
         val g2y = h * (0.76f + 0.06f * sin(timeSec * 0.42f))
-        val g2r = max(w, h) * 0.44f
+        val g2r = max(w, h) * 0.46f
         glowPaint.shader = RadialGradient(g2x, g2y, g2r, backdrop.glowSecondary, Color.TRANSPARENT, Shader.TileMode.CLAMP)
         canvas.drawCircle(g2x, g2y, g2r, glowPaint)
         glowPaint.shader = null
 
-        // Subtle studio perspective grid
         linePaint.color = backdrop.gridColor
         linePaint.strokeWidth = 1.2f
-        val step = min(w, h) * 0.09f
+        val step = min(w, h) * 0.085f
         var x = 0f
         while (x < w) {
             canvas.drawLine(x, 0f, x, h, linePaint)
@@ -473,12 +1308,11 @@ class PhpCanvasRenderer(
             y += step
         }
 
-        // Edge vignette
         val vigColor = if (backdrop.isDark && theme != PhpStudioTheme.LIGHT_CLEAN) 0x88000000.toInt() else 0x1A0F172A
         glowPaint.shader = RadialGradient(
-            w / 2f, h / 2f, max(w, h) * 0.72f,
+            w / 2f, h / 2f, max(w, h) * 0.74f,
             intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, vigColor),
-            floatArrayOf(0f, 0.58f, 1f),
+            floatArrayOf(0f, 0.56f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w, h, glowPaint)
@@ -523,34 +1357,19 @@ class PhpCanvasRenderer(
         beatLevel: Float,
         minDim: Float
     ) {
-        val radius = minDim * 0.048f
-        // Soft ambient glow shadow
-        glowPaint.color = withAlpha(primaryColor, (if (effectiveIsDark) 34 else 22) + (beatLevel * 20).toInt())
-        val shadowRect = RectF(rect.left - 8f, rect.top + 8f, rect.right + 8f, rect.bottom + 18f)
-        canvas.drawRoundRect(shadowRect, radius + 6f, radius + 6f, glowPaint)
-
-        // Card fill gradient
-        val topBg = customColors?.bg ?: if (effectiveIsDark) theme.cardBg else 0xF5FFFFFF.toInt()
-        val botBg = customColors?.bgAlt ?: if (effectiveIsDark) theme.cardBgAlt else 0xF5F1F5F9.toInt()
-        cardPaint.shader = LinearGradient(rect.left, rect.top, rect.right, rect.bottom, topBg, botBg, Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(rect, radius, radius, cardPaint)
-        cardPaint.shader = null
-
-        // Top gloss rim
-        val gloss = RectF(rect.left + radius * 0.35f, rect.top + 2f, rect.right - radius * 0.35f, rect.top + rect.height() * 0.16f)
-        fillPaint.shader = LinearGradient(
-            gloss.left, gloss.top, gloss.left, gloss.bottom,
-            withAlpha(Color.WHITE, if (effectiveIsDark) 24 else 110),
-            Color.TRANSPARENT,
-            Shader.TileMode.CLAMP
+        drawPremiumAnimatedCard(
+            canvas = canvas,
+            rect = rect,
+            radius = minDim * 0.046f,
+            theme = theme,
+            customColors = customColors,
+            effectiveIsDark = effectiveIsDark,
+            motionColors = intArrayOf(primaryColor, borderColor, 0xFF38BDF8.toInt(), primaryColor),
+            timeSec = 0f,
+            phaseOffset = 0f,
+            beatLevel = beatLevel,
+            minDim = minDim
         )
-        canvas.drawRoundRect(gloss, radius * 0.5f, radius * 0.5f, fillPaint)
-        fillPaint.shader = null
-
-        // Border stroke
-        borderPaint.color = borderColor
-        borderPaint.strokeWidth = max(2f, minDim * 0.0042f)
-        canvas.drawRoundRect(rect, radius, radius, borderPaint)
     }
 
     fun drawSquareIconBadge(
@@ -574,19 +1393,29 @@ class PhpCanvasRenderer(
 
         val half = size / 2f
         val rect = RectF(-half, -half, half, half)
-        val radius = size * 0.24f
+        val radius = size * 0.25f
 
-        // Halo glow
-        fillPaint.color = withAlpha(primaryColor, 54)
+        // Layered soft drop shadow + color halo
+        fillPaint.color = withAlpha(0xFF000000.toInt(), 90)
+        canvas.drawRoundRect(RectF(-half + 2f, -half + 10f, half + 2f, half + 14f), radius, radius, fillPaint)
+        fillPaint.color = withAlpha(primaryColor, 72)
         canvas.drawRoundRect(RectF(-half - 8f, -half - 8f, half + 8f, half + 8f), radius + 6f, radius + 6f, fillPaint)
 
-        // Gradient square
+        // Rich gradient icon square
         bgPaint.shader = LinearGradient(-half, -half, half, half, primaryColor, secondaryColor, Shader.TileMode.CLAMP)
         canvas.drawRoundRect(rect, radius, radius, bgPaint)
         bgPaint.shader = null
 
-        borderPaint.color = withAlpha(Color.WHITE, 120)
-        borderPaint.strokeWidth = max(1.8f, size * 0.028f)
+        // Glossy top rim
+        fillPaint.shader = LinearGradient(
+            0f, -half, 0f, 0f,
+            withAlpha(Color.WHITE, 76), Color.TRANSPARENT, Shader.TileMode.CLAMP
+        )
+        canvas.drawRoundRect(RectF(-half + 4f, -half + 4f, half - 4f, -half * 0.1f), radius * 0.8f, radius * 0.8f, fillPaint)
+        fillPaint.shader = null
+
+        borderPaint.color = withAlpha(Color.WHITE, 165)
+        borderPaint.strokeWidth = max(2f, size * 0.032f)
         canvas.drawRoundRect(rect, radius, radius, borderPaint)
 
         if (customSvgPath.isNotBlank()) {
@@ -594,17 +1423,18 @@ class PhpCanvasRenderer(
         } else {
             badgeTextPaint.color = textColor
             badgeTextPaint.textSize = when {
-                glyph.length <= 2 -> size * 0.42f
-                glyph.length <= 4 -> size * 0.28f
+                glyph.length <= 2 -> size * 0.44f
+                glyph.length <= 4 -> size * 0.29f
                 else -> size * 0.21f
             }
-            canvas.drawText(glyph, 0f, badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+            val fm = badgeTextPaint.fontMetrics
+            canvas.drawText(glyph, 0f, -(fm.ascent + fm.descent) / 2f, badgeTextPaint)
         }
 
         if (label.isNotBlank()) {
-            badgeTextPaint.color = withAlpha(Color.WHITE, 235)
+            badgeTextPaint.color = withAlpha(Color.WHITE, 238)
             badgeTextPaint.textSize = size * 0.16f
-            canvas.drawText(label.take(14), 0f, half + size * 0.22f, badgeTextPaint)
+            canvas.drawText(label.take(18), 0f, half + size * 0.22f, badgeTextPaint)
         }
         canvas.restore()
     }
@@ -617,7 +1447,8 @@ class PhpCanvasRenderer(
         brand: BrandSpec,
         customSvgPath: String = "",
         enterProgress: Float = 1f,
-        traceProgress: Float = 1f
+        traceProgress: Float = 1f,
+        showLabel: Boolean = true
     ) {
         val spring = easeOutBack(enterProgress)
         drawSquareIconBadge(
@@ -628,7 +1459,7 @@ class PhpCanvasRenderer(
             primaryColor = brand.primaryColor,
             secondaryColor = brand.secondaryColor,
             glyph = brand.shortGlyph,
-            label = brand.displayName,
+            label = if (showLabel) brand.displayName else "",
             textColor = brand.textColor,
             scale = spring,
             customSvgPath = customSvgPath,
@@ -650,127 +1481,26 @@ class PhpCanvasRenderer(
         effectiveIsDark: Boolean,
         minDim: Float
     ) {
-        val cx = rect.centerX()
-        val cy = rect.centerY()
-        val stageMin = min(rect.width(), rect.height())
-
-        // Ambient Audio-Reactive EQ Ring behind hero showcase
-        drawAudioEqRing(
+        drawHeroVisualShowcase(
             canvas = canvas,
-            cx = cx,
-            cy = cy,
-            radius = stageMin * 0.42f,
+            rect = rect,
+            visualCx = rect.centerX(),
+            visualCy = rect.centerY(),
+            customSpec = null,
+            showcase = showcase,
+            verdictUi = VerdictUiResult(VerdictKind.NONE, "", primaryColor, false, "", ""),
+            customSvgIcon = customSvgIcon,
+            emojiFallback = emojiFallback,
+            primaryColor = primaryColor,
+            secondaryColor = secondaryColor,
+            effectiveIsDark = effectiveIsDark,
+            slideProgress = slideProgress,
+            globalTimeSec = globalTimeSec,
             beatLevel = beatLevel,
-            timeSec = globalTimeSec,
-            color = primaryColor,
-            bars = 28
+            minDim = minDim
         )
-
-        val brands = showcase.brands
-        when {
-            brands.size >= 2 -> {
-                val badgeSize = stageMin * 0.44f
-                val dx = rect.width() * 0.25f
-                val leftX = cx - dx
-                val rightX = cx + dx
-                val p1 = ((slideProgress - 0.04f) / 0.26f).coerceIn(0f, 1f)
-                val p2 = ((slideProgress - 0.18f) / 0.26f).coerceIn(0f, 1f)
-                drawOriginalBrandOrProduct(canvas, leftX, cy, badgeSize, brands[0], "", p1, 1f)
-                drawOriginalBrandOrProduct(canvas, rightX, cy, badgeSize, brands[1], "", p2, 1f)
-                if (showcase.isComparison) {
-                    val vsR = stageMin * 0.13f
-                    fillPaint.color = 0xFFEF233C.toInt()
-                    canvas.drawCircle(cx, cy, vsR * easeOutBack(p2), fillPaint)
-                    badgeTextPaint.color = Color.WHITE
-                    badgeTextPaint.textSize = vsR * 0.85f
-                    canvas.drawText("VS", cx, cy + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
-                } else {
-                    drawGlowingConnectorArrow(
-                        canvas = canvas,
-                        startX = leftX + badgeSize * 0.56f,
-                        startY = cy,
-                        endX = rightX - badgeSize * 0.56f,
-                        endY = cy,
-                        progress = ((slideProgress - 0.22f) / 0.30f).coerceIn(0f, 1f),
-                        color = primaryColor
-                    )
-                }
-            }
-
-            brands.size == 1 -> {
-                val badgeSize = stageMin * 0.56f
-                drawOriginalBrandOrProduct(
-                    canvas = canvas,
-                    cx = cx,
-                    cy = cy,
-                    size = badgeSize,
-                    brand = brands[0],
-                    customSvgPath = customSvgIcon,
-                    enterProgress = ((slideProgress - 0.04f) / 0.28f).coerceIn(0f, 1f),
-                    traceProgress = ((slideProgress - 0.06f) / 0.45f).coerceIn(0f, 1f)
-                )
-            }
-
-            customSvgIcon.isNotBlank() -> {
-                drawSquareIconBadge(
-                    canvas = canvas,
-                    cx = cx,
-                    cy = cy,
-                    size = stageMin * 0.56f,
-                    primaryColor = primaryColor,
-                    secondaryColor = secondaryColor,
-                    glyph = "",
-                    label = "",
-                    textColor = Color.WHITE,
-                    scale = easeOutBack((slideProgress / 0.28f).coerceIn(0f, 1f)),
-                    customSvgPath = customSvgIcon,
-                    drawTraceProgress = ((slideProgress - 0.05f) / 0.46f).coerceIn(0f, 1f)
-                )
-            }
-
-            showcase.contextIcons.isNotEmpty() -> {
-                val icon = showcase.contextIcons.first()
-                drawSquareIconBadge(
-                    canvas = canvas,
-                    cx = cx,
-                    cy = cy,
-                    size = stageMin * 0.56f,
-                    primaryColor = icon.accentColor,
-                    secondaryColor = secondaryColor,
-                    glyph = icon.emoji,
-                    label = icon.label,
-                    textColor = Color.WHITE,
-                    scale = easeOutBack((slideProgress / 0.28f).coerceIn(0f, 1f))
-                )
-            }
-
-            emojiFallback.isNotBlank() -> {
-                val fallbackBrand = PhpBrandCatalog.getOrCreateCustomBrand(emojiFallback)
-                drawSquareIconBadge(
-                    canvas = canvas,
-                    cx = cx,
-                    cy = cy,
-                    size = stageMin * 0.54f,
-                    primaryColor = if (effectiveIsDark) primaryColor else fallbackBrand.primaryColor,
-                    secondaryColor = secondaryColor,
-                    glyph = emojiFallback,
-                    label = "",
-                    textColor = Color.WHITE,
-                    scale = easeOutBack((slideProgress / 0.28f).coerceIn(0f, 1f))
-                )
-            }
-
-            else -> {
-                // Keep clean EQ ring only — no fake demo icon injected
-                drawAudioEqRing(canvas, cx, cy, stageMin * 0.28f, beatLevel, globalTimeSec, primaryColor, bars = 18)
-            }
-        }
     }
 
-    /**
-     * Renders a crisp, minimal empty canvas explaining the Gemini Python code workflow
-     * with ZERO built-in demo scenes, icons, or logos.
-     */
     private fun drawEmptyBlueprintState(
         canvas: Canvas,
         w: Float,
@@ -786,25 +1516,30 @@ class PhpCanvasRenderer(
         val padX = w * 0.08f
         val padY = h * 0.14f
         val card = RectF(padX, padY, w - padX, h - padY)
-        val r = minDim * 0.048f
-        fillPaint.color = withAlpha(theme.cardBg, 225)
-        canvas.drawRoundRect(card, r, r, fillPaint)
-        borderPaint.color = withAlpha(theme.primary, 120)
-        borderPaint.strokeWidth = max(2f, minDim * 0.0038f)
-        canvas.drawRoundRect(card, r, r, borderPaint)
+        drawPremiumAnimatedCard(
+            canvas = canvas,
+            rect = card,
+            radius = minDim * 0.048f,
+            theme = theme,
+            customColors = null,
+            effectiveIsDark = theme.isDark,
+            motionColors = intArrayOf(theme.primary, 0xFF38BDF8.toInt(), 0xFFA855F7.toInt(), theme.primary),
+            timeSec = timeSec,
+            phaseOffset = 0f,
+            beatLevel = 0.25f,
+            minDim = minDim
+        )
 
         val textLeft = card.left + card.width() * 0.09f
         val textW = card.width() * 0.82f
-        val isDark = theme.isDark
-        val titleCol = if (isDark) theme.textPrimary else 0xFF0F172A.toInt()
-        val subCol = if (isDark) theme.textSecondary else 0xFF475569.toInt()
+        val titleCol = if (theme.isDark) theme.textPrimary else 0xFF0F172A.toInt()
+        val subCol = if (theme.isDark) theme.textSecondary else 0xFF475569.toInt()
 
-        var y = card.top + card.height() * 0.16f
-        // Subtle pulsing minimal ring (no icon/logo/demo art)
-        val pulse = 0.85f + 0.15f * sin(timeSec * 2.2f)
-        borderPaint.color = withAlpha(theme.primary, (110 * pulse).toInt())
+        var y = card.top + card.height() * 0.18f
+        val pulse = 0.86f + 0.14f * sin(timeSec * 2.4f)
+        borderPaint.color = withAlpha(theme.primary, (130 * pulse).toInt())
         borderPaint.strokeWidth = max(2.2f, minDim * 0.005f)
-        canvas.drawCircle(card.centerX(), y, minDim * 0.055f * pulse, borderPaint)
+        canvas.drawCircle(card.centerX(), y, minDim * 0.052f * pulse, borderPaint)
         y += minDim * 0.11f
 
         val h1 = drawFittedTypedText(
@@ -814,7 +1549,7 @@ class PhpCanvasRenderer(
             top = y,
             maxWidth = textW,
             maxHeight = card.height() * 0.16f,
-            baseTextSize = minDim * 0.064f,
+            baseTextSize = minDim * 0.062f,
             minTextSize = minDim * 0.032f,
             color = titleCol,
             alignment = Layout.Alignment.ALIGN_CENTER,
@@ -843,10 +1578,6 @@ class PhpCanvasRenderer(
         )
     }
 
-    /**
-     * Renders Gemini's custom procedural scene shapes (normalized 0..1), custom logo badge,
-     * custom SVG icon, and cartoon roleplay indicator inside [rect]. Zero eval/dynamic code.
-     */
     private fun drawBlueprintVisualStage(
         canvas: Canvas,
         rect: RectF,
@@ -859,36 +1590,23 @@ class PhpCanvasRenderer(
         globalTimeSec: Float,
         beatLevel: Float,
         effectiveIsDark: Boolean,
-        minDim: Float
+        minDim: Float,
+        drawCaptionInside: Boolean = true
     ) {
         val stageMin = min(rect.width(), rect.height())
-        val radius = minDim * 0.034f
+        val radius = minDim * 0.032f
 
-        // Subtle bounded frame for Gemini's custom illustration
-        fillPaint.color = withAlpha(if (effectiveIsDark) 0xFF0B1120.toInt() else 0xFFE2E8F0.toInt(), 110)
+        fillPaint.color = withAlpha(if (effectiveIsDark) 0xFF0B1120.toInt() else 0xFFE2E8F0.toInt(), 120)
         canvas.drawRoundRect(rect, radius, radius, fillPaint)
-        borderPaint.color = withAlpha(primaryColor, 95)
-        borderPaint.strokeWidth = max(1.5f, minDim * 0.0025f)
+        borderPaint.color = withAlpha(primaryColor, 110)
+        borderPaint.strokeWidth = max(1.6f, minDim * 0.0028f)
         canvas.drawRoundRect(rect, radius, radius, borderPaint)
-
-        // Subtle beat-reactive EQ ring behind stage
-        drawAudioEqRing(
-            canvas = canvas,
-            cx = rect.centerX(),
-            cy = rect.centerY(),
-            radius = stageMin * 0.36f,
-            beatLevel = beatLevel,
-            timeSec = globalTimeSec,
-            color = withAlpha(primaryColor, 85),
-            bars = 20
-        )
 
         val enter = easeOutBack((slideProgress / 0.30f).coerceIn(0f, 1f))
         val hasShapes = spec.drawOps.isNotEmpty()
         val hasCartoon = spec.cartoon?.needed == true
         val hasLogo = spec.logo != null && !spec.logo.isEmpty
 
-        // 1. Draw Gemini's normalized 0..1 procedural image shapes
         if (hasShapes) {
             val drawPad = stageMin * 0.06f
             val box = RectF(rect.left + drawPad, rect.top + drawPad, rect.right - drawPad, rect.bottom - drawPad)
@@ -904,8 +1622,7 @@ class PhpCanvasRenderer(
                         val cy = box.top + op.cy * box.height()
                         val rad = op.r * min(box.width(), box.height()) * opP
                         if (op.fill) {
-                            fillPaint.color = c
-                            canvas.drawCircle(cx, cy, rad, fillPaint)
+                            fillPaint.color = c; canvas.drawCircle(cx, cy, rad, fillPaint)
                         } else {
                             borderPaint.color = c
                             borderPaint.strokeWidth = op.strokeWidth * (minDim / 720f).coerceAtLeast(0.75f)
@@ -914,15 +1631,15 @@ class PhpCanvasRenderer(
                     }
                     is BlueprintDrawOp.Rect -> {
                         val c = parseSafeColor(op.colorHex) ?: primaryColor
-                        val rx = box.left + op.x * box.width()
-                        val ry = box.top + op.y * box.height()
-                        val rw = op.w * box.width()
-                        val rh = op.h * box.height()
+                        val rf = RectF(
+                            box.left + op.x * box.width(),
+                            box.top + op.y * box.height(),
+                            box.left + (op.x + op.w) * box.width(),
+                            box.top + (op.y + op.h) * box.height()
+                        )
                         val rr = op.radius * min(box.width(), box.height())
-                        val rf = RectF(rx, ry, rx + rw, ry + rh)
                         if (op.fill) {
-                            fillPaint.color = c
-                            canvas.drawRoundRect(rf, rr, rr, fillPaint)
+                            fillPaint.color = c; canvas.drawRoundRect(rf, rr, rr, fillPaint)
                         } else {
                             borderPaint.color = c
                             borderPaint.strokeWidth = op.strokeWidth * (minDim / 720f).coerceAtLeast(0.75f)
@@ -930,28 +1647,28 @@ class PhpCanvasRenderer(
                         }
                     }
                     is BlueprintDrawOp.Line -> {
-                        val c = parseSafeColor(op.colorHex) ?: primaryColor
-                        linePaint.color = c
+                        linePaint.color = parseSafeColor(op.colorHex) ?: primaryColor
                         linePaint.strokeWidth = op.strokeWidth * (minDim / 720f).coerceAtLeast(0.75f)
                         val x1 = box.left + op.x1 * box.width()
                         val y1 = box.top + op.y1 * box.height()
-                        val x2 = x1 + (box.left + op.x2 * box.width() - x1) * opP
-                        val y2 = y1 + (box.top + op.y2 * box.height() - y1) * opP
-                        canvas.drawLine(x1, y1, x2, y2, linePaint)
+                        canvas.drawLine(
+                            x1, y1,
+                            x1 + (box.left + op.x2 * box.width() - x1) * opP,
+                            y1 + (box.top + op.y2 * box.height() - y1) * opP,
+                            linePaint
+                        )
                     }
                     is BlueprintDrawOp.TextOp -> {
-                        val c = parseSafeColor(op.colorHex) ?: Color.WHITE
-                        badgeTextPaint.color = c
+                        badgeTextPaint.color = parseSafeColor(op.colorHex) ?: Color.WHITE
                         badgeTextPaint.textSize = op.size * min(box.width(), box.height())
                         val tx = box.left + op.x * box.width()
                         val ty = box.top + op.y * box.height() + badgeTextPaint.textSize * 0.34f
                         canvas.drawText(op.text, tx, ty, badgeTextPaint)
                     }
                     is BlueprintDrawOp.SvgPath -> {
-                        val c = parseSafeColor(op.colorHex) ?: primaryColor
                         canvas.save()
                         canvas.translate(box.centerX(), box.centerY())
-                        drawLogoDrawOnTrace(canvas, op.d, min(box.width(), box.height()) * 0.66f, c, opP)
+                        drawLogoDrawOnTrace(canvas, op.d, min(box.width(), box.height()) * 0.66f, parseSafeColor(op.colorHex) ?: primaryColor, opP)
                         canvas.restore()
                     }
                     is BlueprintDrawOp.Badge -> {
@@ -976,7 +1693,6 @@ class PhpCanvasRenderer(
             canvas.restore()
         }
 
-        // 2. Draw custom Gemini logo badge (corner overlay if shapes/cartoon also present, centered otherwise)
         if (hasLogo) {
             val logo = spec.logo!!
             val lp = parseSafeColor(logo.primaryHex) ?: primaryColor
@@ -984,87 +1700,42 @@ class PhpCanvasRenderer(
             val logoSize = if (hasShapes || hasCartoon) stageMin * 0.25f else stageMin * 0.50f
             val lcx = if (hasShapes || hasCartoon) rect.left + logoSize * 0.72f else rect.centerX()
             val lcy = if (hasShapes || hasCartoon) rect.top + logoSize * 0.72f else rect.centerY()
-            val glyph = logo.glyph.ifBlank { logo.name.take(2).uppercase() }
             drawSquareIconBadge(
-                canvas = canvas,
-                cx = lcx,
-                cy = lcy,
-                size = logoSize,
-                primaryColor = lp,
-                secondaryColor = ls,
-                glyph = glyph,
-                label = if (hasShapes || hasCartoon) "" else logo.name,
+                canvas = canvas, cx = lcx, cy = lcy, size = logoSize,
+                primaryColor = lp, secondaryColor = ls,
+                glyph = logo.glyph.ifBlank { logo.name.take(2).uppercase() },
+                label = "",
                 textColor = if (isColorDark(lp)) Color.WHITE else 0xFF0A0A0A.toInt(),
-                scale = enter,
-                customSvgPath = logo.svgPath,
+                scale = enter, customSvgPath = logo.svgPath,
                 drawTraceProgress = ((slideProgress - 0.05f) / 0.45f).coerceIn(0f, 1f)
             )
         } else if (!hasShapes && !hasCartoon && customSvgIcon.isNotBlank()) {
             drawSquareIconBadge(
-                canvas = canvas,
-                cx = rect.centerX(),
-                cy = rect.centerY(),
-                size = stageMin * 0.54f,
-                primaryColor = primaryColor,
-                secondaryColor = secondaryColor,
-                glyph = "",
-                label = spec.imageLabel,
-                textColor = Color.WHITE,
-                scale = enter,
-                customSvgPath = customSvgIcon,
+                canvas = canvas, cx = rect.centerX(), cy = rect.centerY(), size = stageMin * 0.54f,
+                primaryColor = primaryColor, secondaryColor = secondaryColor,
+                glyph = "", label = "", textColor = Color.WHITE,
+                scale = enter, customSvgPath = customSvgIcon,
                 drawTraceProgress = ((slideProgress - 0.05f) / 0.45f).coerceIn(0f, 1f)
             )
         }
 
-        // 3. Draw minimalist animated cartoon vector actor + role badge when Gemini requests a cartoon
         if (hasCartoon) {
             val cartoon = spec.cartoon!!
             val actorCx = if (cartoon.partner.isNotBlank()) rect.centerX() - stageMin * 0.19f else rect.centerX()
             val actorCy = rect.centerY() + (if (hasShapes) stageMin * 0.06f else 0f)
             val actorSize = if (hasShapes) stageMin * 0.36f else stageMin * 0.52f
-            drawCartoonBlueprintActor(
-                canvas = canvas,
-                cx = actorCx,
-                cy = actorCy,
-                size = actorSize,
-                spec = cartoon,
-                accentColor = primaryColor,
-                timeSec = globalTimeSec,
-                beatLevel = beatLevel,
-                enter = enter,
-                isSecondary = false
-            )
+            drawCartoonBlueprintActor(canvas, actorCx, actorCy, actorSize, cartoon, primaryColor, globalTimeSec, beatLevel, enter, false)
             if (cartoon.partner.isNotBlank()) {
                 drawCartoonBlueprintActor(
-                    canvas = canvas,
-                    cx = rect.centerX() + stageMin * 0.19f,
-                    cy = actorCy,
-                    size = actorSize * 0.90f,
-                    spec = cartoon.copy(role = cartoon.partnerRole.ifBlank { cartoon.partner }, type = cartoon.partner),
-                    accentColor = secondaryColor,
-                    timeSec = globalTimeSec + 0.8f,
-                    beatLevel = beatLevel * 0.5f,
-                    enter = easeOutBack(((slideProgress - 0.14f) / 0.28f).coerceIn(0f, 1f)),
-                    isSecondary = true
+                    canvas, rect.centerX() + stageMin * 0.19f, actorCy, actorSize * 0.90f,
+                    cartoon.copy(role = cartoon.partnerRole.ifBlank { cartoon.partner }, type = cartoon.partner),
+                    secondaryColor, globalTimeSec + 0.8f, beatLevel * 0.5f,
+                    easeOutBack(((slideProgress - 0.14f) / 0.28f).coerceIn(0f, 1f)), true
                 )
             }
-        } else if (!hasShapes && !hasLogo && customSvgIcon.isBlank() && emojiFallback.isNotBlank()) {
-            drawSquareIconBadge(
-                canvas = canvas,
-                cx = rect.centerX(),
-                cy = rect.centerY(),
-                size = stageMin * 0.52f,
-                primaryColor = primaryColor,
-                secondaryColor = secondaryColor,
-                glyph = emojiFallback,
-                label = spec.imageLabel,
-                textColor = Color.WHITE,
-                scale = enter
-            )
         }
 
-        // Image caption strip at bottom of stage if provided by Gemini
-        if (spec.imageLabel.isNotBlank() && (hasShapes || hasCartoon || hasLogo)) {
+        if (drawCaptionInside && spec.imageLabel.isNotBlank() && (hasShapes || hasCartoon || hasLogo)) {
             val ch = stageMin * 0.11f
             badgeTextPaint.textSize = ch * 0.45f
             val cw = (badgeTextPaint.measureText(spec.imageLabel.take(32)) + ch * 0.8f).coerceAtMost(rect.width() * 0.90f)
@@ -1076,10 +1747,6 @@ class PhpCanvasRenderer(
         }
     }
 
-    /**
-     * Clean procedural 2D vector cartoon silhouette reacting to speech beat & expression,
-     * labeled with the exact character role requested by Gemini's Python blueprint.
-     */
     private fun drawCartoonBlueprintActor(
         canvas: Canvas,
         cx: Float,
@@ -1099,14 +1766,12 @@ class PhpCanvasRenderer(
         canvas.translate(cx, cy + bob)
         canvas.scale(enter, enter)
 
-        // Torso
         val bodyW = size * 0.56f
         val bodyH = size * 0.48f
         val torso = RectF(-bodyW / 2f, size * 0.04f, bodyW / 2f, size * 0.04f + bodyH)
         fillPaint.color = if (isSecondary) withAlpha(accentColor, 200) else accentColor
         canvas.drawRoundRect(torso, bodyW * 0.32f, bodyW * 0.32f, fillPaint)
 
-        // Head
         val headR = size * 0.24f
         val headCy = -size * 0.16f
         fillPaint.color = 0xFFFFDFC4.toInt()
@@ -1115,7 +1780,6 @@ class PhpCanvasRenderer(
         borderPaint.strokeWidth = max(1.6f, size * 0.022f)
         canvas.drawCircle(0f, headCy, headR, borderPaint)
 
-        // Eyes & expression
         val expr = spec.expression.lowercase()
         val eyeY = headCy - headR * 0.14f
         val eyeDx = headR * 0.36f
@@ -1123,7 +1787,6 @@ class PhpCanvasRenderer(
         canvas.drawCircle(-eyeDx, eyeY, headR * 0.11f, fillPaint)
         canvas.drawCircle(eyeDx, eyeY, headR * 0.11f, fillPaint)
 
-        // Mouth driven by expression & audio beat
         val mouthY = headCy + headR * 0.36f
         linePaint.color = 0xFF0F172A.toInt()
         linePaint.strokeWidth = max(2f, headR * 0.11f)
@@ -1153,13 +1816,11 @@ class PhpCanvasRenderer(
             }
         }
 
-        // Animated waving/pointing arm for speaking emphasis
         val armSwing = if (isSecondary) 0.15f else sin(timeSec * 4.2f) * 0.28f
         linePaint.color = 0xFFFFDFC4.toInt()
         linePaint.strokeWidth = max(4f, size * 0.09f)
         canvas.drawLine(bodyW * 0.42f, size * 0.18f, bodyW * (0.68f + armSwing * 0.3f), size * (0.02f - armSwing * 0.4f), linePaint)
 
-        // Role pill label under character
         val roleText = spec.role.ifBlank { spec.type }.take(18)
         if (roleText.isNotBlank()) {
             val pillH = max(18f, size * 0.20f)
@@ -1175,29 +1836,6 @@ class PhpCanvasRenderer(
             canvas.drawText(roleText, 0f, pr.centerY() + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
         }
         canvas.restore()
-    }
-
-    private fun parseSafeColor(hex: String?): Int? {
-        if (hex.isNullOrBlank()) return null
-        return runCatching {
-            val clean = hex.trim()
-            if (clean.startsWith("#")) Color.parseColor(clean) else null
-        }.getOrNull()
-    }
-
-    private fun blendColor(a: Int, b: Int, ratio: Float): Int {
-        val inv = 1f - ratio
-        return Color.argb(
-            (Color.alpha(a) * inv + Color.alpha(b) * ratio).toInt().coerceIn(0, 255),
-            (Color.red(a) * inv + Color.red(b) * ratio).toInt().coerceIn(0, 255),
-            (Color.green(a) * inv + Color.green(b) * ratio).toInt().coerceIn(0, 255),
-            (Color.blue(a) * inv + Color.blue(b) * ratio).toInt().coerceIn(0, 255)
-        )
-    }
-
-    private fun isColorDark(color: Int): Boolean {
-        val lum = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255.0
-        return lum < 0.55
     }
 
     fun drawAudioEqRing(
@@ -1241,7 +1879,7 @@ class PhpCanvasRenderer(
     ) {
         if (progress <= 0.02f) return
         val ctrlX = (startX + endX) / 2f
-        val ctrlY = min(startY, endY) - max(24f, kotlin.math.abs(endX - startX) * 0.26f)
+        val ctrlY = min(startY, endY) - max(24f, abs(endX - startX) * 0.26f)
         val path = Path().apply {
             moveTo(startX, startY)
             quadTo(ctrlX, ctrlY, endX, endY)
@@ -1258,7 +1896,6 @@ class PhpCanvasRenderer(
         linePaint.strokeWidth = 4.5f
         canvas.drawPath(seg, linePaint)
 
-        // Arrow head
         val pos = FloatArray(2)
         val tan = FloatArray(2)
         pm.getPosTan(len, pos, tan)
@@ -1274,10 +1911,6 @@ class PhpCanvasRenderer(
         canvas.drawPath(tri, fillPaint)
     }
 
-    /**
-     * Safely parses a subset of SVG path commands (M, L, H, V, C, Q, Z) on a 0..24 viewBox
-     * and draws an animated trace stroke. ZERO dynamic JS / eval usage.
-     */
     fun drawLogoDrawOnTrace(
         canvas: Canvas,
         svgPathData: String,
@@ -1287,7 +1920,7 @@ class PhpCanvasRenderer(
     ) {
         val rawPath = parseSafeSvgPath(svgPathData) ?: return
         val scaled = Path()
-        val m = android.graphics.Matrix().apply {
+        val m = Matrix().apply {
             val s = targetSize / 24f
             postScale(s, s)
             postTranslate(-targetSize / 2f, -targetSize / 2f)
@@ -1317,39 +1950,20 @@ class PhpCanvasRenderer(
         slideProgress: Float,
         globalTimeSec: Float
     ) {
-        val r = rect.height() * 0.30f
-        fillPaint.color = if (effectiveIsDark) 0xCC0F172A.toInt() else 0xFFF1F5F9.toInt()
-        canvas.drawRoundRect(rect, r, r, fillPaint)
-        borderPaint.color = if (verdictUi.verdict != VerdictKind.NONE) verdictUi.badgeColor else withAlpha(primaryColor, 170)
-        borderPaint.strokeWidth = 2.2f
-        canvas.drawRoundRect(rect, r, r, borderPaint)
-
-        val label = verdictUi.buttonLabel.ifBlank { verdictUi.badgeText.ifBlank { "অ্যাকশন দেখুন →" } }
-        val btnColor = when (verdictUi.mockupType) {
-            "checkout" -> 0xFF10B981.toInt()
-            "toggle" -> if (verdictUi.verdict == VerdictKind.WRONG) 0xFFEF4444.toInt() else 0xFF10B981.toInt()
-            else -> primaryColor
-        }
-        val pill = RectF(rect.left + rect.height() * 0.16f, rect.top + rect.height() * 0.16f, rect.right - rect.height() * 0.16f, rect.bottom - rect.height() * 0.16f)
-        fillPaint.color = withAlpha(btnColor, 225)
-        canvas.drawRoundRect(pill, pill.height() / 2f, pill.height() / 2f, fillPaint)
-        badgeTextPaint.color = Color.WHITE
-        badgeTextPaint.textSize = pill.height() * 0.44f
-        canvas.drawText(label, pill.centerX(), pill.centerY() + badgeTextPaint.textSize * 0.33f, badgeTextPaint)
-
-        // Animated mouse cursor clicking the CTA button
-        val cursorP = ((slideProgress - 0.30f) / 0.38f).coerceIn(0f, 1f)
-        if (cursorP > 0.01f) {
-            val ease = easeOutCubic(cursorP)
-            val startX = rect.right + 16f
-            val startY = rect.bottom + 24f
-            val targetX = pill.right - pill.width() * 0.24f
-            val targetY = pill.centerY() + 2f
-            val cx = startX + (targetX - startX) * ease
-            val cy = startY + (targetY - startY) * ease
-            val clicking = cursorP > 0.80f && sin(globalTimeSec * 12f) > 0f
-            drawAnimatedMouseCursor(canvas, cx, cy, max(16f, rect.height() * 0.42f), clicking, primaryColor)
-        }
+        drawRichWebsiteOrAppMockup(
+            canvas = canvas,
+            cx = rect.centerX(),
+            cy = rect.centerY(),
+            boxW = rect.width(),
+            boxH = rect.height(),
+            kind = "app",
+            brandGlyph = "★",
+            title = verdictUi.badgeText,
+            ctaText = verdictUi.buttonLabel.ifBlank { "ক্লিক করুন →" },
+            accentColor = primaryColor,
+            effectiveIsDark = effectiveIsDark,
+            timeSec = globalTimeSec
+        )
     }
 
     fun drawAnimatedMouseCursor(
@@ -1358,38 +1972,46 @@ class PhpCanvasRenderer(
         y: Float,
         size: Float,
         isClicking: Boolean,
-        rippleColor: Int
+        rippleColor: Int,
+        alphaFraction: Float = 1f
     ) {
+        val a = (alphaFraction.coerceIn(0f, 1f) * 255).toInt()
+        if (a <= 4) return
         if (isClicking) {
-            linePaint.color = withAlpha(rippleColor, 180)
-            linePaint.strokeWidth = 3f
-            canvas.drawCircle(x, y, size * 0.65f, linePaint)
+            linePaint.color = withAlpha(rippleColor, (alphaFraction * 200).toInt())
+            linePaint.strokeWidth = max(3f, size * 0.09f)
+            canvas.drawCircle(x, y, size * 0.62f, linePaint)
         }
-        val scale = if (isClicking) 0.86f else 1.0f
+        val scale = if (isClicking) 0.84f else 1.0f
         canvas.save()
         canvas.translate(x, y)
         canvas.scale(scale, scale)
+
+        // Subtle drop shadow under pointer
         val ptr = Path().apply {
             moveTo(0f, 0f)
             lineTo(0f, size)
             lineTo(size * 0.28f, size * 0.76f)
             lineTo(size * 0.50f, size * 1.06f)
-            lineTo(size * 0.66f, size * 0.96f)
+            lineTo(size * 0.67f, size * 0.96f)
             lineTo(size * 0.44f, size * 0.68f)
             lineTo(size * 0.78f, size * 0.66f)
             close()
         }
-        fillPaint.color = Color.WHITE
+        canvas.save()
+        canvas.translate(3f, 5f)
+        fillPaint.color = withAlpha(0xFF000000.toInt(), (alphaFraction * 120).toInt())
         canvas.drawPath(ptr, fillPaint)
-        borderPaint.color = Color.BLACK
-        borderPaint.strokeWidth = 2.4f
+        canvas.restore()
+
+        fillPaint.color = withAlpha(Color.WHITE, a)
+        canvas.drawPath(ptr, fillPaint)
+        borderPaint.color = withAlpha(0xFF0F172A.toInt(), a)
+        borderPaint.strokeWidth = max(2.4f, size * 0.07f)
         canvas.drawPath(ptr, borderPaint)
         canvas.restore()
     }
 
-    /**
-     * Draws Hind Siliguri Bengali/English text with auto-fit size reduction & smooth typing reveal.
-     */
     fun drawFittedTypedText(
         canvas: Canvas,
         text: String,
@@ -1413,7 +2035,6 @@ class PhpCanvasRenderer(
             hindSiliguri ?: Typeface.DEFAULT
         }
 
-        // Auto-fit full text size first so typing doesn't jump layout height
         var chosenSize = baseTextSize
         var fullLayout = buildStaticLayout(text, safeW, chosenSize, alignment)
         while (fullLayout.height > maxHeight && chosenSize > minTextSize) {
@@ -1421,7 +2042,6 @@ class PhpCanvasRenderer(
             fullLayout = buildStaticLayout(text, safeW, chosenSize, alignment)
         }
 
-        // Smooth typing reveal at word-safe/grapheme-friendly boundary
         val p = revealProgress.coerceIn(0f, 1f)
         val display = if (p >= 0.98f) text else {
             val count = (text.length * p).toInt().coerceAtLeast(1).coerceAtMost(text.length)
@@ -1449,7 +2069,7 @@ class PhpCanvasRenderer(
         badgeTextPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else theme.secondary, 108)
         badgeTextPaint.textSize = minDim * 0.025f
         badgeTextPaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText(label, w - w * 0.065f, h - h * 0.036f, badgeTextPaint)
+        canvas.drawText(label, w - w * 0.055f, h - h * 0.036f, badgeTextPaint)
         badgeTextPaint.textAlign = Paint.Align.CENTER
     }
 
@@ -1487,9 +2107,32 @@ class PhpCanvasRenderer(
         textPaint.textSize = textSize
         return StaticLayout.Builder.obtain(text, 0, text.length, textPaint, widthPx)
             .setAlignment(alignment)
-            .setLineSpacing(2f, 1.15f)
+            .setLineSpacing(2f, 1.16f)
             .setIncludePad(false)
             .build()
+    }
+
+    private fun parseSafeColor(hex: String?): Int? {
+        if (hex.isNullOrBlank()) return null
+        return runCatching {
+            val clean = hex.trim()
+            if (clean.startsWith("#")) Color.parseColor(clean) else null
+        }.getOrNull()
+    }
+
+    private fun blendColor(a: Int, b: Int, ratio: Float): Int {
+        val inv = 1f - ratio
+        return Color.argb(
+            (Color.alpha(a) * inv + Color.alpha(b) * ratio).toInt().coerceIn(0, 255),
+            (Color.red(a) * inv + Color.red(b) * ratio).toInt().coerceIn(0, 255),
+            (Color.green(a) * inv + Color.green(b) * ratio).toInt().coerceIn(0, 255),
+            (Color.blue(a) * inv + Color.blue(b) * ratio).toInt().coerceIn(0, 255)
+        )
+    }
+
+    private fun isColorDark(color: Int): Boolean {
+        val lum = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255.0
+        return lum < 0.55
     }
 
     private fun parseSafeSvgPath(d: String): Path? {
@@ -1556,7 +2199,7 @@ class PhpCanvasRenderer(
         }.getOrNull()
     }
 
-    private fun absSin(v: Float): Float = kotlin.math.abs(sin(v.toDouble())).toFloat()
+    private fun absSin(v: Float): Float = abs(sin(v.toDouble())).toFloat()
 
     private fun withAlpha(color: Int, alpha: Int): Int {
         return Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))

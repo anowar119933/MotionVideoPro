@@ -206,6 +206,9 @@ data class BlueprintCustomSpec(
     val imageLabel: String = "",
     val soundMood: String = "",
     val soundNote: String = "",
+    val side: String = "", // "" (auto alternate) | "left" | "right"
+    val uiMockup: String = "", // "" | "website" | "app" | "payment" | "social"
+    val visualLabel: String = "",
     val logo: BlueprintLogoSpec? = null,
     val cartoon: BlueprintCartoonSpec? = null,
     val drawOps: List<BlueprintDrawOp> = emptyList()
@@ -218,6 +221,9 @@ data class BlueprintCustomSpec(
         put("imageLabel", imageLabel)
         put("soundMood", soundMood)
         put("soundNote", soundNote)
+        put("side", side)
+        put("uiMockup", uiMockup)
+        put("visualLabel", visualLabel)
         logo?.let { put("logo", it.toJson()) }
         cartoon?.let { put("cartoon", it.toJson()) }
         if (drawOps.isNotEmpty()) {
@@ -246,6 +252,9 @@ data class BlueprintCustomSpec(
                     imageLabel = obj.optString("imageLabel", ""),
                     soundMood = obj.optString("soundMood", ""),
                     soundNote = obj.optString("soundNote", ""),
+                    side = obj.optString("side", ""),
+                    uiMockup = obj.optString("uiMockup", ""),
+                    visualLabel = obj.optString("visualLabel", ""),
                     logo = BlueprintLogoSpec.fromJson(obj.optJSONObject("logo")),
                     cartoon = BlueprintCartoonSpec.fromJson(obj.optJSONObject("cartoon")),
                     drawOps = ops
@@ -276,28 +285,31 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
 {
     "start": 0.0,                  # exact start time in seconds from audio
     "end": 4.0,                    # exact end time in seconds from audio
-    "title": "...",                # short punchy headline (verbatim Bengali/English)
-    "subtitle": "...",             # supporting text matching what is said
+    "title": "...",                # SHORT single-line punchy headline (displayed BIG at top with matching icon)
+    "subtitle": "...",             # supporting text (displayed BIG inside side card box, auto-fitted)
     "spoken_text": "...",          # exact spoken line transcribed from audio
-    "cardStyle": "spotlight",      # spotlight | split | vs | checklist | hero | flow | quote | stat | cartoon_stage
+    "side": "auto",                # "auto" (alternates left/right per slide) | "left" | "right" (subtitle card side)
+    "cardStyle": "spotlight",      # spotlight | split | vs | checklist | hero | flow | quote | stat
+    "ui_mockup": "",               # "" | "website" | "app" | "payment" | "social" (shows app/website UI opposite subtitle)
+    "visual_label": "",            # clear name shown UNDER the logo / brand / AI tool / MFS / product image
     "scene": {
         "backdrop": "studio_obsidian",   # color mood key (or custom colors below)
-        "description": "...",            # exact scenery needed for this moment
+        "description": "...",            # exact background scenery mood for this moment
         "colors": {"top": "#0F172A", "bottom": "#020617", "accent": "#F5BE4B"}
     },
     "icon": {
-        "emoji": "",               # optional single emoji icon if helpful
+        "emoji": "",               # optional single emoji icon matching title
         "svg_path": "M12 2L15 8L22 9L17 14L18 21L12 18L6 21L7 14L2 9L9 8Z"  # custom 0..24 SVG path
     },
-    "logo": {                      # ONLY include when a brand/product/channel logo is needed
-        "name": "",
-        "glyph": "",
+    "logo": {                      # Brand / AI tool / Social Media / Mobile Banking / Product logo WITH name
+        "name": "",                # e.g., bKash, Nagad, ChatGPT, Gemini, YouTube, Facebook, Daraz, Product Name
+        "glyph": "",               # short badge mark e.g. bK, GPT, YT
         "primary": "#F5BE4B",
         "secondary": "#1E293B",
         "svg_path": ""
     },
-    "image": {                     # custom procedural vector drawing (normalized 0.0..1.0 box)
-        "label": "...",            # short caption describing the illustration
+    "image": {                     # optional custom procedural vector drawing (normalized 0.0..1.0 box)
+        "label": "...",            # short name/caption shown below the visual
         "shapes": [
             {"type": "rect", "x": 0.12, "y": 0.18, "w": 0.76, "h": 0.56, "color": "#1E293B", "radius": 0.06, "fill": True},
             {"type": "circle", "cx": 0.5, "cy": 0.44, "r": 0.16, "color": "#F5BE4B", "fill": True},
@@ -305,26 +317,26 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
             {"type": "badge", "label": "KEY", "x": 0.5, "y": 0.16, "color": "#10B981", "textColor": "#020617"}
         ]
     },
-    "cartoon": {                   # specify whether a cartoon character is needed & what role it plays!
-        "needed": True,            # True or False
-        "type": "business",        # explainer | shopkeeper | farmer | student | doctor | police | business | family | elder | scammer | delivery | freelancer | none
-        "role": "উদ্যোক্তা",        # exact role played in this scene
-        "pose": "talking",         # standing | sitting | walking | pointing | talking | shocked | crying | praying
-        "expression": "happy",     # happy | sad | angry | surprised | worried | serious | explaining
-        "action": "হাতে ফোন ধরে দেখাচ্ছে",
-        "style": "full_rig",       # full_rig | 2d_flat | minimal_vector | sticker
-        "partner": "",             # optional 2nd character type (for dialogue)
-        "partner_role": "",        # optional 2nd character role
-        "mode": "solo"             # solo | dialogue | group
+    "cartoon": {                   # optional cartoon character & role
+        "needed": False,
+        "type": "none",
+        "role": "",
+        "pose": "talking",
+        "expression": "explaining",
+        "action": "",
+        "style": "2d_flat",
+        "partner": "",
+        "partner_role": "",
+        "mode": "solo"
     },
     "sound": {
         "sfx": "title_in",         # one of: title_in, card_in, badge_pop, correct, wrong, pop, ui_click, transition_swoosh, draw_sketch, arrow_whoosh, shimmer, mouse_click, tick
-        "secondary_sfx": "",       # optional mid-slide SFX from the same 13 names
+        "secondary_sfx": "mouse_click",
         "bgm": "corporate",        # corporate | suspense | uplifting | news | emotional | tech | village | action | islamic | none
-        "note": ""                 # optional sound direction note
+        "note": ""
     },
     "verdict": "",                 # "" | correct | wrong | warning | offer | info
-    "ui_hint": "",                 # "" | button | search | toggle | checkout
+    "ui_hint": "",                 # "" | button | search | toggle | checkout | website | app
     "customCardColors": None       # optional {"bg":"#1B160E","border":"#F5BE4B","accent":"#FFE082","titleColor":"#FFFBF0","subtitleColor":"#D8CAA8"}
 }
 
@@ -459,6 +471,12 @@ Output ONLY `SLIDES = [ ... ]` synced to my attached audio from 0.0 seconds to t
         val uiHint = obj.optString("ui_hint", obj.optString("uiHint", "")).trim()
         val customColors = CustomCardColors.fromJson(obj.optJSONObject("customCardColors") ?: obj.optJSONObject("custom_card_colors"))
 
+        val sidePref = obj.optString("side", obj.optString("card_side", "")).trim().lowercase()
+        val uiMockupPref = obj.optString("ui_mockup", obj.optString("uiMockup", "")).trim().lowercase()
+        val visualLabel = obj.optString("visual_label", obj.optString("visualLabel", "")).trim()
+            .ifBlank { logoSpec?.name.orEmpty() }
+            .ifBlank { imageLabel }
+
         val customSpec = BlueprintCustomSpec(
             sceneDescription = sceneDesc,
             sceneTopHex = sceneColors?.optString("top", "").orEmpty(),
@@ -467,6 +485,9 @@ Output ONLY `SLIDES = [ ... ]` synced to my attached audio from 0.0 seconds to t
             imageLabel = imageLabel,
             soundMood = bgmMood,
             soundNote = soundNote,
+            side = if (sidePref == "left" || sidePref == "right") sidePref else "",
+            uiMockup = uiMockupPref,
+            visualLabel = visualLabel,
             logo = logoSpec,
             cartoon = cartoonSpec,
             drawOps = drawOps
