@@ -170,12 +170,18 @@ class PhpCanvasRenderer(
             primaryColor
         )
 
-        // 1. Studio Backdrop + optional AI Universe Mosaic + floating ambient bokeh
-        drawPremiumStudioBackground(canvas, w, h, backdrop, theme, globalTimeSec, beatLevel)
-        if (backdrop.showMosaic || backdrop.key == "studio_ai_mosaic") {
-            drawAiUniverseMosaic(canvas, w, h, globalTimeSec, primaryColor)
-        }
-        drawAmbientBokehParticles(canvas, w, h, globalTimeSec, primaryColor, effectiveIsDark)
+        // 1. Ultra-clean, crisp scenic or studio background (zero noisy grid lines or cluttered mosaic)
+        val sceneMoodHint = "$title $subtitle ${customSpec?.sceneDescription.orEmpty()} $backdropKey"
+        BanglaCartoonRenderer.drawCleanScenicBackdrop(
+            canvas = canvas,
+            w = w,
+            h = h,
+            backdrop = backdrop,
+            theme = theme,
+            sceneHint = sceneMoodHint,
+            timeSec = globalTimeSec,
+            beatLevel = beatLevel
+        )
 
         // Determine alternating side per scene (unless Gemini explicitly overrides)
         val subtitleOnLeft = when (customSpec?.side?.lowercase()) {
@@ -431,50 +437,32 @@ class PhpCanvasRenderer(
         val breathe = 1f + sin(globalTimeSec * 2.8f) * 0.018f * zoomP
         val showcaseZoom = (1.0f + 0.19f * zoomP) * breathe
 
-        // Soft glowing spotlight card frame behind the showcase
-        drawPremiumAnimatedCard(
-            canvas = canvas,
-            rect = visTargetRect,
-            radius = minDim * 0.044f,
-            theme = theme,
-            customColors = null,
-            effectiveIsDark = effectiveIsDark,
-            motionColors = intArrayOf(
-                0xFFF59E0B.toInt(),
-                0xFFEC4899.toInt(),
-                0xFF38BDF8.toInt(),
-                primaryColor,
-                0xFF10B981.toInt(),
-                0xFFF59E0B.toInt()
-            ),
-            timeSec = globalTimeSec,
-            phaseOffset = 220f,
-            beatLevel = beatLevel + zoomP * 0.25f,
-            minDim = minDim
-        )
+        // OPEN / FRAMELESS Showcase Stage — NO box or border around logo/brand/gadget/cartoon!
+        val glowCenterY = visTargetRect.top + visTargetRect.height() * 0.46f
+        val spotR = min(visTargetRect.width(), visTargetRect.height()) * (0.44f + zoomP * 0.16f)
+        if (zoomP > 0.04f) {
+            glowPaint.shader = RadialGradient(
+                visTargetRect.centerX(), glowCenterY, spotR,
+                withAlpha(primaryColor, (zoomP * 92).toInt().coerceIn(0, 110)),
+                Color.TRANSPARENT, Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(visTargetRect.centerX(), glowCenterY, spotR, glowPaint)
+            glowPaint.shader = null
+        }
 
-        // Bright spotlight glow bloom inside showcase once zoomed/clicked
-        val glowCenterY = visTargetRect.top + visTargetRect.height() * 0.44f
-        val spotR = min(visTargetRect.width(), visTargetRect.height()) * (0.48f + zoomP * 0.16f)
-        glowPaint.shader = RadialGradient(
-            visTargetRect.centerX(), glowCenterY, spotR,
-            withAlpha(primaryColor, (50 + zoomP * 68).toInt().coerceIn(0, 140)),
-            Color.TRANSPARENT, Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(visTargetRect.centerX(), glowCenterY, spotR, glowPaint)
-        glowPaint.shader = null
-
-        // Audio-reactive EQ ring orbiting behind showcase visual
-        drawAudioEqRing(
-            canvas = canvas,
-            cx = visTargetRect.centerX(),
-            cy = glowCenterY,
-            radius = min(visTargetRect.width(), visTargetRect.height()) * 0.36f,
-            beatLevel = beatLevel,
-            timeSec = globalTimeSec,
-            color = withAlpha(primaryColor, if (effectiveIsDark) 130 else 95),
-            bars = 24
-        )
+        // Subtle audio-reactive EQ ring only on click highlight
+        if (zoomP > 0.15f) {
+            drawAudioEqRing(
+                canvas = canvas,
+                cx = visTargetRect.centerX(),
+                cy = glowCenterY,
+                radius = min(visTargetRect.width(), visTargetRect.height()) * 0.38f,
+                beatLevel = beatLevel,
+                timeSec = globalTimeSec,
+                color = withAlpha(primaryColor, (zoomP * 115).toInt()),
+                bars = 20
+            )
+        }
 
         // Render the zoomed showcase centerpiece (clipped softly inside outer bounds with room for zoom highlight)
         val visualCx = visTargetRect.centerX()
@@ -750,63 +738,55 @@ class PhpCanvasRenderer(
         val brand = titleMatch.brands.firstOrNull() ?: overallShowcase.brands.firstOrNull()
         val ctxIcon = titleMatch.contextIcons.firstOrNull() ?: overallShowcase.contextIcons.firstOrNull()
         val logo = customSpec?.logo?.takeIf { !it.isEmpty }
+        val gadgetKey = AuthenticVectorAssets.resolveGadgetKey("${customSpec?.visualLabel.orEmpty()} ${customSpec?.logo?.name.orEmpty()}")
         val bob = sin(globalTimeSec * 3.2f) * size * 0.03f
         val scale = easeOutBack(enterProgress)
 
+        canvas.save()
+        canvas.translate(cx, cy + bob)
+        canvas.scale(scale, scale)
         when {
-            logo != null -> {
-                val lp = parseSafeColor(logo.primaryHex) ?: primaryColor
-                val ls = parseSafeColor(logo.secondaryHex) ?: secondaryColor
-                drawSquareIconBadge(
-                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
-                    primaryColor = lp, secondaryColor = ls,
-                    glyph = logo.glyph.ifBlank { logo.name.take(2).uppercase() },
-                    label = "",
-                    textColor = if (isColorDark(lp)) Color.WHITE else 0xFF0A0A0A.toInt(),
-                    scale = scale,
-                    customSvgPath = logo.svgPath,
-                    drawTraceProgress = 1f
-                )
-            }
             brand != null -> {
-                drawSquareIconBadge(
-                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
-                    primaryColor = brand.primaryColor, secondaryColor = brand.secondaryColor,
-                    glyph = brand.shortGlyph, label = "",
-                    textColor = brand.textColor, scale = scale,
-                    customSvgPath = customSvgIcon, drawTraceProgress = 1f
-                )
+                AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, brand, globalTimeSec, hindSiliguri)
+            }
+            logo != null -> {
+                val matched = PhpBrandCatalog.resolveBrands(logo.name).firstOrNull()
+                if (matched != null) {
+                    AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, matched, globalTimeSec, hindSiliguri)
+                } else {
+                    val customBrand = BrandSpec(
+                        key = "custom_title",
+                        displayName = logo.name,
+                        shortGlyph = logo.glyph.ifBlank { logo.name.take(2).uppercase() },
+                        group = "custom",
+                        primaryColor = parseSafeColor(logo.primaryHex) ?: primaryColor,
+                        secondaryColor = parseSafeColor(logo.secondaryHex) ?: secondaryColor
+                    )
+                    AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, customBrand, globalTimeSec, hindSiliguri)
+                }
+            }
+            gadgetKey != null -> {
+                AuthenticVectorAssets.drawOriginalGadgetOrObject(canvas, 0f, 0f, size * 1.05f, gadgetKey, primaryColor, globalTimeSec)
             }
             customSvgIcon.isNotBlank() -> {
-                drawSquareIconBadge(
-                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
-                    primaryColor = primaryColor, secondaryColor = secondaryColor,
-                    glyph = "", label = "", textColor = Color.WHITE,
-                    scale = scale, customSvgPath = customSvgIcon, drawTraceProgress = 1f
-                )
+                drawLogoDrawOnTrace(canvas, customSvgIcon, size * 0.78f, primaryColor, 1f)
             }
             ctxIcon != null -> {
-                drawSquareIconBadge(
-                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
-                    primaryColor = ctxIcon.accentColor, secondaryColor = secondaryColor,
-                    glyph = ctxIcon.emoji, label = "", textColor = Color.WHITE, scale = scale
-                )
+                badgeTextPaint.textSize = size * 0.68f
+                val fm = badgeTextPaint.fontMetrics
+                canvas.drawText(ctxIcon.emoji, 0f, -(fm.ascent + fm.descent) / 2f, badgeTextPaint)
             }
             emojiFallback.isNotBlank() -> {
-                drawSquareIconBadge(
-                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
-                    primaryColor = primaryColor, secondaryColor = secondaryColor,
-                    glyph = emojiFallback, label = "", textColor = Color.WHITE, scale = scale
-                )
+                badgeTextPaint.textSize = size * 0.68f
+                val fm = badgeTextPaint.fontMetrics
+                canvas.drawText(emojiFallback, 0f, -(fm.ascent + fm.descent) / 2f, badgeTextPaint)
             }
             else -> {
-                drawSquareIconBadge(
-                    canvas = canvas, cx = cx, cy = cy + bob, size = size,
-                    primaryColor = primaryColor, secondaryColor = secondaryColor,
-                    glyph = "✦", label = "", textColor = Color.WHITE, scale = scale
-                )
+                val b = BrandSpec("spark", "", "✦", "custom", primaryColor, secondaryColor)
+                AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 0.96f, b, globalTimeSec, hindSiliguri)
             }
         }
+        canvas.restore()
     }
 
     /**
@@ -887,57 +867,74 @@ class PhpCanvasRenderer(
                 customSpec.visualLabel.ifBlank { logo?.name.orEmpty() }.ifBlank { customSpec.imageLabel }
             }
 
-            // 3. Explicit Gemini custom logo spec (brand, AI tool, social, MFS, product)
+            // 3. Explicit Gemini custom logo spec — draw OPEN authentic emblem (match catalog first!)
             logo != null -> {
-                val lp = parseSafeColor(logo.primaryHex) ?: primaryColor
-                val ls = parseSafeColor(logo.secondaryHex) ?: secondaryColor
-                val badgeSize = stageMin * 0.50f
-                drawSquareIconBadge(
-                    canvas = canvas, cx = visualCx, cy = visualCy, size = badgeSize,
-                    primaryColor = lp, secondaryColor = ls,
-                    glyph = logo.glyph.ifBlank { logo.name.take(3).uppercase() },
-                    label = "",
-                    textColor = if (isColorDark(lp)) Color.WHITE else 0xFF0A0A0A.toInt(),
-                    scale = enter,
-                    customSvgPath = logo.svgPath,
-                    drawTraceProgress = ((slideProgress - 0.06f) / 0.36f).coerceIn(0f, 1f)
-                )
+                val matched = PhpBrandCatalog.resolveBrands(logo.name).firstOrNull()
+                val badgeSize = stageMin * 0.68f
+                canvas.save()
+                canvas.translate(visualCx, visualCy)
+                canvas.scale(enter, enter)
+                if (matched != null) {
+                    AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, badgeSize, matched, globalTimeSec, hindSiliguri)
+                } else {
+                    val customBrand = BrandSpec(
+                        key = "custom_logo",
+                        displayName = logo.name,
+                        shortGlyph = logo.glyph.ifBlank { logo.name.take(3).uppercase() },
+                        group = "custom",
+                        primaryColor = parseSafeColor(logo.primaryHex) ?: primaryColor,
+                        secondaryColor = parseSafeColor(logo.secondaryHex) ?: secondaryColor
+                    )
+                    AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, badgeSize, customBrand, globalTimeSec, hindSiliguri)
+                }
+                canvas.restore()
                 logo.name
             }
 
-            // 4. Two or more auto-matched brands (e.g., bKash vs Nagad, ChatGPT vs Gemini)
+            // 4. Two or more auto-matched brands (OPEN original marks, e.g. bKash vs Nagad)
             showcase.brands.size >= 2 -> {
                 val b1 = showcase.brands[0]
                 val b2 = showcase.brands[1]
-                val bs = stageMin * 0.36f
-                val dx = rect.width() * 0.21f
+                val bs = stageMin * 0.44f
+                val dx = rect.width() * 0.23f
                 drawOriginalBrandOrProduct(canvas, visualCx - dx, visualCy, bs, b1, "", (slideProgress / 0.28f).coerceIn(0f, 1f), 1f, showLabel = false)
                 drawOriginalBrandOrProduct(canvas, visualCx + dx, visualCy, bs, b2, "", ((slideProgress - 0.10f) / 0.28f).coerceIn(0f, 1f), 1f, showLabel = false)
                 if (showcase.isComparison) {
-                    val vr = stageMin * 0.10f
+                    val vr = stageMin * 0.11f
                     fillPaint.color = 0xFFEF233C.toInt()
                     canvas.drawCircle(visualCx, visualCy, vr * enter, fillPaint)
                     badgeTextPaint.color = Color.WHITE
                     badgeTextPaint.textSize = vr * 0.85f
                     canvas.drawText("VS", visualCx, visualCy + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
                 } else {
-                    drawGlowingConnectorArrow(canvas, visualCx - dx + bs * 0.54f, visualCy, visualCx + dx - bs * 0.54f, visualCy, (slideProgress / 0.36f).coerceIn(0f, 1f), primaryColor)
+                    drawGlowingConnectorArrow(canvas, visualCx - dx + bs * 0.48f, visualCy, visualCx + dx - bs * 0.48f, visualCy, (slideProgress / 0.36f).coerceIn(0f, 1f), primaryColor)
                 }
                 "${b1.displayName} ${if (showcase.isComparison) "vs" else "&"} ${b2.displayName}"
             }
 
-            // 5. Single auto-matched brand / AI tool / Social Media / MFS / Product / Currency / Flag
+            // 5. Single auto-matched brand / AI / Social / MFS / Taka Banknote / Flag (OPEN!)
             showcase.brands.size == 1 -> {
                 val b = showcase.brands[0]
                 drawOriginalBrandOrProduct(
                     canvas = canvas, cx = visualCx, cy = visualCy,
-                    size = stageMin * 0.50f, brand = b,
+                    size = stageMin * 0.72f, brand = b,
                     customSvgPath = customSvgIcon,
                     enterProgress = (slideProgress / 0.28f).coerceIn(0f, 1f),
                     traceProgress = ((slideProgress - 0.05f) / 0.40f).coerceIn(0f, 1f),
                     showLabel = false
                 )
                 b.displayName
+            }
+
+            // 5b. Auto-matched OPEN gadget / device / computer / mobile / laptop / product / shop / bank
+            AuthenticVectorAssets.resolveGadgetKey("${customSpec?.visualLabel.orEmpty()} ${customSpec?.imageLabel.orEmpty()} $emojiFallback") != null -> {
+                val gKey = AuthenticVectorAssets.resolveGadgetKey("${customSpec?.visualLabel.orEmpty()} ${customSpec?.imageLabel.orEmpty()} $emojiFallback")!!
+                canvas.save()
+                canvas.translate(visualCx, visualCy)
+                canvas.scale(enter, enter)
+                AuthenticVectorAssets.drawOriginalGadgetOrObject(canvas, 0f, 0f, stageMin * 0.74f, gKey, primaryColor, globalTimeSec)
+                canvas.restore()
+                customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }.ifBlank { gKey.replaceFirstChar { it.uppercase() } }
             }
 
             // 6. Auto-detected UI mockup (website/search/checkout/toggle/button)
@@ -949,7 +946,7 @@ class PhpCanvasRenderer(
                 }
                 drawRichWebsiteOrAppMockup(
                     canvas = canvas, cx = visualCx, cy = visualCy,
-                    boxW = rect.width() * 0.70f, boxH = rect.height() * 0.54f,
+                    boxW = rect.width() * 0.74f, boxH = rect.height() * 0.56f,
                     kind = uiKind,
                     brandGlyph = emojiFallback.ifBlank { "★" },
                     title = verdictUi.buttonLabel.ifBlank { "App Interface" },
@@ -961,36 +958,38 @@ class PhpCanvasRenderer(
                 customSpec?.visualLabel.orEmpty().ifBlank { verdictUi.buttonLabel }
             }
 
-            // 7. Custom SVG Icon
+            // 7. Custom SVG Icon (OPEN trace — no box!)
             customSvgIcon.isNotBlank() -> {
-                drawSquareIconBadge(
-                    canvas = canvas, cx = visualCx, cy = visualCy, size = stageMin * 0.50f,
-                    primaryColor = primaryColor, secondaryColor = secondaryColor,
-                    glyph = "", label = "", textColor = Color.WHITE,
-                    scale = enter, customSvgPath = customSvgIcon,
-                    drawTraceProgress = ((slideProgress - 0.04f) / 0.38f).coerceIn(0f, 1f)
-                )
+                canvas.save()
+                canvas.translate(visualCx, visualCy)
+                canvas.scale(enter, enter)
+                drawLogoDrawOnTrace(canvas, customSvgIcon, stageMin * 0.56f, primaryColor, ((slideProgress - 0.04f) / 0.38f).coerceIn(0f, 1f))
+                canvas.restore()
                 customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }
             }
 
-            // 8. Matched context icon
+            // 8. Matched context icon (OPEN — no box!)
             showcase.contextIcons.isNotEmpty() -> {
                 val icon = showcase.contextIcons.first()
-                drawSquareIconBadge(
-                    canvas = canvas, cx = visualCx, cy = visualCy, size = stageMin * 0.50f,
-                    primaryColor = icon.accentColor, secondaryColor = secondaryColor,
-                    glyph = icon.emoji, label = "", textColor = Color.WHITE, scale = enter
-                )
+                canvas.save()
+                canvas.translate(visualCx, visualCy)
+                canvas.scale(enter, enter)
+                badgeTextPaint.textSize = stageMin * 0.50f
+                val fm = badgeTextPaint.fontMetrics
+                canvas.drawText(icon.emoji, 0f, -(fm.ascent + fm.descent) / 2f, badgeTextPaint)
+                canvas.restore()
                 customSpec?.visualLabel.orEmpty().ifBlank { icon.label }
             }
 
-            // 9. Emoji or clean fallback custom visual badge
+            // 9. Emoji open (no box!)
             emojiFallback.isNotBlank() -> {
-                drawSquareIconBadge(
-                    canvas = canvas, cx = visualCx, cy = visualCy, size = stageMin * 0.48f,
-                    primaryColor = primaryColor, secondaryColor = secondaryColor,
-                    glyph = emojiFallback, label = "", textColor = Color.WHITE, scale = enter
-                )
+                canvas.save()
+                canvas.translate(visualCx, visualCy)
+                canvas.scale(enter, enter)
+                badgeTextPaint.textSize = stageMin * 0.50f
+                val fm = badgeTextPaint.fontMetrics
+                canvas.drawText(emojiFallback, 0f, -(fm.ascent + fm.descent) / 2f, badgeTextPaint)
+                canvas.restore()
                 customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }
             }
 
@@ -1005,11 +1004,14 @@ class PhpCanvasRenderer(
                     )
                     b.displayName
                 } else {
-                    drawSquareIconBadge(
-                        canvas = canvas, cx = visualCx, cy = visualCy, size = stageMin * 0.46f,
-                        primaryColor = primaryColor, secondaryColor = secondaryColor,
-                        glyph = "✦", label = "", textColor = Color.WHITE, scale = enter
-                    )
+                    canvas.save()
+                    canvas.translate(visualCx, visualCy)
+                    canvas.scale(enter, enter)
+                    badgeTextPaint.color = primaryColor
+                    badgeTextPaint.textSize = stageMin * 0.44f
+                    val fm = badgeTextPaint.fontMetrics
+                    canvas.drawText("✦", 0f, -(fm.ascent + fm.descent) / 2f, badgeTextPaint)
+                    canvas.restore()
                     ""
                 }
             }
@@ -1451,20 +1453,17 @@ class PhpCanvasRenderer(
         showLabel: Boolean = true
     ) {
         val spring = easeOutBack(enterProgress)
-        drawSquareIconBadge(
-            canvas = canvas,
-            cx = cx,
-            cy = cy,
-            size = size,
-            primaryColor = brand.primaryColor,
-            secondaryColor = brand.secondaryColor,
-            glyph = brand.shortGlyph,
-            label = if (showLabel) brand.displayName else "",
-            textColor = brand.textColor,
-            scale = spring,
-            customSvgPath = customSvgPath,
-            drawTraceProgress = traceProgress
-        )
+        if (spring <= 0.02f) return
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.scale(spring, spring)
+        AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size, brand, 0f, hindSiliguri)
+        if (showLabel && brand.displayName.isNotBlank()) {
+            badgeTextPaint.color = Color.WHITE
+            badgeTextPaint.textSize = size * 0.16f
+            canvas.drawText(brand.displayName.take(18), 0f, size * 0.58f, badgeTextPaint)
+        }
+        canvas.restore()
     }
 
     fun drawSpotlightShowcase(
@@ -1594,13 +1593,7 @@ class PhpCanvasRenderer(
         drawCaptionInside: Boolean = true
     ) {
         val stageMin = min(rect.width(), rect.height())
-        val radius = minDim * 0.032f
-
-        fillPaint.color = withAlpha(if (effectiveIsDark) 0xFF0B1120.toInt() else 0xFFE2E8F0.toInt(), 120)
-        canvas.drawRoundRect(rect, radius, radius, fillPaint)
-        borderPaint.color = withAlpha(primaryColor, 110)
-        borderPaint.strokeWidth = max(1.6f, minDim * 0.0028f)
-        canvas.drawRoundRect(rect, radius, radius, borderPaint)
+        // OPEN frameless stage — no box or border behind Gemini shapes/cartoons/logos!
 
         val enter = easeOutBack((slideProgress / 0.30f).coerceIn(0f, 1f))
         val hasShapes = spec.drawOps.isNotEmpty()
@@ -1700,23 +1693,27 @@ class PhpCanvasRenderer(
             val logoSize = if (hasShapes || hasCartoon) stageMin * 0.25f else stageMin * 0.50f
             val lcx = if (hasShapes || hasCartoon) rect.left + logoSize * 0.72f else rect.centerX()
             val lcy = if (hasShapes || hasCartoon) rect.top + logoSize * 0.72f else rect.centerY()
-            drawSquareIconBadge(
-                canvas = canvas, cx = lcx, cy = lcy, size = logoSize,
-                primaryColor = lp, secondaryColor = ls,
-                glyph = logo.glyph.ifBlank { logo.name.take(2).uppercase() },
-                label = "",
-                textColor = if (isColorDark(lp)) Color.WHITE else 0xFF0A0A0A.toInt(),
-                scale = enter, customSvgPath = logo.svgPath,
-                drawTraceProgress = ((slideProgress - 0.05f) / 0.45f).coerceIn(0f, 1f)
-            )
+            if (logo.svgPath.isNotBlank()) {
+                canvas.save()
+                canvas.translate(lcx, lcy)
+                canvas.scale(enter, enter)
+                drawLogoDrawOnTrace(canvas, logo.svgPath, logoSize * 1.1f, lp, ((slideProgress - 0.05f) / 0.45f).coerceIn(0f, 1f))
+                canvas.restore()
+            } else {
+                val brand = PhpBrandCatalog.resolveBrands("${logo.name} ${logo.glyph}", "", maxCount = 1).firstOrNull()
+                    ?: PhpBrandCatalog.getOrCreateCustomBrand(logo.name.ifBlank { logo.glyph })
+                canvas.save()
+                canvas.translate(lcx, lcy)
+                canvas.scale(enter, enter)
+                AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, logoSize * 1.12f, brand, globalTimeSec, hindSiliguri)
+                canvas.restore()
+            }
         } else if (!hasShapes && !hasCartoon && customSvgIcon.isNotBlank()) {
-            drawSquareIconBadge(
-                canvas = canvas, cx = rect.centerX(), cy = rect.centerY(), size = stageMin * 0.54f,
-                primaryColor = primaryColor, secondaryColor = secondaryColor,
-                glyph = "", label = "", textColor = Color.WHITE,
-                scale = enter, customSvgPath = customSvgIcon,
-                drawTraceProgress = ((slideProgress - 0.05f) / 0.45f).coerceIn(0f, 1f)
-            )
+            canvas.save()
+            canvas.translate(rect.centerX(), rect.centerY())
+            canvas.scale(enter, enter)
+            drawLogoDrawOnTrace(canvas, customSvgIcon, stageMin * 0.56f, primaryColor, ((slideProgress - 0.05f) / 0.45f).coerceIn(0f, 1f))
+            canvas.restore()
         }
 
         if (hasCartoon) {
@@ -1759,83 +1756,18 @@ class PhpCanvasRenderer(
         enter: Float,
         isSecondary: Boolean
     ) {
-        if (enter <= 0.02f) return
-        val bob = sin(timeSec * (if (isSecondary) 2.2f else 3.2f)) * size * 0.025f
-        val talkOpen = (0.15f + beatLevel * 0.85f * absSin(timeSec * 9.5f)).coerceIn(0.1f, 1f)
-        canvas.save()
-        canvas.translate(cx, cy + bob)
-        canvas.scale(enter, enter)
-
-        val bodyW = size * 0.56f
-        val bodyH = size * 0.48f
-        val torso = RectF(-bodyW / 2f, size * 0.04f, bodyW / 2f, size * 0.04f + bodyH)
-        fillPaint.color = if (isSecondary) withAlpha(accentColor, 200) else accentColor
-        canvas.drawRoundRect(torso, bodyW * 0.32f, bodyW * 0.32f, fillPaint)
-
-        val headR = size * 0.24f
-        val headCy = -size * 0.16f
-        fillPaint.color = 0xFFFFDFC4.toInt()
-        canvas.drawCircle(0f, headCy, headR, fillPaint)
-        borderPaint.color = withAlpha(0xFF0F172A.toInt(), 90)
-        borderPaint.strokeWidth = max(1.6f, size * 0.022f)
-        canvas.drawCircle(0f, headCy, headR, borderPaint)
-
-        val expr = spec.expression.lowercase()
-        val eyeY = headCy - headR * 0.14f
-        val eyeDx = headR * 0.36f
-        fillPaint.color = 0xFF0F172A.toInt()
-        canvas.drawCircle(-eyeDx, eyeY, headR * 0.11f, fillPaint)
-        canvas.drawCircle(eyeDx, eyeY, headR * 0.11f, fillPaint)
-
-        val mouthY = headCy + headR * 0.36f
-        linePaint.color = 0xFF0F172A.toInt()
-        linePaint.strokeWidth = max(2f, headR * 0.11f)
-        when {
-            expr.contains("sad") || expr.contains("cry") || expr.contains("দুঃখ") -> {
-                val p = Path().apply {
-                    moveTo(-headR * 0.30f, mouthY + headR * 0.08f)
-                    quadTo(0f, mouthY - headR * 0.16f, headR * 0.30f, mouthY + headR * 0.08f)
-                }
-                canvas.drawPath(p, linePaint)
-            }
-            expr.contains("shock") || expr.contains("surpris") || expr.contains("চমক") -> {
-                canvas.drawCircle(0f, mouthY, headR * 0.16f, linePaint)
-            }
-            expr.contains("happy") || expr.contains("smile") || expr.contains("খুশি") -> {
-                val p = Path().apply {
-                    moveTo(-headR * 0.34f, mouthY - headR * 0.06f)
-                    quadTo(0f, mouthY + headR * (0.20f + talkOpen * 0.12f), headR * 0.34f, mouthY - headR * 0.06f)
-                }
-                canvas.drawPath(p, linePaint)
-            }
-            else -> {
-                val mh = headR * (0.05f + talkOpen * 0.16f)
-                val mr = RectF(-headR * 0.22f, mouthY - mh / 2f, headR * 0.22f, mouthY + mh / 2f)
-                fillPaint.color = 0xFF7F1D1D.toInt()
-                canvas.drawRoundRect(mr, mh / 2f, mh / 2f, fillPaint)
-            }
-        }
-
-        val armSwing = if (isSecondary) 0.15f else sin(timeSec * 4.2f) * 0.28f
-        linePaint.color = 0xFFFFDFC4.toInt()
-        linePaint.strokeWidth = max(4f, size * 0.09f)
-        canvas.drawLine(bodyW * 0.42f, size * 0.18f, bodyW * (0.68f + armSwing * 0.3f), size * (0.02f - armSwing * 0.4f), linePaint)
-
-        val roleText = spec.role.ifBlank { spec.type }.take(18)
-        if (roleText.isNotBlank()) {
-            val pillH = max(18f, size * 0.20f)
-            badgeTextPaint.textSize = pillH * 0.56f
-            val pillW = (badgeTextPaint.measureText(roleText) + pillH * 0.7f).coerceAtLeast(size * 0.56f)
-            val pr = RectF(-pillW / 2f, torso.bottom - pillH * 0.15f, pillW / 2f, torso.bottom + pillH * 0.85f)
-            fillPaint.color = 0xEE0F172A.toInt()
-            canvas.drawRoundRect(pr, pillH / 2f, pillH / 2f, fillPaint)
-            borderPaint.color = accentColor
-            borderPaint.strokeWidth = 1.6f
-            canvas.drawRoundRect(pr, pillH / 2f, pillH / 2f, borderPaint)
-            badgeTextPaint.color = Color.WHITE
-            canvas.drawText(roleText, 0f, pr.centerY() + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
-        }
-        canvas.restore()
+        BanglaCartoonRenderer.drawCartoonCharacter(
+            canvas = canvas,
+            cx = cx,
+            cy = cy,
+            height = size * 1.18f,
+            spec = spec,
+            accentColor = accentColor,
+            timeSec = timeSec,
+            beatLevel = beatLevel,
+            enterScale = enter,
+            isSecondary = isSecondary
+        )
     }
 
     fun drawAudioEqRing(
