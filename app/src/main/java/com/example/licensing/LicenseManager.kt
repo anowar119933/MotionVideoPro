@@ -49,11 +49,12 @@ object LicenseManager {
     private const val KEY_FALLBACK_DEVICE_ID = "license_fallback_device_id"
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 12_000
+    private const val DEFAULT_LICENSE_API_URL = "https://admin.digitalit24.com"
 
     fun apiBaseUrl(): String {
         val raw = BuildConfig.LICENSE_API_URL.trim().trim('"').trimEnd('/')
-        return if (raw.equals("NONE", ignoreCase = true) || raw.equals("DISABLED", ignoreCase = true)) {
-            ""
+        return if (raw.isBlank() || raw.equals("NONE", ignoreCase = true) || raw.equals("DISABLED", ignoreCase = true)) {
+            DEFAULT_LICENSE_API_URL
         } else {
             raw
         }
