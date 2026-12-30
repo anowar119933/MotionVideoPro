@@ -139,12 +139,15 @@ data class BlueprintLogoSpec(
     companion object {
         fun fromJson(obj: JSONObject?): BlueprintLogoSpec? {
             if (obj == null) return null
+            val cleanName = GeminiCodeBlueprint.cleanToken(obj.optString("name", obj.optString("brand", "")))
+            val cleanGlyph = GeminiCodeBlueprint.cleanToken(obj.optString("glyph", obj.optString("short", "")))
+            val cleanSvg = obj.optString("svg_path", obj.optString("svg", "")).trim()
             val spec = BlueprintLogoSpec(
-                name = obj.optString("name", obj.optString("brand", "")).trim(),
-                glyph = obj.optString("glyph", obj.optString("short", "")).trim(),
+                name = cleanName,
+                glyph = cleanGlyph,
                 primaryHex = obj.optString("primary", obj.optString("color", "#F5BE4B")).ifBlank { "#F5BE4B" },
                 secondaryHex = obj.optString("secondary", obj.optString("bg", "#1E293B")).ifBlank { "#1E293B" },
-                svgPath = obj.optString("svg_path", obj.optString("svg", "")).trim()
+                svgPath = cleanSvg
             )
             return if (spec.isEmpty) null else spec
         }
@@ -207,8 +210,10 @@ data class BlueprintCustomSpec(
     val soundMood: String = "",
     val soundNote: String = "",
     val side: String = "", // "" (auto alternate) | "left" | "right"
-    val uiMockup: String = "", // "" | "website" | "app" | "payment" | "social"
+    val uiMockup: String = "", // "" | "search" | "ai_chat" | "form" | "payment" | "website" | "app" | "social"
     val visualLabel: String = "",
+    val uiQuery: String = "", // real search/prompt text typed live inside Google/YouTube/AI box
+    val uiFields: List<String> = emptyList(), // real form fields auto-filled sequentially (e.g. "নাম: রহিম")
     val logo: BlueprintLogoSpec? = null,
     val cartoon: BlueprintCartoonSpec? = null,
     val drawOps: List<BlueprintDrawOp> = emptyList()
@@ -224,6 +229,10 @@ data class BlueprintCustomSpec(
         put("side", side)
         put("uiMockup", uiMockup)
         put("visualLabel", visualLabel)
+        put("uiQuery", uiQuery)
+        if (uiFields.isNotEmpty()) {
+            put("uiFields", JSONArray().apply { uiFields.forEach { put(it) } })
+        }
         logo?.let { put("logo", it.toJson()) }
         cartoon?.let { put("cartoon", it.toJson()) }
         if (drawOps.isNotEmpty()) {
@@ -244,17 +253,28 @@ data class BlueprintCustomSpec(
                         }
                     }
                 }
+                val fieldsArr = obj.optJSONArray("uiFields")
+                val fields = buildList {
+                    if (fieldsArr != null) {
+                        for (i in 0 until fieldsArr.length()) {
+                            val item = GeminiCodeBlueprint.cleanToken(fieldsArr.optString(i, ""))
+                            if (item.isNotBlank()) add(item)
+                        }
+                    }
+                }
                 BlueprintCustomSpec(
                     sceneDescription = obj.optString("sceneDescription", ""),
                     sceneTopHex = obj.optString("sceneTopHex", ""),
                     sceneBottomHex = obj.optString("sceneBottomHex", ""),
                     sceneAccentHex = obj.optString("sceneAccentHex", ""),
-                    imageLabel = obj.optString("imageLabel", ""),
+                    imageLabel = GeminiCodeBlueprint.cleanToken(obj.optString("imageLabel", "")),
                     soundMood = obj.optString("soundMood", ""),
                     soundNote = obj.optString("soundNote", ""),
                     side = obj.optString("side", ""),
                     uiMockup = obj.optString("uiMockup", ""),
-                    visualLabel = obj.optString("visualLabel", ""),
+                    visualLabel = GeminiCodeBlueprint.cleanToken(obj.optString("visualLabel", "")),
+                    uiQuery = GeminiCodeBlueprint.cleanToken(obj.optString("uiQuery", "")),
+                    uiFields = fields,
                     logo = BlueprintLogoSpec.fromJson(obj.optJSONObject("logo")),
                     cartoon = BlueprintCartoonSpec.fromJson(obj.optJSONObject("cartoon")),
                     drawOps = ops
@@ -290,11 +310,13 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
     "spoken_text": "...",          # exact spoken line transcribed from audio
     "side": "auto",                # "auto" (alternates left/right per slide) | "left" | "right" (subtitle card side)
     "cardStyle": "spotlight",      # spotlight | split | vs | checklist | hero | flow | quote | stat
-    "ui_mockup": "",               # "" | "website" | "app" | "payment" | "social" (shows app/website UI opposite subtitle)
-    "visual_label": "",            # clear name shown UNDER the logo / brand / AI tool / MFS / product image
+    "ui_mockup": "",               # "" | "search" | "ai_chat" | "form" | "payment" | "website" | "app" | "social"
+    "ui_query": "",                # exact text to TYPE LIVE in Google/YouTube/ChatGPT/Gemini search or prompt box
+    "ui_fields": [],               # e.g. ["নাম: আব্দুল্লাহ", "মোবাইল: 017XXXXXXXX", "ঠিকানা: ঢাকা"] for live form auto-fill
+    "visual_label": "",            # clear name shown UNDER the authentic logo / brand / AI tool / MFS / product image (NO curly braces!)
     "scene": {
         "backdrop": "studio_obsidian",   # color mood key (or custom colors below)
-        "description": "...",            # exact background scenery mood for this moment
+        "description": "...",            # exact background scenery mood (river, mountain, market, bus, launch, train, metro, bridge, village, world)
         "colors": {"top": "#0F172A", "bottom": "#020617", "accent": "#F5BE4B"}
     },
     "icon": {
@@ -342,6 +364,28 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
 
 Output ONLY `SLIDES = [ ... ]` synced to my attached audio from 0.0 seconds to the very end!
     """.trimIndent()
+
+    /**
+     * Strips stray JSON/Python braces, quotes, and extracts the clean readable value
+     * if a malformed dict string like "{'name': 'bKash'}" was passed instead of a JSONObject.
+     */
+    fun cleanToken(raw: String): String {
+        val t = raw.trim()
+        if (t.isBlank()) return ""
+        // If it looks like a stringified Python/JSON dict, try extracting name/brand/label/emoji value
+        if (t.contains("{") || t.contains("}") || (t.contains(":") && (t.contains("'") || t.contains("\"")))) {
+            val match = Regex("""["']?(?:name|brand|label|title|emoji|value|text|glyph)["']?\s*:\s*["']([^"'{}\[\]]+)["']""", RegexOption.IGNORE_CASE)
+                .find(t)?.groupValues?.getOrNull(1)
+            if (!match.isNullOrBlank()) {
+                return match.trim()
+            }
+            val cleaned = t.replace(Regex("""[{}[\]"'`\\]"""), " ")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+            return if (cleaned.contains(":") || cleaned.length <= 1 && !cleaned.any { it.isLetterOrDigit() }) "" else cleaned
+        }
+        return t.replace(Regex("""[{}[\]]"""), "").trim()
+    }
 
     /**
      * Detects whether pasted text looks like Gemini Python code or structured JSON blueprint.
@@ -412,24 +456,34 @@ Output ONLY `SLIDES = [ ... ]` synced to my attached audio from 0.0 seconds to t
             ?: StudioBackdrops.detectBackdropKey("$displayTitle $subtitle $spoken", theme)
         val sceneDesc = sceneObj?.optString("description", "")?.ifBlank { sceneStr }.orEmpty()
 
-        // Icon object or strings
+        // Icon object or strings (sanitized so raw '{' never leaks)
         val iconObj = obj.optJSONObject("icon")
-        val iconEmoji = iconObj?.optString("emoji", "")?.ifBlank { obj.optString("emoji", "") }
+        val rawEmoji = iconObj?.optString("emoji", "")?.ifBlank { obj.optString("emoji", "") }
             ?: obj.optString("emoji", "")
+        val iconEmoji = cleanToken(rawEmoji)
         val svgIcon = iconObj?.optString("svg_path", iconObj.optString("svg", ""))
             ?.ifBlank { obj.optString("customSvgIcon", obj.optString("custom_svg_icon", "")) }
             ?: obj.optString("customSvgIcon", obj.optString("custom_svg_icon", ""))
 
-        // Logo object
+        // Logo object OR string (even if Python single-quoted dict string like "{'name': 'bKash'}")
         val logoSpec = BlueprintLogoSpec.fromJson(obj.optJSONObject("logo"))
-            ?: obj.optString("logo", "").trim().takeIf { it.isNotBlank() }?.let {
-                BlueprintLogoSpec(name = it, glyph = it.take(2).uppercase())
+            ?: obj.optString("logo", "").trim().takeIf { it.isNotBlank() }?.let { rawLogo ->
+                val cleaned = cleanToken(rawLogo)
+                if (cleaned.isNotBlank()) {
+                    val matched = PhpBrandCatalog.resolveBrands(cleaned, "", maxCount = 1).firstOrNull()
+                    BlueprintLogoSpec(
+                        name = matched?.displayName ?: cleaned,
+                        glyph = matched?.shortGlyph ?: cleaned.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
+                    )
+                } else null
             }
 
         // Image / procedural vector draw shapes
         val imageObj = obj.optJSONObject("image")
-        val imageLabel = imageObj?.optString("label", imageObj.optString("description", ""))
-            ?.ifBlank { obj.optString("imageLabel", "") }.orEmpty()
+        val imageLabel = cleanToken(
+            imageObj?.optString("label", imageObj.optString("description", ""))
+                ?.ifBlank { obj.optString("imageLabel", "") }.orEmpty()
+        )
         val shapesArr = imageObj?.optJSONArray("shapes")
             ?: obj.optJSONArray("shapes")
             ?: obj.optJSONArray("drawOps")
@@ -445,14 +499,14 @@ Output ONLY `SLIDES = [ ... ]` synced to my attached audio from 0.0 seconds to t
         // Cartoon & roleplay spec
         val cartoonObj = obj.optJSONObject("cartoon") ?: obj.optJSONObject("character")
         val cartoonSpec = BlueprintCartoonSpec.fromJson(cartoonObj)
-            ?: obj.optString("character_role", obj.optString("role", "")).trim().takeIf { it.isNotBlank() }?.let { r ->
+            ?: cleanToken(obj.optString("character_role", obj.optString("role", ""))).takeIf { it.isNotBlank() }?.let { r ->
                 BlueprintCartoonSpec(
                     needed = true,
-                    type = obj.optString("character_type", r),
+                    type = cleanToken(obj.optString("character_type", r)).ifBlank { r },
                     role = r,
                     pose = obj.optString("pose", "talking"),
                     expression = obj.optString("emotion", "explaining"),
-                    action = obj.optString("character_action", "")
+                    action = cleanToken(obj.optString("character_action", ""))
                 )
             }
 
@@ -473,7 +527,17 @@ Output ONLY `SLIDES = [ ... ]` synced to my attached audio from 0.0 seconds to t
 
         val sidePref = obj.optString("side", obj.optString("card_side", "")).trim().lowercase()
         val uiMockupPref = obj.optString("ui_mockup", obj.optString("uiMockup", "")).trim().lowercase()
-        val visualLabel = obj.optString("visual_label", obj.optString("visualLabel", "")).trim()
+        val uiQuery = cleanToken(obj.optString("ui_query", obj.optString("uiQuery", "")))
+        val uiFieldsArr = obj.optJSONArray("ui_fields") ?: obj.optJSONArray("uiFields")
+        val uiFields = buildList {
+            if (uiFieldsArr != null) {
+                for (k in 0 until uiFieldsArr.length()) {
+                    val f = cleanToken(uiFieldsArr.optString(k, ""))
+                    if (f.isNotBlank()) add(f)
+                }
+            }
+        }
+        val visualLabel = cleanToken(obj.optString("visual_label", obj.optString("visualLabel", "")))
             .ifBlank { logoSpec?.name.orEmpty() }
             .ifBlank { imageLabel }
 
@@ -488,6 +552,8 @@ Output ONLY `SLIDES = [ ... ]` synced to my attached audio from 0.0 seconds to t
             side = if (sidePref == "left" || sidePref == "right") sidePref else "",
             uiMockup = uiMockupPref,
             visualLabel = visualLabel,
+            uiQuery = uiQuery,
+            uiFields = uiFields,
             logo = logoSpec,
             cartoon = cartoonSpec,
             drawOps = drawOps

@@ -414,19 +414,175 @@ object AuthenticVectorAssets {
             "flag_sa" -> drawSimpleFlag(canvas, r, intArrayOf(0xFF006C35.toInt(), 0xFF006C35.toInt(), 0xFF006C35.toInt()), 0xFF006C35.toInt(), centerText = "🇸🇦")
             "flag_ae" -> drawSimpleFlag(canvas, r, intArrayOf(0xFF00732F.toInt(), Color.WHITE, Color.BLACK), 0xFFFF0000.toInt())
 
-            // ===== Clean frameless circular emblem fallback (NO square box!) =====
+            // ===== Additional Authentic Social, Tech, AI, Payment & BD Brands =====
+            "messenger" -> {
+                fill.shader = LinearGradient(-r, r, r, -r, 0xFF0099FF.toInt(), 0xFFFF5280.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawCircle(0f, -r * 0.05f, r * 0.80f, fill); fill.shader = null
+                val tail = Path().apply {
+                    moveTo(-r * 0.42f, r * 0.56f); lineTo(-r * 0.46f, r * 0.90f); lineTo(-r * 0.12f, r * 0.68f); close()
+                }
+                fill.color = 0xFF0099FF.toInt(); canvas.drawPath(tail, fill)
+                val bolt = Path().apply {
+                    moveTo(-r * 0.42f, r * 0.10f); lineTo(-r * 0.08f, -r * 0.24f); lineTo(r * 0.10f, -r * 0.04f)
+                    lineTo(r * 0.42f, -r * 0.20f); lineTo(r * 0.08f, r * 0.16f); lineTo(-r * 0.10f, -r * 0.04f); close()
+                }
+                fill.color = Color.WHITE; canvas.drawPath(bolt, fill)
+            }
+            "chrome" -> {
+                fill.color = 0xFFEA4335.toInt()
+                canvas.drawArc(RectF(-r * 0.85f, -r * 0.85f, r * 0.85f, r * 0.85f), 205f, 125f, true, fill)
+                fill.color = 0xFFFBBC05.toInt()
+                canvas.drawArc(RectF(-r * 0.85f, -r * 0.85f, r * 0.85f, r * 0.85f), 330f, 125f, true, fill)
+                fill.color = 0xFF34A853.toInt()
+                canvas.drawArc(RectF(-r * 0.85f, -r * 0.85f, r * 0.85f, r * 0.85f), 95f, 115f, true, fill)
+                fill.color = Color.WHITE; canvas.drawCircle(0f, 0f, r * 0.40f, fill)
+                fill.color = 0xFF4285F4.toInt(); canvas.drawCircle(0f, 0f, r * 0.30f, fill)
+            }
+            "gmail" -> {
+                val er = RectF(-r * 0.86f, -r * 0.62f, r * 0.86f, r * 0.62f)
+                fill.color = Color.WHITE; canvas.drawRoundRect(er, r * 0.16f, r * 0.16f, fill)
+                stroke.color = 0xFFEA4335.toInt(); stroke.strokeWidth = r * 0.22f
+                val m = Path().apply {
+                    moveTo(-r * 0.66f, r * 0.44f); lineTo(-r * 0.66f, -r * 0.38f)
+                    lineTo(0f, r * 0.14f); lineTo(r * 0.66f, -r * 0.38f); lineTo(r * 0.66f, r * 0.44f)
+                }
+                canvas.drawPath(m, stroke)
+                stroke.color = 0xFF4285F4.toInt(); canvas.drawLine(-r * 0.66f, r * 0.44f, -r * 0.66f, -r * 0.38f, stroke)
+                stroke.color = 0xFF34A853.toInt(); canvas.drawLine(r * 0.66f, r * 0.44f, r * 0.66f, -r * 0.38f, stroke)
+            }
+            "playstore" -> {
+                val p1 = Path().apply { moveTo(-r * 0.60f, -r * 0.78f); lineTo(r * 0.78f, 0f); lineTo(-r * 0.60f, r * 0.78f); close() }
+                fill.color = 0xFF4285F4.toInt(); canvas.drawPath(p1, fill)
+                val pTop = Path().apply { moveTo(-r * 0.60f, -r * 0.78f); lineTo(r * 0.22f, -r * 0.32f); lineTo(0f, 0f); close() }
+                fill.color = 0xFF34A853.toInt(); canvas.drawPath(pTop, fill)
+                val pBot = Path().apply { moveTo(-r * 0.60f, r * 0.78f); lineTo(r * 0.22f, r * 0.32f); lineTo(0f, 0f); close() }
+                fill.color = 0xFFEA4335.toInt(); canvas.drawPath(pBot, fill)
+                val pTip = Path().apply { moveTo(r * 0.22f, -r * 0.32f); lineTo(r * 0.78f, 0f); lineTo(r * 0.22f, r * 0.32f); lineTo(0f, 0f); close() }
+                fill.color = 0xFFFBBC05.toInt(); canvas.drawPath(pTip, fill)
+            }
+            "maps" -> {
+                val pin = Path().apply {
+                    moveTo(0f, r * 0.88f)
+                    quadTo(-r * 0.68f, r * 0.08f, -r * 0.56f, -r * 0.26f)
+                    arcTo(RectF(-r * 0.56f, -r * 0.84f, r * 0.56f, r * 0.28f), 180f, 180f, false)
+                    quadTo(r * 0.68f, r * 0.08f, 0f, r * 0.88f); close()
+                }
+                fill.color = 0xFFEA4335.toInt(); canvas.drawPath(pin, fill)
+                fill.color = Color.WHITE; canvas.drawCircle(0f, -r * 0.28f, r * 0.24f, fill)
+            }
+            "microsoft" -> {
+                val s = r * 0.66f; val g = r * 0.08f
+                fill.color = 0xFFF25022.toInt(); canvas.drawRect(-s, -s, -g / 2f, -g / 2f, fill)
+                fill.color = 0xFF7FBA00.toInt(); canvas.drawRect(g / 2f, -s, s, -g / 2f, fill)
+                fill.color = 0xFF00A4EF.toInt(); canvas.drawRect(-s, g / 2f, -g / 2f, s, fill)
+                fill.color = 0xFFFFB900.toInt(); canvas.drawRect(g / 2f, g / 2f, s, s, fill)
+            }
+            "spotify" -> {
+                fill.color = 0xFF1DB954.toInt(); canvas.drawCircle(0f, 0f, r * 0.84f, fill)
+                stroke.color = 0xFF0F172A.toInt()
+                stroke.strokeWidth = r * 0.13f; canvas.drawArc(RectF(-r * 0.52f, -r * 0.34f, r * 0.52f, r * 0.34f), 205f, 130f, false, stroke)
+                stroke.strokeWidth = r * 0.11f; canvas.drawArc(RectF(-r * 0.44f, -r * 0.08f, r * 0.44f, r * 0.48f), 205f, 130f, false, stroke)
+                stroke.strokeWidth = r * 0.09f; canvas.drawArc(RectF(-r * 0.35f, r * 0.16f, r * 0.35f, r * 0.62f), 205f, 130f, false, stroke)
+            }
+            "netflix" -> {
+                fill.color = 0xFF141414.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.78f, -r * 0.78f, r * 0.78f, r * 0.78f), r * 0.24f, r * 0.24f, fill)
+                fill.color = 0xFFE50914.toInt()
+                canvas.drawRect(-r * 0.36f, -r * 0.52f, -r * 0.14f, r * 0.52f, fill)
+                canvas.drawRect(r * 0.14f, -r * 0.52f, r * 0.36f, r * 0.52f, fill)
+                val diag = Path().apply {
+                    moveTo(-r * 0.36f, -r * 0.52f); lineTo(-r * 0.14f, -r * 0.52f)
+                    lineTo(r * 0.36f, r * 0.52f); lineTo(r * 0.14f, r * 0.52f); close()
+                }
+                canvas.drawPath(diag, fill)
+            }
+            "zoom" -> {
+                fill.color = 0xFF2D8CFF.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.84f, -r * 0.84f, r * 0.84f, r * 0.84f), r * 0.38f, r * 0.38f, fill)
+                fill.color = Color.WHITE
+                canvas.drawRoundRect(RectF(-r * 0.52f, -r * 0.30f, r * 0.18f, r * 0.30f), r * 0.12f, r * 0.12f, fill)
+                val cam = Path().apply { moveTo(r * 0.22f, -r * 0.14f); lineTo(r * 0.54f, -r * 0.30f); lineTo(r * 0.54f, r * 0.30f); lineTo(r * 0.22f, r * 0.14f); close() }
+                canvas.drawPath(cam, fill)
+            }
+            "snapchat" -> {
+                fill.color = 0xFFFFFC00.toInt(); canvas.drawRoundRect(RectF(-r * 0.84f, -r * 0.84f, r * 0.84f, r * 0.84f), r * 0.36f, r * 0.36f, fill)
+                val ghost = Path().apply {
+                    moveTo(0f, -r * 0.54f)
+                    quadTo(r * 0.42f, -r * 0.54f, r * 0.42f, -r * 0.08f)
+                    quadTo(r * 0.48f, r * 0.36f, r * 0.56f, r * 0.46f)
+                    quadTo(r * 0.24f, r * 0.54f, 0f, r * 0.54f)
+                    quadTo(-r * 0.24f, r * 0.54f, -r * 0.56f, r * 0.46f)
+                    quadTo(-r * 0.48f, r * 0.36f, -r * 0.42f, -r * 0.08f)
+                    quadTo(-r * 0.42f, -r * 0.54f, 0f, -r * 0.54f); close()
+                }
+                fill.color = Color.WHITE; canvas.drawPath(ghost, fill)
+                stroke.color = OUTLINE; stroke.strokeWidth = max(2f, r * 0.08f); canvas.drawPath(ghost, stroke)
+            }
+            "pinterest" -> {
+                fill.color = 0xFFE60023.toInt(); canvas.drawCircle(0f, 0f, r * 0.84f, fill)
+                text.color = Color.WHITE; text.textSize = r * 1.15f
+                drawCenteredText(canvas, "P", 0f, r * 0.04f)
+            }
+            "binance" -> {
+                fill.color = 0xFF181A20.toInt(); canvas.drawCircle(0f, 0f, r * 0.84f, fill)
+                fill.color = 0xFFF3BA2F.toInt()
+                val d = r * 0.42f
+                val dia = Path().apply { moveTo(0f, -d); lineTo(d, 0f); lineTo(0f, d); lineTo(-d, 0f); close() }
+                canvas.drawPath(dia, fill)
+                fill.color = 0xFF181A20.toInt()
+                val inner = Path().apply { moveTo(0f, -d * 0.50f); lineTo(d * 0.50f, 0f); lineTo(0f, d * 0.50f); lineTo(-d * 0.50f, 0f); close() }
+                canvas.drawPath(inner, fill)
+                fill.color = 0xFFF3BA2F.toInt()
+                val core = Path().apply { moveTo(0f, -d * 0.24f); lineTo(d * 0.24f, 0f); lineTo(0f, d * 0.24f); lineTo(-d * 0.24f, 0f); close() }
+                canvas.drawPath(core, fill)
+            }
+            "meta" -> {
+                fill.color = Color.WHITE; canvas.drawCircle(0f, 0f, r * 0.84f, fill)
+                stroke.shader = LinearGradient(-r * 0.6f, 0f, r * 0.6f, 0f, 0xFF0081FB.toInt(), 0xFF00C2FF.toInt(), Shader.TileMode.CLAMP)
+                stroke.strokeWidth = r * 0.16f
+                canvas.drawOval(RectF(-r * 0.58f, -r * 0.30f, r * 0.02f, r * 0.30f), stroke)
+                canvas.drawOval(RectF(-r * 0.02f, -r * 0.30f, r * 0.58f, r * 0.30f), stroke)
+                stroke.shader = null
+            }
+            "deepseek", "perplexity", "stripe", "github", "pathao", "foodpanda", "chaldal", "aliexpress", "shopify", "wordpress", "fiverr", "upwork", "payoneer", "cellfin", "surecash", "sonali", "brac", "grok", "copilot", "midjourney", "apple" -> {
+                fill.shader = LinearGradient(-r, -r, r, r, brand.primaryColor, brand.secondaryColor, Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(RectF(-r * 0.84f, -r * 0.84f, r * 0.84f, r * 0.84f), r * 0.42f, r * 0.42f, fill)
+                fill.shader = null
+                stroke.color = 0xCCFFFFFF.toInt(); stroke.strokeWidth = max(2.2f, r * 0.07f)
+                canvas.drawRoundRect(RectF(-r * 0.84f, -r * 0.84f, r * 0.84f, r * 0.84f), r * 0.42f, r * 0.42f, stroke)
+                val safeGlyph = GeminiCodeBlueprint.cleanToken(brand.shortGlyph).ifBlank { brand.displayName.take(2).uppercase() }.ifBlank { "★" }
+                text.color = brand.textColor
+                text.textSize = when {
+                    safeGlyph.length <= 2 -> r * 0.84f
+                    safeGlyph.length <= 4 -> r * 0.54f
+                    else -> r * 0.42f
+                }
+                drawCenteredText(canvas, safeGlyph, 0f, r * 0.03f)
+            }
+
+            // ===== Clean frameless circular emblem fallback (NEVER draws curly braces '{'!) =====
             else -> {
                 fill.shader = LinearGradient(-r, -r, r, r, brand.primaryColor, brand.secondaryColor, Shader.TileMode.CLAMP)
                 canvas.drawCircle(0f, 0f, r * 0.84f, fill); fill.shader = null
                 stroke.color = Color.WHITE; stroke.strokeWidth = max(2.5f, r * 0.08f)
                 canvas.drawCircle(0f, 0f, r * 0.84f, stroke)
+                val cleanGlyph = GeminiCodeBlueprint.cleanToken(brand.shortGlyph)
+                    .replace(Regex("""[{}[\]"'`\\:]"""), "")
+                    .trim()
+                    .ifBlank {
+                        GeminiCodeBlueprint.cleanToken(brand.displayName)
+                            .filter { it.isLetterOrDigit() || it in '\u0980'..'\u09FF' }
+                            .take(2)
+                            .uppercase()
+                    }
+                    .ifBlank { "★" }
                 text.color = brand.textColor
                 text.textSize = when {
-                    brand.shortGlyph.length <= 2 -> r * 0.88f
-                    brand.shortGlyph.length <= 4 -> r * 0.56f
-                    else -> r * 0.42f
+                    cleanGlyph.length <= 2 -> r * 0.86f
+                    cleanGlyph.length <= 4 -> r * 0.54f
+                    else -> r * 0.40f
                 }
-                drawCenteredText(canvas, brand.shortGlyph, 0f, r * 0.02f)
+                drawCenteredText(canvas, cleanGlyph, 0f, r * 0.02f)
             }
         }
         canvas.restore()

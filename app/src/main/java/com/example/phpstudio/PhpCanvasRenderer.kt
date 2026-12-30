@@ -497,6 +497,8 @@ class PhpCanvasRenderer(
             rect = visTargetRect,
             visualCx = visualCx,
             visualCy = visualCy,
+            slideTitle = title,
+            slideSubtitle = subtitle,
             customSpec = customSpec,
             showcase = showcase,
             verdictUi = verdictUi,
@@ -512,14 +514,16 @@ class PhpCanvasRenderer(
         )
         canvas.restore()
 
-        // Bold name pill BELOW the zoomed logo/image/UI (stays crystal-clear & unclipped)
-        val labelToShow = resolvedVisualName.ifBlank {
-            customSpec?.visualLabel.orEmpty()
-        }.ifBlank {
-            customSpec?.logo?.name.orEmpty()
-        }.ifBlank {
-            customSpec?.imageLabel.orEmpty()
-        }
+        // Bold name pill BELOW the zoomed logo/image/UI (sanitized — never shows raw '{'!)
+        val labelToShow = GeminiCodeBlueprint.cleanToken(
+            resolvedVisualName.ifBlank {
+                customSpec?.visualLabel.orEmpty()
+            }.ifBlank {
+                customSpec?.logo?.name.orEmpty()
+            }.ifBlank {
+                customSpec?.imageLabel.orEmpty()
+            }
+        )
         if (labelToShow.isNotBlank()) {
             val pillH = min(minDim * 0.068f, visTargetRect.height() * 0.14f)
             val pillMaxW = visTargetRect.width() * 0.88f
@@ -1044,19 +1048,22 @@ class PhpCanvasRenderer(
                 AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, brand, globalTimeSec, hindSiliguri)
             }
             logo != null -> {
-                val matched = PhpBrandCatalog.resolveBrands(logo.name).firstOrNull()
-                if (matched != null) {
-                    AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, matched, globalTimeSec, hindSiliguri)
-                } else {
-                    val customBrand = BrandSpec(
-                        key = "custom_title",
-                        displayName = logo.name,
-                        shortGlyph = logo.glyph.ifBlank { logo.name.take(2).uppercase() },
-                        group = "custom",
+                val cleanName = GeminiCodeBlueprint.cleanToken(logo.name)
+                val matched = PhpBrandCatalog.resolveBrands(cleanName).firstOrNull()
+                    ?: PhpBrandCatalog.getOrCreateCustomBrand(cleanName)
+                if (matched.key.startsWith("custom_")) {
+                    val safeGlyph = GeminiCodeBlueprint.cleanToken(logo.glyph)
+                        .filter { it.isLetterOrDigit() || it in '\u0980'..'\u09FF' }
+                        .ifBlank { matched.shortGlyph }
+                        .take(3)
+                    val customBrand = matched.copy(
                         primaryColor = parseSafeColor(logo.primaryHex) ?: primaryColor,
-                        secondaryColor = parseSafeColor(logo.secondaryHex) ?: secondaryColor
+                        secondaryColor = parseSafeColor(logo.secondaryHex) ?: secondaryColor,
+                        shortGlyph = safeGlyph
                     )
                     AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, customBrand, globalTimeSec, hindSiliguri)
+                } else {
+                    AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, matched, globalTimeSec, hindSiliguri)
                 }
             }
             gadgetKey != null -> {
@@ -1092,6 +1099,8 @@ class PhpCanvasRenderer(
         rect: RectF,
         visualCx: Float,
         visualCy: Float,
+        slideTitle: String,
+        slideSubtitle: String,
         customSpec: BlueprintCustomSpec?,
         showcase: ShowcaseMatch,
         verdictUi: VerdictUiResult,
@@ -1111,16 +1120,69 @@ class PhpCanvasRenderer(
         val hasCartoon = customSpec?.cartoon?.needed == true
         val uiMockupType = customSpec?.uiMockup?.trim()?.lowercase().orEmpty()
         val enter = easeOutBack((slideProgress / 0.30f).coerceIn(0f, 1f))
+        val matchedPrimaryBrand = logo?.name?.takeIf { it.isNotBlank() }?.let {
+            PhpBrandCatalog.resolveBrands(it, "", maxCount = 1).firstOrNull()
+        } ?: showcase.brands.firstOrNull()
+
+        val interactiveMode = InteractivePlatformMockup.detectInteractiveMode(
+            explicitUiMockup = uiMockupType,
+            title = slideTitle,
+            subtitle = slideSubtitle,
+            matchedBrand = matchedPrimaryBrand
+        )
 
         return when {
-            // 1. Gemini custom Website / App / Payment / Social UI mockup frame
-            uiMockupType in listOf("website", "app", "payment", "social") -> {
-                val brand = showcase.brands.firstOrNull()
-                val label = customSpec?.visualLabel.orEmpty()
-                    .ifBlank { logo?.name.orEmpty() }
-                    .ifBlank { brand?.displayName.orEmpty() }
-                    .ifBlank { uiMockupType.replaceFirstChar { it.uppercase() } }
-                val accent = parseSafeColor(logo?.primaryHex) ?: brand?.primaryColor ?: primaryColor
+            // 1. Live Interactive Search Typing / AI Chat Prompt / Auto-Filling Form / Payment Checkout!
+            interactiveMode in listOf("search", "ai_chat", "form", "payment", "website") -> {
+                val queryText = InteractivePlatformMockup.deriveQueryText(
+                    explicitQuery = customSpec?.uiQuery.orEmpty(),
+                    title = slideTitle,
+                    subtitle = slideSubtitle
+                )
+                val fields = InteractivePlatformMockup.deriveFormFields(
+                    explicitFields = customSpec?.uiFields.orEmpty(),
+                    title = slideTitle,
+                    subtitle = slideSubtitle
+                )
+                InteractivePlatformMockup.drawInteractiveMockup(
+                    canvas = canvas,
+                    cx = visualCx,
+                    cy = visualCy,
+                    boxW = rect.width() * 0.94f,
+                    boxH = rect.height() * 0.80f,
+                    mode = if (interactiveMode == "website") "search" else interactiveMode!!,
+                    brand = matchedPrimaryBrand,
+                    queryText = queryText,
+                    formFields = fields,
+                    ctaText = verdictUi.buttonLabel.ifBlank { "দেখুন →" },
+                    effectiveIsDark = effectiveIsDark,
+                    slideProgress = slideProgress,
+                    timeSec = globalTimeSec,
+                    customFont = hindSiliguri
+                )
+                GeminiCodeBlueprint.cleanToken(
+                    customSpec?.visualLabel.orEmpty()
+                        .ifBlank { matchedPrimaryBrand?.displayName.orEmpty() }
+                        .ifBlank {
+                            when (interactiveMode) {
+                                "form" -> "অ্যাপ্লিকেশন ফর্ম"
+                                "payment" -> "পেমেন্ট"
+                                "ai_chat" -> "AI প্রম্পট"
+                                else -> "লাইভ সার্চ"
+                            }
+                        }
+                )
+            }
+
+            // 1b. App / Social UI mockup frame
+            uiMockupType in listOf("app", "social") -> {
+                val label = GeminiCodeBlueprint.cleanToken(
+                    customSpec?.visualLabel.orEmpty()
+                        .ifBlank { logo?.name.orEmpty() }
+                        .ifBlank { matchedPrimaryBrand?.displayName.orEmpty() }
+                        .ifBlank { uiMockupType.replaceFirstChar { it.uppercase() } }
+                )
+                val accent = parseSafeColor(logo?.primaryHex) ?: matchedPrimaryBrand?.primaryColor ?: primaryColor
                 drawRichWebsiteOrAppMockup(
                     canvas = canvas,
                     cx = visualCx,
@@ -1128,7 +1190,7 @@ class PhpCanvasRenderer(
                     boxW = rect.width() * 0.90f,
                     boxH = rect.height() * 0.74f,
                     kind = uiMockupType,
-                    brandGlyph = logo?.glyph?.ifBlank { brand?.shortGlyph.orEmpty() }.orEmpty().ifBlank { "★" },
+                    brandGlyph = GeminiCodeBlueprint.cleanToken(logo?.glyph?.ifBlank { matchedPrimaryBrand?.shortGlyph.orEmpty() }.orEmpty()).ifBlank { "★" },
                     title = label,
                     ctaText = verdictUi.buttonLabel.ifBlank { "দেখুন →" },
                     accentColor = accent,
@@ -1158,31 +1220,31 @@ class PhpCanvasRenderer(
                     minDim = minDim,
                     drawCaptionInside = false
                 )
-                customSpec.visualLabel.ifBlank { logo?.name.orEmpty() }.ifBlank { customSpec.imageLabel }
+                GeminiCodeBlueprint.cleanToken(customSpec.visualLabel.ifBlank { logo?.name.orEmpty() }.ifBlank { customSpec.imageLabel })
             }
 
             // 3. Explicit Gemini custom logo spec — draw HUGE OPEN authentic emblem (match catalog first!)
             logo != null -> {
-                val matched = PhpBrandCatalog.resolveBrands(logo.name).firstOrNull()
+                val cleanLogoName = GeminiCodeBlueprint.cleanToken(logo.name)
+                val matched = PhpBrandCatalog.resolveBrands(cleanLogoName, "", maxCount = 1).firstOrNull()
                 val badgeSize = stageMin * 0.94f
                 canvas.save()
                 canvas.translate(visualCx, visualCy)
                 canvas.scale(enter, enter)
                 if (matched != null) {
                     AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, badgeSize, matched, globalTimeSec, hindSiliguri)
+                    canvas.restore()
+                    matched.displayName
                 } else {
-                    val customBrand = BrandSpec(
-                        key = "custom_logo",
-                        displayName = logo.name,
-                        shortGlyph = logo.glyph.ifBlank { logo.name.take(3).uppercase() },
-                        group = "custom",
-                        primaryColor = parseSafeColor(logo.primaryHex) ?: primaryColor,
-                        secondaryColor = parseSafeColor(logo.secondaryHex) ?: secondaryColor
+                    val customBrand = PhpBrandCatalog.getOrCreateCustomBrand(cleanLogoName.ifBlank { logo.glyph })
+                    val finalBrand = customBrand.copy(
+                        primaryColor = parseSafeColor(logo.primaryHex) ?: customBrand.primaryColor,
+                        secondaryColor = parseSafeColor(logo.secondaryHex) ?: customBrand.secondaryColor
                     )
-                    AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, badgeSize, customBrand, globalTimeSec, hindSiliguri)
+                    AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, badgeSize, finalBrand, globalTimeSec, hindSiliguri)
+                    canvas.restore()
+                    finalBrand.displayName
                 }
-                canvas.restore()
-                logo.name
             }
 
             // 4. Two or more auto-matched brands (BIG OPEN original marks, e.g. bKash vs Nagad)
@@ -1191,8 +1253,8 @@ class PhpCanvasRenderer(
                 val b2 = showcase.brands[1]
                 val bs = stageMin * 0.54f
                 val dx = rect.width() * 0.25f
-                drawOriginalBrandOrProduct(canvas, visualCx - dx, visualCy, bs, b1, "", (slideProgress / 0.28f).coerceIn(0f, 1f), 1f, showLabel = false)
-                drawOriginalBrandOrProduct(canvas, visualCx + dx, visualCy, bs, b2, "", ((slideProgress - 0.10f) / 0.28f).coerceIn(0f, 1f), 1f, showLabel = false)
+                drawOriginalBrandOrProduct(canvas, visualCx - dx, visualCy, bs, b1, "", (slideProgress / 0.28f).coerceIn(0f, 1f), 1f, showLabel = false, timeSec = globalTimeSec)
+                drawOriginalBrandOrProduct(canvas, visualCx + dx, visualCy, bs, b2, "", ((slideProgress - 0.10f) / 0.28f).coerceIn(0f, 1f), 1f, showLabel = false, timeSec = globalTimeSec)
                 if (showcase.isComparison) {
                     val vr = stageMin * 0.12f
                     fillPaint.color = 0xFFEF233C.toInt()
@@ -1215,41 +1277,58 @@ class PhpCanvasRenderer(
                     customSvgPath = customSvgIcon,
                     enterProgress = (slideProgress / 0.28f).coerceIn(0f, 1f),
                     traceProgress = ((slideProgress - 0.05f) / 0.40f).coerceIn(0f, 1f),
-                    showLabel = false
+                    showLabel = false,
+                    timeSec = globalTimeSec
                 )
                 b.displayName
             }
 
             // 5b. Auto-matched HUGE OPEN gadget / device / computer / mobile / laptop / product / shop / bank
-            AuthenticVectorAssets.resolveGadgetKey("${customSpec?.visualLabel.orEmpty()} ${customSpec?.imageLabel.orEmpty()} $emojiFallback") != null -> {
-                val gKey = AuthenticVectorAssets.resolveGadgetKey("${customSpec?.visualLabel.orEmpty()} ${customSpec?.imageLabel.orEmpty()} $emojiFallback")!!
+            AuthenticVectorAssets.resolveGadgetKey("${customSpec?.visualLabel.orEmpty()} ${customSpec?.imageLabel.orEmpty()} $slideTitle $emojiFallback") != null -> {
+                val gKey = AuthenticVectorAssets.resolveGadgetKey("${customSpec?.visualLabel.orEmpty()} ${customSpec?.imageLabel.orEmpty()} $slideTitle $emojiFallback")!!
                 canvas.save()
                 canvas.translate(visualCx, visualCy)
                 canvas.scale(enter, enter)
                 AuthenticVectorAssets.drawOriginalGadgetOrObject(canvas, 0f, 0f, stageMin * 0.98f, gKey, primaryColor, globalTimeSec)
                 canvas.restore()
-                customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }.ifBlank { gKey.replaceFirstChar { it.uppercase() } }
+                GeminiCodeBlueprint.cleanToken(customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }.ifBlank { gKey.replaceFirstChar { it.uppercase() } })
             }
 
-            // 6. Auto-detected UI mockup (website/search/checkout/toggle/button)
+            // 6. Auto-detected UI mockup (live search / payment checkout / app button)
             verdictUi.mockupType in listOf("search", "checkout", "toggle", "button") -> {
                 val uiKind = when (verdictUi.mockupType) {
                     "checkout" -> "payment"
-                    "search" -> "website"
+                    "search" -> "search"
                     else -> "app"
                 }
-                drawRichWebsiteOrAppMockup(
-                    canvas = canvas, cx = visualCx, cy = visualCy,
-                    boxW = rect.width() * 0.90f, boxH = rect.height() * 0.72f,
-                    kind = uiKind,
-                    brandGlyph = emojiFallback.ifBlank { "★" },
-                    title = verdictUi.buttonLabel.ifBlank { "App Interface" },
-                    ctaText = verdictUi.buttonLabel.ifBlank { "ক্লিক করুন →" },
-                    accentColor = primaryColor,
-                    effectiveIsDark = effectiveIsDark,
-                    timeSec = globalTimeSec
-                )
-                customSpec?.visualLabel.orEmpty().ifBlank { verdictUi.buttonLabel }
+                if (uiKind == "search" || uiKind == "payment") {
+                    InteractivePlatformMockup.drawInteractiveMockup(
+                        canvas = canvas, cx = visualCx, cy = visualCy,
+                        boxW = rect.width() * 0.94f, boxH = rect.height() * 0.80f,
+                        mode = uiKind,
+                        brand = matchedPrimaryBrand,
+                        queryText = InteractivePlatformMockup.deriveQueryText(customSpec?.uiQuery.orEmpty(), slideTitle, slideSubtitle),
+                        formFields = InteractivePlatformMockup.deriveFormFields(customSpec?.uiFields.orEmpty(), slideTitle, slideSubtitle),
+                        ctaText = verdictUi.buttonLabel.ifBlank { "ক্লিক করুন →" },
+                        effectiveIsDark = effectiveIsDark,
+                        slideProgress = slideProgress,
+                        timeSec = globalTimeSec,
+                        customFont = hindSiliguri
+                    )
+                } else {
+                    drawRichWebsiteOrAppMockup(
+                        canvas = canvas, cx = visualCx, cy = visualCy,
+                        boxW = rect.width() * 0.90f, boxH = rect.height() * 0.72f,
+                        kind = "app",
+                        brandGlyph = GeminiCodeBlueprint.cleanToken(emojiFallback).ifBlank { "★" },
+                        title = verdictUi.buttonLabel.ifBlank { "App Interface" },
+                        ctaText = verdictUi.buttonLabel.ifBlank { "ক্লিক করুন →" },
+                        accentColor = primaryColor,
+                        effectiveIsDark = effectiveIsDark,
+                        timeSec = globalTimeSec
+                    )
+                }
+                GeminiCodeBlueprint.cleanToken(customSpec?.visualLabel.orEmpty().ifBlank { verdictUi.buttonLabel })
             }
 
             // 7. Custom SVG Icon (HUGE OPEN trace — no box!)
@@ -1744,18 +1823,19 @@ class PhpCanvasRenderer(
         customSvgPath: String = "",
         enterProgress: Float = 1f,
         traceProgress: Float = 1f,
-        showLabel: Boolean = true
+        showLabel: Boolean = true,
+        timeSec: Float = 0f
     ) {
         val spring = easeOutBack(enterProgress)
         if (spring <= 0.02f) return
         canvas.save()
         canvas.translate(cx, cy)
         canvas.scale(spring, spring)
-        AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size, brand, 0f, hindSiliguri)
+        AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size, brand, timeSec, hindSiliguri)
         if (showLabel && brand.displayName.isNotBlank()) {
             badgeTextPaint.color = Color.WHITE
             badgeTextPaint.textSize = size * 0.16f
-            canvas.drawText(brand.displayName.take(18), 0f, size * 0.58f, badgeTextPaint)
+            canvas.drawText(GeminiCodeBlueprint.cleanToken(brand.displayName).take(18), 0f, size * 0.58f, badgeTextPaint)
         }
         canvas.restore()
     }
@@ -1779,6 +1859,8 @@ class PhpCanvasRenderer(
             rect = rect,
             visualCx = rect.centerX(),
             visualCy = rect.centerY(),
+            slideTitle = showcase.brands.firstOrNull()?.displayName.orEmpty(),
+            slideSubtitle = "",
             customSpec = null,
             showcase = showcase,
             verdictUi = VerdictUiResult(VerdictKind.NONE, "", primaryColor, false, "", ""),
