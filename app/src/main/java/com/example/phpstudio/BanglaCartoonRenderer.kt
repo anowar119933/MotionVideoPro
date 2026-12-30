@@ -172,7 +172,10 @@ object BanglaCartoonRenderer {
         timeSec: Float,
         beatLevel: Float,
         enterScale: Float = 1f,
-        isSecondary: Boolean = false
+        isSecondary: Boolean = false,
+        isWalking: Boolean = false,
+        facingLeft: Boolean = false,
+        showRolePill: Boolean = false
     ) {
         if (enterScale <= 0.02f) return
         val roleHay = "${spec.type} ${spec.role}".lowercase()
@@ -184,14 +187,15 @@ object BanglaCartoonRenderer {
         val isShockScene = spec.expression.lowercase().let { it.contains("shock") || it.contains("surpris") || it.contains("worr") || it.contains("চমক") || it.contains("ভয়") }
         val isHappyScene = spec.expression.lowercase().let { it.contains("happy") || it.contains("smile") || it.contains("joy") || it.contains("খুশি") }
 
-        val bob = sin(timeSec * (if (isSecondary) 2.2f else 3.0f)) * height * 0.012f
+        val walkStride = if (isWalking) sin(timeSec * 7.5f) else 0f
+        val bob = if (isWalking) -abs(walkStride) * height * 0.022f else sin(timeSec * (if (isSecondary) 2.2f else 3.0f)) * height * 0.012f
         val talkOpen = (0.14f + beatLevel * 0.86f * abs(sin(timeSec * 10f))).coerceIn(0.08f, 1f)
         val u = height / 100f // normalized unit (character stands from -50u top to +50u feet)
         val olW = max(2.2f, u * 1.45f)
 
         canvas.save()
         canvas.translate(cx, cy + bob)
-        canvas.scale(enterScale, enterScale)
+        canvas.scale(if (facingLeft) -enterScale else enterScale, enterScale)
 
         // Soft elliptical floor contact shadow (matching Images 2, 3, 4)
         fill.color = 0x3D000000
@@ -229,13 +233,19 @@ object BanglaCartoonRenderer {
             canvas.drawPath(ghomta, stroke)
         }
 
-        // === 2. Legs / Shoes & Lungi or Sari ===
+        // === 2. Legs / Shoes & Lungi or Sari (with walking swing when isWalking) ===
+        val leftShoeShiftX = walkStride * 5.2f * u
+        val rightShoeShiftX = -walkStride * 5.2f * u
+        val leftShoeLiftY = -abs(walkStride.coerceAtLeast(0f)) * 2.5f * u
+        val rightShoeLiftY = -abs((-walkStride).coerceAtLeast(0f)) * 2.5f * u
         // Shoes
         fill.color = 0xFF451A03.toInt()
-        canvas.drawRoundRect(RectF(-13f * u, 42f * u, -2f * u, 48f * u), 3f * u, 3f * u, fill)
-        canvas.drawRoundRect(RectF(-13f * u, 42f * u, -2f * u, 48f * u), 3f * u, 3f * u, stroke)
-        canvas.drawRoundRect(RectF(2f * u, 42f * u, 13f * u, 48f * u), 3f * u, 3f * u, fill)
-        canvas.drawRoundRect(RectF(2f * u, 42f * u, 13f * u, 48f * u), 3f * u, 3f * u, stroke)
+        val lShoe = RectF(-13f * u + leftShoeShiftX, 42f * u + leftShoeLiftY, -2f * u + leftShoeShiftX, 48f * u + leftShoeLiftY)
+        val rShoe = RectF(2f * u + rightShoeShiftX, 42f * u + rightShoeLiftY, 13f * u + rightShoeShiftX, 48f * u + rightShoeLiftY)
+        canvas.drawRoundRect(lShoe, 3f * u, 3f * u, fill)
+        canvas.drawRoundRect(lShoe, 3f * u, 3f * u, stroke)
+        canvas.drawRoundRect(rShoe, 3f * u, 3f * u, fill)
+        canvas.drawRoundRect(rShoe, 3f * u, 3f * u, stroke)
 
         if (isWoman) {
             // Long Sari lower skirt with border trim
@@ -310,18 +320,20 @@ object BanglaCartoonRenderer {
 
         // === 4. Expressive Arms & Hands ===
         val armWave = if (isHappyScene) -24f * u else sin(timeSec * 3.8f) * 7f * u
+        val walkArmSwing = walkStride * 28f
         // Left arm
         fill.color = shirtColor
-        canvas.save(); canvas.translate(-15f * u, -2f * u); canvas.rotate(if (isHappyScene) 135f else 18f)
+        canvas.save(); canvas.translate(-15f * u, -2f * u)
+        canvas.rotate(if (isHappyScene) 135f else 18f + walkArmSwing)
         canvas.drawRoundRect(RectF(-4f * u, 0f, 4f * u, 22f * u), 4f * u, 4f * u, fill)
         canvas.drawRoundRect(RectF(-4f * u, 0f, 4f * u, 22f * u), 4f * u, 4f * u, stroke)
         fill.color = skin; canvas.drawCircle(0f, 23f * u, 4.2f * u, fill); canvas.drawCircle(0f, 23f * u, 4.2f * u, stroke)
         canvas.restore()
 
-        // Right arm (talking/pointing emphasis or cheerful raised!)
+        // Right arm (talking/pointing emphasis, walking swing, or cheerful raised!)
         fill.color = shirtColor
         canvas.save(); canvas.translate(15f * u, -2f * u)
-        canvas.rotate(if (isHappyScene) -135f else (-24f + armWave * 1.4f))
+        canvas.rotate(if (isHappyScene) -135f else if (isWalking) (-12f - walkArmSwing) else (-24f + armWave * 1.4f))
         canvas.drawRoundRect(RectF(-4f * u, 0f, 4f * u, 22f * u), 4f * u, 4f * u, fill)
         canvas.drawRoundRect(RectF(-4f * u, 0f, 4f * u, 22f * u), 4f * u, 4f * u, stroke)
         fill.color = skin; canvas.drawCircle(0f, 23f * u, 4.2f * u, fill); canvas.drawCircle(0f, 23f * u, 4.2f * u, stroke)
@@ -514,9 +526,9 @@ object BanglaCartoonRenderer {
             }
         }
 
-        // === 10. Clean role pill under feet (only if Gemini specified role) ===
+        // === 10. Optional role pill under feet (hidden by default so background characters stay clean) ===
         val roleText = spec.role.ifBlank { spec.type }.take(16)
-        if (roleText.isNotBlank() && !roleText.equals("none", true)) {
+        if (showRolePill && roleText.isNotBlank() && !roleText.equals("none", true)) {
             val ph = max(16f, 11.5f * u)
             labelPaint.textSize = ph * 0.58f
             val pw = (labelPaint.measureText(roleText) + ph * 0.9f).coerceAtLeast(24f * u)

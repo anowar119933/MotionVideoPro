@@ -194,7 +194,8 @@ class SlideCanvasRenderer(context: Context) {
                 totalSlides = totalSlides.coerceAtLeast(1),
                 overallProgress = overallProgress,
                 context = appContext,
-                isEmptyState = isEmptyState
+                isEmptyState = isEmptyState,
+                showCharacters = showCharacters
             )
             return
         }

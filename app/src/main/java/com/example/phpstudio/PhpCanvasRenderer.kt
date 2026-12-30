@@ -17,8 +17,16 @@ import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import com.example.data.BengaliKeywordMatcher
+import com.example.data.CastDirector
+import com.example.data.CastMode
+import com.example.data.CharacterActionDetector
+import com.example.data.CharacterExpression
+import com.example.data.CharacterPose
 import com.example.data.MotionSlide
+import com.example.data.ScriptGenderGuard
 import com.example.graphics.CashflowCornerLogoOverlay
+import com.example.graphics.FullBodyCharacterRig
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -96,7 +104,8 @@ class PhpCanvasRenderer(
         totalSlides: Int = 1,
         overallProgress: Float = slideProgress,
         context: android.content.Context? = null,
-        isEmptyState: Boolean = false
+        isEmptyState: Boolean = false,
+        showCharacters: Boolean = true
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -193,15 +202,13 @@ class PhpCanvasRenderer(
             else -> (slideIndex % 2 == 0)
         }
 
-        // Safe layout frame metrics
+        // Safe layout frame metrics (computed early so background roleplay cast frames around cards)
         val padX = w * 0.048f
         val innerW = w - padX * 2f
         val topSafeY = h * (if (isPortrait) 0.055f else 0.052f)
         val barAreaH = max(14f, h * 0.036f)
         val bottomSafeY = h - barAreaH - h * 0.025f
 
-        // 2. TOP TITLE CARD BOX (Big, Bold, Single-Line, Icon on one side + Typewriter Text on other)
-        // Reserve crisp unobstructed space on the top-left for the auto-pulsing Cashflow logo
         val titleLeft = if (showCashflowCornerLogo && context != null) {
             max(padX, CashflowCornerLogoOverlay.rightEdgeWithGap(w, h, 0.022f))
         } else {
@@ -209,6 +216,48 @@ class PhpCanvasRenderer(
         }
         val titleCardH = if (isPortrait) minDim * 0.16f else h * 0.17f
         val titleRect = RectF(titleLeft, topSafeY, w - padX, topSafeY + titleCardH)
+
+        // Precompute split-stage target rects so Layer 1.5 background characters walk/act cleanly in open scenic view
+        val stageTop = titleRect.bottom + h * (if (isPortrait) 0.032f else 0.044f)
+        val availH = max(120f, bottomSafeY - stageTop)
+        val gapX = innerW * 0.036f
+        val subCardW = innerW * (if (isPortrait) 0.46f else 0.48f)
+        val contentH = if (isPortrait) min(availH * 0.68f, w * 0.92f) else availH * 0.94f
+        val contentTop = stageTop + (availH - contentH) * 0.44f
+        val contentBottom = contentTop + contentH
+        val subTargetRect = if (subtitleOnLeft) {
+            RectF(padX, contentTop, padX + subCardW, contentBottom)
+        } else {
+            RectF(w - padX - subCardW, contentTop, w - padX, contentBottom)
+        }
+        val visTargetRect = if (subtitleOnLeft) {
+            RectF(subTargetRect.right + gapX, contentTop, w - padX, contentBottom)
+        } else {
+            RectF(padX, contentTop, subTargetRect.left - gapX, contentBottom)
+        }
+
+        // 1.5. FULL-SIZE BACKGROUND CARTOON ROLEPLAY CAST (STRICTLY ON SCENIC WORLD,
+        //      ALWAYS BEHIND Title Card, Subtitle Card, Charts, Logos, Icons, Arrows & Mouse Cursor!)
+        if (showCharacters) {
+            drawBackgroundRoleplayCast(
+                canvas = canvas,
+                w = w,
+                h = h,
+                isPortrait = isPortrait,
+                openRect = visTargetRect,
+                title = title,
+                subtitle = subtitle,
+                slide = slide,
+                customSpec = customSpec,
+                slideProgress = slideProgress,
+                globalTimeSec = globalTimeSec,
+                beatLevel = beatLevel,
+                effectiveIsDark = effectiveIsDark
+            )
+        }
+
+        // 2. TOP TITLE CARD BOX (Big, Bold, Single-Line, Icon on one side + Typewriter Text on other)
+        // Reserve crisp unobstructed space on the top-left for the auto-pulsing Cashflow logo
         val titleEnter = easeOutBack((slideProgress / 0.24f).coerceIn(0f, 1f))
         val titleShiftY = (1f - titleEnter) * -titleCardH * 0.65f
 
@@ -269,28 +318,7 @@ class PhpCanvasRenderer(
         )
         canvas.restore()
 
-        // 3. LOWER ALTERNATING SPLIT STAGE (Subtitle Card Box + Opposite Visual Showcase)
-        val stageTop = titleRect.bottom + h * (if (isPortrait) 0.032f else 0.044f)
-        val availH = max(120f, bottomSafeY - stageTop)
-        val gapX = innerW * 0.036f
-        val subCardW = innerW * (if (isPortrait) 0.46f else 0.48f)
-        val visStageW = innerW - subCardW - gapX
-
-        // Keep vertical balance lush and crisp in both Landscape & Portrait
-        val contentH = if (isPortrait) min(availH * 0.68f, w * 0.92f) else availH * 0.94f
-        val contentTop = stageTop + (availH - contentH) * 0.44f
-        val contentBottom = contentTop + contentH
-
-        val subTargetRect = if (subtitleOnLeft) {
-            RectF(padX, contentTop, padX + subCardW, contentBottom)
-        } else {
-            RectF(w - padX - subCardW, contentTop, w - padX, contentBottom)
-        }
-        val visTargetRect = if (subtitleOnLeft) {
-            RectF(subTargetRect.right + gapX, contentTop, w - padX, contentBottom)
-        } else {
-            RectF(padX, contentTop, subTargetRect.left - gapX, contentBottom)
-        }
+        // 3. LOWER ALTERNATING SPLIT STAGE (metrics already computed above for background cast framing)
 
         // Opposite-direction slide-in motion!
         // Card on LEFT -> slides in from RIGHT (+w); Logo/Visual slides in from LEFT (-w)
@@ -1200,8 +1228,8 @@ class PhpCanvasRenderer(
                 label
             }
 
-            // 2. Gemini custom procedural shapes / cartoon blueprint
-            hasShapes || hasCartoon -> {
+            // 2. Gemini custom procedural shapes (cartoon characters ALWAYS render full-size on background Layer 1.5!)
+            hasShapes -> {
                 val drawW = rect.width() * 0.92f
                 val drawH = rect.height() * 0.78f
                 val drawRect = RectF(visualCx - drawW / 2f, visualCy - drawH / 2f, visualCx + drawW / 2f, visualCy + drawH / 2f)
@@ -2066,9 +2094,9 @@ class PhpCanvasRenderer(
             val logo = spec.logo!!
             val lp = parseSafeColor(logo.primaryHex) ?: primaryColor
             val ls = parseSafeColor(logo.secondaryHex) ?: secondaryColor
-            val logoSize = if (hasShapes || hasCartoon) stageMin * 0.34f else stageMin * 0.84f
-            val lcx = if (hasShapes || hasCartoon) rect.left + logoSize * 0.65f else rect.centerX()
-            val lcy = if (hasShapes || hasCartoon) rect.top + logoSize * 0.65f else rect.centerY()
+            val logoSize = if (hasShapes) stageMin * 0.34f else stageMin * 0.84f
+            val lcx = if (hasShapes) rect.left + logoSize * 0.65f else rect.centerX()
+            val lcy = if (hasShapes) rect.top + logoSize * 0.65f else rect.centerY()
             if (logo.svgPath.isNotBlank()) {
                 canvas.save()
                 canvas.translate(lcx, lcy)
@@ -2084,7 +2112,7 @@ class PhpCanvasRenderer(
                 AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, logoSize * 1.15f, brand, globalTimeSec, hindSiliguri)
                 canvas.restore()
             }
-        } else if (!hasShapes && !hasCartoon && customSvgIcon.isNotBlank()) {
+        } else if (!hasShapes && customSvgIcon.isNotBlank()) {
             canvas.save()
             canvas.translate(rect.centerX(), rect.centerY())
             canvas.scale(enter, enter)
@@ -2092,23 +2120,10 @@ class PhpCanvasRenderer(
             canvas.restore()
         }
 
-        if (hasCartoon) {
-            val cartoon = spec.cartoon!!
-            val actorCx = if (cartoon.partner.isNotBlank()) rect.centerX() - stageMin * 0.21f else rect.centerX()
-            val actorCy = rect.centerY() + (if (hasShapes) stageMin * 0.05f else 0f)
-            val actorSize = if (hasShapes) stageMin * 0.46f else stageMin * 0.78f
-            drawCartoonBlueprintActor(canvas, actorCx, actorCy, actorSize, cartoon, primaryColor, globalTimeSec, beatLevel, enter, false)
-            if (cartoon.partner.isNotBlank()) {
-                drawCartoonBlueprintActor(
-                    canvas, rect.centerX() + stageMin * 0.21f, actorCy, actorSize * 0.92f,
-                    cartoon.copy(role = cartoon.partnerRole.ifBlank { cartoon.partner }, type = cartoon.partner),
-                    secondaryColor, globalTimeSec + 0.8f, beatLevel * 0.5f,
-                    easeOutBack(((slideProgress - 0.14f) / 0.28f).coerceIn(0f, 1f)), true
-                )
-            }
-        }
+        // Cartoon actors are intentionally NOT drawn inside the icon/chart showcase slot;
+        // they render FULL-SIZE walking & roleplaying on the scenic background layer (Layer 1.5).
 
-        if (drawCaptionInside && spec.imageLabel.isNotBlank() && (hasShapes || hasCartoon || hasLogo)) {
+        if (drawCaptionInside && spec.imageLabel.isNotBlank() && (hasShapes || hasLogo)) {
             val ch = stageMin * 0.11f
             badgeTextPaint.textSize = ch * 0.45f
             val cw = (badgeTextPaint.measureText(spec.imageLabel.take(32)) + ch * 0.8f).coerceAtMost(rect.width() * 0.90f)
@@ -2117,6 +2132,425 @@ class PhpCanvasRenderer(
             canvas.drawRoundRect(cr, ch / 2f, ch / 2f, fillPaint)
             badgeTextPaint.color = Color.WHITE
             canvas.drawText(spec.imageLabel.take(32), cr.centerX(), cr.centerY() + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+        }
+    }
+
+    /**
+     * Layer 1.5: Full-size animated Bangladeshi cartoon cast walking & roleplaying directly
+     * on the scenic background behind EVERY card box, logo, icon, chart, arrow, and mouse cursor.
+     */
+    private fun drawBackgroundRoleplayCast(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        isPortrait: Boolean,
+        openRect: RectF,
+        title: String,
+        subtitle: String,
+        slide: MotionSlide,
+        customSpec: BlueprintCustomSpec?,
+        slideProgress: Float,
+        globalTimeSec: Float,
+        beatLevel: Float,
+        effectiveIsDark: Boolean
+    ) {
+        val fullText = "$title $subtitle ${slide.settingDetails} ${customSpec?.cartoon?.action.orEmpty()}".trim()
+        val lower = fullText.lowercase()
+        val cartoonSpec = customSpec?.cartoon
+
+        // Resolve script-matched roles + blueprint cartoon role hints
+        val matchedFromText = FullBodyCharacterRig.matchAllRolesFromText(lower).map { it.id }
+        val hintPrimaryRole = listOfNotNull(
+            cartoonSpec?.role?.takeIf { it.isNotBlank() },
+            cartoonSpec?.type?.takeIf { it.isNotBlank() && !it.equals("none", true) },
+            slide.characterRoleId.takeIf { it.isNotBlank() }
+        ).firstOrNull()?.let { hint ->
+            resolveBackgroundRoleId(hint, matchedFromText.firstOrNull() ?: "youth")
+        } ?: matchedFromText.firstOrNull() ?: slide.characterRoleId.ifBlank { "youth" }
+
+        val hintPartnerRole = listOfNotNull(
+            cartoonSpec?.partnerRole?.takeIf { it.isNotBlank() },
+            cartoonSpec?.partner?.takeIf { it.isNotBlank() && !it.equals("none", true) },
+            slide.secondaryCharacterRoleId.takeIf { it.isNotBlank() }
+        ).firstOrNull()?.let { hint ->
+            resolveBackgroundRoleId(hint, "")
+        }.orEmpty()
+
+        val seededRoles = buildList {
+            if (hintPrimaryRole.isNotBlank()) add(hintPrimaryRole)
+            if (hintPartnerRole.isNotBlank()) add(hintPartnerRole)
+            slide.charactersList.forEach { if (it.isNotBlank()) add(FullBodyCharacterRig.findById(it).id) }
+            if (slide.tertiaryCharacterRoleId.isNotBlank()) add(FullBodyCharacterRig.findById(slide.tertiaryCharacterRoleId).id)
+            matchedFromText.forEach { add(it) }
+        }.distinct()
+
+        val blueprintMode = cartoonSpec?.mode?.lowercase().orEmpty()
+        val castPlan = CastDirector.planCastForLine(
+            text = fullText,
+            speakerRoleId = hintPrimaryRole,
+            matchedRoleIds = seededRoles,
+            castDirective = slide.settingDetails,
+            hasDialogueCue = hintPartnerRole.isNotBlank() || blueprintMode == "dialogue" || slide.castMode == CastMode.DIALOGUE_2,
+            hasExplicitRoleplayPreset = slide.castMode != CastMode.SOLO || blueprintMode in listOf("dialogue", "group", "crowd")
+        )
+
+        val resolvedCount = when {
+            castPlan.hasExplicitCount -> castPlan.targetCount
+            blueprintMode == "crowd" -> max(6, castPlan.targetCount)
+            blueprintMode == "group" -> max(3, castPlan.targetCount)
+            blueprintMode == "dialogue" -> max(2, castPlan.targetCount)
+            slide.castMode == CastMode.CROWD_RALLY -> max(6, slide.charactersList.size.coerceAtLeast(castPlan.targetCount))
+            slide.castMode == CastMode.GROUP_3 -> max(3, castPlan.targetCount)
+            slide.castMode == CastMode.DIALOGUE_2 -> max(2, castPlan.targetCount)
+            else -> castPlan.targetCount
+        }.coerceIn(1, 12)
+
+        val gender = ScriptGenderGuard.detectGender("${slide.speakerLabel} ${slide.settingDetails} $fullText")
+        val roleIds = CastDirector.buildExactCastList(
+            primaryRoleId = hintPrimaryRole,
+            matchedRoleIds = seededRoles,
+            targetCount = resolvedCount,
+            crowdType = castPlan.crowdType.ifBlank { slide.crowdType },
+            scriptGender = gender,
+            text = fullText
+        )
+
+        val crowdType = castPlan.crowdType.ifBlank { slide.crowdType }
+        val basePose = CharacterActionDetector.detectPose(
+            text = fullText,
+            hint = "${cartoonSpec?.pose.orEmpty()} ${cartoonSpec?.action.orEmpty()} ${slide.settingDetails}",
+            fallback = if (resolvedCount <= 2) CharacterPose.WALKING else CharacterPose.STANDING
+        )
+        val baseExpr = resolveBackgroundExpression(
+            exprHint = cartoonSpec?.expression.orEmpty(),
+            text = fullText,
+            fallback = slide.characterExpression
+        )
+        val isLaughing = crowdType == "laughing_group" || CastDirector.isLaughingScene(fullText)
+        val isShocked = CastDirector.isShockedCue(fullText)
+        val hasSuitcase = CastDirector.hasSuitcaseCue(fullText)
+        val isPointingScene = CastDirector.shouldPointAccuse(fullText, baseExpr)
+        val isMediatorScene = CastDirector.shouldStretchArmsMediator(fullText, roleIds.size)
+        val isProudIntro = CastDirector.shouldIntroduceProudly(fullText)
+        val isProtest = crowdType == "protest"
+        val isGateScene = crowdType == "gate_confrontation"
+        val isAdda = crowdType == "adda"
+
+        // Anchor feet solidly near bottom scenic ground
+        val floorY = h * (if (isPortrait) 0.905f else 0.935f)
+        val openCx = openRect.centerX()
+        val openSpan = max(w * 0.22f, openRect.width() * 0.44f)
+        val enterP = easeOutCubic((slideProgress / 0.26f).coerceIn(0f, 1f))
+
+        // Subtle atmospheric grounding scrim behind showcase so vivid characters feel integrated into night/light worlds
+        canvas.save()
+        if (effectiveIsDark) {
+            fillPaint.shader = LinearGradient(
+                0f, floorY - h * 0.14f, 0f, h,
+                Color.TRANSPARENT, withAlpha(0xFF000000.toInt(), 88), Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, floorY - h * 0.14f, w, h, fillPaint)
+            fillPaint.shader = null
+        }
+
+        // Compute layout slots (FULL-SIZE background actors!)
+        when {
+            roleIds.size == 1 -> {
+                val spec = FullBodyCharacterRig.findById(roleIds[0])
+                val charH = if (isPortrait) h * 0.44f else h * 0.72f
+                val walkExplicit = CharacterActionDetector.isWalkingOrMoving(basePose)
+                // Walk smoothly across open scenic space, alternating brief natural speaking pauses
+                val phase = globalTimeSec * (if (walkExplicit) 0.85f else 0.56f)
+                val paceSin = sin(phase)
+                val paceVel = cos(phase)
+                val walkOffset = paceSin * openSpan * (if (walkExplicit) 0.76f else 0.52f)
+                val entryOffset = (1f - enterP) * (if (openCx < w * 0.5f) -w * 0.30f else w * 0.30f)
+                val actorX = (openCx + walkOffset + entryOffset).coerceIn(w * 0.08f, w * 0.92f)
+                val walkingNow = walkExplicit || enterP < 0.96f || abs(paceVel) > 0.34f
+                val facingLeft = if (enterP < 0.96f) (openCx >= w * 0.5f) else (paceVel < -0.05f)
+                val pose = when {
+                    basePose == CharacterPose.SITTING || basePose == CharacterPose.SITTING_GROUND ||
+                        basePose == CharacterPose.PRAYING || basePose == CharacterPose.COOKING ||
+                        basePose == CharacterPose.READING || basePose == CharacterPose.EATING_RICE ||
+                        basePose == CharacterPose.DRINKING_TEA || basePose == CharacterPose.PHONE_CALL -> basePose
+                    walkingNow -> CharacterPose.WALKING
+                    else -> basePose
+                }
+                val cy = floorY - charH * spec.heightScale * 0.46f
+                drawBackgroundRigActor(
+                    canvas = canvas,
+                    spec = spec,
+                    cx = actorX,
+                    cy = cy,
+                    totalHeight = charH,
+                    facingLeft = facingLeft,
+                    t = globalTimeSec,
+                    beat = beatLevel,
+                    expression = if (isLaughing) CharacterExpression.HAPPY else baseExpr,
+                    isWalking = walkingNow && pose == CharacterPose.WALKING,
+                    isSpeaking = true,
+                    raisedGreetingHand = !walkingNow && !isPointingScene && sin(globalTimeSec * 1.4f) > 0.15f,
+                    pose = pose,
+                    onPhoneCall = pose == CharacterPose.PHONE_CALL,
+                    pointingArm = isPointingScene,
+                    handOnChest = isLaughing,
+                    laughingEyes = isLaughing,
+                    showSweatDrop = isShocked,
+                    carrySuitcase = hasSuitcase,
+                    raisedProtestProp = if (isProtest) "stick" else ""
+                )
+            }
+
+            roleIds.size == 2 -> {
+                val charH = if (isPortrait) h * 0.39f else h * 0.64f
+                val spread = max(w * 0.11f, openRect.width() * 0.25f)
+                val leftSpec = FullBodyCharacterRig.findById(roleIds[0])
+                val rightSpec = FullBodyCharacterRig.findById(roleIds[1])
+                val walkIn = (1f - enterP) * w * 0.24f
+                val bobWalk = sin(globalTimeSec * 0.65f) * w * 0.028f
+                val x0 = (openCx - spread - walkIn + bobWalk).coerceIn(w * 0.06f, w * 0.90f)
+                val x1 = (openCx + spread + walkIn - bobWalk).coerceIn(w * 0.10f, w * 0.94f)
+                val walkingNow = enterP < 0.96f || CharacterActionDetector.isWalkingOrMoving(basePose)
+                val turnSpeaker = ((globalTimeSec / 2.8f).toInt() % 2 == 0)
+
+                drawBackgroundRigActor(
+                    canvas = canvas,
+                    spec = leftSpec,
+                    cx = x0,
+                    cy = floorY - charH * leftSpec.heightScale * 0.46f,
+                    totalHeight = charH,
+                    facingLeft = false,
+                    t = globalTimeSec,
+                    beat = if (turnSpeaker) beatLevel else beatLevel * 0.2f,
+                    expression = if (isLaughing) CharacterExpression.HAPPY else baseExpr,
+                    isWalking = walkingNow,
+                    isSpeaking = turnSpeaker,
+                    raisedGreetingHand = !isPointingScene && !isProudIntro && turnSpeaker,
+                    pose = if (walkingNow) CharacterPose.WALKING else if (isAdda) CharacterPose.SITTING_GROUND else basePose,
+                    pointingArm = isPointingScene || isProudIntro,
+                    handOnChest = isLaughing && !turnSpeaker,
+                    laughingEyes = isLaughing,
+                    showSweatDrop = isShocked && !turnSpeaker,
+                    carrySuitcase = hasSuitcase && !isPointingScene,
+                    raisedProtestProp = if (isProtest) "stick" else ""
+                )
+                drawBackgroundRigActor(
+                    canvas = canvas,
+                    spec = rightSpec,
+                    cx = x1,
+                    cy = floorY - charH * rightSpec.heightScale * 0.46f,
+                    totalHeight = charH,
+                    facingLeft = true,
+                    t = globalTimeSec + 0.7f,
+                    beat = if (!turnSpeaker) beatLevel else beatLevel * 0.2f,
+                    expression = if (isShocked) CharacterExpression.SHOCKED else if (isLaughing) CharacterExpression.HAPPY else baseExpr,
+                    isWalking = walkingNow,
+                    isSpeaking = !turnSpeaker,
+                    raisedGreetingHand = !isShocked && !isPointingScene && !turnSpeaker,
+                    pose = if (walkingNow) CharacterPose.WALKING else if (isAdda) CharacterPose.SITTING_GROUND else CharacterPose.STANDING,
+                    pointingArm = isPointingScene && !turnSpeaker,
+                    handOnChest = isLaughing,
+                    laughingEyes = isLaughing,
+                    showSweatDrop = isShocked || (isPointingScene && turnSpeaker),
+                    carrySuitcase = hasSuitcase && isPointingScene,
+                    raisedProtestProp = if (isProtest) "broom" else ""
+                )
+            }
+
+            else -> {
+                // 3 to 12 characters: cinematic full-width two-row crowd/group staging on scenic ground!
+                val count = roleIds.size
+                val isGroup3 = count == 3
+                val frontCount = if (isGroup3) 3 else (count + 1) / 2
+                val backCount = count - frontCount
+                val frontH = when {
+                    isGroup3 -> if (isPortrait) h * 0.36f else h * 0.58f
+                    count <= 6 -> if (isPortrait) h * 0.33f else h * 0.52f
+                    else -> if (isPortrait) h * 0.29f else h * 0.46f
+                }
+                val backH = frontH * 0.80f
+                val backFloorY = floorY - h * 0.14f
+
+                // Back row first (for proper painter's depth)
+                if (backCount > 0) {
+                    for (i in 0 until backCount) {
+                        val roleId = roleIds[frontCount + i]
+                        val spec = FullBodyCharacterRig.findById(roleId)
+                        val frac = if (backCount == 1) 0.5f else i.toFloat() / (backCount - 1)
+                        val sway = sin(globalTimeSec * 0.6f + i * 1.1f) * w * 0.015f
+                        val x = w * (0.09f + frac * 0.82f) + sway
+                        val moving = isProtest || crowdType == "procession" || crowdType == "rally" || CharacterActionDetector.isWalkingOrMoving(basePose)
+                        drawBackgroundRigActor(
+                            canvas = canvas,
+                            spec = spec,
+                            cx = x,
+                            cy = backFloorY - backH * spec.heightScale * 0.46f,
+                            totalHeight = backH,
+                            facingLeft = x > w * 0.5f,
+                            t = globalTimeSec + i * 0.45f,
+                            beat = beatLevel * 0.3f,
+                            expression = if (isLaughing) CharacterExpression.HAPPY else if (isProtest) CharacterExpression.ANGRY_WARNING else baseExpr,
+                            isWalking = moving && !isAdda,
+                            isSpeaking = false,
+                            raisedGreetingHand = !isProtest && i % 2 == 0,
+                            pose = if (isAdda) CharacterPose.SITTING_GROUND else if (moving) CharacterPose.WALKING else CharacterPose.STANDING,
+                            handOnChest = isLaughing,
+                            laughingEyes = isLaughing,
+                            raisedProtestProp = if (isProtest) (if (i % 2 == 0) "broom" else "stick") else ""
+                        )
+                    }
+                }
+
+                // Front row (lead & visible open-stage actors HUGE and lively!)
+                for (i in 0 until frontCount) {
+                    val roleId = roleIds[i]
+                    val spec = FullBodyCharacterRig.findById(roleId)
+                    val isCenterMediator = isMediatorScene && frontCount == 3 && i == 1
+                    val isGateAccuser = isGateScene && i == 0
+                    val isGateSuitcase = isGateScene && i == 1
+                    val baseX = if (isGroup3) {
+                        val span3 = max(w * 0.22f, openRect.width() * 0.64f)
+                        (openCx + (i - 1) * span3 * 0.55f).coerceIn(w * 0.08f, w * 0.92f)
+                    } else {
+                        val frac = if (frontCount == 1) 0.5f else i.toFloat() / (frontCount - 1)
+                        w * (0.07f + frac * 0.86f)
+                    }
+                    val pace = if (isAdda || isCenterMediator) 0f else sin(globalTimeSec * 0.55f + i * 1.4f) * w * 0.022f
+                    val actorX = (baseX + pace).coerceIn(w * 0.06f, w * 0.94f)
+                    val active = (i == (globalTimeSec / 2.2f).toInt() % frontCount)
+                    val walking = !isAdda && !isCenterMediator && (crowdType == "procession" || enterP < 0.94f || CharacterActionDetector.isWalkingOrMoving(basePose))
+                    drawBackgroundRigActor(
+                        canvas = canvas,
+                        spec = spec,
+                        cx = actorX,
+                        cy = floorY - frontH * spec.heightScale * 0.46f,
+                        totalHeight = frontH,
+                        facingLeft = if (isGroup3) i > 1 else actorX > w * 0.52f,
+                        t = globalTimeSec + i * 0.6f,
+                        beat = if (active) beatLevel else beatLevel * 0.25f,
+                        expression = when {
+                            isLaughing -> CharacterExpression.HAPPY
+                            isGateAccuser || isProtest -> CharacterExpression.ANGRY_WARNING
+                            isGateSuitcase || isShocked -> CharacterExpression.SAD_CRYING
+                            else -> baseExpr
+                        },
+                        isWalking = walking,
+                        isSpeaking = active || isCenterMediator || isGateAccuser,
+                        raisedGreetingHand = !isProtest && !isCenterMediator && !isGateAccuser && active,
+                        pose = if (isAdda) CharacterPose.SITTING_GROUND else if (walking) CharacterPose.WALKING else CharacterPose.STANDING,
+                        pointingArm = isGateAccuser || (isPointingScene && i == 0),
+                        armsOutstretched = isCenterMediator,
+                        handOnChest = isLaughing && !isCenterMediator,
+                        laughingEyes = isLaughing,
+                        showSweatDrop = isGateSuitcase || (isShocked && i == 1),
+                        carrySuitcase = isGateSuitcase || (hasSuitcase && i == 1),
+                        raisedProtestProp = if (isProtest) (if (i % 2 == 0) "stick" else "broom") else ""
+                    )
+                }
+            }
+        }
+        canvas.restore()
+    }
+
+    private fun drawBackgroundRigActor(
+        canvas: Canvas,
+        spec: FullBodyCharacterRig.RoleSpec,
+        cx: Float,
+        cy: Float,
+        totalHeight: Float,
+        facingLeft: Boolean,
+        t: Float,
+        beat: Float,
+        expression: CharacterExpression,
+        isWalking: Boolean,
+        isSpeaking: Boolean,
+        raisedGreetingHand: Boolean = false,
+        pose: CharacterPose = if (isWalking) CharacterPose.WALKING else CharacterPose.STANDING,
+        onPhoneCall: Boolean = false,
+        pointingArm: Boolean = false,
+        handOnChest: Boolean = false,
+        armsOutstretched: Boolean = false,
+        laughingEyes: Boolean = false,
+        showSweatDrop: Boolean = false,
+        raisedProtestProp: String = "",
+        carrySuitcase: Boolean = false
+    ) {
+        canvas.save()
+        if (facingLeft) {
+            canvas.scale(-1f, 1f, cx, cy)
+        }
+        FullBodyCharacterRig.drawFullBody(
+            canvas = canvas,
+            spec = spec,
+            cx = cx,
+            cy = cy,
+            totalHeight = totalHeight,
+            t = t,
+            beat = beat,
+            expression = expression,
+            isWalking = isWalking,
+            isSpeaking = isSpeaking,
+            raisedGreetingHand = raisedGreetingHand,
+            pose = pose,
+            onPhoneCall = onPhoneCall,
+            pointingArm = pointingArm,
+            handOnChest = handOnChest,
+            armsOutstretched = armsOutstretched,
+            laughingEyes = laughingEyes,
+            showSweatDrop = showSweatDrop,
+            raisedProtestProp = raisedProtestProp,
+            carrySuitcase = carrySuitcase
+        )
+        canvas.restore()
+    }
+
+    private fun resolveBackgroundRoleId(rawHint: String, fallback: String): String {
+        val cleaned = rawHint.trim().lowercase()
+        if (cleaned.isEmpty()) return fallback
+        val direct = FullBodyCharacterRig.ROLES.firstOrNull {
+            it.id.equals(cleaned, true) || it.displayLabel.equals(cleaned, true)
+        }
+        if (direct != null) return direct.id
+        val matched = FullBodyCharacterRig.matchRoleFromText(cleaned)
+        if (matched != null) return matched.id
+        return when {
+            BengaliKeywordMatcher.containsSmartWord(cleaned, "dreamer") || cleaned.contains("স্বপ্ন") || cleaned.contains("youth") -> "youth"
+            cleaned.contains("business") || cleaned.contains("ব্যবসা") || cleaned.contains("entrepreneur") -> "businessman"
+            cleaned.contains("doctor") || cleaned.contains("ডাক্তার") -> "doctor"
+            cleaned.contains("teacher") || cleaned.contains("শিক্ষক") -> "teacher"
+            cleaned.contains("farmer") || cleaned.contains("কৃষক") -> "farmer"
+            cleaned.contains("shop") || cleaned.contains("দোকান") -> "shopkeeper"
+            cleaned.contains("student") || cleaned.contains("ছাত্র") -> "student"
+            cleaned.contains("police") || cleaned.contains("পুলিশ") -> "police"
+            cleaned.contains("imam") || cleaned.contains("হুজুর") -> "huzur_imam"
+            cleaned.contains("elder") || cleaned.contains("মুরব্বি") || cleaned.contains("বৃদ্ধ") -> "village_elder"
+            cleaned.contains("woman") || cleaned.contains("girl") || cleaned.contains("female") || cleaned.contains("নারী") || cleaned.contains("মা") -> "mother"
+            cleaned.contains("father") || cleaned.contains("বাবা") -> "father"
+            cleaned.contains("worker") || cleaned.contains("শ্রমিক") -> "worker"
+            cleaned.contains("politician") || cleaned.contains("নেতা") -> "politician"
+            cleaned.contains("tech") || cleaned.contains("coder") || cleaned.contains("developer") || cleaned.contains("freelanc") -> "tech_expert"
+            else -> fallback
+        }
+    }
+
+    private fun resolveBackgroundExpression(
+        exprHint: String,
+        text: String,
+        fallback: CharacterExpression
+    ): CharacterExpression {
+        val h = exprHint.trim().lowercase()
+        return when {
+            h.contains("happy") || h.contains("smile") || h.contains("joy") -> CharacterExpression.HAPPY
+            h.contains("sad") || h.contains("cry") -> CharacterExpression.SAD_CRYING
+            h.contains("angry") || h.contains("mad") || h.contains("warn") -> CharacterExpression.ANGRY_WARNING
+            h.contains("shock") || h.contains("surpris") -> CharacterExpression.SHOCKED
+            h.contains("worr") || h.contains("fear") -> CharacterExpression.THINKING_CONFUSED
+            CastDirector.isLaughingScene(text) -> CharacterExpression.HAPPY
+            CastDirector.isShockedCue(text) -> CharacterExpression.SHOCKED
+            listOf("রাগ", "ক্ষুব্ধ", "সাবধান", "ধমক", "প্রতারণা", "ক্ষতি", "ভুল").any { text.contains(it) } -> CharacterExpression.ANGRY_WARNING
+            listOf("দুঃখ", "কান্না", "কষ্ট", "মন খারাপ").any { text.contains(it) } -> CharacterExpression.SAD_CRYING
+            listOf("সফল", "লাভ", "আয়", "আয়", "খুশি", "স্বপ্ন", "আনন্দ").any { text.contains(it) } -> CharacterExpression.HAPPY
+            else -> fallback
         }
     }
 
