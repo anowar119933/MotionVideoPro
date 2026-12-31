@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -54,7 +55,7 @@ object InteractivePlatformMockup {
         return when {
             listOf("ফর্ম", "ফরম", "পূরণ", "আবেদন", "রেজিস্ট্রেশন", "সাইন আপ", "লগইন", "একটা অ্যাকাউন্ট", "অ্যাকাউন্ট খুল", "form", "fill", "register", "signup", "sign up", "login", "apply now").any { hay.contains(it) } ->
                 "form"
-            listOf("সেন্ড মানি", "ক্যাশ আউট", "পেমেন্ট", "পিন দিন", "চেকআউট", "টাকা পাঠান", "send money", "cash out", "payment", "checkout").any { hay.contains(it) } &&
+            listOf("সেন্ড মানি", "ক্যাশ আউট", "পেমেন্ট", "পিন দিন", "চেকআউট", "টাকা পাঠান", "ব্যালেন্স", "রিচার্জ", "বিল পে", "অ্যাড মানি", "সেভিংস", "অ্যাপ", "send money", "cash out", "payment", "checkout", "balance", "recharge", "bill pay", "app").any { hay.contains(it) } &&
                 matchedBrand?.group == "mfs" ->
                 "payment"
             isAi && listOf("লিখ", "জিজ্ঞেস", "প্রম্পট", "সার্চ", "তৈরি", "বলুন", "ask", "prompt", "type", "write", "chat", "generate").any { hay.contains(it) } ->
@@ -369,18 +370,381 @@ object InteractivePlatformMockup {
     }
 
     // =========================================================================
-    // 4. LIVE PAYMENT / MFS CHECKOUT MOCKUP (bKash, Nagad, Rocket, Upay, Visa)
+    // 4. AUTHENTIC MFS MOBILE APP MOCKUPS (bKash, Nagad, Rocket) + CHECKOUT
     // =========================================================================
     private fun drawLivePaymentMockup(
         canvas: Canvas, cx: Float, cy: Float, boxW: Float, boxH: Float,
         brand: BrandSpec?, infoText: String, ctaText: String,
         dark: Boolean, prog: Float, t: Float, font: Typeface?
     ) {
+        val activeBrand = brand ?: PhpBrandCatalog.BRAND_MAP["bkash"]!!
+        when (activeBrand.key) {
+            "bkash", "nagad", "rocket" -> drawAuthenticMfsHomeScreen(
+                canvas = canvas, cx = cx, cy = cy, boxW = boxW, boxH = boxH,
+                brandKey = activeBrand.key, prog = prog, t = t, font = font
+            )
+            else -> drawGenericPaymentCheckout(
+                canvas = canvas, cx = cx, cy = cy, boxW = boxW, boxH = boxH,
+                activeBrand = activeBrand, ctaText = ctaText, dark = dark, prog = prog, t = t, font = font
+            )
+        }
+    }
+
+    private fun drawAuthenticMfsHomeScreen(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        boxW: Float,
+        boxH: Float,
+        brandKey: String,
+        prog: Float,
+        t: Float,
+        font: Typeface?
+    ) {
+        val h = boxH * 0.98f
+        val w = min(boxW * 0.72f, h * 0.56f)
+        val r = RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+        val cr = w * 0.145f
+        val isBkash = brandKey == "bkash"
+        val isNagad = brandKey == "nagad"
+
+        val primary = when {
+            isBkash -> 0xFFE2136E.toInt()
+            isNagad -> 0xFFF76707.toInt()
+            else -> 0xFF8C3494.toInt()
+        }
+        val secondary = when {
+            isBkash -> 0xFFC20E5E.toInt()
+            isNagad -> 0xFFE11D48.toInt()
+            else -> 0xFF6A1B75.toInt()
+        }
+
+        // Drop shadow & metallic outer phone frame
+        fill.color = 0x77000000
+        canvas.drawRoundRect(RectF(r.left - 3f, r.top + 8f, r.right + 3f, r.bottom + 14f), cr, cr, fill)
+        val outer = RectF(r.left - w * 0.03f, r.top - w * 0.03f, r.right + w * 0.03f, r.bottom + w * 0.03f)
+        fill.color = 0xFF1F2937.toInt()
+        canvas.drawRoundRect(outer, cr * 1.06f, cr * 1.06f, fill)
+        stroke.color = 0xFF94A3B8.toInt(); stroke.strokeWidth = max(1.8f, w * 0.012f)
+        canvas.drawRoundRect(outer, cr * 1.06f, cr * 1.06f, stroke)
+
+        // Clip inside rounded phone display
+        canvas.save()
+        val screenClip = Path().apply { addRoundRect(r, cr, cr, Path.Direction.CW) }
+        canvas.clipPath(screenClip)
+
+        // Crisp light app background
+        fill.color = 0xFFF5F6FA.toInt()
+        canvas.drawRect(r, fill)
+
+        // Brand-colored top header panel
+        val headerBottom = r.top + h * (if (isNagad) 0.355f else 0.365f)
+        fill.shader = LinearGradient(r.left, r.top, r.right, headerBottom, primary, secondary, Shader.TileMode.CLAMP)
+        canvas.drawRect(r.left, r.top, r.right, headerBottom, fill)
+        fill.shader = null
+
+        // Subtle decorative highlight glow in header
+        fill.color = Color.argb(30, 255, 255, 255)
+        canvas.drawCircle(r.right - w * 0.08f, r.top + h * 0.14f, w * 0.42f, fill)
+
+        // Status bar (9:41 + notch + signal dots)
+        val statusY = r.top + h * 0.038f
+        text.typeface = Typeface.create(font ?: Typeface.DEFAULT_BOLD, Typeface.BOLD)
+        text.textAlign = Paint.Align.LEFT; text.color = Color.WHITE; text.textSize = w * 0.048f
+        canvas.drawText("9:41", r.left + w * 0.09f, statusY, text)
+        fill.color = 0xFF0B0F19.toInt()
+        canvas.drawRoundRect(RectF(cx - w * 0.18f, r.top + h * 0.010f, cx + w * 0.18f, r.top + h * 0.042f), w * 0.04f, w * 0.04f, fill)
+        // Mini battery icon
+        fill.color = Color.WHITE
+        canvas.drawRoundRect(RectF(r.right - w * 0.14f, statusY - w * 0.030f, r.right - w * 0.075f, statusY - w * 0.002f), 2f, 2f, fill)
+        // Bell notification dot on top right
+        stroke.color = Color.WHITE; stroke.strokeWidth = max(1.4f, w * 0.010f)
+        val bellCx = r.right - w * 0.11f; val bellCy = r.top + h * 0.092f
+        canvas.drawCircle(bellCx, bellCy, w * 0.026f, stroke)
+        fill.color = Color.WHITE; canvas.drawCircle(bellCx, bellCy + w * 0.032f, w * 0.010f, fill)
+
+        // Authentic Header Brand Wordmark + White Vector Emblem
+        val logoCy = r.top + h * 0.128f
+        if (isBkash) {
+            text.textAlign = Paint.Align.RIGHT; text.color = Color.WHITE; text.textSize = w * 0.125f
+            canvas.drawText("bKash", cx + w * 0.06f, logoCy + text.textSize * 0.34f, text)
+            drawBkashBirdWhite(canvas, cx + w * 0.19f, logoCy, w * 0.22f)
+        } else if (isNagad) {
+            drawNagadSwirlWhite(canvas, cx - w * 0.17f, logoCy, w * 0.20f)
+            text.textAlign = Paint.Align.LEFT; text.color = Color.WHITE; text.textSize = w * 0.14f
+            canvas.drawText("নগদ", cx - w * 0.03f, logoCy + text.textSize * 0.34f, text)
+        } else {
+            drawRocketPlaneWhite(canvas, cx - w * 0.22f, logoCy, w * 0.19f)
+            text.textAlign = Paint.Align.LEFT; text.color = Color.WHITE; text.textSize = w * 0.122f
+            canvas.drawText("Rocket", cx - w * 0.08f, logoCy + text.textSize * 0.34f, text)
+        }
+
+        // User avatar & Bengali greeting row
+        val avR = w * 0.088f
+        val avCx = r.left + w * 0.15f
+        val avCy = r.top + h * 0.240f
+        fill.color = Color.WHITE; canvas.drawCircle(avCx, avCy, avR * 1.08f, fill)
+        fill.color = 0xFFE2E8F0.toInt(); canvas.drawCircle(avCx, avCy, avR, fill)
+        // Friendly minimal bust avatar
+        fill.color = 0xFF334155.toInt()
+        canvas.drawOval(RectF(avCx - avR * 0.62f, avCy + avR * 0.12f, avCx + avR * 0.62f, avCy + avR * 1.06f), fill)
+        fill.color = 0xFFD9A37F.toInt()
+        canvas.drawCircle(avCx, avCy - avR * 0.14f, avR * 0.36f, fill)
+        fill.color = 0xFF1E293B.toInt()
+        canvas.drawArc(RectF(avCx - avR * 0.37f, avCy - avR * 0.52f, avCx + avR * 0.37f, avCy - avR * 0.04f), 180f, 180f, true, fill)
+
+        text.textAlign = Paint.Align.LEFT
+        text.color = Color.argb(225, 255, 255, 255); text.textSize = w * 0.056f
+        val greet = if (isNagad) "শুভ সকাল," else "আসসালামু আলাইকুম,"
+        val name = when {
+            isBkash -> "সাকিব"
+            isNagad -> "তানভীর"
+            else -> "রাফি"
+        }
+        canvas.drawText(greet, avCx + avR * 1.35f, avCy - avR * 0.16f, text)
+        text.color = Color.WHITE; text.textSize = w * 0.082f
+        canvas.drawText(name, avCx + avR * 1.35f, avCy + avR * 0.62f, text)
+
+        // Elevated White "Tap for Balance" Pill overlapping header bottom
+        val balTop = headerBottom - h * 0.046f
+        val balRect = RectF(r.left + w * 0.07f, balTop, r.right - w * 0.07f, balTop + h * 0.088f)
+        fill.color = 0x24000000
+        canvas.drawRoundRect(RectF(balRect.left, balRect.top + 3f, balRect.right, balRect.bottom + 5f), balRect.height() * 0.24f, balRect.height() * 0.24f, fill)
+        fill.color = Color.WHITE
+        canvas.drawRoundRect(balRect, balRect.height() * 0.24f, balRect.height() * 0.24f, fill)
+
+        // Wallet icon inside balance pill
+        val wlCx = balRect.left + w * 0.095f; val wlCy = balRect.centerY()
+        val wlS = w * 0.052f
+        fill.color = withAlpha(primary, 36)
+        canvas.drawRoundRect(RectF(wlCx - wlS, wlCy - wlS * 0.78f, wlCx + wlS, wlCy + wlS * 0.78f), wlS * 0.28f, wlS * 0.28f, fill)
+        stroke.color = primary; stroke.strokeWidth = max(1.5f, w * 0.011f)
+        canvas.drawRoundRect(RectF(wlCx - wlS, wlCy - wlS * 0.78f, wlCx + wlS, wlCy + wlS * 0.78f), wlS * 0.28f, wlS * 0.28f, stroke)
+        fill.color = primary; canvas.drawCircle(wlCx + wlS * 0.50f, wlCy, wlS * 0.16f, fill)
+
+        val revealBal = prog >= 0.45f || sin(t * 2.2f) > 0.35f
+        val balLabel = when {
+            revealBal && isBkash -> "৳ ১২,৫০০.০০"
+            revealBal && isNagad -> "৳ ৮,৪৫০.০০"
+            revealBal -> "৳ ১৫,২০০.০০"
+            isNagad -> "ব্যালেন্স জানতে ট্যাপ"
+            else -> "Tap for Balance"
+        }
+        text.textAlign = Paint.Align.LEFT
+        text.color = if (revealBal) primary else 0xFF1E293B.toInt()
+        text.textSize = w * (if (revealBal) 0.072f else 0.058f)
+        canvas.drawText(balLabel, balRect.left + w * 0.185f, balRect.centerY() + text.textSize * 0.33f, text)
+        text.textAlign = Paint.Align.RIGHT; text.color = 0xFF94A3B8.toInt(); text.textSize = w * 0.08f
+        canvas.drawText("›", balRect.right - w * 0.05f, balRect.centerY() + text.textSize * 0.28f, text)
+
+        // Authentic Bengali Service Grid
+        val gridTop = balRect.bottom + h * 0.028f
+        val navTop = r.bottom - h * 0.105f
+        if (isNagad) {
+            val items = listOf("টাকা পাঠান", "ক্যাশ আউট", "রিচার্জ", "বিল পে", "মার্চেন্ট", "সেভিংস", "লোন", "সব সেবা")
+            val cols = 4; val rows = 2
+            val cardW = (w * 0.88f) / cols; val cardH = h * 0.122f
+            val startX = r.left + w * 0.06f
+            val bgCard = RectF(startX, gridTop, r.right - w * 0.06f, gridTop + cardH * rows + 4f)
+            fill.color = Color.WHITE; canvas.drawRoundRect(bgCard, w * 0.05f, w * 0.05f, fill)
+            items.forEachIndexed { idx, label ->
+                val c = idx % cols; val ro = idx / cols
+                val tCx = startX + cardW * (c + 0.5f)
+                val tCy = gridTop + cardH * (ro + 0.42f)
+                drawServiceTileIcon(canvas, tCx, tCy, w * 0.105f, idx, primary, 0xFFEA580C.toInt())
+                text.textAlign = Paint.Align.CENTER; text.color = 0xFF334155.toInt(); text.textSize = w * 0.042f
+                canvas.drawText(label, tCx, tCy + w * 0.115f, text)
+            }
+            // Authentic Nagad orange-gold promo banner
+            val banTop = bgCard.bottom + h * 0.024f
+            val banBot = (navTop - h * 0.028f).coerceAtLeast(banTop + h * 0.09f)
+            val banRect = RectF(r.left + w * 0.06f, banTop, r.right - w * 0.06f, banBot)
+            fill.shader = LinearGradient(banRect.left, banRect.top, banRect.right, banRect.bottom, 0xFFF97316.toInt(), 0xFFDC2626.toInt(), Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(banRect, w * 0.05f, w * 0.05f, fill); fill.shader = null
+            text.textAlign = Paint.Align.LEFT; text.color = Color.WHITE; text.textSize = w * 0.052f
+            canvas.drawText("নগদ ডাবল বোনাস", banRect.left + w * 0.05f, banRect.centerY() - w * 0.015f, text)
+            fill.color = 0xFF7F1D1D.toInt()
+            canvas.drawRoundRect(RectF(banRect.left + w * 0.05f, banRect.centerY() + w * 0.015f, banRect.left + w * 0.36f, banRect.centerY() + w * 0.082f), 8f, 8f, fill)
+            text.color = Color.WHITE; text.textSize = w * 0.036f
+            canvas.drawText("অফার দেখুন", banRect.left + w * 0.095f, banRect.centerY() + w * 0.060f, text)
+            // Mini promo coin emblem on banner right
+            fill.color = 0xFFFACC15.toInt(); canvas.drawCircle(banRect.right - w * 0.14f, banRect.centerY(), w * 0.08f, fill)
+            text.textAlign = Paint.Align.CENTER; text.color = 0xFF9A3412.toInt(); text.textSize = w * 0.09f
+            canvas.drawText("৳", banRect.right - w * 0.14f, banRect.centerY() + text.textSize * 0.34f, text)
+        } else {
+            val items = if (isBkash) {
+                listOf("সেন্ড মানি", "রিচার্জ", "ক্যাশ আউট", "পেমেন্ট", "বিল পে", "অ্যাড মানি", "সেভিংস", "রেমিট্যান্স", "বিকাশ টু")
+            } else {
+                listOf("সেন্ড মানি", "রিচার্জ", "ক্যাশ আউট", "পেমেন্ট", "বিল পে", "অ্যাড মানি", "সেভিংস", "ব্যাংক", "স্টেটমেন্ট")
+            }
+            val cols = 3; val rows = 3
+            val gap = w * 0.032f
+            val cardW = (w * 0.86f - gap * (cols - 1)) / cols
+            val cardH = ((navTop - gridTop - h * 0.030f) - gap * (rows - 1)) / rows
+            val startX = r.left + w * 0.07f
+            val altAccent = if (isBkash) 0xFF0D9488.toInt() else 0xFF7C3AED.toInt()
+            items.forEachIndexed { idx, label ->
+                val c = idx % cols; val ro = idx / cols
+                val left = startX + c * (cardW + gap)
+                val top = gridTop + ro * (cardH + gap)
+                val tile = RectF(left, top, left + cardW, top + cardH)
+                fill.color = 0x10000000
+                canvas.drawRoundRect(RectF(tile.left, tile.top + 2f, tile.right, tile.bottom + 3f), w * 0.042f, w * 0.042f, fill)
+                fill.color = Color.WHITE
+                canvas.drawRoundRect(tile, w * 0.042f, w * 0.042f, fill)
+                drawServiceTileIcon(canvas, tile.centerX(), tile.top + tile.height() * 0.40f, min(cardW, cardH) * 0.46f, idx, primary, altAccent)
+                text.textAlign = Paint.Align.CENTER; text.color = 0xFF1E293B.toInt(); text.textSize = w * 0.045f
+                canvas.drawText(label, tile.centerX(), tile.bottom - tile.height() * 0.14f, text)
+            }
+        }
+
+        // Bottom Navigation Bar with raised center circular FAB
+        fill.color = Color.WHITE
+        canvas.drawRect(r.left, navTop, r.right, r.bottom, fill)
+        stroke.color = 0xFFE2E8F0.toInt(); stroke.strokeWidth = 2f
+        canvas.drawLine(r.left, navTop, r.right, navTop, stroke)
+
+        val navLabels = listOf("Home", "QR", "Inbox", "Me")
+        val navXs = floatArrayOf(r.left + w * 0.13f, r.left + w * 0.30f, r.right - w * 0.30f, r.right - w * 0.13f)
+        navLabels.forEachIndexed { i, lbl ->
+            val col = if (i == 0) primary else 0xFF64748B.toInt()
+            fill.color = col
+            canvas.drawCircle(navXs[i], navTop + h * 0.036f, w * 0.028f, fill)
+            text.textAlign = Paint.Align.CENTER; text.color = col; text.textSize = w * 0.038f
+            canvas.drawText(lbl, navXs[i], navTop + h * 0.080f, text)
+        }
+
+        // Raised Center QR / Brand FAB
+        val fabR = w * 0.095f
+        val fabCy = navTop + h * 0.015f
+        fill.color = Color.WHITE; canvas.drawCircle(cx, fabCy, fabR * 1.18f, fill)
+        fill.shader = LinearGradient(cx - fabR, fabCy - fabR, cx + fabR, fabCy + fabR, primary, secondary, Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, fabCy, fabR, fill); fill.shader = null
+        if (isNagad) {
+            drawNagadSwirlWhite(canvas, cx, fabCy, fabR * 1.25f)
+        } else {
+            // Crisp QR icon grid
+            fill.color = Color.WHITE
+            val qs = fabR * 0.28f
+            canvas.drawRect(RectF(cx - qs * 1.4f, fabCy - qs * 1.4f, cx - qs * 0.2f, fabCy - qs * 0.2f), fill)
+            canvas.drawRect(RectF(cx + qs * 0.2f, fabCy - qs * 1.4f, cx + qs * 1.4f, fabCy - qs * 0.2f), fill)
+            canvas.drawRect(RectF(cx - qs * 1.4f, fabCy + qs * 0.2f, cx - qs * 0.2f, fabCy + qs * 1.4f), fill)
+            canvas.drawRect(RectF(cx + qs * 0.3f, fabCy + qs * 0.3f, cx + qs * 1.3f, fabCy + qs * 1.3f), fill)
+        }
+
+        canvas.restore()
+    }
+
+    private fun drawServiceTileIcon(
+        canvas: Canvas, cx: Float, cy: Float, s: Float, idx: Int, c1: Int, c2: Int
+    ) {
+        val col = if (idx % 2 == 0) c1 else c2
+        fill.color = withAlpha(col, 34)
+        canvas.drawCircle(cx, cy, s * 0.56f, fill)
+        stroke.color = col; stroke.strokeWidth = max(1.6f, s * 0.085f)
+        fill.color = col
+        when (idx % 6) {
+            0 -> { // Send Money (৳ coin + arrows)
+                canvas.drawCircle(cx + s * 0.06f, cy, s * 0.30f, stroke)
+                text.textAlign = Paint.Align.CENTER; text.color = col; text.textSize = s * 0.36f
+                canvas.drawText("৳", cx + s * 0.06f, cy + text.textSize * 0.34f, text)
+            }
+            1 -> { // Mobile Recharge
+                canvas.drawRoundRect(RectF(cx - s * 0.22f, cy - s * 0.34f, cx + s * 0.22f, cy + s * 0.34f), s * 0.08f, s * 0.08f, stroke)
+                canvas.drawLine(cx - s * 0.06f, cy + s * 0.22f, cx + s * 0.06f, cy + s * 0.22f, stroke)
+            }
+            2 -> { // Cash Out / Hand
+                canvas.drawRoundRect(RectF(cx - s * 0.34f, cy - s * 0.14f, cx + s * 0.34f, cy + s * 0.24f), s * 0.07f, s * 0.07f, stroke)
+                canvas.drawCircle(cx, cy + s * 0.05f, s * 0.09f, fill)
+            }
+            3 -> { // Shopping Bag / Payment
+                canvas.drawRoundRect(RectF(cx - s * 0.28f, cy - s * 0.10f, cx + s * 0.28f, cy + s * 0.34f), s * 0.07f, s * 0.07f, stroke)
+                canvas.drawArc(RectF(cx - s * 0.16f, cy - s * 0.32f, cx + s * 0.16f, cy + s * 0.06f), 180f, 180f, false, stroke)
+            }
+            4 -> { // Bill Pay receipt
+                canvas.drawRoundRect(RectF(cx - s * 0.24f, cy - s * 0.32f, cx + s * 0.24f, cy + s * 0.32f), s * 0.06f, s * 0.06f, stroke)
+                canvas.drawLine(cx - s * 0.12f, cy - s * 0.10f, cx + s * 0.12f, cy - s * 0.10f, stroke)
+                canvas.drawLine(cx - s * 0.12f, cy + s * 0.08f, cx + s * 0.08f, cy + s * 0.08f, stroke)
+            }
+            else -> { // Add Money / Savings / Bank
+                canvas.drawCircle(cx, cy + s * 0.04f, s * 0.28f, stroke)
+                canvas.drawLine(cx - s * 0.12f, cy + s * 0.04f, cx + s * 0.12f, cy + s * 0.04f, stroke)
+                canvas.drawLine(cx, cy - s * 0.08f, cx, cy + s * 0.16f, stroke)
+            }
+        }
+    }
+
+    private fun drawBkashBirdWhite(canvas: Canvas, cx: Float, cy: Float, size: Float) {
+        val r = size * 0.48f
+        fill.color = Color.WHITE
+        // Origami bKash bird wing triangles
+        val wing1 = Path().apply {
+            moveTo(cx - r * 0.85f, cy - r * 0.65f)
+            lineTo(cx + r * 0.15f, cy - r * 0.40f)
+            lineTo(cx - r * 0.18f, cy + r * 0.22f); close()
+        }
+        val wing2 = Path().apply {
+            moveTo(cx - r * 0.18f, cy + r * 0.22f)
+            lineTo(cx + r * 0.15f, cy - r * 0.40f)
+            lineTo(cx + r * 0.68f, cy + r * 0.18f); close()
+        }
+        val tail = Path().apply {
+            moveTo(cx - r * 0.20f, cy + r * 0.20f)
+            lineTo(cx + r * 0.25f, cy + r * 0.25f)
+            lineTo(cx - r * 0.42f, cy + r * 0.90f); close()
+        }
+        val beak = Path().apply {
+            moveTo(cx + r * 0.62f, cy + r * 0.02f)
+            lineTo(cx + r * 0.95f, cy - r * 0.06f)
+            lineTo(cx + r * 0.72f, cy + r * 0.20f); close()
+        }
+        canvas.drawPath(wing1, fill)
+        fill.color = Color.argb(235, 255, 255, 255); canvas.drawPath(wing2, fill)
+        fill.color = Color.argb(215, 255, 255, 255); canvas.drawPath(tail, fill)
+        fill.color = Color.WHITE; canvas.drawPath(beak, fill)
+    }
+
+    private fun drawNagadSwirlWhite(canvas: Canvas, cx: Float, cy: Float, size: Float) {
+        val r = size * 0.45f
+        stroke.color = Color.WHITE; stroke.strokeWidth = max(2f, r * 0.24f)
+        canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), 40f, 250f, false, stroke)
+        // Floating curved coin arcs
+        fill.color = Color.WHITE
+        canvas.drawCircle(cx, cy + r * 0.05f, r * 0.34f, fill)
+        text.textAlign = Paint.Align.CENTER; text.color = 0xFFF76707.toInt(); text.textSize = r * 0.48f
+        canvas.drawText("৳", cx, cy + r * 0.22f, text)
+        stroke.strokeWidth = max(1.5f, r * 0.14f)
+        canvas.drawArc(RectF(cx - r * 0.45f, cy - r * 1.05f, cx + r * 0.85f, cy + r * 0.15f), 205f, 80f, false, stroke)
+    }
+
+    private fun drawRocketPlaneWhite(canvas: Canvas, cx: Float, cy: Float, size: Float) {
+        val r = size * 0.46f
+        fill.color = Color.WHITE
+        val plane = Path().apply {
+            moveTo(cx + r * 0.90f, cy - r * 0.50f)
+            lineTo(cx - r * 0.85f, cy + r * 0.02f)
+            lineTo(cx - r * 0.15f, cy + r * 0.24f)
+            lineTo(cx + r * 0.08f, cy + r * 0.88f); close()
+        }
+        canvas.drawPath(plane, fill)
+        fill.color = 0xFF8C3494.toInt()
+        val fold = Path().apply {
+            moveTo(cx + r * 0.90f, cy - r * 0.50f)
+            lineTo(cx - r * 0.15f, cy + r * 0.24f)
+            lineTo(cx + r * 0.06f, cy + r * 0.40f); close()
+        }
+        canvas.drawPath(fold, fill)
+    }
+
+    private fun drawGenericPaymentCheckout(
+        canvas: Canvas, cx: Float, cy: Float, boxW: Float, boxH: Float,
+        activeBrand: BrandSpec, ctaText: String,
+        dark: Boolean, prog: Float, t: Float, font: Typeface?
+    ) {
         val w = min(boxW * 0.68f, boxH * 0.66f)
         val h = boxH * 0.96f
         val r = RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
         val cr = w * 0.14f
-        val activeBrand = brand ?: PhpBrandCatalog.BRAND_MAP["bkash"]!!
         val accent = activeBrand.primaryColor
 
         drawFrameChrome(canvas, r, cr, activeBrand.displayName, accent, dark, isPhone = true)

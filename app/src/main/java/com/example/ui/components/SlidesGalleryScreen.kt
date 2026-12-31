@@ -317,66 +317,72 @@ private fun SlideItemCard(
             .clickable { onTapCustomize() }
             .testTag("slide_item_card_${slide.index}")
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Mini 3D Icon + Newspaper theme thumbnail
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .background(Color(slide.theme.bgTopHex), RoundedCornerShape(14.dp))
-                    .border(1.5.dp, slide.theme.previewAccent, RoundedCornerShape(14.dp))
-                    .clickable { onTapPreview() },
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawIntoCanvas { c ->
-                        if (slide.layoutType == SlideLayoutType.CHARACTER_SPEECH &&
-                            slide.characterScene != CharacterScene.NONE
-                        ) {
-                            BangladeshiCharacters.drawCharacter(
-                                canvas = c.nativeCanvas,
-                                scene = slide.characterScene,
-                                cx = size.width / 2f,
-                                cy = size.height * 0.57f,
-                                size = size.minDimension * 0.88f,
-                                t = slide.index * 0.7f,
-                                beat = 0.4f,
-                                roleId = slide.characterRoleId
-                            )
-                        } else {
-                            val iconEntry = EmojiIconDatabase.findIconByKey(slide.icon3DKey)
-                            PremiumIcons3D.drawIconTile(
-                                canvas = c.nativeCanvas,
-                                type = iconEntry?.baseIcon ?: slide.icon3D,
-                                badgeTopHex = iconEntry?.badgeTopHex ?: slide.theme.accentPrimaryHex,
-                                badgeBottomHex = iconEntry?.badgeBottomHex ?: slide.theme.mastheadBgHex,
-                                rimHex = iconEntry?.rimHex ?: slide.theme.accentSecondaryHex,
-                                cx = size.width / 2f,
-                                cy = size.height / 2f,
-                                radius = size.minDimension * 0.36f,
-                                timeSec = slide.index * 0.7f,
-                                beatLevel = 0.4f
-                            )
-                        }
-                    }
-                }
+                // Mini 3D Icon + Newspaper theme thumbnail
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(3.dp)
-                        .background(StudioSurface.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 3.dp, vertical = 1.dp)
+                        .size(72.dp)
+                        .background(Color(slide.theme.bgTopHex), RoundedCornerShape(14.dp))
+                        .border(1.5.dp, slide.theme.previewAccent, RoundedCornerShape(14.dp))
+                        .clickable { onTapPreview() },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(text = slide.emoji, fontSize = 11.sp)
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawIntoCanvas { c ->
+                            if (slide.layoutType == SlideLayoutType.CHARACTER_SPEECH &&
+                                slide.characterScene != CharacterScene.NONE
+                            ) {
+                                BangladeshiCharacters.drawCharacter(
+                                    canvas = c.nativeCanvas,
+                                    scene = slide.characterScene,
+                                    cx = size.width / 2f,
+                                    cy = size.height * 0.57f,
+                                    size = size.minDimension * 0.88f,
+                                    t = slide.index * 0.7f,
+                                    beat = 0.4f,
+                                    roleId = slide.characterRoleId
+                                )
+                            } else {
+                                val iconEntry = EmojiIconDatabase.findIconByKey(slide.icon3DKey)
+                                PremiumIcons3D.drawIconTile(
+                                    canvas = c.nativeCanvas,
+                                    type = iconEntry?.baseIcon ?: slide.icon3D,
+                                    badgeTopHex = iconEntry?.badgeTopHex ?: slide.theme.accentPrimaryHex,
+                                    badgeBottomHex = iconEntry?.badgeBottomHex ?: slide.theme.mastheadBgHex,
+                                    rimHex = iconEntry?.rimHex ?: slide.theme.accentSecondaryHex,
+                                    cx = size.width / 2f,
+                                    cy = size.height / 2f,
+                                    radius = size.minDimension * 0.36f,
+                                    timeSec = slide.index * 0.7f,
+                                    beatLevel = 0.4f
+                                )
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(3.dp)
+                            .background(StudioSurface.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 3.dp, vertical = 1.dp)
+                    ) {
+                        Text(text = slide.emoji, fontSize = 11.sp)
+                    }
                 }
-            }
 
-            Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Surface(
                         onClick = onTapTimingBadge,
                         shape = RoundedCornerShape(8.dp),
@@ -391,67 +397,77 @@ private fun SlideItemCard(
                             fontSize = 11.sp,
                             color = slide.theme.previewAccent,
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
-                }
 
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = slide.text,
-                    fontFamily = NotoSerifBengaliFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                    color = TextPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                val bpSpec = remember(slide.phpCustomSpecJson) {
-                    com.example.phpstudio.BlueprintCustomSpec.fromJsonString(slide.phpCustomSpecJson)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (slide.phpCardStyle.isNotBlank()) {
-                        MiniTag(text = slide.phpCardStyle.uppercase(), tint = CyanPrimary)
-                    } else {
-                        MiniTag(text = slide.layoutType.label, tint = CyanPrimary)
-                    }
-                    if (bpSpec?.cartoon?.needed == true) {
-                        MiniTag(
-                            text = "কার্টুন: ${bpSpec.cartoon.role.ifBlank { bpSpec.cartoon.type }}",
-                            tint = GoldPrimary
-                        )
-                    } else if (slide.speakerLabel.isNotBlank()) {
-                        MiniTag(text = slide.speakerLabel, tint = GoldPrimary)
-                    } else if (slide.statusPillLabel.isNotBlank()) {
-                        MiniTag(
-                            text = slide.statusPillLabel,
-                            tint = Color(slide.statusPillColorHex)
-                        )
-                    }
-                    if (bpSpec?.logo != null && !bpSpec.logo.isEmpty) {
-                        MiniTag(text = "লোগো", tint = GoldPrimary)
-                    }
-                    if (bpSpec?.drawOps?.isNotEmpty() == true) {
-                        MiniTag(text = "${bpSpec.drawOps.size} শেপ", tint = CyanPrimary)
-                    }
-                    if (slide.phpSfxKey.isNotBlank()) {
-                        MiniTag(text = "SFX: ${slide.phpSfxKey}", tint = GoldPrimary)
-                    }
-                    when (FactCheckEngine.effectiveSlideVerdict(slide)) {
-                        VerdictType.RIGHT -> MiniTag(text = "✅ সঠিক", tint = Color(0xFF00E676))
-                        VerdictType.WRONG -> MiniTag(text = "❌ ভুল", tint = Color(0xFFFF2A2A))
-                        VerdictType.NONE -> {}
-                    }
+                    Text(
+                        text = slide.text,
+                        fontFamily = NotoSerifBengaliFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        color = TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+            // Full-width horizontal scrollable badge strip (zero vertical character wrapping!)
+            val bpSpec = remember(slide.phpCustomSpecJson) {
+                com.example.phpstudio.BlueprintCustomSpec.fromJsonString(slide.phpCustomSpecJson)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (slide.phpCardStyle.isNotBlank()) {
+                    MiniTag(text = slide.phpCardStyle.uppercase(), tint = CyanPrimary)
+                } else {
+                    MiniTag(text = slide.layoutType.label, tint = CyanPrimary)
+                }
+                if (bpSpec?.cartoon?.needed == true) {
+                    MiniTag(
+                        text = "কার্টুন: ${bpSpec.cartoon.role.ifBlank { bpSpec.cartoon.type }}",
+                        tint = GoldPrimary
+                    )
+                } else if (slide.speakerLabel.isNotBlank()) {
+                    MiniTag(text = slide.speakerLabel, tint = GoldPrimary)
+                } else if (slide.statusPillLabel.isNotBlank()) {
+                    MiniTag(
+                        text = slide.statusPillLabel,
+                        tint = Color(slide.statusPillColorHex)
+                    )
+                }
+                if (bpSpec?.logo != null && !bpSpec.logo.isEmpty) {
+                    MiniTag(text = "লোগো", tint = GoldPrimary)
+                }
+                if (bpSpec?.drawOps?.isNotEmpty() == true) {
+                    MiniTag(text = "${bpSpec.drawOps.size} শেপ", tint = CyanPrimary)
+                }
+                if (slide.phpSfxKey.isNotBlank()) {
+                    MiniTag(text = "SFX: ${slide.phpSfxKey}", tint = GoldPrimary)
+                }
+                when (FactCheckEngine.effectiveSlideVerdict(slide)) {
+                    VerdictType.RIGHT -> MiniTag(text = "✅ সঠিক", tint = Color(0xFF00E676))
+                    VerdictType.WRONG -> MiniTag(text = "❌ ভুল", tint = Color(0xFFFF2A2A))
+                    VerdictType.NONE -> {}
+                }
+            }
+
+            // Clean spacious action bar (full 48.dp touch targets, zero crowding!)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onMoveUp,
                         enabled = canMoveUp,
@@ -477,7 +493,7 @@ private fun SlideItemCard(
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onTapCustomize,
                         modifier = Modifier.testTag("edit_slide_btn_${slide.index}")
@@ -502,7 +518,6 @@ private fun SlideItemCard(
                     }
                 }
             }
-        }
         }
     }
 }
@@ -572,14 +587,17 @@ private fun OverrideBadgeChip(
 private fun MiniTag(text: String, tint: Color) {
     Box(
         modifier = Modifier
-            .background(tint.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .background(tint.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
+            .border(1.dp, tint.copy(alpha = 0.28f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(
             text = text,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
-            color = tint
+            color = tint,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

@@ -39,7 +39,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
@@ -100,7 +99,6 @@ import com.example.ui.StudioViewModel
 import com.example.ui.components.AppInfoDialog
 import com.example.ui.components.AppScreenshotsDialog
 import com.example.ui.components.BangladeshMapExplorerDialog
-import com.example.ui.components.CustomCartoonCreatorDialog
 import com.example.ui.components.ExportScreen
 import com.example.ui.components.FacebookAdStudioScreen
 import com.example.ui.components.GuidePageScreen
@@ -387,8 +385,6 @@ private fun MotionVideoProApp(
         BackHandler { viewModel.selectTab(StudioTab.STUDIO) }
     }
 
-    var showCartoonCreator by remember { mutableStateOf(false) }
-
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -407,7 +403,6 @@ private fun MotionVideoProApp(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 StudioTopHeader(
-                    onCartoonClick = { showCartoonCreator = true },
                     onProjectsClick = { viewModel.setProjectsDialogVisible(true) },
                     onFbAdClick = { viewModel.setFbAdStudioVisible(true) },
                     onMapClick = { viewModel.setBdMapExplorerVisible(true) },
@@ -788,21 +783,12 @@ private fun MotionVideoProApp(
         )
     }
 
-    if (showCartoonCreator) {
-        CustomCartoonCreatorDialog(
-            initialRoleId = uiState.activeSlide.characterRoleId,
-            onApplied = { msg -> viewModel.showMessage(msg) },
-            onDismiss = { showCartoonCreator = false }
-        )
-    }
-
     // Reference unused string cleanly for clipboard feedback helper
     LaunchedEffect(copiedPromptMsg) { /* bound */ }
 }
 
 @Composable
 private fun StudioTopHeader(
-    onCartoonClick: () -> Unit,
     onProjectsClick: () -> Unit,
     onFbAdClick: () -> Unit,
     onMapClick: () -> Unit,
@@ -828,20 +814,10 @@ private fun StudioTopHeader(
             MotionVideoProLogo(iconSize = 26.dp, compact = true)
 
             Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
             ) {
-                PremiumCompactBoxButton(
-                    text = "Cartoon",
-                    icon = Icons.Default.Face,
-                    accentStart = BtnEmerald,
-                    accentEnd = BtnEmeraldDeep,
-                    onClick = onCartoonClick,
-                    modifier = Modifier.testTag("open_cartoon_creator_button")
-                )
                 PremiumCompactBoxButton(
                     text = "Projects",
                     icon = Icons.Default.FolderOpen,

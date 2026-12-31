@@ -47,15 +47,20 @@ object AuthenticVectorAssets {
     fun resolveGadgetKey(haystack: String): String? {
         val h = haystack.lowercase()
         return when {
+            listOf("earbud", "ইয়ারবাড", "ইয়ারবাড", "airpod", "এয়ারপড", "এয়ারপড", "tws", "wireless bud").any { h.contains(it) } -> "earbuds"
+            listOf("power bank", "powerbank", "পাওয়ার ব্যাংক", "পাওয়ার ব্যাংক", "পাওয়ারব্যাংক").any { h.contains(it) } -> "powerbank"
+            listOf("charger", "চার্জার", "adapter", "অ্যাডাপ্টার", "usb cable", "টাইপ সি", "type-c").any { h.contains(it) } -> "charger"
+            listOf("keyboard", "কিবোর্ড", "কী-বোর্ড", "কীবোর্ড", "typing", "টাইপিং").any { h.contains(it) } -> "keyboard"
+            listOf("smartwatch", "স্মার্টওয়াচ", "স্মার্টওয়াচ", "smart watch", "watch", "ঘড়ি", "ঘড়ি").any { h.contains(it) } -> "smartwatch"
             listOf("laptop", "ল্যাপটপ", "notebook", "নোটবুক", "macbook").any { h.contains(it) } -> "laptop"
             listOf("computer", "কম্পিউটার", "desktop", "ডেস্কটপ", "pc ", " পিসি", "monitor", "মনিটর").any { h.contains(it) } -> "computer"
+            listOf("tablet", "ট্যাবলেট", "ipad", "আইপ্যাড").any { h.contains(it) } -> "tablet"
             listOf("smartphone", "স্মার্টফোন", "mobile", "মোবাইল", "phone", "ফোন", "android phone", "iphone", "আইফোন").any { h.contains(it) } -> "mobile"
-            listOf("tablet", "ট্যাবলেট", "ipad").any { h.contains(it) } -> "tablet"
-            listOf("headphone", "হেডফোন", "earphone", "ইয়ারফোন", "ইয়ারফোন", "airpod").any { h.contains(it) } -> "headphones"
+            listOf("headphone", "হেডফোন", "headset", "হেডসেট", "earphone", "ইয়ারফোন", "ইয়ারফোন").any { h.contains(it) } -> "headphones"
             listOf("camera", "ক্যামেরা", "photo", "ফটো", "video camera", "dslr").any { h.contains(it) } -> "camera"
-            listOf("smartwatch", "স্মার্টওয়াচ", "watch", "ঘড়ি", "ঘড়ি").any { h.contains(it) } -> "smartwatch"
             listOf("microphone", "মাইক্রোফোন", "mic ", "মাইক", "podcast", "ভয়েস", "ভয়েস").any { h.contains(it) } -> "mic"
-            listOf("speaker", "স্পিকার", "audio box", "সাউন্ড বক্স").any { h.contains(it) } -> "speaker"
+            listOf("speaker", "স্পিকার", "audio box", "সাউন্ড বক্স", "bluetooth box", "ব্লুটুথ স্পিকার").any { h.contains(it) } -> "speaker"
+            listOf("router", "রাউটার", "wifi", "ওয়াইফাই", "ওয়াইফাই", "internet", "ইন্টারনেট", "modem", "মডেম").any { h.contains(it) } -> "router"
             listOf("delivery", "ডেলিভারি", "courier", "কুরিয়ার", "কুরিয়ার", "parcel", "পার্সেল").any { h.contains(it) } -> "delivery"
             listOf("product", "পণ্য", "প্রোডাক্ট", "box", "প্যাকেট", "item").any { h.contains(it) } -> "product_box"
             listOf("cart", "শপিং", "shopping", "order", "অর্ডার", "buy", "কিনুন").any { h.contains(it) } -> "cart"
@@ -63,7 +68,6 @@ object AuthenticVectorAssets {
             listOf("bank", "ব্যাংক", "atm", "এটিএম", "account", "অ্যাকাউন্ট").any { h.contains(it) } -> "bank"
             listOf("wallet", "ওয়ালেট", "ওয়ালেট", "মানিব্যাগ", "purse").any { h.contains(it) } -> "wallet"
             listOf("money", "cash", "নগদ টাকা", "বেতন", "salary", "income", "ইনকাম", "আয়", "আয়").any { h.contains(it) } -> "cash_bundle"
-            listOf("wifi", "ওয়াইফাই", "ওয়াইফাই", "internet", "ইন্টারনেট", "router", "রাউটার").any { h.contains(it) } -> "wifi"
             listOf("website", "ওয়েবসাইট", "ওয়েবসাইট", "browser", "ব্রাউজার", "domain").any { h.contains(it) } -> "laptop"
             listOf("gadget", "গ্যাজেট", "device", "ডিভাইস").any { h.contains(it) } -> "mobile"
             else -> null
@@ -638,54 +642,387 @@ object AuthenticVectorAssets {
         stroke.color = OUTLINE; stroke.strokeWidth = outlineW
 
         when (key) {
-            "mobile", "phone" -> {
-                val body = RectF(-r * 0.48f, -r * 0.88f, r * 0.48f, r * 0.88f)
-                fill.color = 0xFF1E293B.toInt(); canvas.drawRoundRect(body, r * 0.16f, r * 0.16f, fill)
+            "mobile", "phone", "smartphone" -> {
+                val body = RectF(-r * 0.46f, -r * 0.88f, r * 0.46f, r * 0.88f)
+                fill.color = 0xFF334155.toInt(); canvas.drawRoundRect(body, r * 0.16f, r * 0.16f, fill)
                 canvas.drawRoundRect(body, r * 0.16f, r * 0.16f, stroke)
-                val scr = RectF(-r * 0.40f, -r * 0.72f, r * 0.40f, r * 0.68f)
-                fill.shader = LinearGradient(scr.left, scr.top, scr.right, scr.bottom, 0xFF38BDF8.toInt(), accentColor, Shader.TileMode.CLAMP)
-                canvas.drawRoundRect(scr, r * 0.09f, r * 0.09f, fill); fill.shader = null
-                // Dynamic island notch
+                val scr = RectF(-r * 0.39f, -r * 0.78f, r * 0.39f, r * 0.74f)
+                fill.shader = LinearGradient(scr.left, scr.top, scr.right, scr.bottom, 0xFF38BDF8.toInt(), 0xFF6366F1.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(scr, r * 0.11f, r * 0.11f, fill); fill.shader = null
+                // Soft wallpaper wave highlight
+                fill.color = Color.argb(60, 255, 255, 255)
+                canvas.drawOval(RectF(-r * 0.55f, -r * 0.15f, r * 0.35f, r * 0.65f), fill)
+                // Notch
                 fill.color = 0xFF0F172A.toInt()
-                canvas.drawRoundRect(RectF(-r * 0.16f, -r * 0.82f, r * 0.16f, -r * 0.74f), r * 0.04f, r * 0.04f, fill)
-                // Crisp app icon grid inside screen
-                val cols = arrayOf(0xFFFFFFFF.toInt(), 0xFFFACC15.toInt(), 0xFF10B981.toInt(), 0xFFF43F5E.toInt())
+                canvas.drawRoundRect(RectF(-r * 0.16f, -r * 0.82f, r * 0.16f, -r * 0.73f), r * 0.045f, r * 0.045f, fill)
+                // Crisp colorful app icon grid
+                val appCols = intArrayOf(
+                    0xFF34D399.toInt(), 0xFF60A5FA.toInt(), 0xFFF472B6.toInt(),
+                    0xFFFBBF24.toInt(), 0xFF818CF8.toInt(), 0xFFFB7185.toInt(),
+                    0xFF2DD4BF.toInt(), 0xFFFFFFFF.toInt(), 0xFFA78BFA.toInt()
+                )
                 for (row in 0..2) for (col in 0..2) {
-                    val ax = -r * 0.23f + col * r * 0.23f
-                    val ay = -r * 0.44f + row * r * 0.24f
-                    fill.color = cols[(row * 3 + col) % cols.size]
-                    canvas.drawRoundRect(RectF(ax - r * 0.075f, ay - r * 0.075f, ax + r * 0.075f, ay + r * 0.075f), r * 0.025f, r * 0.025f, fill)
+                    val ax = -r * 0.22f + col * r * 0.22f
+                    val ay = -r * 0.44f + row * r * 0.23f
+                    fill.color = appCols[row * 3 + col]
+                    canvas.drawRoundRect(RectF(ax - r * 0.072f, ay - r * 0.072f, ax + r * 0.072f, ay + r * 0.072f), r * 0.025f, r * 0.025f, fill)
                 }
-                // Home bar
+                // Dock bar at bottom of screen
+                fill.color = Color.argb(85, 15, 23, 42)
+                canvas.drawRoundRect(RectF(-r * 0.33f, r * 0.48f, r * 0.33f, r * 0.66f), r * 0.06f, r * 0.06f, fill)
+                intArrayOf(0xFF22C55E.toInt(), 0xFF3B82F6.toInt(), 0xFFEF4444.toInt()).forEachIndexed { idx, col ->
+                    fill.color = col
+                    val dx = -r * 0.19f + idx * r * 0.19f
+                    canvas.drawRoundRect(RectF(dx - r * 0.06f, r * 0.51f, dx + r * 0.06f, r * 0.63f), r * 0.022f, r * 0.022f, fill)
+                }
+                // Home pill
                 fill.color = Color.WHITE
-                canvas.drawRoundRect(RectF(-r * 0.18f, r * 0.75f, r * 0.18f, r * 0.80f), r * 0.03f, r * 0.03f, fill)
+                canvas.drawRoundRect(RectF(-r * 0.15f, r * 0.78f, r * 0.15f, r * 0.82f), r * 0.025f, r * 0.025f, fill)
             }
             "laptop" -> {
-                val lid = RectF(-r * 0.78f, -r * 0.62f, r * 0.78f, r * 0.36f)
+                val lid = RectF(-r * 0.78f, -r * 0.64f, r * 0.78f, r * 0.34f)
                 fill.color = 0xFF334155.toInt(); canvas.drawRoundRect(lid, r * 0.09f, r * 0.09f, fill)
                 canvas.drawRoundRect(lid, r * 0.09f, r * 0.09f, stroke)
-                val scr = RectF(-r * 0.68f, -r * 0.52f, r * 0.68f, r * 0.26f)
-                fill.shader = LinearGradient(scr.left, scr.top, scr.right, scr.bottom, 0xFF0EA5E9.toInt(), 0xFF1E1B4B.toInt(), Shader.TileMode.CLAMP)
-                canvas.drawRoundRect(scr, r * 0.04f, r * 0.04f, fill); fill.shader = null
-                // Mini chart bars on screen
-                val bars = floatArrayOf(0.28f, 0.48f, 0.36f, 0.68f, 0.56f)
-                bars.forEachIndexed { idx, bh ->
-                    val bx = -r * 0.44f + idx * r * 0.22f
-                    fill.color = if (idx == 3) 0xFFFACC15.toInt() else 0xFF34D399.toInt()
-                    canvas.drawRoundRect(RectF(bx - r * 0.06f, scr.bottom - r * 0.10f - bh * r * 0.70f, bx + r * 0.06f, scr.bottom - r * 0.10f), r * 0.02f, r * 0.02f, fill)
-                }
-                // Sleek aluminum keyboard base
+                val scr = RectF(-r * 0.69f, -r * 0.54f, r * 0.69f, r * 0.25f)
+                fill.shader = LinearGradient(scr.left, scr.top, scr.right, scr.bottom, 0xFF3B82F6.toInt(), 0xFFEC4899.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(scr, r * 0.045f, r * 0.045f, fill); fill.shader = null
+                // Warm orange highlight swoosh on screen
+                fill.color = Color.argb(145, 251, 146, 60)
+                canvas.drawOval(RectF(-r * 0.10f, -r * 0.30f, r * 0.80f, r * 0.32f), fill)
+                // Clean floating app window cards inside screen
+                fill.color = 0xF5F8FAFC.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.34f, -r * 0.34f, r * 0.42f, r * 0.12f), r * 0.04f, r * 0.04f, fill)
+                fill.color = 0xFF1E293B.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.34f, -r * 0.34f, -r * 0.12f, r * 0.12f), r * 0.03f, r * 0.03f, fill)
+                fill.color = 0xFF60A5FA.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.06f, -r * 0.26f, r * 0.34f, -r * 0.16f), r * 0.02f, r * 0.02f, fill)
+                fill.color = 0xFFCBD5E1.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.06f, -r * 0.10f, r * 0.28f, -r * 0.02f), r * 0.02f, r * 0.02f, fill)
+                // Webcam dot
+                fill.color = 0xFF0F172A.toInt(); canvas.drawCircle(0f, -r * 0.59f, r * 0.025f, fill)
+                // Aluminum keyboard base
                 val base = Path().apply {
-                    moveTo(-r * 0.80f, r * 0.36f)
-                    lineTo(r * 0.80f, r * 0.36f)
-                    lineTo(r * 0.98f, r * 0.60f)
-                    lineTo(-r * 0.98f, r * 0.60f)
+                    moveTo(-r * 0.80f, r * 0.34f)
+                    lineTo(r * 0.80f, r * 0.34f)
+                    lineTo(r * 0.96f, r * 0.62f)
+                    lineTo(-r * 0.96f, r * 0.62f)
                     close()
                 }
-                fill.color = 0xFFCBD5E1.toInt(); canvas.drawPath(base, fill)
+                fill.shader = LinearGradient(0f, r * 0.34f, 0f, r * 0.62f, 0xFFCBD5E1.toInt(), 0xFF94A3B8.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawPath(base, fill); fill.shader = null
                 canvas.drawPath(base, stroke)
+                fill.color = 0xFF64748B.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.20f, r * 0.42f, r * 0.20f, r * 0.48f), r * 0.02f, r * 0.02f, fill)
+                // Lip groove
+                fill.color = 0xFF475569.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.94f, r * 0.58f, r * 0.94f, r * 0.64f), r * 0.03f, r * 0.03f, fill)
+            }
+            "smartwatch" -> {
+                // Dark navy top & bottom silicone straps
+                val topStrap = Path().apply {
+                    moveTo(-r * 0.30f, -r * 0.44f); lineTo(-r * 0.22f, -r * 0.90f)
+                    lineTo(r * 0.28f, -r * 0.90f); lineTo(r * 0.34f, -r * 0.44f); close()
+                }
+                val botStrap = Path().apply {
+                    moveTo(-r * 0.30f, r * 0.44f); lineTo(-r * 0.22f, r * 0.90f)
+                    lineTo(r * 0.28f, r * 0.90f); lineTo(r * 0.34f, r * 0.44f); close()
+                }
+                fill.color = 0xFF334155.toInt()
+                canvas.drawPath(topStrap, fill); canvas.drawPath(topStrap, stroke)
+                canvas.drawPath(botStrap, fill); canvas.drawPath(botStrap, stroke)
+                // Side crown button
+                fill.color = 0xFF64748B.toInt()
+                canvas.drawRoundRect(RectF(r * 0.36f, -r * 0.16f, r * 0.54f, r * 0.06f), r * 0.05f, r * 0.05f, fill)
+                canvas.drawRoundRect(RectF(r * 0.36f, -r * 0.16f, r * 0.54f, r * 0.06f), r * 0.05f, r * 0.05f, stroke)
+                // Metallic watch case
+                val wCase = RectF(-r * 0.48f, -r * 0.48f, r * 0.44f, r * 0.48f)
+                fill.color = 0xFF475569.toInt(); canvas.drawRoundRect(wCase, r * 0.22f, r * 0.22f, fill)
+                canvas.drawRoundRect(wCase, r * 0.22f, r * 0.22f, stroke)
+                // Dark AMOLED screen
+                val scr = RectF(-r * 0.39f, -r * 0.39f, r * 0.35f, r * 0.39f)
+                fill.color = 0xFF0F172A.toInt(); canvas.drawRoundRect(scr, r * 0.16f, r * 0.16f, fill)
+                // Activity progress ring (cyan + emerald)
+                stroke.color = 0xFF334155.toInt(); stroke.strokeWidth = r * 0.065f
+                val ringRect = RectF(-r * 0.28f, -r * 0.28f, r * 0.24f, r * 0.28f)
+                canvas.drawArc(ringRect, 0f, 360f, false, stroke)
+                stroke.color = 0xFF22D3EE.toInt()
+                canvas.drawArc(ringRect, -90f, 250f, false, stroke)
+                stroke.color = 0xFF34D399.toInt()
+                canvas.drawArc(ringRect, 140f, 95f, false, stroke)
+                // Time readout
+                text.color = Color.WHITE; text.textSize = r * 0.22f
+                drawCenteredText(canvas, "10:30", -r * 0.02f, 0f)
+                stroke.color = OUTLINE; stroke.strokeWidth = outlineW
+            }
+            "headphones" -> {
+                // Curved thick padded headband
+                stroke.color = OUTLINE; stroke.strokeWidth = r * 0.26f
+                canvas.drawArc(RectF(-r * 0.68f, -r * 0.72f, r * 0.68f, r * 0.64f), 188f, 164f, false, stroke)
+                stroke.color = 0xFF334155.toInt(); stroke.strokeWidth = r * 0.15f
+                canvas.drawArc(RectF(-r * 0.68f, -r * 0.72f, r * 0.68f, r * 0.64f), 188f, 164f, false, stroke)
+                stroke.color = 0xFF38BDF8.toInt(); stroke.strokeWidth = r * 0.055f
+                canvas.drawArc(RectF(-r * 0.66f, -r * 0.70f, r * 0.66f, r * 0.62f), 205f, 130f, false, stroke)
+                // Side hinge brackets
+                stroke.color = OUTLINE; stroke.strokeWidth = outlineW
+                fill.color = 0xFF64748B.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.72f, -r * 0.08f, -r * 0.56f, r * 0.14f), r * 0.04f, r * 0.04f, fill)
+                canvas.drawRoundRect(RectF(r * 0.56f, -r * 0.08f, r * 0.72f, r * 0.14f), r * 0.04f, r * 0.04f, fill)
+                // Outer shells & plush cushions
+                val leftOuter = RectF(-r * 0.84f, 0f, -r * 0.44f, r * 0.68f)
+                val rightOuter = RectF(r * 0.44f, 0f, r * 0.84f, r * 0.68f)
+                fill.shader = LinearGradient(leftOuter.left, 0f, leftOuter.right, r * 0.68f, 0xFF38BDF8.toInt(), 0xFF1E3A5F.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(leftOuter, r * 0.22f, r * 0.22f, fill); canvas.drawRoundRect(leftOuter, r * 0.22f, r * 0.22f, stroke)
+                canvas.drawRoundRect(rightOuter, r * 0.22f, r * 0.22f, fill); canvas.drawRoundRect(rightOuter, r * 0.22f, r * 0.22f, stroke)
+                fill.shader = null
+                fill.color = 0xFF1E293B.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.54f, r * 0.06f, -r * 0.34f, r * 0.64f), r * 0.12f, r * 0.12f, fill)
+                canvas.drawRoundRect(RectF(-r * 0.54f, r * 0.06f, -r * 0.34f, r * 0.64f), r * 0.12f, r * 0.12f, stroke)
+                canvas.drawRoundRect(RectF(r * 0.34f, r * 0.06f, r * 0.54f, r * 0.64f), r * 0.12f, r * 0.12f, fill)
+                canvas.drawRoundRect(RectF(r * 0.34f, r * 0.06f, r * 0.54f, r * 0.64f), r * 0.12f, r * 0.12f, stroke)
+            }
+            "earbuds" -> {
+                val bob = sin(timeSec * 3.0f) * r * 0.04f
+                // Left earbud hovering out of case
+                canvas.save()
+                canvas.translate(-r * 0.30f, -r * 0.38f + bob)
+                canvas.rotate(-16f)
+                fill.color = 0xFFF8FAFC.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.09f, 0f, r * 0.09f, r * 0.42f), r * 0.06f, r * 0.06f, fill)
+                canvas.drawRoundRect(RectF(-r * 0.09f, 0f, r * 0.09f, r * 0.42f), r * 0.06f, r * 0.06f, stroke)
+                canvas.drawOval(RectF(-r * 0.22f, -r * 0.26f, r * 0.24f, r * 0.12f), fill)
+                canvas.drawOval(RectF(-r * 0.22f, -r * 0.26f, r * 0.24f, r * 0.12f), stroke)
+                fill.color = 0xFF1E293B.toInt()
+                canvas.drawOval(RectF(r * 0.04f, -r * 0.18f, r * 0.18f, -r * 0.04f), fill)
+                canvas.restore()
+                // Right earbud hovering out of case
+                canvas.save()
+                canvas.translate(r * 0.30f, -r * 0.38f - bob)
+                canvas.rotate(16f)
+                fill.color = 0xFFF8FAFC.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.09f, 0f, r * 0.09f, r * 0.42f), r * 0.06f, r * 0.06f, fill)
+                canvas.drawRoundRect(RectF(-r * 0.09f, 0f, r * 0.09f, r * 0.42f), r * 0.06f, r * 0.06f, stroke)
+                canvas.drawOval(RectF(-r * 0.24f, -r * 0.26f, r * 0.22f, r * 0.12f), fill)
+                canvas.drawOval(RectF(-r * 0.24f, -r * 0.26f, r * 0.22f, r * 0.12f), stroke)
+                fill.color = 0xFF1E293B.toInt()
+                canvas.drawOval(RectF(-r * 0.18f, -r * 0.18f, -r * 0.04f, -r * 0.04f), fill)
+                canvas.restore()
+                // Open glossy white charging case
+                val caseLid = RectF(-r * 0.56f, -r * 0.06f, r * 0.56f, r * 0.22f)
+                fill.color = 0xFFE2E8F0.toInt(); canvas.drawRoundRect(caseLid, r * 0.12f, r * 0.12f, fill)
+                canvas.drawRoundRect(caseLid, r * 0.12f, r * 0.12f, stroke)
+                val caseBody = RectF(-r * 0.60f, r * 0.08f, r * 0.60f, r * 0.72f)
+                fill.shader = LinearGradient(0f, caseBody.top, 0f, caseBody.bottom, 0xFFFFFFFF.toInt(), 0xFFCBD5E1.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(caseBody, r * 0.22f, r * 0.22f, fill); fill.shader = null
+                canvas.drawRoundRect(caseBody, r * 0.22f, r * 0.22f, stroke)
+                // Inner rim slots & charge LED
                 fill.color = 0xFF94A3B8.toInt()
-                canvas.drawRoundRect(RectF(-r * 0.22f, r * 0.44f, r * 0.22f, r * 0.54f), r * 0.02f, r * 0.02f, fill)
+                canvas.drawRoundRect(RectF(-r * 0.24f, r * 0.08f, r * 0.24f, r * 0.18f), r * 0.05f, r * 0.05f, fill)
+                fill.color = 0xFF22C55E.toInt(); canvas.drawCircle(0f, r * 0.42f, r * 0.045f, fill)
+            }
+            "tablet" -> {
+                val body = RectF(-r * 0.64f, -r * 0.84f, r * 0.64f, r * 0.84f)
+                fill.color = 0xFF334155.toInt(); canvas.drawRoundRect(body, r * 0.12f, r * 0.12f, fill)
+                canvas.drawRoundRect(body, r * 0.12f, r * 0.12f, stroke)
+                val scr = RectF(-r * 0.54f, -r * 0.72f, r * 0.54f, r * 0.72f)
+                fill.shader = LinearGradient(scr.left, scr.top, scr.right, scr.bottom, 0xFFF59E0B.toInt(), 0xFFEC4899.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(scr, r * 0.06f, r * 0.06f, fill); fill.shader = null
+                // Abstract layered wallpaper shapes (matches vibrant iPad style)
+                canvas.save()
+                val clip = Path().apply { addRoundRect(scr, r * 0.06f, r * 0.06f, Path.Direction.CW) }
+                canvas.clipPath(clip)
+                fill.color = 0xFFEF4444.toInt()
+                canvas.drawOval(RectF(-r * 0.88f, -r * 0.20f, r * 0.30f, r * 0.90f), fill)
+                fill.color = 0xFF7C3AED.toInt()
+                canvas.drawOval(RectF(-r * 0.25f, r * 0.10f, r * 0.88f, r * 1.10f), fill)
+                fill.color = Color.argb(120, 254, 240, 138)
+                canvas.drawCircle(r * 0.24f, -r * 0.32f, r * 0.28f, fill)
+                canvas.restore()
+                // Front camera dot
+                fill.color = 0xFF0F172A.toInt(); canvas.drawCircle(0f, -r * 0.78f, r * 0.025f, fill)
+            }
+            "camera" -> {
+                // Sculpted DSLR body
+                val body = RectF(-r * 0.82f, -r * 0.34f, r * 0.82f, r * 0.62f)
+                fill.color = 0xFF334155.toInt(); canvas.drawRoundRect(body, r * 0.16f, r * 0.16f, fill)
+                canvas.drawRoundRect(body, r * 0.16f, r * 0.16f, stroke)
+                // Side shutter grip & top dial
+                fill.color = 0xFF1E293B.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.80f, -r * 0.30f, -r * 0.44f, r * 0.58f), r * 0.10f, r * 0.10f, fill)
+                fill.color = 0xFF94A3B8.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.66f, -r * 0.46f, -r * 0.42f, -r * 0.32f), r * 0.04f, r * 0.04f, fill)
+                canvas.drawRoundRect(RectF(-r * 0.66f, -r * 0.46f, -r * 0.42f, -r * 0.32f), r * 0.04f, r * 0.04f, stroke)
+                // Pentaprism top hump
+                val bump = Path().apply {
+                    moveTo(-r * 0.32f, -r * 0.34f); lineTo(-r * 0.20f, -r * 0.60f)
+                    lineTo(r * 0.24f, -r * 0.60f); lineTo(r * 0.36f, -r * 0.34f); close()
+                }
+                fill.color = 0xFF475569.toInt(); canvas.drawPath(bump, fill); canvas.drawPath(bump, stroke)
+                // Large detailed DSLR lens barrel
+                fill.color = 0xFF475569.toInt(); canvas.drawCircle(r * 0.04f, r * 0.14f, r * 0.42f, fill); canvas.drawCircle(r * 0.04f, r * 0.14f, r * 0.42f, stroke)
+                fill.color = 0xFF0F172A.toInt(); canvas.drawCircle(r * 0.04f, r * 0.14f, r * 0.31f, fill)
+                fill.shader = LinearGradient(-r * 0.20f, -r * 0.12f, r * 0.28f, r * 0.38f, 0xFF06B6D4.toInt(), 0xFFA855F7.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawCircle(r * 0.04f, r * 0.14f, r * 0.22f, fill); fill.shader = null
+                fill.color = 0xFF0F172A.toInt(); canvas.drawCircle(r * 0.04f, r * 0.14f, r * 0.11f, fill)
+                fill.color = Color.WHITE; canvas.drawCircle(-r * 0.06f, r * 0.04f, r * 0.06f, fill)
+                fill.color = 0xFFF43F5E.toInt(); canvas.drawCircle(r * 0.58f, -r * 0.14f, r * 0.065f, fill)
+            }
+            "speaker" -> {
+                // Pill-shaped portable Bluetooth speaker
+                val body = RectF(-r * 0.88f, -r * 0.42f, r * 0.88f, r * 0.46f)
+                fill.shader = LinearGradient(0f, body.top, 0f, body.bottom, 0xFF475569.toInt(), 0xFF1E293B.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(body, r * 0.36f, r * 0.36f, fill); fill.shader = null
+                canvas.drawRoundRect(body, r * 0.36f, r * 0.36f, stroke)
+                // Metallic end caps
+                fill.color = 0xFF64748B.toInt()
+                canvas.drawOval(RectF(-r * 0.90f, -r * 0.36f, -r * 0.66f, r * 0.40f), fill)
+                canvas.drawOval(RectF(-r * 0.90f, -r * 0.36f, -r * 0.66f, r * 0.40f), stroke)
+                canvas.drawOval(RectF(r * 0.66f, -r * 0.36f, r * 0.90f, r * 0.40f), fill)
+                canvas.drawOval(RectF(r * 0.66f, -r * 0.36f, r * 0.90f, r * 0.40f), stroke)
+                // Woven speaker grille mesh dots
+                fill.color = Color.argb(115, 148, 163, 184)
+                for (row in -2..2) for (col in -5..5) {
+                    val gx = col * r * 0.105f
+                    val gy = row * r * 0.12f + r * 0.02f
+                    canvas.drawCircle(gx, gy, r * 0.022f, fill)
+                }
+                // Subtle animated sound waves above speaker
+                val waveAlpha = (140 + (90 * sin(timeSec * 5f)).toInt()).coerceIn(60, 230)
+                stroke.color = Color.argb(waveAlpha, 56, 189, 248); stroke.strokeWidth = r * 0.048f
+                canvas.drawArc(RectF(-r * 0.45f, -r * 0.80f, r * 0.45f, -r * 0.10f), 225f, 90f, false, stroke)
+                canvas.drawArc(RectF(-r * 0.62f, -r * 0.94f, r * 0.62f, -r * 0.02f), 232f, 76f, false, stroke)
+                stroke.color = OUTLINE; stroke.strokeWidth = outlineW
+                // Top control ridge
+                fill.color = 0xFF38BDF8.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.22f, -r * 0.48f, r * 0.22f, -r * 0.34f), r * 0.05f, r * 0.05f, fill)
+            }
+            "powerbank" -> {
+                // Sleek angled aluminum power bank block
+                val top = Path().apply {
+                    moveTo(-r * 0.82f, r * 0.10f); lineTo(r * 0.18f, -r * 0.56f)
+                    lineTo(r * 0.86f, -r * 0.20f); lineTo(-r * 0.14f, r * 0.46f); close()
+                }
+                val rightSide = Path().apply {
+                    moveTo(-r * 0.14f, r * 0.46f); lineTo(r * 0.86f, -r * 0.20f)
+                    lineTo(r * 0.86f, r * 0.14f); lineTo(-r * 0.14f, r * 0.78f); close()
+                }
+                val frontSide = Path().apply {
+                    moveTo(-r * 0.82f, r * 0.10f); lineTo(-r * 0.14f, r * 0.46f)
+                    lineTo(-r * 0.14f, r * 0.78f); lineTo(-r * 0.82f, r * 0.42f); close()
+                }
+                fill.shader = LinearGradient(-r * 0.8f, -r * 0.5f, r * 0.8f, r * 0.4f, 0xFF64748B.toInt(), 0xFF334155.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawPath(top, fill); fill.shader = null; canvas.drawPath(top, stroke)
+                fill.color = 0xFF1E293B.toInt(); canvas.drawPath(rightSide, fill); canvas.drawPath(rightSide, stroke)
+                fill.color = 0xFFCBD5E1.toInt(); canvas.drawPath(frontSide, fill); canvas.drawPath(frontSide, stroke)
+                // USB-A & USB-C ports on front face
+                fill.color = 0xFF0EA5E9.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.70f, r * 0.24f, -r * 0.48f, r * 0.42f), r * 0.03f, r * 0.03f, fill)
+                fill.color = 0xFF1E293B.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.38f, r * 0.42f, -r * 0.24f, r * 0.54f), r * 0.03f, r * 0.03f, fill)
+                // 4 glowing cyan LED charge indicators on top edge
+                val litCount = 2 + ((timeSec * 1.4f).toInt() % 3)
+                for (i in 0..3) {
+                    val lx = -r * 0.26f + i * r * 0.095f
+                    val ly = r * 0.20f - i * r * 0.06f
+                    fill.color = if (i < litCount) 0xFF34D399.toInt() else 0xFF475569.toInt()
+                    canvas.drawCircle(lx, ly, r * 0.032f, fill)
+                }
+            }
+            "charger" -> {
+                // Curved charging cable first (behind plug & tip)
+                val cable = Path().apply {
+                    moveTo(-r * 0.32f, r * 0.28f)
+                    cubicTo(-r * 0.32f, r * 0.88f, r * 0.42f, r * 0.88f, r * 0.42f, r * 0.22f)
+                }
+                stroke.color = OUTLINE; stroke.strokeWidth = r * 0.12f; canvas.drawPath(cable, stroke)
+                stroke.color = 0xFF64748B.toInt(); stroke.strokeWidth = r * 0.055f; canvas.drawPath(cable, stroke)
+                stroke.color = OUTLINE; stroke.strokeWidth = outlineW
+                // Twin metal prongs on top
+                fill.color = 0xFFCBD5E1.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.52f, -r * 0.84f, -r * 0.38f, -r * 0.42f), r * 0.04f, r * 0.04f, fill)
+                canvas.drawRoundRect(RectF(-r * 0.52f, -r * 0.84f, -r * 0.38f, -r * 0.42f), r * 0.04f, r * 0.04f, stroke)
+                canvas.drawRoundRect(RectF(-r * 0.26f, -r * 0.84f, -r * 0.12f, -r * 0.42f), r * 0.04f, r * 0.04f, fill)
+                canvas.drawRoundRect(RectF(-r * 0.26f, -r * 0.84f, -r * 0.12f, -r * 0.42f), r * 0.04f, r * 0.04f, stroke)
+                // Glossy white wall adapter body
+                val brick = RectF(-r * 0.64f, -r * 0.44f, r * 0.02f, r * 0.26f)
+                fill.shader = LinearGradient(brick.left, brick.top, brick.right, brick.bottom, 0xFFFFFFFF.toInt(), 0xFFCBD5E1.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(brick, r * 0.14f, r * 0.14f, fill); fill.shader = null
+                canvas.drawRoundRect(brick, r * 0.14f, r * 0.14f, stroke)
+                // Green LED indicator dot on adapter
+                fill.color = 0xFF22C55E.toInt(); canvas.drawCircle(-r * 0.31f, -r * 0.08f, r * 0.055f, fill)
+                // USB-C cable connector head on right
+                val tipBody = RectF(r * 0.28f, -r * 0.08f, r * 0.56f, r * 0.28f)
+                fill.color = 0xFF475569.toInt(); canvas.drawRoundRect(tipBody, r * 0.06f, r * 0.06f, fill)
+                canvas.drawRoundRect(tipBody, r * 0.06f, r * 0.06f, stroke)
+                val tipMetal = RectF(r * 0.33f, -r * 0.28f, r * 0.51f, -r * 0.08f)
+                fill.color = 0xFFCBD5E1.toInt(); canvas.drawRoundRect(tipMetal, r * 0.03f, r * 0.03f, fill)
+                canvas.drawRoundRect(tipMetal, r * 0.03f, r * 0.03f, stroke)
+            }
+            "keyboard" -> {
+                val frame = RectF(-r * 0.94f, -r * 0.44f, r * 0.94f, r * 0.48f)
+                fill.color = 0xFF334155.toInt(); canvas.drawRoundRect(frame, r * 0.11f, r * 0.11f, fill)
+                canvas.drawRoundRect(frame, r * 0.11f, r * 0.11f, stroke)
+                val keyW = r * 0.145f; val keyH = r * 0.14f; val gap = r * 0.03f
+                // 3 neat rows of white/slate mechanical keys
+                for (row in 0..2) {
+                    val cols = 9
+                    val startX = -((cols * keyW + (cols - 1) * gap) / 2f)
+                    val ky = -r * 0.32f + row * (keyH + gap * 1.3f)
+                    for (col in 0 until cols) {
+                        val kx = startX + col * (keyW + gap)
+                        fill.color = when {
+                            row == 0 && col == 0 -> 0xFF38BDF8.toInt()
+                            row == 1 && col == cols - 1 -> 0xFF60A5FA.toInt()
+                            else -> 0xFFF1F5F9.toInt()
+                        }
+                        canvas.drawRoundRect(RectF(kx, ky, kx + keyW, ky + keyH), r * 0.028f, r * 0.028f, fill)
+                    }
+                }
+                // Bottom row with wide spacebar
+                val by = -r * 0.32f + 3 * (keyH + gap * 1.3f)
+                fill.color = 0xFF94A3B8.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.78f, by, -r * 0.42f, by + keyH), r * 0.028f, r * 0.028f, fill)
+                fill.color = 0xFFF1F5F9.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.37f, by, r * 0.37f, by + keyH), r * 0.028f, r * 0.028f, fill)
+                fill.color = 0xFF94A3B8.toInt()
+                canvas.drawRoundRect(RectF(r * 0.42f, by, r * 0.78f, by + keyH), r * 0.028f, r * 0.028f, fill)
+            }
+            "router", "wifi" -> {
+                // Twin upright angled antennas
+                val leftAnt = Path().apply {
+                    moveTo(-r * 0.54f, r * 0.14f); lineTo(-r * 0.70f, -r * 0.68f)
+                    lineTo(-r * 0.58f, -r * 0.68f); lineTo(-r * 0.42f, r * 0.14f); close()
+                }
+                val rightAnt = Path().apply {
+                    moveTo(r * 0.42f, r * 0.14f); lineTo(r * 0.58f, -r * 0.68f)
+                    lineTo(r * 0.70f, -r * 0.68f); lineTo(r * 0.54f, r * 0.14f); close()
+                }
+                fill.color = 0xFF334155.toInt()
+                canvas.drawPath(leftAnt, fill); canvas.drawPath(leftAnt, stroke)
+                canvas.drawPath(rightAnt, fill); canvas.drawPath(rightAnt, stroke)
+                // Animated Wi-Fi signal arcs floating between antennas
+                val pulse = 0.72f + 0.28f * sin(timeSec * 4.5f)
+                stroke.color = Color.argb((230 * pulse).toInt(), 34, 211, 238); stroke.strokeWidth = r * 0.065f
+                canvas.drawArc(RectF(-r * 0.38f, -r * 0.60f, r * 0.38f, r * 0.16f), 222f, 96f, false, stroke)
+                canvas.drawArc(RectF(-r * 0.24f, -r * 0.46f, r * 0.24f, r * 0.02f), 222f, 96f, false, stroke)
+                fill.color = 0xFF22D3EE.toInt(); canvas.drawCircle(0f, -r * 0.12f, r * 0.06f, fill)
+                stroke.color = OUTLINE; stroke.strokeWidth = outlineW
+                // Sloped top deck & dark front bezel
+                val deck = Path().apply {
+                    moveTo(-r * 0.58f, r * 0.06f); lineTo(r * 0.58f, r * 0.06f)
+                    lineTo(r * 0.80f, r * 0.36f); lineTo(-r * 0.80f, r * 0.36f); close()
+                }
+                fill.color = 0xFF475569.toInt(); canvas.drawPath(deck, fill); canvas.drawPath(deck, stroke)
+                val front = RectF(-r * 0.80f, r * 0.32f, r * 0.80f, r * 0.66f)
+                fill.color = 0xFF1E293B.toInt(); canvas.drawRoundRect(front, r * 0.08f, r * 0.08f, fill)
+                canvas.drawRoundRect(front, r * 0.08f, r * 0.08f, stroke)
+                // Power bar & blinking green/cyan status LEDs
+                fill.color = 0xFF38BDF8.toInt()
+                canvas.drawRoundRect(RectF(-r * 0.62f, r * 0.44f, -r * 0.38f, r * 0.54f), r * 0.04f, r * 0.04f, fill)
+                for (i in 0..3) {
+                    val blink = (sin(timeSec * 6f + i * 1.4f) > -0.2f)
+                    fill.color = if (blink) 0xFF22C55E.toInt() else 0xFF334155.toInt()
+                    canvas.drawCircle(r * (0.05f + i * 0.18f), r * 0.49f, r * 0.045f, fill)
+                }
             }
             "computer" -> {
                 val mon = RectF(-r * 0.86f, -r * 0.66f, r * 0.86f, r * 0.32f)
@@ -706,31 +1043,6 @@ object AuthenticVectorAssets {
                 canvas.drawRect(RectF(-r * 0.12f, r * 0.32f, r * 0.12f, r * 0.56f), stroke)
                 canvas.drawRoundRect(RectF(-r * 0.44f, r * 0.54f, r * 0.44f, r * 0.66f), r * 0.06f, r * 0.06f, fill)
                 canvas.drawRoundRect(RectF(-r * 0.44f, r * 0.54f, r * 0.44f, r * 0.66f), r * 0.06f, r * 0.06f, stroke)
-            }
-            "headphones" -> {
-                stroke.color = OUTLINE; stroke.strokeWidth = r * 0.24f
-                canvas.drawArc(RectF(-r * 0.68f, -r * 0.68f, r * 0.68f, r * 0.68f), 190f, 160f, false, stroke)
-                stroke.color = accentColor; stroke.strokeWidth = r * 0.14f
-                canvas.drawArc(RectF(-r * 0.68f, -r * 0.68f, r * 0.68f, r * 0.68f), 190f, 160f, false, stroke)
-                fill.color = 0xFF1E293B.toInt(); stroke.color = OUTLINE; stroke.strokeWidth = outlineW
-                val leftCup = RectF(-r * 0.80f, -r * 0.06f, -r * 0.40f, r * 0.66f)
-                val rightCup = RectF(r * 0.40f, -r * 0.06f, r * 0.80f, r * 0.66f)
-                canvas.drawRoundRect(leftCup, r * 0.18f, r * 0.18f, fill); canvas.drawRoundRect(leftCup, r * 0.18f, r * 0.18f, stroke)
-                canvas.drawRoundRect(rightCup, r * 0.18f, r * 0.18f, fill); canvas.drawRoundRect(rightCup, r * 0.18f, r * 0.18f, stroke)
-                fill.color = accentColor
-                canvas.drawRoundRect(RectF(-r * 0.72f, r * 0.06f, -r * 0.56f, r * 0.54f), r * 0.08f, r * 0.08f, fill)
-                canvas.drawRoundRect(RectF(r * 0.56f, r * 0.06f, r * 0.72f, r * 0.54f), r * 0.08f, r * 0.08f, fill)
-            }
-            "camera" -> {
-                val body = RectF(-r * 0.82f, -r * 0.36f, r * 0.82f, r * 0.62f)
-                fill.color = 0xFF334155.toInt(); canvas.drawRoundRect(body, r * 0.16f, r * 0.16f, fill)
-                canvas.drawRoundRect(body, r * 0.16f, r * 0.16f, stroke)
-                val bump = RectF(-r * 0.34f, -r * 0.60f, r * 0.24f, -r * 0.32f)
-                canvas.drawRoundRect(bump, r * 0.08f, r * 0.08f, fill); canvas.drawRoundRect(bump, r * 0.08f, r * 0.08f, stroke)
-                fill.color = 0xFF94A3B8.toInt(); canvas.drawCircle(0f, r * 0.14f, r * 0.36f, fill); canvas.drawCircle(0f, r * 0.14f, r * 0.36f, stroke)
-                fill.color = 0xFF0EA5E9.toInt(); canvas.drawCircle(0f, r * 0.14f, r * 0.22f, fill)
-                fill.color = Color.WHITE; canvas.drawCircle(-r * 0.08f, r * 0.06f, r * 0.07f, fill)
-                fill.color = 0xFFF43F5E.toInt(); canvas.drawCircle(r * 0.56f, -r * 0.14f, r * 0.07f, fill)
             }
             "product_box", "box" -> {
                 val front = RectF(-r * 0.68f, -r * 0.26f, r * 0.68f, r * 0.72f)
@@ -786,21 +1098,16 @@ object AuthenticVectorAssets {
             }
             "cash_bundle" -> drawTakaBanknote(canvas, r, "৳১০০০", 0xFF00796B.toInt(), 0xFF10B981.toInt(), 0xFFECFDF5.toInt())
             else -> {
-                // Clean open rocket/wallet/cart/device fallback styled with crisp dark cartoon outline
                 fill.color = accentColor
                 canvas.drawCircle(0f, 0f, r * 0.72f, fill)
                 canvas.drawCircle(0f, 0f, r * 0.72f, stroke)
                 text.color = Color.WHITE
                 text.textSize = r * 0.78f
                 val emoji = when (key) {
-                    "tablet" -> "📱"
-                    "smartwatch" -> "⌚"
                     "mic" -> "🎙️"
-                    "speaker" -> "🔊"
                     "delivery" -> "🚚"
                     "cart" -> "🛒"
                     "wallet" -> "👛"
-                    "wifi" -> "📶"
                     else -> "✦"
                 }
                 drawCenteredText(canvas, emoji, 0f, r * 0.02f)

@@ -28,8 +28,10 @@ import com.example.data.ProductCatalog
 import com.example.data.ScriptGenderGuard
 import com.example.graphics.ExactLogoResolver
 import com.example.graphics.FullBodyCharacterRig
+import com.example.graphics.MatchedIcon
 import com.example.graphics.PremiumTechIconBoxRenderer
 import com.example.graphics.ProductItemIllustrations
+import com.example.graphics.ResolvedIcon
 import com.example.graphics.SmartIconMatcher
 import kotlin.math.PI
 import kotlin.math.abs
@@ -1289,20 +1291,51 @@ class PhpCanvasRenderer(
         val hasCartoon = customSpec?.cartoon?.needed == true
         val uiMockupType = customSpec?.uiMockup?.trim()?.lowercase().orEmpty()
         val enter = easeOutBack((slideProgress / 0.30f).coerceIn(0f, 1f))
-        val matchedPrimaryBrand = logo?.name?.takeIf { it.isNotBlank() }?.let {
+        val rawMatchedBrand = logo?.name?.takeIf { it.isNotBlank() }?.let {
             PhpBrandCatalog.resolveBrands(it, "", maxCount = 1).firstOrNull()
         } ?: showcase.brands.firstOrNull()
 
+        val fullSlideHay = "$slideTitle $slideSubtitle".lowercase()
+        val explicitlyMentionsCellfin = listOf("cellfin", "সেলফিন", "islami bank", "ইসলামী ব্যাংক").any { fullSlideHay.contains(it) }
+        val isStaleCfPlaceholder = (logo?.glyph?.trim().equals("CF", ignoreCase = true) ||
+            rawMatchedBrand?.key == "cellfin") && !explicitlyMentionsCellfin
+        val matchedPrimaryBrand = if (isStaleCfPlaceholder) showcase.brands.firstOrNull { it.key != "cellfin" } else rawMatchedBrand
+
+        val matchedExactForHero = ExactLogoResolver.matchStrictBrandOnly(
+            fullSlideHay,
+            if (isStaleCfPlaceholder) "" else logo?.name.orEmpty()
+        )
+        val matchedProductForHero = ProductCatalog.matchProductsForCard(slideTitle, maxResults = 1).firstOrNull()
+            ?: ProductCatalog.matchProducts(slideSubtitle, maxResults = 1).firstOrNull()
+        val matchedGadgetForHero = AuthenticVectorAssets.resolveGadgetKey(
+            "${customSpec?.visualLabel.orEmpty()} ${customSpec?.imageLabel.orEmpty()} $slideTitle $emojiFallback"
+        )
+        val matchedSemanticForHero = SmartIconMatcher.matchStrict(slideTitle) ?: SmartIconMatcher.matchStrict(slideSubtitle)
+        val brandActuallyInText = matchedPrimaryBrand != null &&
+            matchedPrimaryBrand.keywords.any { kw -> kw.isNotBlank() && fullSlideHay.contains(kw.lowercase()) }
+        val isMfsAppShowcase = uiMockupType == "app" &&
+            matchedPrimaryBrand?.key in listOf("bkash", "nagad", "rocket", "upay") &&
+            brandActuallyInText
+        val skipGenericAppMockup = uiMockupType in listOf("app", "social") &&
+            !isMfsAppShowcase &&
+            !brandActuallyInText &&
+            (isStaleCfPlaceholder || matchedExactForHero != null || matchedProductForHero != null || matchedGadgetForHero != null || matchedPrimaryBrand == null)
+
         val interactiveMode = InteractivePlatformMockup.detectInteractiveMode(
-            explicitUiMockup = uiMockupType,
+            explicitUiMockup = if (skipGenericAppMockup) "" else uiMockupType,
             title = slideTitle,
             subtitle = slideSubtitle,
             matchedBrand = matchedPrimaryBrand
         )
 
         return when {
-            // 1. Live Interactive Search Typing / AI Chat Prompt / Auto-Filling Form / Payment Checkout!
-            interactiveMode in listOf("search", "ai_chat", "form", "payment", "website") -> {
+            // 1. Live Interactive Search Typing / AI Chat Prompt / Auto-Filling Form / Authentic MFS Payment App!
+            interactiveMode in listOf("search", "ai_chat", "form", "payment", "website") || isMfsAppShowcase -> {
+                val resolvedMode = when {
+                    isMfsAppShowcase -> "payment"
+                    interactiveMode == "website" -> "search"
+                    else -> interactiveMode!!
+                }
                 val queryText = InteractivePlatformMockup.deriveQueryText(
                     explicitQuery = customSpec?.uiQuery.orEmpty(),
                     title = slideTitle,
@@ -1318,8 +1351,8 @@ class PhpCanvasRenderer(
                     cx = visualCx,
                     cy = visualCy,
                     boxW = rect.width() * 0.94f,
-                    boxH = rect.height() * 0.80f,
-                    mode = if (interactiveMode == "website") "search" else interactiveMode!!,
+                    boxH = rect.height() * 0.84f,
+                    mode = resolvedMode,
                     brand = matchedPrimaryBrand,
                     queryText = queryText,
                     formFields = fields,
@@ -1333,7 +1366,7 @@ class PhpCanvasRenderer(
                     customSpec?.visualLabel.orEmpty()
                         .ifBlank { matchedPrimaryBrand?.displayName.orEmpty() }
                         .ifBlank {
-                            when (interactiveMode) {
+                            when (resolvedMode) {
                                 "form" -> "অ্যাপ্লিকেশন ফর্ম"
                                 "payment" -> "পেমেন্ট"
                                 "ai_chat" -> "AI প্রম্পট"
@@ -1343,28 +1376,42 @@ class PhpCanvasRenderer(
                 )
             }
 
-            // 1b. App / Social UI mockup frame
-            uiMockupType in listOf("app", "social") -> {
+            // 1b. App / Social UI mockup frame (ONLY when tied to a real brand/app, with authentic vector inside!)
+            uiMockupType in listOf("app", "social") && !skipGenericAppMockup -> {
                 val label = GeminiCodeBlueprint.cleanToken(
                     customSpec?.visualLabel.orEmpty()
-                        .ifBlank { logo?.name.orEmpty() }
+                        .ifBlank { if (isStaleCfPlaceholder) "" else logo?.name.orEmpty() }
                         .ifBlank { matchedPrimaryBrand?.displayName.orEmpty() }
+                        .ifBlank { matchedProductForHero?.nameBn.orEmpty() }
+                        .ifBlank { matchedExactForHero?.displayName.orEmpty() }
                         .ifBlank { uiMockupType.replaceFirstChar { it.uppercase() } }
                 )
-                val accent = parseSafeColor(logo?.primaryHex) ?: matchedPrimaryBrand?.primaryColor ?: primaryColor
+                val accent = (if (isStaleCfPlaceholder) null else parseSafeColor(logo?.primaryHex))
+                    ?: matchedPrimaryBrand?.primaryColor
+                    ?: matchedProductForHero?.primaryColorOrAccent()
+                    ?: primaryColor
+                val safeGlyph = GeminiCodeBlueprint.cleanToken(
+                    (if (isStaleCfPlaceholder) "" else logo?.glyph.orEmpty())
+                        .ifBlank { matchedPrimaryBrand?.shortGlyph.orEmpty() }
+                ).ifBlank { "★" }
                 drawRichWebsiteOrAppMockup(
                     canvas = canvas,
                     cx = visualCx,
                     cy = visualCy,
                     boxW = rect.width() * 0.90f,
-                    boxH = rect.height() * 0.74f,
+                    boxH = rect.height() * 0.78f,
                     kind = uiMockupType,
-                    brandGlyph = GeminiCodeBlueprint.cleanToken(logo?.glyph?.ifBlank { matchedPrimaryBrand?.shortGlyph.orEmpty() }.orEmpty()).ifBlank { "★" },
+                    brandGlyph = safeGlyph,
                     title = label,
                     ctaText = verdictUi.buttonLabel.ifBlank { "দেখুন →" },
                     accentColor = accent,
                     effectiveIsDark = effectiveIsDark,
-                    timeSec = globalTimeSec
+                    timeSec = globalTimeSec,
+                    brand = matchedPrimaryBrand,
+                    exactIcon = matchedExactForHero,
+                    matchedProduct = matchedProductForHero,
+                    gadgetKey = matchedGadgetForHero,
+                    semanticIcon = matchedSemanticForHero
                 )
                 label
             }
@@ -1392,8 +1439,8 @@ class PhpCanvasRenderer(
                 GeminiCodeBlueprint.cleanToken(customSpec.visualLabel.ifBlank { logo?.name.orEmpty() }.ifBlank { customSpec.imageLabel })
             }
 
-            // 3. Explicit Gemini custom logo spec — draw HUGE OPEN authentic emblem (match catalog first!)
-            logo != null -> {
+            // 3. Explicit Gemini custom logo spec — draw HUGE OPEN authentic emblem (skip stale CF placeholder!)
+            logo != null && !(isStaleCfPlaceholder && (matchedExactForHero != null || matchedProductForHero != null || matchedGadgetForHero != null || matchedSemanticForHero != null)) -> {
                 val cleanLogoName = GeminiCodeBlueprint.cleanToken(logo.name)
                 val matched = PhpBrandCatalog.resolveBrands(cleanLogoName, "", maxCount = 1).firstOrNull()
                 val badgeSize = stageMin * 0.94f
@@ -1537,14 +1584,19 @@ class PhpCanvasRenderer(
                 } else {
                     drawRichWebsiteOrAppMockup(
                         canvas = canvas, cx = visualCx, cy = visualCy,
-                        boxW = rect.width() * 0.90f, boxH = rect.height() * 0.72f,
+                        boxW = rect.width() * 0.90f, boxH = rect.height() * 0.78f,
                         kind = "app",
                         brandGlyph = GeminiCodeBlueprint.cleanToken(emojiFallback).ifBlank { "★" },
-                        title = verdictUi.buttonLabel.ifBlank { "App Interface" },
+                        title = verdictUi.buttonLabel.ifBlank { matchedProductForHero?.nameBn.orEmpty() }.ifBlank { "App Interface" },
                         ctaText = verdictUi.buttonLabel.ifBlank { "ক্লিক করুন →" },
-                        accentColor = primaryColor,
+                        accentColor = matchedPrimaryBrand?.primaryColor ?: primaryColor,
                         effectiveIsDark = effectiveIsDark,
-                        timeSec = globalTimeSec
+                        timeSec = globalTimeSec,
+                        brand = matchedPrimaryBrand,
+                        exactIcon = matchedExactForHero,
+                        matchedProduct = matchedProductForHero,
+                        gadgetKey = matchedGadgetForHero,
+                        semanticIcon = matchedSemanticForHero
                     )
                 }
                 GeminiCodeBlueprint.cleanToken(customSpec?.visualLabel.orEmpty().ifBlank { verdictUi.buttonLabel })
@@ -1647,10 +1699,15 @@ class PhpCanvasRenderer(
         ctaText: String,
         accentColor: Int,
         effectiveIsDark: Boolean,
-        timeSec: Float
+        timeSec: Float,
+        brand: BrandSpec? = null,
+        exactIcon: ResolvedIcon? = null,
+        matchedProduct: ProductCatalog.ProductItem? = null,
+        gadgetKey: String? = null,
+        semanticIcon: MatchedIcon? = null
     ) {
         val isPhone = kind == "app" || kind == "payment"
-        val w = if (isPhone) min(boxW * 0.68f, boxH * 0.68f) else boxW
+        val w = if (isPhone) min(boxW * 0.70f, boxH * 0.66f) else boxW
         val h = if (isPhone) boxH else min(boxH * 0.90f, boxW * 0.72f)
         val r = RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
         val cr = min(w, h) * (if (isPhone) 0.14f else 0.08f)
@@ -1667,11 +1724,11 @@ class PhpCanvasRenderer(
         canvas.drawRoundRect(r, cr, cr, borderPaint)
 
         // Top chrome (traffic dots for website, notch for app)
-        val headerH = h * 0.17f
-        fillPaint.color = withAlpha(accentColor, if (effectiveIsDark) 48 else 28)
+        val headerH = h * 0.15f
+        fillPaint.color = withAlpha(accentColor, if (effectiveIsDark) 56 else 32)
         canvas.drawRoundRect(RectF(r.left + 4f, r.top + 4f, r.right - 4f, r.top + headerH), cr * 0.7f, cr * 0.7f, fillPaint)
         if (isPhone) {
-            fillPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else Color.BLACK, 90)
+            fillPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else Color.BLACK, 100)
             canvas.drawRoundRect(RectF(cx - w * 0.18f, r.top + headerH * 0.34f, cx + w * 0.18f, r.top + headerH * 0.56f), 8f, 8f, fillPaint)
         } else {
             val dr = headerH * 0.18f
@@ -1688,34 +1745,90 @@ class PhpCanvasRenderer(
             )
         }
 
-        // Mini brand icon in center
-        val iconR = min(w, h) * 0.18f
-        val iconCy = r.top + headerH + (h - headerH) * 0.30f
-        fillPaint.color = accentColor
-        canvas.drawCircle(cx, iconCy, iconR, fillPaint)
-        badgeTextPaint.color = Color.WHITE
-        badgeTextPaint.textSize = iconR * 0.85f
-        canvas.drawText(brandGlyph.take(3), cx, iconCy + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+        // Authentic visual centerpiece inside the device/window frame
+        val resolvedBrand = brand ?: if (title.isNotBlank()) PhpBrandCatalog.resolveBrands(title, "", maxCount = 1).firstOrNull() else null
+        val resolvedExact = exactIcon ?: if (title.isNotBlank()) ExactLogoResolver.matchStrictBrandOnly(title, "") else null
+        val resolvedProduct = matchedProduct ?: if (title.isNotBlank()) ProductCatalog.matchProductsForCard(title, maxResults = 1).firstOrNull() else null
+        val resolvedGadget = gadgetKey ?: if (title.isNotBlank()) AuthenticVectorAssets.resolveGadgetKey(title) else null
+        val resolvedSemantic = semanticIcon ?: if (title.isNotBlank()) SmartIconMatcher.matchStrict(title) else null
 
-        // Skeleton content bars
-        val lineW = w * 0.68f
-        val ly = iconCy + iconR + h * 0.08f
-        fillPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else 0xFF334155.toInt(), 85)
-        canvas.drawRoundRect(RectF(cx - lineW / 2f, ly, cx + lineW / 2f, ly + h * 0.055f), 6f, 6f, fillPaint)
-        fillPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else 0xFF64748B.toInt(), 48)
-        canvas.drawRoundRect(RectF(cx - lineW * 0.38f, ly + h * 0.085f, cx + lineW * 0.38f, ly + h * 0.125f), 6f, 6f, fillPaint)
+        val iconSize = min(w * 0.64f, h * 0.38f)
+        val iconCy = r.top + headerH + (h - headerH) * 0.33f
+        val tf = hindSiliguri ?: Typeface.DEFAULT_BOLD
+        when {
+            resolvedBrand != null -> {
+                AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, cx, iconCy, iconSize, resolvedBrand, timeSec, tf)
+            }
+            resolvedExact != null -> {
+                ExactLogoResolver.drawResolvedIcon(canvas, resolvedExact, cx, iconCy, iconSize * 0.96f, tf, drawTileBg = true, t = timeSec)
+            }
+            resolvedProduct != null -> {
+                val pHalf = iconSize * 0.50f
+                fillPaint.color = 0xFAFFFFFF.toInt()
+                canvas.drawRoundRect(RectF(cx - pHalf, iconCy - pHalf, cx + pHalf, iconCy + pHalf), pHalf * 0.24f, pHalf * 0.24f, fillPaint)
+                ProductItemIllustrations.drawProduct(canvas, resolvedProduct, cx, iconCy, iconSize * 0.88f, tf, timeSec)
+            }
+            resolvedGadget != null -> {
+                AuthenticVectorAssets.drawOriginalGadgetOrObject(canvas, cx, iconCy, iconSize * 1.04f, resolvedGadget, accentColor, timeSec)
+            }
+            resolvedSemantic != null -> {
+                PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
+                    canvas = canvas,
+                    icon = resolvedSemantic,
+                    cx = cx,
+                    cy = iconCy,
+                    boxSize = iconSize * 0.98f,
+                    t = timeSec,
+                    beat = 0f,
+                    showBadgePill = false,
+                    phaseOffset = 0.2f,
+                    badgeTypeface = tf
+                )
+            }
+            else -> {
+                val iconR = iconSize * 0.42f
+                fillPaint.color = accentColor
+                canvas.drawCircle(cx, iconCy, iconR, fillPaint)
+                badgeTextPaint.color = Color.WHITE
+                badgeTextPaint.textSize = iconR * 0.84f
+                canvas.drawText(brandGlyph.take(3), cx, iconCy + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+            }
+        }
+
+        // Crisp title label instead of plain gray bars when title exists
+        val cleanTitle = title.trim().take(18)
+        val ly = iconCy + iconSize * 0.56f + h * 0.03f
+        if (cleanTitle.isNotBlank()) {
+            badgeTextPaint.color = if (effectiveIsDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
+            badgeTextPaint.textSize = (w * 0.115f).coerceAtMost(h * 0.068f)
+            val fitted = fitSingleLine(badgeTextPaint, cleanTitle, w * 0.84f)
+            canvas.drawText(fitted, cx, ly + badgeTextPaint.textSize * 0.35f, badgeTextPaint)
+        } else {
+            val lineW = w * 0.68f
+            fillPaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else 0xFF334155.toInt(), 85)
+            canvas.drawRoundRect(RectF(cx - lineW / 2f, ly, cx + lineW / 2f, ly + h * 0.05f), 6f, 6f, fillPaint)
+        }
 
         // Glowing CTA button inside frame
-        val btnW = w * 0.76f
-        val btnH = h * 0.16f
-        val btnTop = r.bottom - h * 0.08f - btnH
+        val btnW = w * 0.78f
+        val btnH = h * 0.145f
+        val btnTop = r.bottom - h * 0.065f - btnH
         val btnRect = RectF(cx - btnW / 2f, btnTop, cx + btnW / 2f, btnTop + btnH)
-        val pulse = 0.92f + 0.08f * sin(timeSec * 4.5f)
+        val pulse = 0.94f + 0.06f * sin(timeSec * 4.5f)
         fillPaint.color = accentColor
         canvas.drawRoundRect(btnRect, btnH / 2f, btnH / 2f, fillPaint)
         badgeTextPaint.color = if (isColorDark(accentColor)) Color.WHITE else 0xFF0A0A0A.toInt()
-        badgeTextPaint.textSize = btnH * 0.42f * pulse
-        canvas.drawText(ctaText.take(16), cx, btnRect.centerY() + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+        badgeTextPaint.textSize = (btnH * 0.44f * pulse).coerceAtMost(w * 0.11f)
+        canvas.drawText(fitSingleLine(badgeTextPaint, ctaText.take(16), btnW * 0.88f), cx, btnRect.centerY() + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+    }
+
+    private fun fitSingleLine(paint: Paint, value: String, maxWidth: Float): String {
+        if (value.isBlank() || paint.measureText(value) <= maxWidth) return value
+        var end = value.length
+        while (end > 1 && paint.measureText(value.substring(0, end) + "…") > maxWidth) {
+            end--
+        }
+        return value.substring(0, end).trimEnd() + "…"
     }
 
     /**
