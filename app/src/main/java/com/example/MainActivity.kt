@@ -600,7 +600,7 @@ private fun MotionVideoProApp(
             audioTrack = uiState.audioTrack,
             brandName = uiState.brandName,
             brandPhone = uiState.brandPhone,
-            showCharacters = false,
+            showCharacters = uiState.showCharacters,
             showDualSocialCta = uiState.showDualSocialCta,
             showDesignGraphics = uiState.showDesignGraphics,
             showCreatorDeskHost = uiState.showCreatorDeskHost,

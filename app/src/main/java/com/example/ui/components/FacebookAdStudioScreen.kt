@@ -421,7 +421,7 @@ fun FacebookAdStudioScreen(
                                                 slideProgress = 0.45f,
                                                 globalTimeSec = 1.6f + previewSlideIdx * 0.8f,
                                                 beatLevel = 0.45f,
-                                                showCharacters = false,
+                                                showCharacters = showCharacters,
                                                 showDualSocialCta = showDualSocialCta,
                                                 showDesignGraphics = showDesignGraphics,
                                                 showCreatorDeskHost = showCreatorDeskHost,

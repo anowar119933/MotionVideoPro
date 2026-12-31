@@ -149,7 +149,7 @@ class SlideCanvasRenderer(context: Context) {
         slideProgress: Float,
         globalTimeSec: Float,
         beatLevel: Float,
-        showCharacters: Boolean = false,
+        showCharacters: Boolean = true,
         showDualSocialCta: Boolean = true,
         showDesignGraphics: Boolean = true,
         showCreatorDeskHost: Boolean = true,
@@ -166,8 +166,6 @@ class SlideCanvasRenderer(context: Context) {
         phpStudioTheme: com.example.phpstudio.PhpStudioTheme = com.example.phpstudio.PhpStudioTheme.GOLD_DARK,
         isEmptyState: Boolean = false
     ) {
-        @Suppress("NAME_SHADOWING")
-        val showCharacters = false
         val w = width.toFloat()
         val h = height.toFloat()
         val isPortrait = h > w * 1.05f
@@ -199,6 +197,7 @@ class SlideCanvasRenderer(context: Context) {
                 isEmptyState = isEmptyState,
                 showCharacters = showCharacters
             )
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -236,6 +235,7 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = false
             )
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -258,9 +258,7 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            if (effectiveCornerLogo) {
-                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
-            }
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -283,9 +281,7 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            if (effectiveCornerLogo) {
-                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
-            }
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -308,9 +304,7 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            if (effectiveCornerLogo) {
-                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
-            }
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -332,9 +326,7 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            if (effectiveCornerLogo) {
-                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
-            }
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -360,9 +352,7 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            if (effectiveCornerLogo) {
-                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
-            }
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -387,9 +377,7 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            if (effectiveCornerLogo) {
-                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
-            }
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -417,9 +405,7 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            if (effectiveCornerLogo) {
-                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
-            }
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -446,9 +432,7 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            if (effectiveCornerLogo) {
-                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
-            }
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -474,9 +458,7 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            if (effectiveCornerLogo) {
-                CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
-            }
+            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -1425,10 +1407,7 @@ class SlideCanvasRenderer(context: Context) {
             )
         }
 
-        // Top-left animated Cashflow circular logo badge (only shown when promote_app AND toggle are ON)
-        if (effectiveCornerLogo) {
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
-        }
+        // Trial watermark is drawn uniformly on top after spotlight & outro overlays below.
 
         // Render timed keyword pop-in pills on content slides when user specifies keywords/icons
         if (!slide.isAppPromo && (slide.highlightedKeywords.isNotEmpty() || slide.icons.isNotEmpty())) {
@@ -1460,6 +1439,9 @@ class SlideCanvasRenderer(context: Context) {
             showOutroBanner = isFinalSlide,
             allowSpotlightCard = true
         )
+
+        // Diagonal animated Cashflow trial watermark (top-left -> bottom-right)
+        CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
     }
 
     /**

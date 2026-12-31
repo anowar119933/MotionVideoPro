@@ -174,7 +174,7 @@ fun PremiumUpgradeDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PremiumFeatureRow("কোনো বিজ্ঞাপন নেই (১০০% অ্যাড-ফ্রি)")
-                    PremiumFeatureRow("সব কার্টুন ক্যারেক্টার ও রোলপ্লে আনলকড")
+                    PremiumFeatureRow("সব ফিচার, থিম ও কার্টুন ক্যারেক্টার ফুল অ্যাক্সেস")
                     PremiumFeatureRow("১০০% ওয়াটারমার্ক-মুক্ত Full HD / 4K এক্সপোর্ট")
                     PremiumFeatureRow("ফ্রি লাইফটাইম আপডেট ও সরাসরি সাপোর্ট")
                 }

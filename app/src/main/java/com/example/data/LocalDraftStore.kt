@@ -132,10 +132,10 @@ class LocalDraftStore(context: Context) {
     }
 
     fun saveCharactersEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_CHARACTERS_ENABLED, false).apply()
+        prefs.edit().putBoolean(KEY_CHARACTERS_ENABLED, enabled).apply()
     }
 
-    fun loadCharactersEnabled(): Boolean = false
+    fun loadCharactersEnabled(): Boolean = prefs.getBoolean(KEY_CHARACTERS_ENABLED, true)
 
     fun saveDualSocialCtaEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_DUAL_SOCIAL_CTA, enabled).apply()
@@ -336,7 +336,7 @@ class LocalDraftStore(context: Context) {
         private const val KEY_SCRIPT = "draft_script"
         private const val KEY_SLIDES = "draft_slides"
         private const val KEY_ASPECT = "aspect_ratio"
-        private const val KEY_CHARACTERS_ENABLED = "characters_enabled_v4_on"
+        private const val KEY_CHARACTERS_ENABLED = "characters_enabled_v5_restored"
         private const val KEY_DUAL_SOCIAL_CTA = "dual_social_cta_enabled"
         private const val KEY_DESIGN_GRAPHICS = "design_graphics_enabled"
         private const val KEY_CREATOR_DESK_HOST = "creator_desk_host_enabled"
