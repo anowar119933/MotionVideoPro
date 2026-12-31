@@ -107,6 +107,15 @@ fun AppInfoDialog(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        val activePhone = com.example.licensing.LicenseManager.savedPhone(androidx.compose.ui.platform.LocalContext.current)
+                        if (activePhone.isNotBlank()) {
+                            Text(
+                                text = "সক্রিয় মোবাইল: $activePhone ✓",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = EmeraldAccent
+                            )
+                        }
                     }
                 }
 

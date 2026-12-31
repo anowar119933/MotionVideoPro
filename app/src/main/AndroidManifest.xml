@@ -4,7 +4,6 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
     <!-- Android 9 (API 28) & below: save exported MP4 to public Movies folder -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -26,9 +25,6 @@
         <meta-data
             android:name="firebase_analytics_collection_enabled"
             android:value="true" />
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-7463297479533478~7812097591" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

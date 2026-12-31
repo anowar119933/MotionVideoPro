@@ -197,7 +197,6 @@ class SlideCanvasRenderer(context: Context) {
                 isEmptyState = isEmptyState,
                 showCharacters = showCharacters
             )
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -235,7 +234,6 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = false
             )
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -258,7 +256,6 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -281,7 +278,6 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -304,7 +300,6 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -326,7 +321,6 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -352,7 +346,6 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -377,7 +370,6 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -405,7 +397,6 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -432,7 +423,6 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -458,7 +448,6 @@ class SlideCanvasRenderer(context: Context) {
                 beat = beatLevel, isFinalSlide = isFinalSlide, showOutroBanner = isFinalSlide,
                 allowSpotlightCard = true
             )
-            CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
             return
         }
 
@@ -1439,9 +1428,6 @@ class SlideCanvasRenderer(context: Context) {
             showOutroBanner = isFinalSlide,
             allowSpotlightCard = true
         )
-
-        // Diagonal animated Cashflow trial watermark (top-left -> bottom-right)
-        CashflowCornerLogoOverlay.draw(canvas, appContext, w, h, globalTimeSec)
     }
 
     /**

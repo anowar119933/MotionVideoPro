@@ -416,7 +416,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         return _uiState.value.slides.size
     }
 
-    fun generateSlidesFromScriptAsync(onResult: (Int) -> Unit) {
+    fun generateSlidesFromScriptAsync(onResult: (Int) -> Unit = {}) {
         val rawScript = _uiState.value.scriptText
         if (rawScript.isBlank()) {
             _uiState.update { it.copy(statusBanner = "আগে Gemini-র দেওয়া পাইথন কোড বা স্ক্রিপ্ট পেস্ট করুন।") }

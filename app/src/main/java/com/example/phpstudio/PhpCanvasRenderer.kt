@@ -26,7 +26,6 @@ import com.example.data.CharacterPose
 import com.example.data.MotionSlide
 import com.example.data.ProductCatalog
 import com.example.data.ScriptGenderGuard
-import com.example.graphics.CashflowCornerLogoOverlay
 import com.example.graphics.ExactLogoResolver
 import com.example.graphics.FullBodyCharacterRig
 import com.example.graphics.PremiumTechIconBoxRenderer

@@ -184,6 +184,73 @@ object CustomCharacterManager {
         return deleted
     }
 
+    /**
+     * Saves an already-processed transparent ARGB_8888 Bitmap strictly as PNG
+     * so live preview and MP4 export both display it immediately.
+     */
+    fun savePoseBitmap(
+        context: Context,
+        roleId: String,
+        poseKey: String = POSE_DEFAULT,
+        bitmap: Bitmap
+    ): Boolean {
+        ensureInitialized(context)
+        val safeRole = safeSegment(roleId)
+        val safePose = safeSegment(poseKey)
+        return try {
+            val scaled = if (maxOf(bitmap.width, bitmap.height) > MAX_DIM_PX) {
+                val ratio = MAX_DIM_PX.toFloat() / maxOf(bitmap.width, bitmap.height).toFloat()
+                val nw = (bitmap.width * ratio).toInt().coerceAtLeast(1)
+                val nh = (bitmap.height * ratio).toInt().coerceAtLeast(1)
+                Bitmap.createScaledBitmap(bitmap, nw, nh, true)
+            } else {
+                bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            }
+            val outFile = poseFile(context, safeRole, safePose)
+            FileOutputStream(outFile).use { fos ->
+                scaled.compress(Bitmap.CompressFormat.PNG, 100, fos)
+                fos.flush()
+            }
+            val key = cacheKey(safeRole, safePose)
+            bitmapCache.put(key, scaled)
+            version.incrementAndGet()
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save custom cartoon bitmap $safeRole/$safePose", e)
+            false
+        }
+    }
+
+    /**
+     * Applies one of the built-in transparent family cartoon drawable presets to a character role.
+     */
+    fun saveDrawablePreset(
+        context: Context,
+        roleId: String,
+        poseKey: String = POSE_DEFAULT,
+        drawableRes: Int
+    ): Boolean {
+        ensureInitialized(context)
+        return try {
+            val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+            val bmp = BitmapFactory.decodeResource(context.resources, drawableRes, opts) ?: return false
+            savePoseBitmap(context, roleId, poseKey, bmp)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to apply drawable preset for $roleId", e)
+            false
+        }
+    }
+
+    fun listAllCustomRoleIds(context: Context): Set<String> {
+        ensureInitialized(context)
+        val root = File(context.filesDir, ROOT_DIR)
+        if (!root.exists()) return emptySet()
+        return root.listFiles { f -> f.isDirectory }
+            ?.filter { dir -> dir.listFiles { p -> p.isFile && p.extension.equals("png", ignoreCase = true) }?.isNotEmpty() == true }
+            ?.map { it.name }
+            ?.toSet() ?: emptySet()
+    }
+
     fun clearRole(context: Context, roleId: String) {
         ensureInitialized(context)
         val safeRole = safeSegment(roleId)

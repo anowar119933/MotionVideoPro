@@ -62,6 +62,7 @@ import com.example.graphics.scenes.WorldSceneCatalog
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.GoldPrimary
 import com.example.ui.theme.StudioBorder
+import com.example.ui.theme.InkDark
 import com.example.ui.theme.StudioSurface
 import com.example.ui.theme.StudioSurfaceElevated
 import com.example.ui.theme.TextMuted
@@ -100,6 +101,9 @@ fun QuickCharacterPickerSheet(
             else -> FullBodyCharacterRig.ROLES
         }
     }
+    var showCartoonCreator by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var customRoles by remember { mutableStateOf(com.example.data.CustomCharacterManager.listAllCustomRoleIds(ctx)) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -113,12 +117,38 @@ fun QuickCharacterPickerSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Swap Full-Body Character • Slide #${slide.index + 1}",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Swap Character • Slide #${slide.index + 1}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                androidx.compose.material3.Button(
+                    onClick = { showCartoonCreator = true },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = GoldPrimary,
+                        contentColor = InkDark
+                    ),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("open_cartoon_creator_from_picker")
+                ) {
+                    Text(
+                        text = "ছবি থেকে কার্টুন",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -211,10 +241,14 @@ fun QuickCharacterPickerSheet(
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = role.displayLabel,
+                            text = if (role.id in customRoles) "★ ${role.displayLabel}" else role.displayLabel,
                             fontSize = 10.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) CyanPrimary else TextSecondary,
+                            fontWeight = if (selected || role.id in customRoles) FontWeight.Bold else FontWeight.Medium,
+                            color = when {
+                                selected -> CyanPrimary
+                                role.id in customRoles -> GoldPrimary
+                                else -> TextSecondary
+                            },
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -223,6 +257,15 @@ fun QuickCharacterPickerSheet(
                 }
             }
         }
+    }
+    if (showCartoonCreator) {
+        CustomCartoonCreatorDialog(
+            initialRoleId = slide.characterRoleId,
+            onApplied = {
+                customRoles = com.example.data.CustomCharacterManager.listAllCustomRoleIds(ctx)
+            },
+            onDismiss = { showCartoonCreator = false }
+        )
     }
 }
 

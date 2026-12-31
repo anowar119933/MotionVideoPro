@@ -51,9 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.ads.AdMobBannerBar
-import com.example.ads.AdMobConfig
-import com.example.ads.AdMobNativeAdCard
 import com.example.data.MasterGeminiPromptBuilder
 import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.EmeraldAccent
@@ -100,9 +97,6 @@ fun GuidePageScreen(
                 .widthIn(max = 600.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            AdMobBannerBar(adUnitId = AdMobConfig.BANNER_SECONDARY_ID)
-            AdMobNativeAdCard()
-
             // Hero Header Card
             Surface(
                 shape = RoundedCornerShape(22.dp),
