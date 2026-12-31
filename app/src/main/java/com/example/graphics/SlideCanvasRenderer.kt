@@ -2650,7 +2650,11 @@ class SlideCanvasRenderer(context: Context) {
             } else ""
             val matchedBrandLogo: ResolvedIcon? = ExactLogoResolver.matchStrictBrandOnly(phrase, userIconHint)
                 ?: if (explicitSlideBrandHint.isNotBlank()) ExactLogoResolver.matchStrictBrandOnly("", explicitSlideBrandHint) else null
-            val matchedIcon: MatchedIcon? = if (matchedBrandLogo == null) {
+            val matchedProduct = if (matchedBrandLogo == null) {
+                ProductCatalog.matchProductsForCard(phrase, maxResults = 1).firstOrNull()
+                    ?: if (userIconHint.isNotEmpty()) ProductCatalog.matchProductsForCard(userIconHint, maxResults = 1).firstOrNull() else null
+            } else null
+            val matchedIcon: MatchedIcon? = if (matchedBrandLogo == null && matchedProduct == null) {
                 when {
                     userIconHint.isNotEmpty() -> SmartIconMatcher.matchStrict(userIconHint)
                     verdict == VerdictType.RIGHT -> MatchedIcon.Universal(UniversalIconCatalog.get(UniversalIconId.DAY_CHECK_RIGHT))
@@ -2658,7 +2662,7 @@ class SlideCanvasRenderer(context: Context) {
                     else -> SmartIconMatcher.matchStrict(phrase)
                 }
             } else null
-            val showIconBox = matchedBrandLogo != null || matchedIcon != null
+            val showIconBox = matchedBrandLogo != null || matchedProduct != null || matchedIcon != null
             val iconBoxSize = if (showIconBox) min(bRect.height() * 0.78f, bRect.width() * 0.22f).coerceIn(40f, 110f) else 0f
             val iconTextGap = if (showIconBox) (bRect.width() * 0.028f).coerceIn(10f, 20f) else 0f
             val sidePad = (bRect.width() * 0.042f).coerceAtLeast(14f)
@@ -2687,6 +2691,26 @@ class SlideCanvasRenderer(context: Context) {
                         size = iconBoxSize * 0.94f,
                         tf = hindSiliguri ?: tf,
                         drawTileBg = true,
+                        t = t
+                    )
+                } else if (matchedProduct != null) {
+                    usedIconKeys.add("product_${matchedProduct.key}")
+                    val iconHalf = iconBoxSize * 0.5f
+                    rect.set(iconCx - iconHalf, iconCy - iconHalf, iconCx + iconHalf, iconCy + iconHalf)
+                    paint.shader = null
+                    paint.color = Color.argb((alpha * 0.96f).toInt().coerceIn(0, 255), 255, 255, 255)
+                    canvas.drawRoundRect(rect, iconBoxSize * 0.24f, iconBoxSize * 0.24f, paint)
+                    strokePaint.color = withAlpha(matchedProduct.primaryHex, (alpha * 0.85f).toInt())
+                    strokePaint.strokeWidth = 2.4f
+                    canvas.drawRoundRect(rect, iconBoxSize * 0.24f, iconBoxSize * 0.24f, strokePaint)
+
+                    ProductItemIllustrations.drawProduct(
+                        canvas = canvas,
+                        item = matchedProduct,
+                        cx = iconCx,
+                        cy = iconCy,
+                        size = iconBoxSize * 0.84f,
+                        tf = hindSiliguri ?: tf,
                         t = t
                     )
                 } else if (matchedIcon != null) {

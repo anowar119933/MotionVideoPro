@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import com.example.graphics.ExactLogoResolver
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -544,20 +545,41 @@ object AuthenticVectorAssets {
                 canvas.drawOval(RectF(-r * 0.02f, -r * 0.30f, r * 0.58f, r * 0.30f), stroke)
                 stroke.shader = null
             }
-            "deepseek", "perplexity", "stripe", "github", "pathao", "foodpanda", "chaldal", "aliexpress", "shopify", "wordpress", "fiverr", "upwork", "payoneer", "cellfin", "surecash", "sonali", "brac", "grok", "copilot", "midjourney", "apple" -> {
-                fill.shader = LinearGradient(-r, -r, r, r, brand.primaryColor, brand.secondaryColor, Shader.TileMode.CLAMP)
-                canvas.drawRoundRect(RectF(-r * 0.84f, -r * 0.84f, r * 0.84f, r * 0.84f), r * 0.42f, r * 0.42f, fill)
-                fill.shader = null
-                stroke.color = 0xCCFFFFFF.toInt(); stroke.strokeWidth = max(2.2f, r * 0.07f)
-                canvas.drawRoundRect(RectF(-r * 0.84f, -r * 0.84f, r * 0.84f, r * 0.84f), r * 0.42f, r * 0.42f, stroke)
-                val safeGlyph = GeminiCodeBlueprint.cleanToken(brand.shortGlyph).ifBlank { brand.displayName.take(2).uppercase() }.ifBlank { "★" }
-                text.color = brand.textColor
-                text.textSize = when {
-                    safeGlyph.length <= 2 -> r * 0.84f
-                    safeGlyph.length <= 4 -> r * 0.54f
-                    else -> r * 0.42f
+            "deepseek", "perplexity", "stripe", "github", "pathao", "foodpanda", "chaldal",
+            "aliexpress", "shopify", "wordpress", "fiverr", "upwork", "payoneer", "cellfin",
+            "surecash", "sonali", "brac", "grok", "copilot", "midjourney", "apple",
+            "meta_ai", "huggingface", "deepl", "elevenlabs", "runway",
+            "reddit", "discord", "phone_call", "viber", "imo", "skype",
+            "google_meet", "facetime", "signal", "line", "tap", "ipay",
+            "nexuspay", "citytouch", "ebl" -> {
+                val resolved = ExactLogoResolver.matchStrictBrandOnly("", brand.key)
+                    ?: ExactLogoResolver.matchStrictBrandOnly(brand.displayName, "")
+                if (resolved != null) {
+                    ExactLogoResolver.drawResolvedIcon(
+                        canvas = canvas,
+                        icon = resolved,
+                        cx = 0f,
+                        cy = 0f,
+                        size = r * 2.02f,
+                        tf = customFont ?: Typeface.DEFAULT_BOLD,
+                        drawTileBg = true,
+                        t = timeSec
+                    )
+                } else {
+                    fill.shader = LinearGradient(-r, -r, r, r, brand.primaryColor, brand.secondaryColor, Shader.TileMode.CLAMP)
+                    canvas.drawRoundRect(RectF(-r * 0.84f, -r * 0.84f, r * 0.84f, r * 0.84f), r * 0.42f, r * 0.42f, fill)
+                    fill.shader = null
+                    stroke.color = 0xCCFFFFFF.toInt(); stroke.strokeWidth = max(2.2f, r * 0.07f)
+                    canvas.drawRoundRect(RectF(-r * 0.84f, -r * 0.84f, r * 0.84f, r * 0.84f), r * 0.42f, r * 0.42f, stroke)
+                    val safeGlyph = GeminiCodeBlueprint.cleanToken(brand.shortGlyph).ifBlank { brand.displayName.take(2).uppercase() }.ifBlank { "★" }
+                    text.color = brand.textColor
+                    text.textSize = when {
+                        safeGlyph.length <= 2 -> r * 0.84f
+                        safeGlyph.length <= 4 -> r * 0.54f
+                        else -> r * 0.42f
+                    }
+                    drawCenteredText(canvas, safeGlyph, 0f, r * 0.03f)
                 }
-                drawCenteredText(canvas, safeGlyph, 0f, r * 0.03f)
             }
 
             // ===== Clean frameless circular emblem fallback (NEVER draws curly braces '{'!) =====

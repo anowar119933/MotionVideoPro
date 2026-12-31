@@ -26,7 +26,7 @@ internal object GroceryProductsData {
         g("rice_nazirshail", "নাজিরশাইল চাল", "NZ", Cat.RICE_GRAINS, Shape.RICE_SACK, 0xFF15803D, 0xFFFEF3C7, 0xFFFACC15,
             "নাজিরশাইল চাল", "নাজিরশাইল", "nazirshail rice", "nazirshail"),
         g("rice_miniket", "মিনিকেট চাল", "MK", Cat.RICE_GRAINS, Shape.RICE_SACK, 0xFF047857, 0xFFF8FAFC, 0xFFF59E0B,
-            "মিনিকেট চাল", "মিনিকেট", "miniket rice", "miniket"),
+            "মিনিকেট চাল", "মিনিকেট", "চাল", "miniket rice", "miniket", "rice"),
         g("rice_br28", "বিআর-২৮ চাল", "BR28", Cat.RICE_GRAINS, Shape.RICE_SACK, 0xFF166534, 0xFFFEF9C3, 0xFFEA580C,
             "বিআর-২৮", "বিআর ২৮", "আটাশ চাল", "br-28", "br28", "br 28"),
         g("rice_kataribhog", "কাটারিভোগ চাল", "KB", Cat.RICE_GRAINS, Shape.RICE_SACK, 0xFFB45309, 0xFFFEF3C7, 0xFFDC2626,
@@ -41,7 +41,7 @@ internal object GroceryProductsData {
             "আতপ চাল", "atop rice"),
 
         g("dal_mosur", "মসুর ডাল", "MS", Cat.RICE_GRAINS, Shape.LENTIL_BAG, 0xFFEA580C, 0xFFFED7AA, 0xFF9A3412,
-            "মসুর ডাল", "মসুরের ডাল", "দেশি মসুর", "red lentil", "mosur dal"),
+            "মসুর ডাল", "মসুরের ডাল", "দেশি মসুর", "ডাল", "red lentil", "mosur dal", "lentil", "dal"),
         g("dal_moong", "মুগ ডাল", "MG", Cat.RICE_GRAINS, Shape.LENTIL_BAG, 0xFFCA8A04, 0xFFFEF08A, 0xFF15803D,
             "মুগ ডাল", "মুগের ডাল", "moong dal", "mug dal"),
         g("dal_chola", "ছোলার ডাল", "CH", Cat.RICE_GRAINS, Shape.LENTIL_BAG, 0xFFD97706, 0xFFFDE68A, 0xFF78350F,
@@ -80,7 +80,7 @@ internal object GroceryProductsData {
 
         // === খ. তেল, ঘি ও চর্বি (Oils & Ghee) ===
         g("oil_soybean", "সয়াবিন তেল", "SB", Cat.OIL_GHEE, Shape.OIL_BOTTLE, 0xFFEAB308, 0xFFFEF08A, 0xFF15803D,
-            "সয়াবিন তেল", "সয়াবিন তেল", "বোতলজাত তেল", "খোলা তেল", "soybean oil"),
+            "সয়াবিন তেল", "সয়াবিন তেল", "বোতলজাত তেল", "খোলা তেল", "ভোজ্য তেল", "তেল", "soybean oil", "cooking oil"),
         g("oil_mustard", "সরিষার তেল", "SR", Cat.OIL_GHEE, Shape.OIL_BOTTLE, 0xFFD97706, 0xFFFDE047, 0xFFDC2626,
             "সরিষার তেল", "সরিষা তেল", "mustard oil"),
         g("oil_rice_bran", "রাইস ব্র্যান অয়েল", "RB", Cat.OIL_GHEE, Shape.OIL_BOTTLE, 0xFF16A34A, 0xFFFEF08A, 0xFF065F46,
@@ -108,7 +108,7 @@ internal object GroceryProductsData {
         g("spice_cumin_pow", "জিরা গুঁড়া", "JR", Cat.SPICES_BAKING, Shape.SPICE_POUCH, 0xFF92400E, 0xFFFDE68A, 0xFF451A03,
             "জিরা গুঁড়া", "জিরা গুঁড়া", "জিরার গুঁড়া", "cumin powder"),
         g("spice_garam", "গরম মশলা", "GM", Cat.SPICES_BAKING, Shape.SPICE_POUCH, 0xFF991B1B, 0xFFFDE047, 0xFF450A0A,
-            "গরম মশলা", "গরম মসলা", "garam masala"),
+            "গরম মশলা", "গরম মসলা", "মসলা", "মশলা", "garam masala", "spices", "masala"),
         g("spice_panchforon", "পাঁচফোড়ন", "PF", Cat.SPICES_BAKING, Shape.WHOLE_SPICE_JAR, 0xFF78350F, 0xFFFCD34D, 0xFF15803D,
             "পাঁচফোড়ন", "পাঁচফোড়ন", "panch phoron"),
         g("spice_chaat", "চাট মশলা", "CM", Cat.SPICES_BAKING, Shape.SPICE_POUCH, 0xFFEA580C, 0xFFFEF08A, 0xFF9A3412,

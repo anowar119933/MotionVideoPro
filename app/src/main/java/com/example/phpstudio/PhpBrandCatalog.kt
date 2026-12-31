@@ -39,26 +39,36 @@ object PhpBrandCatalog {
 
     val BRAND_LIST: List<BrandSpec> = listOf(
         // === AI Tools ===
-        BrandSpec("chatgpt", "ChatGPT", "GPT", "ai", 0xFF10A37F.toInt(), 0xFF065F46.toInt(), keywords = listOf("chatgpt", "openai", "gpt", "চ্যাটজিপিটি")),
-        BrandSpec("gemini", "Gemini", "✦", "ai", 0xFF4285F4.toInt(), 0xFF8B5CF6.toInt(), keywords = listOf("gemini", "bard", "জেমিনি", "গুগল এআই")),
-        BrandSpec("claude", "Claude", "C*", "ai", 0xFFD97757.toInt(), 0xFF9A3412.toInt(), keywords = listOf("claude", "anthropic", "ক্লড")),
+        BrandSpec("chatgpt", "ChatGPT", "GPT", "ai", 0xFF10A37F.toInt(), 0xFF065F46.toInt(), keywords = listOf("chatgpt", "openai", "gpt", "চ্যাটজিপিটি", "চেটজিপিটি")),
+        BrandSpec("gemini", "Gemini", "✦", "ai", 0xFF4285F4.toInt(), 0xFF8B5CF6.toInt(), keywords = listOf("gemini", "bard", "জেমিনি", "জেমিনাই", "গুগল এআই")),
+        BrandSpec("claude", "Claude", "C*", "ai", 0xFFD97757.toInt(), 0xFF9A3412.toInt(), keywords = listOf("claude", "anthropic", "ক্লড", "অ্যানথ্রপিক")),
+        BrandSpec("meta_ai", "Meta AI", "O", "ai", 0xFF0064E0.toInt(), 0xFF9333EA.toInt(), keywords = listOf("meta ai", "মেটা এআই")),
         BrandSpec("midjourney", "Midjourney", "MJ", "ai", 0xFF1E293B.toInt(), 0xFF6366F1.toInt(), keywords = listOf("midjourney", "মিডজার্নি")),
         BrandSpec("copilot", "Copilot", "CP", "ai", 0xFF0EA5E9.toInt(), 0xFF7C3AED.toInt(), keywords = listOf("copilot", "কোপাইলট")),
-        BrandSpec("canva", "Canva", "Ca", "ai", 0xFF00C4CC.toInt(), 0xFF7D2AE8.toInt(), keywords = listOf("canva", "ক্যানভা")),
-        BrandSpec("capcut", "CapCut", "CC", "ai", 0xFF111827.toInt(), 0xFF38BDF8.toInt(), keywords = listOf("capcut", "ক্যাপকাট")),
-        BrandSpec("grok", "Grok AI", "GX", "ai", 0xFF18181B.toInt(), 0xFF52525B.toInt(), keywords = listOf("grok", "গ্রোক")),
+        BrandSpec("canva", "Canva", "Ca", "ai", 0xFF00C4CC.toInt(), 0xFF7D2AE8.toInt(), keywords = listOf("canva", "ক্যানভা", "ক্যানবা")),
+        BrandSpec("capcut", "CapCut", "CC", "ai", 0xFF111827.toInt(), 0xFF38BDF8.toInt(), keywords = listOf("capcut", "ক্যাপকাট", "কেপকাট")),
+        BrandSpec("grok", "Grok AI", "GX", "ai", 0xFF18181B.toInt(), 0xFF52525B.toInt(), keywords = listOf("grok", "xai", "গ্রোক")),
         BrandSpec("deepseek", "DeepSeek", "DS", "ai", 0xFF4D6BFE.toInt(), 0xFF1E3A8A.toInt(), keywords = listOf("deepseek", "ডিপসিক")),
         BrandSpec("perplexity", "Perplexity", "PX", "ai", 0xFF20808D.toInt(), 0xFF0F172A.toInt(), keywords = listOf("perplexity", "পারপ্লেক্সিটি")),
+        BrandSpec("huggingface", "Hugging Face", "HF", "ai", 0xFFFFD21E.toInt(), 0xFFF59E0B.toInt(), textColor = 0xFF1F2937.toInt(), keywords = listOf("huggingface", "hugging face", "হাগিংফেস", "হাগিং ফেস")),
+        BrandSpec("deepl", "DeepL", "DL", "ai", 0xFF0F766E.toInt(), 0xFF0F2B46.toInt(), keywords = listOf("deepl", "ডিপএল")),
+        BrandSpec("elevenlabs", "ElevenLabs", "II", "ai", 0xFF111827.toInt(), 0xFF334155.toInt(), keywords = listOf("elevenlabs", "eleven labs", "ইলেভেনল্যাবস", "ইলেভেন ল্যাবস")),
+        BrandSpec("runway", "Runway Gen-3", "RW", "ai", 0xFF7C3AED.toInt(), 0xFF1E1B4B.toInt(), keywords = listOf("runway gen-3", "runway", "রানওয়ে", "রানওয়ে")),
 
         // === Bangladesh MFS & Banking ===
         BrandSpec("bkash", "bKash", "bK", "mfs", 0xFFE2136E.toInt(), 0xFFA50D51.toInt(), keywords = listOf("bkash", "বিকাশ")),
         BrandSpec("nagad", "Nagad", "নগদ", "mfs", 0xFFF76707.toInt(), 0xFFC92A2A.toInt(), keywords = listOf("nagad", "নগদ")),
         BrandSpec("rocket", "Rocket", "RK", "mfs", 0xFF8C3494.toInt(), 0xFF5B1B61.toInt(), keywords = listOf("rocket", "রকেট", "dbbl", "ডাচ বাংলা", "ডাচ-বাংলা")),
         BrandSpec("upay", "Upay", "UP", "mfs", 0xFF0066B3.toInt(), 0xFFFACC15.toInt(), keywords = listOf("upay", "উপায়", "উপায়")),
-        BrandSpec("cellfin", "CellFin", "CF", "mfs", 0xFF0B6E4F.toInt(), 0xFF16A34A.toInt(), keywords = listOf("cellfin", "সেলফিন", "islami bank", "ইসলামী ব্যাংক")),
-        BrandSpec("surecash", "SureCash", "SC", "mfs", 0xFF0284C7.toInt(), 0xFF0369A1.toInt(), keywords = listOf("surecash", "সিওরক্যাশ")),
+        BrandSpec("tap", "Tap", "TP", "mfs", 0xFFF97316.toInt(), 0xFF0284C7.toInt(), keywords = listOf("tap app", "ট্যাপ অ্যাপ", "ট্যাপ পে", "ট্যাপ", "tap")),
+        BrandSpec("ipay", "iPay", "iP", "mfs", 0xFF00B49D.toInt(), 0xFFF97316.toInt(), keywords = listOf("ipay", "i-pay", "আইপে")),
+        BrandSpec("cellfin", "CellFin", "CF", "mfs", 0xFF10B981.toInt(), 0xFF047857.toInt(), keywords = listOf("cellfin", "সেলফিন", "islami bank", "ইসলামী ব্যাংক")),
+        BrandSpec("surecash", "SureCash", "SC", "mfs", 0xFFE11D48.toInt(), 0xFF0369A1.toInt(), keywords = listOf("surecash", "সিওরক্যাশ", "শিওরক্যাশ")),
+        BrandSpec("nexuspay", "NexusPay", "NP", "mfs", 0xFF172554.toInt(), 0xFF0284C7.toInt(), keywords = listOf("nexuspay", "নেক্সাসপে", "নেক্সাস পে")),
+        BrandSpec("citytouch", "Citytouch", "CT", "mfs", 0xFF1E3A5F.toInt(), 0xFF16A34A.toInt(), keywords = listOf("citytouch", "সিটিটাচ", "সিটি টাচ")),
+        BrandSpec("ebl", "EBL Skybanking", "EB", "mfs", 0xFF0284C7.toInt(), 0xFFFACC15.toInt(), keywords = listOf("ebl skybanking", "skybanking", "ebl", "ইবিএল")),
         BrandSpec("sonali", "Sonali Bank", "SB", "mfs", 0xFF047857.toInt(), 0xFFF59E0B.toInt(), keywords = listOf("sonali bank", "সোনালী ব্যাংক")),
-        BrandSpec("brac", "BRAC Bank", "BB", "mfs", 0xFF005DAA.toInt(), 0xFF003B73.toInt(), keywords = listOf("brac bank", "ব্র্যাক ব্যাংক")),
+        BrandSpec("brac", "BRAC Bank", "BB", "mfs", 0xFF005DAA.toInt(), 0xFFEAB308.toInt(), keywords = listOf("brac bank", "ব্র্যাক ব্যাংক")),
         BrandSpec("visa", "Visa", "VISA", "mfs", 0xFF1A1F71.toInt(), 0xFFF7B600.toInt(), keywords = listOf("visa", "ভিসা কার্ড")),
         BrandSpec("mastercard", "Mastercard", "MC", "mfs", 0xFFEB001B.toInt(), 0xFFF79E1B.toInt(), keywords = listOf("mastercard", "মাস্টারকার্ড")),
         BrandSpec("paypal", "PayPal", "PP", "mfs", 0xFF003087.toInt(), 0xFF0079C1.toInt(), keywords = listOf("paypal", "পেপাল")),
@@ -78,6 +88,16 @@ object PhpBrandCatalog {
         BrandSpec("snapchat", "Snapchat", "SC", "social", 0xFFFFFC00.toInt(), 0xFFEAB308.toInt(), textColor = 0xFF111827.toInt(), keywords = listOf("snapchat", "স্ন্যাপচ্যাট")),
         BrandSpec("pinterest", "Pinterest", "P", "social", 0xFFE60023.toInt(), 0xFF991B1B.toInt(), keywords = listOf("pinterest", "পিন্টারেস্ট")),
         BrandSpec("x", "X", "𝕏", "social", 0xFF09090B.toInt(), 0xFF3F3F46.toInt(), keywords = listOf("twitter", "টুইটার")),
+        BrandSpec("reddit", "Reddit", "R", "social", 0xFFFF4500.toInt(), 0xFFDC2626.toInt(), keywords = listOf("reddit", "রেডিট")),
+        BrandSpec("discord", "Discord", "DC", "social", 0xFF5865F2.toInt(), 0xFF4752C4.toInt(), keywords = listOf("discord", "ডিসকর্ড")),
+        BrandSpec("phone_call", "Phone Call", "☎", "social", 0xFF22C55E.toInt(), 0xFF16A34A.toInt(), keywords = listOf("phone call", "ফোন কল", "কল করুন", "হটলাইন")),
+        BrandSpec("viber", "Viber", "Vb", "social", 0xFF7360F2.toInt(), 0xFF5A45D6.toInt(), keywords = listOf("viber", "ভাইবার")),
+        BrandSpec("imo", "IMO", "imo", "social", 0xFF00AEEF.toInt(), 0xFF0284C7.toInt(), keywords = listOf("imo", "ইমো")),
+        BrandSpec("skype", "Skype", "S", "social", 0xFF00AFF0.toInt(), 0xFF0284C7.toInt(), keywords = listOf("skype", "স্কাইপ", "স্কাইপি")),
+        BrandSpec("google_meet", "Google Meet", "GM", "social", 0xFF00AC47.toInt(), 0xFF2684FC.toInt(), keywords = listOf("google meet", "গুগল মিট", "gmeet")),
+        BrandSpec("facetime", "FaceTime", "FT", "social", 0xFF34C759.toInt(), 0xFF15803D.toInt(), keywords = listOf("facetime", "face time", "ফেসটাইম")),
+        BrandSpec("signal", "Signal", "Sg", "social", 0xFF3A76F0.toInt(), 0xFF1D4ED8.toInt(), keywords = listOf("signal app", "সিগন্যাল অ্যাপ", "signal")),
+        BrandSpec("line", "Line", "LN", "social", 0xFF06C755.toInt(), 0xFF009900.toInt(), keywords = listOf("line app", "লাইন অ্যাপ")),
 
         // === Tech, Services & Marketplaces ===
         BrandSpec("google", "Google", "G", "tech", 0xFF4285F4.toInt(), 0xFF34A853.toInt(), keywords = listOf("google", "গুগল", "seo")),
@@ -198,7 +218,17 @@ object PhpBrandCatalog {
         val hay = "$title $subtitle".lowercase()
         val matched = mutableListOf<BrandSpec>()
         for (b in BRAND_LIST) {
-            if (b.keywords.any { kw -> kw.isNotBlank() && hay.contains(kw) }) {
+            val hit = b.keywords.any { rawKw ->
+                val kw = rawKw.trim()
+                if (kw.isEmpty()) return@any false
+                val isShortAscii = kw.length <= 4 && kw.all { it.code < 128 && (it.isLetterOrDigit() || it == '-') }
+                if (isShortAscii) {
+                    Regex("""(?<![a-z0-9])${Regex.escape(kw)}(?![a-z0-9])""").containsMatchIn(hay)
+                } else {
+                    hay.contains(kw)
+                }
+            }
+            if (hit) {
                 if (matched.none { it.key == b.key }) matched.add(b)
                 if (matched.size >= maxCount) break
             }

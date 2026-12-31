@@ -78,6 +78,19 @@ object ExactLogoResolver {
         BrandAlias("fiverr", "Fiverr", listOf("fiverr", "ফাইভার", "ফাইবার")),
         BrandAlias("upwork", "Upwork", listOf("upwork", "আপওয়ার্ক", "আপওয়ার্ক")),
         BrandAlias("amazon", "Amazon", listOf("amazon", "অ্যামাজন", "আমাজন", "এ্যামাজন")),
+        BrandAlias("copilot", "Copilot", listOf("copilot", "microsoft copilot", "কোপাইলট", "মাইক্রোসফট কোপাইলট")),
+        BrandAlias("meta_ai", "Meta AI", listOf("meta ai", "meta.ai", "মেটা এআই", "মেটা এ আই")),
+        BrandAlias("grok", "Grok", listOf("grok", "xai grok", "xai", "গ্রোক", "গ্রোক এআই")),
+        BrandAlias("deepseek", "DeepSeek", listOf("deepseek", "deep seek", "ডিপসিক", "ডিপ সিক")),
+        BrandAlias("huggingface", "Hugging Face", listOf("huggingface", "hugging face", "হাগিংফেস", "হাগিং ফেস")),
+        BrandAlias("deepl", "DeepL", listOf("deepl", "deep l", "ডিপএল")),
+        BrandAlias("runway", "Runway Gen-3", listOf("runway gen-3", "runway gen3", "runwayml", "runway", "রানওয়ে", "রানওয়ে")),
+        BrandAlias("stripe", "Stripe", listOf("stripe", "স্ট্রাইপ")),
+        BrandAlias("payoneer", "Payoneer", listOf("payoneer", "পেওনিয়ার", "পেওনিয়ার")),
+        BrandAlias("pathao", "Pathao", listOf("pathao", "পাঠাও")),
+        BrandAlias("foodpanda", "foodpanda", listOf("foodpanda", "food panda", "ফুডপান্ডা")),
+        BrandAlias("chaldal", "Chaldal", listOf("chaldal", "চালডাল")),
+        BrandAlias("aliexpress", "AliExpress", listOf("aliexpress", "alibaba", "আলিএক্সপ্রেস", "আলিবাবা")),
         BrandAlias("meta", "Meta", listOf("meta", "মেটা")),
         BrandAlias("microsoft", "Microsoft", listOf("microsoft", "মাইক্রোসফট")),
         BrandAlias("apple", "Apple", listOf("apple", "অ্যাপল")),
@@ -159,7 +172,10 @@ object ExactLogoResolver {
         "হোয়াটসআপ" to "whatsapp", "হোয়াটসআপ" to "whatsapp", "ওয়াটসআপ" to "whatsapp", "হোয়াটসঅ্যাপে" to "whatsapp",
         "ইনষ্টাগ্রাম" to "instagram", "ইন্সটাগ্রামে" to "instagram", "ইনস্টাগ্রামে" to "instagram", "instagram.com" to "instagram",
         "মেসেঞ্জারে" to "messenger", "ম্যাসেঞ্জার" to "messenger", "মেসেঞ্জার" to "messenger",
-        "টিকটকে" to "tiktok", "টেলিগ্রামে" to "telegram", "লিংকডইনে" to "linkedin"
+        "টিকটকে" to "tiktok", "টেলিগ্রামে" to "telegram", "লিংকডইনে" to "linkedin",
+        "রেডিটে" to "reddit", "ডিসকর্ডে" to "discord", "ভাইবারে" to "viber",
+        "ইমোতে" to "imo", "স্কাইপে" to "skype", "জুম মিটিংয়ে" to "zoom",
+        "ফেসটাইমে" to "facetime", "সিগন্যালে" to "signal", "লাইন অ্যাপ" to "line"
     )
 
     private fun normalizeBrandText(raw: String): String = raw.lowercase()
@@ -322,8 +338,11 @@ object ExactLogoResolver {
             ResolvedIconKind.PAYMENT_BRAND -> {
                 val brand = BangladeshiPaymentBadges.findByKey(icon.key)
                 if (brand != null) {
-                    if (drawTileBg) drawGlassTileFrame(canvas, cx, cy, size, brand.primaryHex)
-                    BangladeshiPaymentBadges.drawBadge(canvas, brand, cx, cy, size * 0.84f, size * 0.56f, t)
+                    if (drawTileBg) {
+                        BangladeshiPaymentBadges.drawCleanLogoMark(canvas, brand, cx, cy, size * 0.48f)
+                    } else {
+                        BangladeshiPaymentBadges.drawCleanLogoMark(canvas, brand, cx, cy, size * 0.46f)
+                    }
                 } else {
                     drawTopicIcon(canvas, "money", cx, cy, size, drawTileBg)
                 }
@@ -386,6 +405,19 @@ object ExactLogoResolver {
             "fiverr" -> 0xFF1DBF73.toInt()
             "upwork" -> 0xFF14A800.toInt()
             "amazon" -> 0xFFFF9900.toInt()
+            "copilot" -> 0xFF0EA5E9.toInt()
+            "meta_ai" -> 0xFF2563EB.toInt()
+            "grok" -> 0xFF111827.toInt()
+            "deepseek" -> 0xFF4D6BFE.toInt()
+            "huggingface" -> 0xFFFACC15.toInt()
+            "deepl" -> 0xFF0F2B46.toInt()
+            "runway" -> 0xFF7C3AED.toInt()
+            "stripe" -> 0xFF635BFF.toInt()
+            "payoneer" -> 0xFFFF4800.toInt()
+            "pathao" -> 0xFFE63946.toInt()
+            "foodpanda" -> 0xFFD70F64.toInt()
+            "chaldal" -> 0xFFFACC15.toInt()
+            "aliexpress" -> 0xFFFF4747.toInt()
             else -> 0xFF00E5FF.toInt()
         }
         if (drawTileBg) drawGlassTileFrame(canvas, cx, cy, size, accent)
@@ -797,6 +829,194 @@ object ExactLogoResolver {
                 path.cubicTo(cx + r * 0.16f, cy - r * 0.38f, cx + r * 0.58f, cy - r * 0.84f, cx + r * 0.76f, cy - r * 0.44f)
                 path.cubicTo(cx + r * 0.96f, cy + r * 0.10f, cx + r * 0.42f, cy + r * 0.72f, cx, cy)
                 canvas.drawPath(path, sp)
+            }
+            "copilot" -> {
+                // Iconic Microsoft Copilot multi-color folded ribbon loop
+                sp.shader = LinearGradient(
+                    cx - r, cy - r, cx + r, cy + r,
+                    intArrayOf(0xFF0EA5E9.toInt(), 0xFF22C55E.toInt(), 0xFFFACC15.toInt(), 0xFFF97316.toInt(), 0xFFEC4899.toInt(), 0xFF8B5CF6.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                sp.strokeWidth = r * 0.42f
+                rect.set(cx - r * 0.72f, cy - r * 0.62f, cx + r * 0.14f, cy + r * 0.24f)
+                canvas.drawArc(rect, 110f, 220f, false, sp)
+                rect.set(cx - r * 0.14f, cy - r * 0.24f, cx + r * 0.72f, cy + r * 0.62f)
+                canvas.drawArc(rect, -70f, 220f, false, sp)
+                sp.shader = null
+                p.shader = LinearGradient(cx - r * 0.4f, cy - r * 0.5f, cx + r * 0.4f, cy + r * 0.5f, 0xFF38BDF8.toInt(), 0xFF8B5CF6.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawCircle(cx, cy, r * 0.22f, p)
+                p.shader = null
+            }
+            "meta_ai" -> {
+                // Iconic Meta AI luminous blue-cyan-purple gradient ring
+                sp.shader = LinearGradient(
+                    cx - r, cy - r, cx + r, cy + r,
+                    intArrayOf(0xFF0064E0.toInt(), 0xFF00C2FF.toInt(), 0xFF9333EA.toInt(), 0xFF3B82F6.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                sp.strokeWidth = r * 0.34f
+                canvas.drawCircle(cx, cy, r * 0.72f, sp)
+                sp.shader = null
+            }
+            "grok" -> {
+                // Crisp xAI Grok minimalist black-white slash ring emblem
+                p.shader = null
+                p.color = 0xFF09090B.toInt()
+                rect.set(cx - r * 1.02f, cy - r * 1.02f, cx + r * 1.02f, cy + r * 1.02f)
+                canvas.drawRoundRect(rect, r * 0.36f, r * 0.36f, p)
+                sp.color = Color.WHITE
+                sp.strokeWidth = r * 0.18f
+                canvas.drawLine(cx - r * 0.56f, cy + r * 0.58f, cx + r * 0.56f, cy - r * 0.58f, sp)
+                sp.strokeWidth = r * 0.14f
+                canvas.drawArc(RectF(cx - r * 0.48f, cy - r * 0.48f, cx + r * 0.48f, cy + r * 0.48f), 145f, 250f, false, sp)
+            }
+            "deepseek" -> {
+                // DeepSeek vivid blue stylized dolphin/whale curve
+                p.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, 0xFF60A5FA.toInt(), 0xFF2563EB.toInt(), Shader.TileMode.CLAMP)
+                path.reset()
+                path.moveTo(cx - r * 0.78f, cy + r * 0.14f)
+                path.cubicTo(cx - r * 0.62f, cy - r * 0.68f, cx + r * 0.42f, cy - r * 0.66f, cx + r * 0.68f, cy + r * 0.08f)
+                path.cubicTo(cx + r * 0.46f, cy + r * 0.54f, cx - r * 0.18f, cy + r * 0.66f, cx - r * 0.78f, cy + r * 0.14f)
+                path.close()
+                canvas.drawPath(path, p)
+                // Tail fin
+                path.reset()
+                path.moveTo(cx + r * 0.48f, cy - r * 0.06f)
+                path.lineTo(cx + r * 0.92f, cy - r * 0.48f)
+                path.lineTo(cx + r * 0.86f, cy + r * 0.28f)
+                path.close()
+                canvas.drawPath(path, p)
+                p.shader = null
+                p.color = Color.WHITE
+                canvas.drawCircle(cx - r * 0.26f, cy - r * 0.06f, r * 0.12f, p)
+            }
+            "huggingface" -> {
+                // Iconic Hugging Face golden smiling face with hugging hands
+                p.shader = null
+                p.color = 0xFFFFD21E.toInt()
+                canvas.drawCircle(cx, cy - r * 0.04f, r * 0.78f, p)
+                sp.color = 0xFF78350F.toInt()
+                sp.strokeWidth = (r * 0.09f).coerceAtLeast(1.5f)
+                canvas.drawCircle(cx, cy - r * 0.04f, r * 0.78f, sp)
+                // Eyes
+                p.color = 0xFF1F2937.toInt()
+                canvas.drawCircle(cx - r * 0.26f, cy - r * 0.22f, r * 0.10f, p)
+                canvas.drawCircle(cx + r * 0.26f, cy - r * 0.22f, r * 0.10f, p)
+                // Happy open smile
+                p.color = 0xFF7F1D1D.toInt()
+                rect.set(cx - r * 0.28f, cy - r * 0.02f, cx + r * 0.28f, cy + r * 0.34f)
+                canvas.drawArc(rect, 0f, 180f, true, p)
+                // Rosy cheeks
+                p.color = 0xAAFB7185.toInt()
+                canvas.drawCircle(cx - r * 0.42f, cy - r * 0.02f, r * 0.11f, p)
+                canvas.drawCircle(cx + r * 0.42f, cy - r * 0.02f, r * 0.11f, p)
+                // Little golden hands on bottom sides
+                p.color = 0xFFFFD21E.toInt()
+                canvas.drawCircle(cx - r * 0.56f, cy + r * 0.46f, r * 0.24f, p)
+                canvas.drawCircle(cx + r * 0.56f, cy + r * 0.46f, r * 0.24f, p)
+                canvas.drawCircle(cx - r * 0.56f, cy + r * 0.46f, r * 0.24f, sp)
+                canvas.drawCircle(cx + r * 0.56f, cy + r * 0.46f, r * 0.24f, sp)
+            }
+            "deepl" -> {
+                // DeepL emerald-teal circle with crisp white geometric D + crossbar
+                p.shader = null
+                p.color = 0xFF0F766E.toInt()
+                canvas.drawCircle(cx, cy, r * 1.00f, p)
+                sp.color = Color.WHITE
+                sp.strokeWidth = r * 0.22f
+                rect.set(cx - r * 0.36f, cy - r * 0.48f, cx + r * 0.46f, cy + r * 0.48f)
+                canvas.drawArc(rect, -90f, 180f, false, sp)
+                canvas.drawLine(cx - r * 0.22f, cy - r * 0.48f, cx - r * 0.22f, cy + r * 0.48f, sp)
+                canvas.drawLine(cx - r * 0.48f, cy, cx + r * 0.06f, cy, sp)
+            }
+            "runway" -> {
+                // Runway Gen-3 vibrant violet-indigo rounded R emblem
+                p.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, 0xFF1E1B4B.toInt(), 0xFF7C3AED.toInt(), Shader.TileMode.CLAMP)
+                rect.set(cx - r * 1.00f, cy - r * 1.00f, cx + r * 1.00f, cy + r * 1.00f)
+                canvas.drawRoundRect(rect, r * 0.36f, r * 0.36f, p)
+                p.shader = null
+                sp.color = Color.WHITE
+                sp.strokeWidth = r * 0.24f
+                canvas.drawLine(cx - r * 0.38f, cy - r * 0.52f, cx - r * 0.38f, cy + r * 0.52f, sp)
+                rect.set(cx - r * 0.38f, cy - r * 0.52f, cx + r * 0.38f, cy + r * 0.02f)
+                canvas.drawArc(rect, -90f, 180f, false, sp)
+                canvas.drawLine(cx - r * 0.02f, cy + r * 0.02f, cx + r * 0.42f, cy + r * 0.52f, sp)
+            }
+            "stripe" -> {
+                p.shader = null
+                p.color = 0xFF635BFF.toInt()
+                rect.set(cx - r * 1.00f, cy - r * 1.00f, cx + r * 1.00f, cy + r * 1.00f)
+                canvas.drawRoundRect(rect, r * 0.34f, r * 0.34f, p)
+                p.color = Color.WHITE
+                p.typeface = Typeface.create(tf, Typeface.BOLD)
+                p.textAlign = Paint.Align.CENTER
+                p.textSize = r * 1.44f
+                canvas.drawText("S", cx, cy + p.textSize * 0.34f, p)
+            }
+            "payoneer" -> {
+                // Iconic Payoneer rainbow open circle ring
+                sp.shader = LinearGradient(
+                    cx - r, cy - r, cx + r, cy + r,
+                    intArrayOf(0xFFFF4800.toInt(), 0xFFEC4899.toInt(), 0xFF8B5CF6.toInt(), 0xFF06B6D4.toInt(), 0xFF22C55E.toInt()),
+                    null, Shader.TileMode.CLAMP
+                )
+                sp.strokeWidth = r * 0.32f
+                canvas.drawCircle(cx, cy, r * 0.72f, sp)
+                sp.shader = null
+            }
+            "pathao" -> {
+                p.shader = null
+                p.color = 0xFFE63946.toInt()
+                canvas.drawCircle(cx, cy, r * 1.02f, p)
+                sp.color = Color.WHITE
+                sp.strokeWidth = r * 0.24f
+                canvas.drawLine(cx - r * 0.30f, cy - r * 0.48f, cx - r * 0.30f, cy + r * 0.54f, sp)
+                rect.set(cx - r * 0.30f, cy - r * 0.48f, cx + r * 0.40f, cy + r * 0.14f)
+                canvas.drawArc(rect, -90f, 180f, false, sp)
+            }
+            "foodpanda" -> {
+                p.shader = null
+                p.color = 0xFFD70F64.toInt()
+                rect.set(cx - r * 1.02f, cy - r * 1.02f, cx + r * 1.02f, cy + r * 1.02f)
+                canvas.drawRoundRect(rect, r * 0.38f, r * 0.38f, p)
+                // Panda ears & head
+                p.color = Color.WHITE
+                canvas.drawCircle(cx - r * 0.44f, cy - r * 0.42f, r * 0.20f, p)
+                canvas.drawCircle(cx + r * 0.44f, cy - r * 0.42f, r * 0.20f, p)
+                canvas.drawCircle(cx, cy + r * 0.04f, r * 0.54f, p)
+                p.color = 0xFFD70F64.toInt()
+                canvas.drawCircle(cx - r * 0.20f, cy, r * 0.12f, p)
+                canvas.drawCircle(cx + r * 0.20f, cy, r * 0.12f, p)
+                canvas.drawCircle(cx, cy + r * 0.18f, r * 0.08f, p)
+            }
+            "chaldal" -> {
+                p.shader = null
+                p.color = 0xFFFACC15.toInt()
+                rect.set(cx - r * 1.02f, cy - r * 1.02f, cx + r * 1.02f, cy + r * 1.02f)
+                canvas.drawRoundRect(rect, r * 0.38f, r * 0.38f, p)
+                p.color = 0xFFEA580C.toInt()
+                canvas.drawCircle(cx, cy + r * 0.12f, r * 0.48f, p)
+                p.color = 0xFF16A34A.toInt()
+                path.reset()
+                path.moveTo(cx, cy - r * 0.30f)
+                path.quadTo(cx + r * 0.36f, cy - r * 0.68f, cx + r * 0.42f, cy - r * 0.22f)
+                path.close()
+                canvas.drawPath(path, p)
+            }
+            "aliexpress" -> {
+                p.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, 0xFFFF6E20.toInt(), 0xFFE11D48.toInt(), Shader.TileMode.CLAMP)
+                rect.set(cx - r * 0.94f, cy - r * 0.48f, cx + r * 0.94f, cy + r * 0.88f)
+                canvas.drawRoundRect(rect, r * 0.28f, r * 0.28f, p)
+                p.shader = null
+                sp.color = 0xFFFF4747.toInt()
+                sp.strokeWidth = r * 0.18f
+                rect.set(cx - r * 0.38f, cy - r * 0.92f, cx + r * 0.38f, cy - r * 0.18f)
+                canvas.drawArc(rect, 180f, 180f, false, sp)
+                p.color = Color.WHITE
+                p.typeface = Typeface.create(tf, Typeface.BOLD)
+                p.textAlign = Paint.Align.CENTER
+                p.textSize = r * 0.96f
+                canvas.drawText("AE", cx, cy + r * 0.50f, p)
             }
             else -> {
                 // Crisp high-contrast monogram badge using real brand color

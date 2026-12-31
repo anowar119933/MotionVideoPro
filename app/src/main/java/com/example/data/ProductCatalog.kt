@@ -209,6 +209,31 @@ object ProductCatalog {
         return matched.values.toList()
     }
 
+    /**
+     * Card/Tile-friendly matcher: also matches exact standalone grocery labels like "তেল" or "চা"
+     * when the card text is short (<= 3 words), while preserving full safety on long sentences.
+     */
+    fun matchProductsForCard(text: String, maxResults: Int = 1): List<ProductItem> {
+        val primary = matchProducts(text, maxResults)
+        if (primary.isNotEmpty() || text.isBlank()) return primary
+        val clean = normalizeBengali(text.trim().lowercase())
+            .trim(' ', '.', ',', '!', '?', ':', ';', '।', '-', '—', '(', ')', '"', '\'')
+        val wordCount = clean.split(Regex("""\s+""")).count { it.isNotBlank() }
+        if (wordCount in 1..3) {
+            for (entry in indexedKeywords) {
+                val kw = entry.kwLower
+                if (clean == kw || (wordCount <= 2 && findSmartRange(clean, kw, entry.isPhrase) != null)) {
+                    if (kw == "আম" && clean != "আম") continue
+                    if (kw == "বল" && clean != "বল") continue
+                    if (kw == "নীল" && clean != "নীল") continue
+                    if (kw == "বান" && clean != "বান") continue
+                    return listOf(entry.item)
+                }
+            }
+        }
+        return emptyList()
+    }
+
     private fun findSmartRange(haystack: String, needle: String, isPhrase: Boolean): IntRange? {
         var from = 0
         while (true) {

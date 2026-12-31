@@ -24,9 +24,14 @@ import com.example.data.CharacterActionDetector
 import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
 import com.example.data.MotionSlide
+import com.example.data.ProductCatalog
 import com.example.data.ScriptGenderGuard
 import com.example.graphics.CashflowCornerLogoOverlay
+import com.example.graphics.ExactLogoResolver
 import com.example.graphics.FullBodyCharacterRig
+import com.example.graphics.PremiumTechIconBoxRenderer
+import com.example.graphics.ProductItemIllustrations
+import com.example.graphics.SmartIconMatcher
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -325,6 +330,9 @@ class PhpCanvasRenderer(
             cx = iconCx,
             cy = iconCy,
             size = iconSize,
+            slideTitle = title,
+            slideSubtitle = subtitle,
+            explicitBrandHint = slide.brandLogoKey.ifBlank { slide.socialPlatformKey.ifBlank { slide.paymentBrandKey } },
             titleMatch = titleIconMatch,
             overallShowcase = showcase,
             customSpec = customSpec,
@@ -1110,6 +1118,9 @@ class PhpCanvasRenderer(
         cx: Float,
         cy: Float,
         size: Float,
+        slideTitle: String,
+        slideSubtitle: String,
+        explicitBrandHint: String,
         titleMatch: ShowcaseMatch,
         overallShowcase: ShowcaseMatch,
         customSpec: BlueprintCustomSpec?,
@@ -1120,10 +1131,19 @@ class PhpCanvasRenderer(
         enterProgress: Float,
         globalTimeSec: Float
     ) {
+        val exactBrand = ExactLogoResolver.matchStrictBrandOnly(slideTitle, explicitBrandHint)
+            ?: ExactLogoResolver.matchStrictBrandOnly(slideSubtitle, "")
+        val matchedProduct = if (exactBrand == null) {
+            ProductCatalog.matchProductsForCard(slideTitle, maxResults = 1).firstOrNull()
+                ?: ProductCatalog.matchProducts(slideSubtitle, maxResults = 1).firstOrNull()
+        } else null
         val brand = titleMatch.brands.firstOrNull() ?: overallShowcase.brands.firstOrNull()
         val ctxIcon = titleMatch.contextIcons.firstOrNull() ?: overallShowcase.contextIcons.firstOrNull()
         val logo = customSpec?.logo?.takeIf { !it.isEmpty }
-        val gadgetKey = AuthenticVectorAssets.resolveGadgetKey("${customSpec?.visualLabel.orEmpty()} ${customSpec?.logo?.name.orEmpty()}")
+        val gadgetKey = AuthenticVectorAssets.resolveGadgetKey("${customSpec?.visualLabel.orEmpty()} ${customSpec?.logo?.name.orEmpty()} $slideTitle")
+        val semanticIcon = if (exactBrand == null && matchedProduct == null && brand == null) {
+            SmartIconMatcher.matchStrict(slideTitle) ?: SmartIconMatcher.matchStrict(slideSubtitle)
+        } else null
         val bob = sin(globalTimeSec * 3.2f) * size * 0.03f
         val scale = easeOutBack(enterProgress)
 
@@ -1131,30 +1151,90 @@ class PhpCanvasRenderer(
         canvas.translate(cx, cy + bob)
         canvas.scale(scale, scale)
         when {
+            exactBrand != null -> {
+                ExactLogoResolver.drawResolvedIcon(
+                    canvas = canvas,
+                    icon = exactBrand,
+                    cx = 0f,
+                    cy = 0f,
+                    size = size * 0.96f,
+                    tf = hindSiliguri ?: Typeface.DEFAULT_BOLD,
+                    drawTileBg = true,
+                    t = globalTimeSec
+                )
+            }
+            matchedProduct != null -> {
+                val half = size * 0.48f
+                val bgRect = RectF(-half, -half, half, half)
+                fillPaint.shader = null
+                fillPaint.color = 0xFAFFFFFF.toInt()
+                canvas.drawRoundRect(bgRect, size * 0.22f, size * 0.22f, fillPaint)
+                borderPaint.shader = null
+                borderPaint.color = matchedProduct.primaryColorOrAccent()
+                borderPaint.strokeWidth = max(2f, size * 0.035f)
+                canvas.drawRoundRect(bgRect, size * 0.22f, size * 0.22f, borderPaint)
+                ProductItemIllustrations.drawProduct(
+                    canvas = canvas,
+                    item = matchedProduct,
+                    cx = 0f,
+                    cy = 0f,
+                    size = size * 0.86f,
+                    tf = hindSiliguri ?: Typeface.DEFAULT_BOLD,
+                    t = globalTimeSec
+                )
+            }
             brand != null -> {
                 AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, brand, globalTimeSec, hindSiliguri)
             }
             logo != null -> {
                 val cleanName = GeminiCodeBlueprint.cleanToken(logo.name)
-                val matched = PhpBrandCatalog.resolveBrands(cleanName).firstOrNull()
-                    ?: PhpBrandCatalog.getOrCreateCustomBrand(cleanName)
-                if (matched.key.startsWith("custom_")) {
-                    val safeGlyph = GeminiCodeBlueprint.cleanToken(logo.glyph)
-                        .filter { it.isLetterOrDigit() || it in '\u0980'..'\u09FF' }
-                        .ifBlank { matched.shortGlyph }
-                        .take(3)
-                    val customBrand = matched.copy(
-                        primaryColor = parseSafeColor(logo.primaryHex) ?: primaryColor,
-                        secondaryColor = parseSafeColor(logo.secondaryHex) ?: secondaryColor,
-                        shortGlyph = safeGlyph
+                val exactFromLogo = ExactLogoResolver.matchStrictBrandOnly(cleanName, "")
+                if (exactFromLogo != null) {
+                    ExactLogoResolver.drawResolvedIcon(
+                        canvas = canvas,
+                        icon = exactFromLogo,
+                        cx = 0f,
+                        cy = 0f,
+                        size = size * 0.96f,
+                        tf = hindSiliguri ?: Typeface.DEFAULT_BOLD,
+                        drawTileBg = true,
+                        t = globalTimeSec
                     )
-                    AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, customBrand, globalTimeSec, hindSiliguri)
                 } else {
-                    AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, matched, globalTimeSec, hindSiliguri)
+                    val matched = PhpBrandCatalog.resolveBrands(cleanName).firstOrNull()
+                        ?: PhpBrandCatalog.getOrCreateCustomBrand(cleanName)
+                    if (matched.key.startsWith("custom_")) {
+                        val safeGlyph = GeminiCodeBlueprint.cleanToken(logo.glyph)
+                            .filter { it.isLetterOrDigit() || it in '\u0980'..'\u09FF' }
+                            .ifBlank { matched.shortGlyph }
+                            .take(3)
+                        val customBrand = matched.copy(
+                            primaryColor = parseSafeColor(logo.primaryHex) ?: primaryColor,
+                            secondaryColor = parseSafeColor(logo.secondaryHex) ?: secondaryColor,
+                            shortGlyph = safeGlyph
+                        )
+                        AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, customBrand, globalTimeSec, hindSiliguri)
+                    } else {
+                        AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, size * 1.05f, matched, globalTimeSec, hindSiliguri)
+                    }
                 }
             }
             gadgetKey != null -> {
                 AuthenticVectorAssets.drawOriginalGadgetOrObject(canvas, 0f, 0f, size * 1.12f, gadgetKey, primaryColor, globalTimeSec)
+            }
+            semanticIcon != null -> {
+                PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
+                    canvas = canvas,
+                    icon = semanticIcon,
+                    cx = 0f,
+                    cy = 0f,
+                    boxSize = size * 0.96f,
+                    t = globalTimeSec,
+                    beat = 0.35f,
+                    showBadgePill = false,
+                    phaseOffset = 0f,
+                    badgeTypeface = hindSiliguri ?: Typeface.DEFAULT_BOLD
+                )
             }
             customSvgIcon.isNotBlank() -> {
                 drawLogoDrawOnTrace(canvas, customSvgIcon, size * 0.84f, primaryColor, 1f)
@@ -1176,6 +1256,9 @@ class PhpCanvasRenderer(
         }
         canvas.restore()
     }
+
+    private fun ProductCatalog.ProductItem.primaryColorOrAccent(): Int =
+        Color.argb(215, Color.red(primaryHex), Color.green(primaryHex), Color.blue(primaryHex))
 
     /**
      * Draws the hero showcase visual opposite the subtitle card (logo / brand / AI / social / MFS /
@@ -1370,6 +1453,56 @@ class PhpCanvasRenderer(
                 b.displayName
             }
 
+            // 5a. Exact original brand logo from ExactLogoResolver (Obsidian 27 tools, Bengali phonetic aliases, Social/Call/AI/MFS!)
+            ExactLogoResolver.matchStrictBrandOnly("$slideTitle $slideSubtitle", customSpec?.logo?.name.orEmpty()) != null -> {
+                val exact = ExactLogoResolver.matchStrictBrandOnly("$slideTitle $slideSubtitle", customSpec?.logo?.name.orEmpty())!!
+                canvas.save()
+                canvas.translate(visualCx, visualCy)
+                canvas.scale(enter, enter)
+                ExactLogoResolver.drawResolvedIcon(
+                    canvas = canvas,
+                    icon = exact,
+                    cx = 0f,
+                    cy = 0f,
+                    size = stageMin * 0.86f,
+                    tf = hindSiliguri ?: Typeface.DEFAULT_BOLD,
+                    drawTileBg = true,
+                    t = globalTimeSec
+                )
+                canvas.restore()
+                exact.displayName
+            }
+
+            // 5a2. Colorful Bengali Grocery / Homemade Product illustration (চাল, ডাল, তেল, আটা, চিনি, লবণ, চা পাতা, মসলা, ডিম, দুধ, বিস্কুট, সাবান...)
+            (ProductCatalog.matchProductsForCard(slideTitle, maxResults = 1).firstOrNull()
+                ?: ProductCatalog.matchProducts(slideSubtitle, maxResults = 1).firstOrNull()) != null -> {
+                val prod = ProductCatalog.matchProductsForCard(slideTitle, maxResults = 1).firstOrNull()
+                    ?: ProductCatalog.matchProducts(slideSubtitle, maxResults = 1).firstOrNull()!!
+                val half = stageMin * 0.43f
+                canvas.save()
+                canvas.translate(visualCx, visualCy)
+                canvas.scale(enter, enter)
+                fillPaint.shader = null
+                fillPaint.color = 0xFAFFFFFF.toInt()
+                val pRect = RectF(-half, -half, half, half)
+                canvas.drawRoundRect(pRect, stageMin * 0.14f, stageMin * 0.14f, fillPaint)
+                borderPaint.shader = null
+                borderPaint.color = prod.primaryColorOrAccent()
+                borderPaint.strokeWidth = max(3f, stageMin * 0.018f)
+                canvas.drawRoundRect(pRect, stageMin * 0.14f, stageMin * 0.14f, borderPaint)
+                ProductItemIllustrations.drawProduct(
+                    canvas = canvas,
+                    item = prod,
+                    cx = 0f,
+                    cy = 0f,
+                    size = stageMin * 0.78f,
+                    tf = hindSiliguri ?: Typeface.DEFAULT_BOLD,
+                    t = globalTimeSec
+                )
+                canvas.restore()
+                prod.nameBn
+            }
+
             // 5b. Auto-matched HUGE OPEN gadget / device / computer / mobile / laptop / product / shop / bank
             AuthenticVectorAssets.resolveGadgetKey("${customSpec?.visualLabel.orEmpty()} ${customSpec?.imageLabel.orEmpty()} $slideTitle $emojiFallback") != null -> {
                 val gKey = AuthenticVectorAssets.resolveGadgetKey("${customSpec?.visualLabel.orEmpty()} ${customSpec?.imageLabel.orEmpty()} $slideTitle $emojiFallback")!!
@@ -1426,6 +1559,28 @@ class PhpCanvasRenderer(
                 drawLogoDrawOnTrace(canvas, customSvgIcon, stageMin * 0.82f, primaryColor, ((slideProgress - 0.04f) / 0.38f).coerceIn(0f, 1f))
                 canvas.restore()
                 customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }
+            }
+
+            // 7b. 473+ colorful handcrafted vector icons from SmartIconMatcher (replaces plain system text emojis!)
+            (SmartIconMatcher.matchStrict(slideTitle) ?: SmartIconMatcher.matchStrict(slideSubtitle)) != null -> {
+                val matchedSemantic = SmartIconMatcher.matchStrict(slideTitle) ?: SmartIconMatcher.matchStrict(slideSubtitle)!!
+                canvas.save()
+                canvas.translate(visualCx, visualCy)
+                canvas.scale(enter, enter)
+                PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
+                    canvas = canvas,
+                    icon = matchedSemantic,
+                    cx = 0f,
+                    cy = 0f,
+                    boxSize = stageMin * 0.88f,
+                    t = globalTimeSec,
+                    beat = beatLevel,
+                    showBadgePill = false,
+                    phaseOffset = 0.2f,
+                    badgeTypeface = hindSiliguri ?: Typeface.DEFAULT_BOLD
+                )
+                canvas.restore()
+                GeminiCodeBlueprint.cleanToken(customSpec?.visualLabel.orEmpty().ifBlank { matchedSemantic.badgeText })
             }
 
             // 8. Matched context icon (HUGE OPEN — no box!)

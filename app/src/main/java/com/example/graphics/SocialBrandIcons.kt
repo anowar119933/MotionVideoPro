@@ -110,6 +110,102 @@ enum class SocialPlatform(
         primaryColorHex = 0xFF4285F4.toInt(),
         secondaryColorHex = 0xFF34A853.toInt(),
         keywords = listOf("গুগল", "ক্রোম", "ওয়েবসাইট", "ওয়েবসাইট", "ব্রাউজার", "google", "chrome", "browser", "website")
+    ),
+    SNAPCHAT(
+        key = "snapchat",
+        displayName = "Snapchat",
+        handle = "Snap Story",
+        primaryColorHex = 0xFFFFFC00.toInt(),
+        secondaryColorHex = 0xFFEAB308.toInt(),
+        keywords = listOf("স্ন্যাপচ্যাট", "snapchat", "snap")
+    ),
+    PINTEREST(
+        key = "pinterest",
+        displayName = "Pinterest",
+        handle = "Pin Board",
+        primaryColorHex = 0xFFE60023.toInt(),
+        secondaryColorHex = 0xFF991B1B.toInt(),
+        keywords = listOf("পিন্টারেস্ট", "pinterest")
+    ),
+    REDDIT(
+        key = "reddit",
+        displayName = "Reddit",
+        handle = "Community",
+        primaryColorHex = 0xFFFF4500.toInt(),
+        secondaryColorHex = 0xFFDC2626.toInt(),
+        keywords = listOf("রেডিট", "reddit")
+    ),
+    DISCORD(
+        key = "discord",
+        displayName = "Discord",
+        handle = "Server Chat",
+        primaryColorHex = 0xFF5865F2.toInt(),
+        secondaryColorHex = 0xFF4752C4.toInt(),
+        keywords = listOf("ডিসকর্ড", "discord")
+    ),
+    PHONE_CALL(
+        key = "phone_call",
+        displayName = "Phone Call",
+        handle = "Voice Call",
+        primaryColorHex = 0xFF22C55E.toInt(),
+        secondaryColorHex = 0xFF16A34A.toInt(),
+        keywords = listOf("ফোন কল", "কল করুন", "phone call", "calling", "হটলাইন")
+    ),
+    VIBER(
+        key = "viber",
+        displayName = "Viber",
+        handle = "Viber Call",
+        primaryColorHex = 0xFF7360F2.toInt(),
+        secondaryColorHex = 0xFF5A45D6.toInt(),
+        keywords = listOf("ভাইবার", "viber")
+    ),
+    SKYPE(
+        key = "skype",
+        displayName = "Skype",
+        handle = "Skype Call",
+        primaryColorHex = 0xFF00AFF0.toInt(),
+        secondaryColorHex = 0xFF0284C7.toInt(),
+        keywords = listOf("স্কাইপ", "স্কাইপি", "skype")
+    ),
+    ZOOM(
+        key = "zoom",
+        displayName = "Zoom",
+        handle = "Video Meeting",
+        primaryColorHex = 0xFF2D8CFF.toInt(),
+        secondaryColorHex = 0xFF0B5CFF.toInt(),
+        keywords = listOf("জুম মিটিং", "জুম অ্যাপ", "zoom", "জুম")
+    ),
+    GOOGLE_MEET(
+        key = "google_meet",
+        displayName = "Google Meet",
+        handle = "Video Call",
+        primaryColorHex = 0xFF00AC47.toInt(),
+        secondaryColorHex = 0xFF2684FC.toInt(),
+        keywords = listOf("গুগল মিট", "google meet", "gmeet")
+    ),
+    FACETIME(
+        key = "facetime",
+        displayName = "FaceTime",
+        handle = "Video Call",
+        primaryColorHex = 0xFF34C759.toInt(),
+        secondaryColorHex = 0xFF15803D.toInt(),
+        keywords = listOf("ফেসটাইম", "facetime", "face time")
+    ),
+    SIGNAL(
+        key = "signal",
+        displayName = "Signal",
+        handle = "Secure Chat",
+        primaryColorHex = 0xFF3A76F0.toInt(),
+        secondaryColorHex = 0xFF1D4ED8.toInt(),
+        keywords = listOf("সিগন্যাল অ্যাপ", "signal app", "signal")
+    ),
+    LINE(
+        key = "line",
+        displayName = "Line",
+        handle = "Line Chat",
+        primaryColorHex = 0xFF06C755.toInt(),
+        secondaryColorHex = 0xFF009900.toInt(),
+        keywords = listOf("লাইন অ্যাপ", "line app")
     );
 
     companion object {
@@ -184,6 +280,18 @@ object SocialBrandIcons {
             SocialPlatform.X_TWITTER -> drawXTwitter(canvas, cx, cy, radius)
             SocialPlatform.LINKEDIN -> drawLinkedIn(canvas, cx, cy, radius)
             SocialPlatform.GOOGLE -> drawGoogle(canvas, cx, cy, radius)
+            SocialPlatform.SNAPCHAT -> drawSnapchat(canvas, cx, cy, radius)
+            SocialPlatform.PINTEREST -> drawPinterest(canvas, cx, cy, radius)
+            SocialPlatform.REDDIT -> drawReddit(canvas, cx, cy, radius)
+            SocialPlatform.DISCORD -> drawDiscord(canvas, cx, cy, radius)
+            SocialPlatform.PHONE_CALL -> drawPhoneCall(canvas, cx, cy, radius)
+            SocialPlatform.VIBER -> drawViber(canvas, cx, cy, radius)
+            SocialPlatform.SKYPE -> drawSkype(canvas, cx, cy, radius)
+            SocialPlatform.ZOOM -> drawZoom(canvas, cx, cy, radius)
+            SocialPlatform.GOOGLE_MEET -> drawGoogleMeet(canvas, cx, cy, radius)
+            SocialPlatform.FACETIME -> drawFaceTime(canvas, cx, cy, radius)
+            SocialPlatform.SIGNAL -> drawSignal(canvas, cx, cy, radius)
+            SocialPlatform.LINE -> drawLineApp(canvas, cx, cy, radius)
         }
     }
 
@@ -498,6 +606,260 @@ object SocialBrandIcons {
         paint.color = 0xFF4285F4.toInt()
         rect.set(cx, cy - r * 0.12f, cx + gr + r * 0.12f, cy + r * 0.13f)
         canvas.drawRect(rect, paint)
+    }
+
+    fun drawSnapchat(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = null
+        paint.color = 0xFFFFFC00.toInt()
+        rect.set(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawRoundRect(rect, r * 0.42f, r * 0.42f, paint)
+        path.reset()
+        path.moveTo(cx, cy - r * 0.56f)
+        path.cubicTo(cx + r * 0.34f, cy - r * 0.56f, cx + r * 0.36f, cy - r * 0.14f, cx + r * 0.38f, cy + r * 0.04f)
+        path.cubicTo(cx + r * 0.48f, cy + r * 0.06f, cx + r * 0.56f, cy + r * 0.14f, cx + r * 0.44f, cy + r * 0.22f)
+        path.cubicTo(cx + r * 0.50f, cy + r * 0.38f, cx + r * 0.62f, cy + r * 0.46f, cx + r * 0.54f, cy + r * 0.52f)
+        path.quadTo(cx + r * 0.22f, cy + r * 0.60f, cx, cy + r * 0.62f)
+        path.quadTo(cx - r * 0.22f, cy + r * 0.60f, cx - r * 0.54f, cy + r * 0.52f)
+        path.cubicTo(cx - r * 0.62f, cy + r * 0.46f, cx - r * 0.50f, cy + r * 0.38f, cx - r * 0.44f, cy + r * 0.22f)
+        path.cubicTo(cx - r * 0.56f, cy + r * 0.14f, cx - r * 0.48f, cy + r * 0.06f, cx - r * 0.38f, cy + r * 0.04f)
+        path.cubicTo(cx - r * 0.36f, cy - r * 0.14f, cx - r * 0.34f, cy - r * 0.56f, cx, cy - r * 0.56f)
+        path.close()
+        paint.color = Color.WHITE
+        canvas.drawPath(path, paint)
+        stroke.color = 0xFF111827.toInt()
+        stroke.strokeWidth = (r * 0.08f).coerceAtLeast(1.8f)
+        stroke.strokeJoin = Paint.Join.ROUND
+        canvas.drawPath(path, stroke)
+    }
+
+    fun drawPinterest(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = null
+        paint.color = 0xFFE60023.toInt()
+        canvas.drawCircle(cx, cy, r, paint)
+        paint.color = Color.WHITE
+        paint.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC)
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = r * 1.48f
+        canvas.drawText("P", cx, cy + paint.textSize * 0.35f, paint)
+    }
+
+    fun drawReddit(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = null
+        paint.color = 0xFFFF4500.toInt()
+        canvas.drawCircle(cx, cy, r, paint)
+        // Alien antenna
+        stroke.color = Color.WHITE
+        stroke.strokeWidth = (r * 0.09f).coerceAtLeast(1.8f)
+        canvas.drawLine(cx, cy - r * 0.30f, cx + r * 0.18f, cy - r * 0.62f, stroke)
+        canvas.drawLine(cx + r * 0.18f, cy - r * 0.62f, cx + r * 0.44f, cy - r * 0.54f, stroke)
+        paint.color = Color.WHITE
+        canvas.drawCircle(cx + r * 0.46f, cy - r * 0.54f, r * 0.12f, paint)
+        // Ears
+        canvas.drawCircle(cx - r * 0.52f, cy + r * 0.02f, r * 0.16f, paint)
+        canvas.drawCircle(cx + r * 0.52f, cy + r * 0.02f, r * 0.16f, paint)
+        // Face oval
+        rect.set(cx - r * 0.52f, cy - r * 0.28f, cx + r * 0.52f, cy + r * 0.48f)
+        canvas.drawOval(rect, paint)
+        // Eyes & smile
+        paint.color = 0xFFFF4500.toInt()
+        canvas.drawCircle(cx - r * 0.20f, cy + r * 0.04f, r * 0.10f, paint)
+        canvas.drawCircle(cx + r * 0.20f, cy + r * 0.04f, r * 0.10f, paint)
+        stroke.color = 0xFFFF4500.toInt()
+        stroke.strokeWidth = (r * 0.08f).coerceAtLeast(1.5f)
+        rect.set(cx - r * 0.24f, cy + r * 0.10f, cx + r * 0.24f, cy + r * 0.34f)
+        canvas.drawArc(rect, 20f, 140f, false, stroke)
+    }
+
+    fun drawDiscord(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = null
+        paint.color = 0xFF5865F2.toInt()
+        rect.set(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawRoundRect(rect, r * 0.40f, r * 0.40f, paint)
+        // Gamepad/Clyde white head silhouette
+        path.reset()
+        path.moveTo(cx - r * 0.36f, cy - r * 0.40f)
+        path.lineTo(cx - r * 0.20f, cy - r * 0.46f)
+        path.lineTo(cx - r * 0.14f, cy - r * 0.34f)
+        path.quadTo(cx, cy - r * 0.38f, cx + r * 0.14f, cy - r * 0.34f)
+        path.lineTo(cx + r * 0.20f, cy - r * 0.46f)
+        path.lineTo(cx + r * 0.36f, cy - r * 0.40f)
+        path.cubicTo(cx + r * 0.62f, cy - r * 0.10f, cx + r * 0.68f, cy + r * 0.32f, cx + r * 0.56f, cy + r * 0.48f)
+        path.lineTo(cx + r * 0.30f, cy + r * 0.58f)
+        path.lineTo(cx + r * 0.20f, cy + r * 0.42f)
+        path.quadTo(cx, cy + r * 0.48f, cx - r * 0.20f, cy + r * 0.42f)
+        path.lineTo(cx - r * 0.30f, cy + r * 0.58f)
+        path.lineTo(cx - r * 0.56f, cy + r * 0.48f)
+        path.cubicTo(cx - r * 0.68f, cy + r * 0.32f, cx - r * 0.62f, cy - r * 0.10f, cx - r * 0.36f, cy - r * 0.40f)
+        path.close()
+        paint.color = Color.WHITE
+        canvas.drawPath(path, paint)
+        paint.color = 0xFF5865F2.toInt()
+        canvas.drawCircle(cx - r * 0.22f, cy + r * 0.08f, r * 0.13f, paint)
+        canvas.drawCircle(cx + r * 0.22f, cy + r * 0.08f, r * 0.13f, paint)
+    }
+
+    private fun drawPhoneHandset(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.rotate(42f)
+        paint.shader = null
+        paint.color = color
+        path.reset()
+        path.moveTo(-r * 0.48f, -r * 0.10f)
+        path.quadTo(0f, r * 0.52f, r * 0.48f, -r * 0.10f)
+        path.lineTo(r * 0.28f, -r * 0.28f)
+        path.lineTo(r * 0.14f, -r * 0.14f)
+        path.quadTo(0f, r * 0.10f, -r * 0.14f, -r * 0.14f)
+        path.lineTo(-r * 0.28f, -r * 0.28f)
+        path.close()
+        canvas.drawPath(path, paint)
+        canvas.restore()
+    }
+
+    fun drawPhoneCall(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, 0xFF4ADE80.toInt(), 0xFF16A34A.toInt(), Shader.TileMode.CLAMP)
+        rect.set(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawRoundRect(rect, r * 0.44f, r * 0.44f, paint)
+        paint.shader = null
+        drawPhoneHandset(canvas, cx, cy, r * 0.96f, Color.WHITE)
+    }
+
+    fun drawViber(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = null
+        paint.color = 0xFF7360F2.toInt()
+        rect.set(cx - r * 0.92f, cy - r * 0.92f, cx + r * 0.92f, cy + r * 0.72f)
+        canvas.drawRoundRect(rect, r * 0.54f, r * 0.54f, paint)
+        path.reset()
+        path.moveTo(cx - r * 0.42f, cy + r * 0.62f)
+        path.lineTo(cx - r * 0.50f, cy + r * 0.98f)
+        path.lineTo(cx - r * 0.08f, cy + r * 0.68f)
+        path.close()
+        canvas.drawPath(path, paint)
+        drawPhoneHandset(canvas, cx - r * 0.04f, cy - r * 0.02f, r * 0.80f, Color.WHITE)
+        // Viber broadcast arcs
+        stroke.color = Color.WHITE
+        stroke.strokeWidth = (r * 0.09f).coerceAtLeast(1.6f)
+        listOf(0.28f, 0.48f).forEach { f ->
+            rect.set(cx + r * 0.04f - r * f, cy - r * 0.14f - r * f, cx + r * 0.04f + r * f, cy - r * 0.14f + r * f)
+            canvas.drawArc(rect, -85f, 80f, false, stroke)
+        }
+    }
+
+    fun drawSkype(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = null
+        paint.color = 0xFF00AFF0.toInt()
+        canvas.drawCircle(cx - r * 0.34f, cy - r * 0.34f, r * 0.48f, paint)
+        canvas.drawCircle(cx + r * 0.34f, cy + r * 0.34f, r * 0.48f, paint)
+        canvas.drawCircle(cx, cy, r * 0.84f, paint)
+        paint.color = Color.WHITE
+        paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = r * 1.32f
+        canvas.drawText("S", cx, cy + paint.textSize * 0.34f, paint)
+    }
+
+    fun drawZoom(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, 0xFF4A9EFF.toInt(), 0xFF2D8CFF.toInt(), Shader.TileMode.CLAMP)
+        rect.set(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawRoundRect(rect, r * 0.44f, r * 0.44f, paint)
+        paint.shader = null
+        paint.color = Color.WHITE
+        rect.set(cx - r * 0.62f, cy - r * 0.36f, cx + r * 0.24f, cy + r * 0.36f)
+        canvas.drawRoundRect(rect, r * 0.18f, r * 0.18f, paint)
+        path.reset()
+        path.moveTo(cx + r * 0.28f, cy - r * 0.12f)
+        path.lineTo(cx + r * 0.64f, cy - r * 0.34f)
+        path.lineTo(cx + r * 0.64f, cy + r * 0.34f)
+        path.lineTo(cx + r * 0.28f, cy + r * 0.12f)
+        path.close()
+        canvas.drawPath(path, paint)
+    }
+
+    fun drawGoogleMeet(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = null
+        // Blue/yellow/green/red Meet video camera icon
+        paint.color = 0xFF0066DA.toInt()
+        rect.set(cx - r * 0.72f, cy - r * 0.22f, cx - r * 0.26f, cy + r * 0.56f)
+        canvas.drawRect(rect, paint)
+        paint.color = 0xFFEA4335.toInt()
+        path.reset()
+        path.moveTo(cx - r * 0.72f, cy - r * 0.22f)
+        path.lineTo(cx - r * 0.26f, cy - r * 0.58f)
+        path.lineTo(cx - r * 0.26f, cy - r * 0.22f)
+        path.close()
+        canvas.drawPath(path, paint)
+        paint.color = 0xFFFFBA00.toInt()
+        rect.set(cx - r * 0.26f, cy - r * 0.58f, cx + r * 0.28f, cy - r * 0.18f)
+        canvas.drawRect(rect, paint)
+        paint.color = 0xFF00AC47.toInt()
+        rect.set(cx - r * 0.26f, cy + r * 0.20f, cx + r * 0.28f, cy + r * 0.56f)
+        canvas.drawRect(rect, paint)
+        paint.color = 0xFF00832D.toInt()
+        path.reset()
+        path.moveTo(cx + r * 0.28f, cy - r * 0.24f)
+        path.lineTo(cx + r * 0.80f, cy - r * 0.58f)
+        path.lineTo(cx + r * 0.80f, cy + r * 0.56f)
+        path.lineTo(cx + r * 0.28f, cy + r * 0.22f)
+        path.close()
+        canvas.drawPath(path, paint)
+    }
+
+    fun drawFaceTime(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, 0xFF53E96E.toInt(), 0xFF16A34A.toInt(), Shader.TileMode.CLAMP)
+        rect.set(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawRoundRect(rect, r * 0.44f, r * 0.44f, paint)
+        paint.shader = null
+        paint.color = Color.WHITE
+        rect.set(cx - r * 0.62f, cy - r * 0.36f, cx + r * 0.22f, cy + r * 0.36f)
+        canvas.drawRoundRect(rect, r * 0.16f, r * 0.16f, paint)
+        path.reset()
+        path.moveTo(cx + r * 0.28f, cy - r * 0.14f)
+        path.lineTo(cx + r * 0.66f, cy - r * 0.36f)
+        path.lineTo(cx + r * 0.66f, cy + r * 0.36f)
+        path.lineTo(cx + r * 0.28f, cy + r * 0.14f)
+        path.close()
+        canvas.drawPath(path, paint)
+    }
+
+    fun drawSignal(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = null
+        paint.color = 0xFF3A76F0.toInt()
+        rect.set(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawRoundRect(rect, r * 0.44f, r * 0.44f, paint)
+        stroke.color = Color.WHITE
+        stroke.strokeWidth = (r * 0.08f).coerceAtLeast(1.6f)
+        stroke.pathEffect = android.graphics.DashPathEffect(floatArrayOf(r * 0.18f, r * 0.14f), 0f)
+        canvas.drawCircle(cx, cy, r * 0.68f, stroke)
+        stroke.pathEffect = null
+        paint.color = Color.WHITE
+        canvas.drawCircle(cx, cy, r * 0.50f, paint)
+        path.reset()
+        path.moveTo(cx - r * 0.40f, cy + r * 0.26f)
+        path.lineTo(cx - r * 0.56f, cy + r * 0.58f)
+        path.lineTo(cx - r * 0.14f, cy + r * 0.44f)
+        path.close()
+        canvas.drawPath(path, paint)
+    }
+
+    fun drawLineApp(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        paint.shader = null
+        paint.color = 0xFF06C755.toInt()
+        rect.set(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawRoundRect(rect, r * 0.44f, r * 0.44f, paint)
+        paint.color = Color.WHITE
+        rect.set(cx - r * 0.72f, cy - r * 0.54f, cx + r * 0.72f, cy + r * 0.42f)
+        canvas.drawRoundRect(rect, r * 0.44f, r * 0.44f, paint)
+        path.reset()
+        path.moveTo(cx - r * 0.16f, cy + r * 0.38f)
+        path.lineTo(cx - r * 0.10f, cy + r * 0.72f)
+        path.lineTo(cx + r * 0.22f, cy + r * 0.38f)
+        path.close()
+        canvas.drawPath(path, paint)
+        paint.color = 0xFF06C755.toInt()
+        paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = r * 0.46f
+        canvas.drawText("LINE", cx, cy + paint.textSize * 0.24f, paint)
     }
 
     /**
