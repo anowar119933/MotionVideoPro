@@ -309,7 +309,7 @@ object KeywordMatcher {
         val wordMs = words * 390L
         val charMs = chars * 68L
         val pauseMs = sentencePauses * 320L + commaPauses * 160L
-        return (maxOf(wordMs, charMs) + pauseMs + 420L).coerceIn(2200L, 9000L)
+        return (maxOf(wordMs, charMs) + pauseMs + 420L).coerceIn(2000L, 5000L)
     }
 
     private val prismaPriorityScenes = setOf(

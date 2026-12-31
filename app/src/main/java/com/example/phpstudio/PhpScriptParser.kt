@@ -164,14 +164,19 @@ Example JSON output:
         }
         if (timedSlides.isNotEmpty()) return timedSlides
 
-        // Format 3: Plain Bengali/English script auto-split into timed slides
-        val chunks = cleaned.split(Regex("[\n।!?]+"))
+        // Format 3: Plain Bengali/English script auto-split into 2–5 second timed slides
+        val rawChunks = cleaned.split(Regex("[\n।!?]+"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
+        val chunks = rawChunks.flatMap { ch ->
+            val w = ch.split(Regex("\\s+")).filter { it.isNotBlank() }
+            if (w.size <= 11) listOf(ch)
+            else w.chunked(9).map { it.joinToString(" ") }
+        }
         var cursor = 0f
         return chunks.mapIndexed { idx, chunk ->
             val wordCount = chunk.split(Regex("\\s+")).count { it.isNotBlank() }
-            val dur = (2.2f + wordCount * 0.34f).coerceIn(2.6f, 6.5f)
+            val dur = (1.8f + wordCount * 0.30f).coerceIn(2.0f, 5.0f)
             val (title, subtitle) = splitTitleSubtitle(chunk)
             val detectedBackdrop = StudioBackdrops.detectBackdropKey("$title $subtitle", theme)
             val verdict = PhpBrandCatalog.detectVerdictAndUi(title, subtitle)

@@ -11,6 +11,9 @@ import kotlin.math.abs
 object PhpStudioSyncHelper {
 
     const val MAX_AUDIO_BYTES: Long = 25L * 1024L * 1024L
+    const val MIN_SLIDE_MS: Long = 2000L
+    const val MAX_SLIDE_MS: Long = 5000L
+    const val TARGET_SLIDE_MS: Long = 3500L
     val ALLOWED_AUDIO_EXTENSIONS = setOf("mp3", "wav", "ogg", "m4a", "aac", "flac")
 
     data class AudioValidationResult(
@@ -78,53 +81,229 @@ object PhpStudioSyncHelper {
     }
 
     /**
-     * Snaps slide start/end boundaries accurately to detected speech pauses and total audio duration.
+     * Snaps slide start/end boundaries accurately to detected speech pauses and total audio duration
+     * while strictly keeping every slide inside 2 to 5 seconds (2000ms..5000ms).
      */
     fun autoSyncSlidesToPauses(
         slides: List<MotionSlide>,
         totalDurationMs: Long,
         speechPausesMs: List<Long>
     ): List<MotionSlide> {
-        if (slides.isEmpty() || totalDurationMs <= 500L) return slides
-        val count = slides.size
-        if (count == 1) {
-            return listOf(slides[0].copy(startMs = 0L, endMs = totalDurationMs))
+        return enforceSlideDuration2To5Sec(slides, totalDurationMs, speechPausesMs)
+    }
+
+    /**
+     * Guarantees every slide lasts between 2.0s and 5.0s:
+     * - When audio duration is available (>= 2000ms), splits overly long slides and merges
+     *   excessively short slides so count fits [ceil(total/5s), floor(total/2s)], then snaps
+     *   every cut to detected speech pauses strictly within [2000ms, 5000ms].
+     * - When no audio is loaded yet, splits any >5s slide into 2..5s segments sequentially.
+     */
+    fun enforceSlideDuration2To5Sec(
+        slides: List<MotionSlide>,
+        totalDurationMs: Long,
+        speechPausesMs: List<Long> = emptyList()
+    ): List<MotionSlide> {
+        if (slides.isEmpty()) return slides
+
+        // Tiny audio edge case (< 2s)
+        if (totalDurationMs in 501L until MIN_SLIDE_MS) {
+            val first = slides.first()
+            return listOf(first.copy(index = 0, startMs = 0L, endMs = totalDurationMs))
         }
 
-        val internalNeeded = count - 1
-        val weights = slides.map {
-            val txt = "${it.text} ${it.phpSubtitle}".trim()
-            (txt.length.coerceAtLeast(10)).toFloat()
+        // Case B: No audio loaded yet — enforce 2s..5s per slide sequentially
+        if (totalDurationMs <= 500L) {
+            val expanded = mutableListOf<MotionSlide>()
+            for (s in slides) {
+                val rawDur = (s.endMs - s.startMs).coerceAtLeast(0L)
+                if (rawDur > MAX_SLIDE_MS) {
+                    val parts = kotlin.math.ceil(rawDur.toDouble() / MAX_SLIDE_MS.toDouble()).toInt().coerceAtLeast(2)
+                    val each = (rawDur / parts).coerceIn(MIN_SLIDE_MS, MAX_SLIDE_MS)
+                    expanded.addAll(splitSlideIntoParts(s, parts, each))
+                } else {
+                    val clampedDur = if (rawDur >= MIN_SLIDE_MS) rawDur else MIN_SLIDE_MS
+                    expanded.add(s.copy(startMs = 0L, endMs = clampedDur))
+                }
+            }
+            var cursor = 0L
+            return expanded.mapIndexed { idx, s ->
+                val dur = (s.endMs - s.startMs).coerceIn(MIN_SLIDE_MS, MAX_SLIDE_MS)
+                val out = s.copy(index = idx, startMs = cursor, endMs = cursor + dur)
+                cursor += dur
+                out
+            }
         }
+
+        // Case A: Audio duration >= 2000ms — strictly fit every slide inside 2s..5s summing to totalDurationMs
+        val minCount = kotlin.math.ceil(totalDurationMs.toDouble() / MAX_SLIDE_MS.toDouble()).toInt().coerceAtLeast(1)
+        val maxCount = (totalDurationMs / MIN_SLIDE_MS).toInt().coerceAtLeast(1)
+
+        val working = slides.toMutableList()
+
+        // Step 1: Split longest slides until count >= minCount AND no slide's weighted share > 5s
+        var guard = 0
+        while (guard++ < 120) {
+            val weights = working.map { slideSpeechWeight(it) }
+            val totalWeight = weights.sum().coerceAtLeast(1f)
+            val estDurs = weights.map { (it / totalWeight) * totalDurationMs }
+            val longestIdx = estDurs.indices.maxByOrNull { estDurs[it] } ?: break
+            val needsMoreForMax = working.size < minCount
+            val hasOver5s = estDurs[longestIdx] > MAX_SLIDE_MS + 150f && working.size < maxCount
+            if (!needsMoreForMax && !hasOver5s) break
+
+            val target = working[longestIdx]
+            val pieces = splitSlideIntoParts(target, 2, TARGET_SLIDE_MS)
+            working.removeAt(longestIdx)
+            working.addAll(longestIdx, pieces)
+        }
+
+        // Step 2: Merge shortest adjacent pair if count > maxCount (so every slide can be >= 2s)
+        guard = 0
+        while (working.size > maxCount && working.size >= 2 && guard++ < 120) {
+            val weights = working.map { slideSpeechWeight(it) }
+            val mergeIdx = (0 until working.lastIndex).minByOrNull { weights[it] + weights[it + 1] } ?: break
+            val a = working[mergeIdx]
+            val b = working[mergeIdx + 1]
+            val merged = a.copy(
+                endMs = maxOf(a.endMs, b.endMs),
+                text = listOf(a.text.trim(), b.text.trim()).filter { it.isNotEmpty() }.distinct().joinToString(" • "),
+                phpSubtitle = listOf(a.phpSubtitle.trim(), b.phpSubtitle.trim()).filter { it.isNotEmpty() }.distinct().joinToString(" • ")
+            )
+            working[mergeIdx] = merged
+            working.removeAt(mergeIdx + 1)
+        }
+
+        val count = working.size
+        if (count == 1) {
+            return listOf(working[0].copy(index = 0, startMs = 0L, endMs = totalDurationMs))
+        }
+
+        // Step 3: Text-weighted targets + mathematically feasible [2000ms, 5000ms] pause snapping
+        val weights = working.map { slideSpeechWeight(it) }
         val totalWeight = weights.sum().coerceAtLeast(1f)
-        val targetBoundaries = mutableListOf<Long>()
+        val internalNeeded = count - 1
+        val chosen = MutableList(internalNeeded) { 0L }
         var acc = 0f
+        var prevBound = 0L
+
         for (i in 0 until internalNeeded) {
             acc += weights[i]
-            targetBoundaries.add(((acc / totalWeight) * totalDurationMs).toLong())
-        }
-
-        val chosen = mutableListOf<Long>()
-        var prevBound = 0L
-        for (i in 0 until internalNeeded) {
-            val target = targetBoundaries[i]
-            val remainingSlots = internalNeeded - i
-            val minBound = prevBound + 900L
-            val maxBound = totalDurationMs - remainingSlots * 900L
-            val safeTarget = target.coerceIn(minBound, maxOf(minBound, maxBound))
-            val snapCandidate = speechPausesMs
-                .filter { it in minBound..maxOf(minBound, maxBound) && abs(it - safeTarget) <= 1800L }
-                .minByOrNull { abs(it - safeTarget) }
-            val next = (snapCandidate ?: safeTarget).coerceIn(minBound, maxOf(minBound, maxBound))
-            chosen.add(next)
+            val rawTarget = ((acc / totalWeight) * totalDurationMs).toLong()
+            val remainingAfter = count - 1 - i // number of slides AFTER cut i
+            val minBound = maxOf(prevBound + MIN_SLIDE_MS, totalDurationMs - remainingAfter * MAX_SLIDE_MS)
+            val maxBound = minOf(prevBound + MAX_SLIDE_MS, totalDurationMs - remainingAfter * MIN_SLIDE_MS)
+            val safeTarget = if (minBound <= maxBound) {
+                rawTarget.coerceIn(minBound, maxBound)
+            } else {
+                // Only reachable if totalDurationMs < minCount * 2000ms (impossible for >= 2000ms)
+                (prevBound + (totalDurationMs - prevBound) / (remainingAfter + 1))
+            }
+            val snapCandidate = if (minBound <= maxBound) {
+                speechPausesMs
+                    .filter { it in minBound..maxBound && abs(it - safeTarget) <= 1800L }
+                    .minByOrNull { abs(it - safeTarget) }
+            } else null
+            val next = if (minBound <= maxBound) {
+                (snapCandidate ?: safeTarget).coerceIn(minBound, maxBound)
+            } else safeTarget
+            chosen[i] = next
             prevBound = next
         }
 
-        return slides.mapIndexed { idx, slide ->
+        return working.mapIndexed { idx, slide ->
             val s = if (idx == 0) 0L else chosen[idx - 1]
             val e = if (idx == count - 1) totalDurationMs else chosen[idx]
             slide.copy(index = idx, startMs = s, endMs = maxOf(s + 400L, e))
         }
+    }
+
+    private fun slideSpeechWeight(slide: MotionSlide): Float {
+        val txt = "${slide.headline} ${slide.phpSubtitle}".ifBlank { slide.text }.trim()
+        val words = txt.split(Regex("""\s+""")).count { it.isNotBlank() }
+        return (txt.length * 0.7f + words * 4.5f).coerceAtLeast(10f)
+    }
+
+    private fun splitSlideIntoParts(slide: MotionSlide, parts: Int, defaultDurMs: Long): List<MotionSlide> {
+        val safeParts = parts.coerceAtLeast(2)
+        val combinedBody = slide.phpSubtitle.trim().ifBlank { slide.text.trim() }
+        val baseTitle = slide.headline.trim().ifBlank { slide.text.trim() }
+
+        val phraseChunks = splitTextNaturally(
+            if (slide.phpSubtitle.isNotBlank()) "${baseTitle} — ${slide.phpSubtitle.trim()}" else baseTitle,
+            safeParts
+        )
+
+        val out = mutableListOf<MotionSlide>()
+        for (p in 0 until safeParts) {
+            val chunk = phraseChunks.getOrElse(p) { if (p == 0) baseTitle else combinedBody.ifBlank { baseTitle } }.trim()
+            val (partTitle, partSub) = if (chunk.contains("—")) {
+                val segs = chunk.split("—", limit = 2)
+                segs[0].trim().ifBlank { baseTitle } to segs.getOrElse(1) { "" }.trim()
+            } else if (chunk.length > 44) {
+                val words = chunk.split(Regex("""\s+""")).filter { it.isNotBlank() }
+                val cut = (words.size * 0.48f).toInt().coerceIn(2, (words.size - 1).coerceAtLeast(2))
+                words.take(cut).joinToString(" ") to words.drop(cut).joinToString(" ")
+            } else {
+                chunk to ""
+            }
+            val finalTitle = partTitle.ifBlank { baseTitle }
+            out.add(
+                slide.copy(
+                    startMs = 0L,
+                    endMs = defaultDurMs,
+                    headline = finalTitle,
+                    phpSubtitle = partSub,
+                    text = if (partSub.isNotBlank()) "$finalTitle — $partSub" else finalTitle,
+                    phpSfxKey = if (p == 0) slide.phpSfxKey else "transition_swoosh"
+                )
+            )
+        }
+        return out
+    }
+
+    private fun splitTextNaturally(raw: String, parts: Int): List<String> {
+        val clean = raw.replace(Regex("""\s+"""), " ").trim()
+        if (clean.isEmpty() || parts <= 1) return List(parts.coerceAtLeast(1)) { clean }
+
+        // Prefer natural clause separators (। ! ? ; — ,)
+        val clauses = clean.split(Regex("""(?<=[।!?;—,])\s+"""))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (clauses.size >= parts) {
+            val grouped = MutableList(parts) { mutableListOf<String>() }
+            val totalChars = clauses.sumOf { it.length }.coerceAtLeast(1)
+            val targetPerPart = totalChars.toFloat() / parts
+            var bucket = 0
+            var acc = 0
+            clauses.forEachIndexed { idx, clause ->
+                val remainingClauses = clauses.size - idx
+                val remainingBuckets = parts - bucket
+                if (bucket < parts - 1 && grouped[bucket].isNotEmpty() &&
+                    (acc >= targetPerPart || remainingClauses <= remainingBuckets - 1)
+                ) {
+                    bucket++
+                    acc = 0
+                }
+                grouped[bucket].add(clause)
+                acc += clause.length
+            }
+            val nonEmpty = grouped.map { it.joinToString(" ").trim() }
+            if (nonEmpty.all { it.isNotEmpty() }) return nonEmpty
+        }
+
+        // Word-balanced split
+        val words = clean.split(" ").filter { it.isNotBlank() }
+        if (words.size >= parts) {
+            return (0 until parts).map { idx ->
+                val from = (idx * words.size) / parts
+                val to = ((idx + 1) * words.size) / parts
+                words.subList(from, to.coerceAtLeast(from + 1).coerceAtMost(words.size)).joinToString(" ")
+            }
+        }
+
+        // Very short label fallback: repeat cleanly so visual pacing stays 2..5s without blank titles
+        return List(parts) { clean }
     }
 
     fun phpSlidesToMotionSlides(

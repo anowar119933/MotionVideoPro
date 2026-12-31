@@ -296,26 +296,26 @@ object PipeScriptParser {
                 continue
             }
             val words = line.split(Regex("""\s+""")).filter { it.isNotEmpty() }
-            if (words.size <= 20) {
+            if (words.size <= 12) {
                 out.add(line)
                 continue
             }
-            val sentences = line.split(Regex("""(?<=[।!?])\s+"""))
+            val sentences = line.split(Regex("""(?<=[।!?,;—])\s+"""))
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
             if (sentences.size >= 2) {
                 sentences.forEach { sentence ->
                     val sw = sentence.split(Regex("""\s+""")).filter { it.isNotEmpty() }
-                    if (sw.size <= 20) {
+                    if (sw.size <= 12) {
                         out.add(sentence)
                     } else {
-                        sw.chunked(12).forEach { chunk ->
+                        sw.chunked(9).forEach { chunk ->
                             out.add(chunk.joinToString(" "))
                         }
                     }
                 }
             } else {
-                words.chunked(12).forEach { chunk ->
+                words.chunked(9).forEach { chunk ->
                     out.add(chunk.joinToString(" "))
                 }
             }
