@@ -850,7 +850,7 @@ private fun StudioBottomBar(
         windowInsets = WindowInsets.navigationBars,
         modifier = Modifier.border(width = 1.dp, color = StudioBorder, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
     ) {
-        val essentialTabs = listOf(StudioTab.STUDIO, StudioTab.SCRIPT, StudioTab.SLIDES, StudioTab.EXPORT)
+        val essentialTabs = listOf(StudioTab.STUDIO, StudioTab.SCRIPT, StudioTab.SLIDES, StudioTab.EXPORT, StudioTab.GUIDE)
         essentialTabs.forEach { tab ->
             val selected = activeTab == tab
             val icon = tabIcon(tab, selected)
@@ -907,7 +907,7 @@ private fun StudioSideRail(
             .windowInsetsPadding(WindowInsets.navigationBars)
     ) {
         Spacer(modifier = Modifier.size(12.dp))
-        val essentialTabs = listOf(StudioTab.STUDIO, StudioTab.SCRIPT, StudioTab.SLIDES, StudioTab.EXPORT)
+        val essentialTabs = listOf(StudioTab.STUDIO, StudioTab.SCRIPT, StudioTab.SLIDES, StudioTab.EXPORT, StudioTab.GUIDE)
         essentialTabs.forEach { tab ->
             val selected = activeTab == tab
             val icon = tabIcon(tab, selected)

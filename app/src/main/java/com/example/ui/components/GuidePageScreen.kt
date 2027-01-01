@@ -137,13 +137,13 @@ fun GuidePageScreen(
                         }
                         Column {
                             Text(
-                                text = "সহজ ব্যবহারবিধি গাইড",
+                                text = "অ্যাপ ব্যবহারের সহজ গাইড",
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "পার্ট বাই পার্ট সম্পূর্ণ নিয়ম ও অপশন বিবরণ",
+                                text = "নতুন হলে মাত্র ২ মিনিটে সব শিখে নিন!",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = CyanPrimary
                             )
@@ -167,7 +167,7 @@ fun GuidePageScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "শুধু আপনার অডিও আপলোড করুন, সাথে স্ক্রিপ্ট পেস্ট করুন—অ্যাপ নিজে থেকেই প্রতিটি স্লাইড, অ্যানিমেশন, ব্যাকগ্রাউন্ড ও সাউন্ড বসিয়ে অটো ভিডিও জেনারেট করে দেবে!",
+                                text = "ভয় পাওয়ার কিছুই নেই! আপনার ভয়েস অডিওটা দিন আর Gemini থেকে পাওয়া কোড/স্ক্রিপ্টটা পেস্ট করুন—বাকি কাজ (স্লাইড, অরজিনাল লোগো, আইকন, গ্রাফ ও সাউন্ড) অ্যাপ নিজেই সুন্দরভাবে সাজিয়ে ভিডিও বানিয়ে দেবে।",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = EmeraldAccent
@@ -177,41 +177,48 @@ fun GuidePageScreen(
                 }
             }
 
-            // PART 1: Step-by-Step Video Making Guide
+            // Prominent WhatsApp Support Card right at the top of Guide!
+            WhatsAppSupportCard(
+                noteText = "কোনো কিছু বুঝতে সমস্যা হলে বা সাপোর্ট দরকার হলে নির্দ্বিধায় হোয়াটসঅ্যাপে মেসেজ করুন:",
+                prefillMessage = "হ্যালো, MotionVideoPro অ্যাপ ব্যবহার বিষয়ে কিছু জানতে চাই।",
+                testTagPrefix = "guide_top_whatsapp"
+            )
+
+            // PART 1: Step-by-Step Video Making Guide (Warm human-like Bengali)
             GuideSectionCard(
-                badge = "পার্ট ১",
-                title = "কীভাবে সহজে ভিডিও বানাবেন",
+                badge = "সহজ ধাপ",
+                title = "কীভাবে একটি সুন্দর ভিডিও বানাবেন?",
                 accent = CyanPrimary
             ) {
                 StepRow(
                     number = "১",
                     color = CyanPrimary,
-                    title = "Gemini দিয়ে স্ক্রিপ্ট তৈরি করুন",
-                    desc = "আপনার অডিও বা বিষয়ের উপর ভিত্তি করে Gemini থেকে লাইন-বাই-লাইন বাংলা স্ক্রিপ্ট তৈরি করে কপি করুন (নিচে পার্ট ২ দেখুন)।"
+                    title = "প্রথমে নিজের অডিওটা রেডি করুন",
+                    desc = "মোবাইলে রেকর্ড করা আপনার ভয়েস (MP3 / WAV / M4A) রাখুন। নিচের Script ট্যাবে গিয়ে 'Load Audio' বাটনে চাপলেই অডিওটা অ্যাড হয়ে যাবে।"
                 )
                 StepRow(
                     number = "২",
-                    color = EmeraldAccent,
-                    title = "Script ট্যাবে অডিও আপলোড করুন",
-                    desc = "নিচের Script ট্যাবে গিয়ে আপনার অডিও ফাইল (MP3 / WAV / M4A) আপলোড করুন এবং কপি করা স্ক্রিপ্টটি স্ক্রিপ্ট বক্সে পেস্ট করুন।"
+                    color = GoldPrimary,
+                    title = "Gemini থেকে স্ক্রিপ্ট/কোড নিয়ে আসুন",
+                    desc = "এই পেইজের নিচে থাকা 'প্রম্পট কপি' বাটনে ট্যাপ করে Gemini-তে যান। সেখানে প্রম্পটটা পেস্ট করুন, সাথে আপনার অডিওটা দিয়ে সেন্ড করুন—Gemini অডিও শুনে রেডি কোড দিয়ে দেবে।"
                 )
                 StepRow(
                     number = "৩",
-                    color = GoldPrimary,
-                    title = "Generate Slides বাটনে ক্লিক করুন",
-                    desc = "স্ক্রিপ্ট দেওয়া হলে Generate Slides বাটনে চাপুন। আপনার কথার সাথে মিলিয়ে সবগুলো 3D অ্যানিমেটেড স্লাইড অটো তৈরি হয়ে যাবে।"
+                    color = EmeraldAccent,
+                    title = "স্ক্রিপ্ট পেস্ট করে স্লাইড বানান",
+                    desc = "Gemini-র দেওয়া উত্তরটা কপি করে আমাদের Script ট্যাবের বক্সে পেস্ট করুন, তারপর 'Generate Slides' বাটনে চাপুন। সাথে সাথে সব স্লাইড তৈরি হয়ে যাবে!"
                 )
                 StepRow(
                     number = "৪",
                     color = CyanPrimary,
-                    title = "অটো সমান (Auto-Sync) করুন",
-                    desc = "অডিওর দৈর্ঘ্য ও স্ক্রিপ্টের দৈর্ঘ্য এক করতে 'অটো সমান' বাটনে চাপুন—সাথে সাথে প্রতিটি স্লাইড অডিওর সাথে মিলে যাবে।"
+                    title = "প্রিভিউ দেখে 'Auto-Sync' দিন",
+                    desc = "Studio ট্যাবে Play করে ভিডিওটা দেখুন। কথার সাথে স্লাইডের সময় একটু আগপিছ মনে হলে 'Auto-Sync Audio' বাটনে ১ বার চাপুন—শুরু থেকে শেষ পর্যন্ত সুন্দরভাবে মিলে যাবে।"
                 )
                 StepRow(
                     number = "৫",
                     color = EmeraldAccent,
-                    title = "Export ট্যাব থেকে ভিডিও ডাউনলোড করুন",
-                    desc = "Export ট্যাবে গিয়ে শুধু ভিডিও বা ভিডিও+অডিও, HD/Full HD/4K এবং H.264/H.265 বেছে নিন। এরপর ডাউনলোড বাটনে চাপলেই আপনার গ্যালারিতে (Movies/MotionVideoPro) সেভ হয়ে যাবে!"
+                    title = "পছন্দ হলে Export করে সেভ করুন",
+                    desc = "সব ঠিক থাকলে নিচের Export ট্যাবে যান। HD / Full HD বা 4K সিলেক্ট করে ডাউনলোড দিন—কয়েক মুহূর্তেই ওয়াটারমার্ক ছাড়া ভিডিও আপনার ফোনের গ্যালারিতে সেভ হয়ে যাবে!"
                 )
             }
 
@@ -317,43 +324,50 @@ fun GuidePageScreen(
                 }
             }
 
-            // PART 3: What Every Option Does
+            // PART 3: What Every Option Does (Clear human-friendly explanations)
             GuideSectionCard(
                 badge = "পার্ট ৩",
-                title = "কোন অপশনের কী কাজ",
+                title = "কোন বাটন বা ট্যাবের কী কাজ?",
                 accent = EmeraldAccent
             ) {
                 OptionGuideRow(
                     icon = Icons.Outlined.MovieCreation,
                     tint = CyanPrimary,
-                    title = "Studio ট্যাব (লাইভ প্রিভিউ)",
-                    desc = "এখানে আপনার ভিডিওর লাইভ প্রিভিউ দেখা যায়। Play/Pause করে দেখা যায়, স্লাইড সামনে-পিছে নেওয়া যায় এবং TikTok (9:16), Instagram (4:5), YouTube (16:9), Facebook (1:1) সাইজ নির্বাচন করা যায়।"
+                    title = "Studio (লাইভ প্রিভিউ)",
+                    desc = "এখানে আপনার ভিডিও কেমন হচ্ছে তা সাথে সাথে দেখা যায়। উপরের বাটন থেকে YouTube (16:9), Reels/TikTok (9:16), Instagram (4:5) বা Facebook (1:1) সাইজ আর থিমের রঙ বদলাতে পারবেন।"
                 )
                 OptionGuideRow(
                     icon = Icons.Default.EditNote,
                     tint = GoldPrimary,
-                    title = "Script ট্যাব (অডিও ও স্ক্রিপ্ট)",
-                    desc = "এখানে শুধু আপনার অডিও ফাইল (MP3/WAV/M4A) আপলোড ও স্ক্রিপ্ট পেস্ট করবেন। 'Demo' বাটনে নমুনা স্ক্রিপ্ট পাওয়া যায় এবং 'Generate Slides' চাপলে অটো স্লাইড তৈরি হয়।"
+                    title = "Script (অডিও ও লেখা)",
+                    desc = "এখানে আপনার অডিও ফাইল আপলোড করবেন এবং Gemini থেকে পাওয়া স্ক্রিপ্ট পেস্ট করে 'Generate Slides' চাপবেন।"
                 )
                 OptionGuideRow(
                     icon = Icons.Outlined.Style,
                     tint = EmeraldAccent,
-                    title = "Slides ট্যাব (স্লাইড কাস্টমাইজ)",
-                    desc = "প্রতিটি স্লাইডের লেখা, সময়, ক্যারেক্টার, ইমোজি, সাউন্ড ইফেক্ট (SFX) এবং সঠিক/ভুল (Right/Wrong) চিহ্ন নিজের মতো পরিবর্তন করতে পারবেন।"
+                    title = "Slides (স্লাইড ঠিক করা)",
+                    desc = "কোনো স্লাইডের লেখা, সময় বা সাউন্ড বদলাতে চাইলে এখান থেকে সহজেই এডিট, ডিলিট বা আগে-পিছে সরাতে পারবেন।"
                 )
                 OptionGuideRow(
                     icon = Icons.Outlined.FileDownload,
                     tint = CyanPrimary,
-                    title = "Export ট্যাব (ডাউনলোড ও স্টুডিও সেটিংস)",
-                    desc = "• শুধু ভিডিও / ভিডিও+অডিও মোড\n• HD Fast, Full HD (1080p), 4K Ultra কোয়ালিটি\n• H.264 (সব ফোনে চলে) ও H.265 (ছোট ফাইল)\n• My Photo পরিবর্তন (যেকোনো ছবি দিলে অটো ৪কে ও ব্যাকগ্রাউন্ড রিমুভ)\n• স্টুডিও ব্যাকগ্রাউন্ড ইমেজ পরিবর্তন (উপরের ৩টি লাইট চালু থাকবে)\n• স্টুডিও পেছনের লোগো ON/OFF সুইচ\n• স্টুডিও ও টেবিলের নাম ও নাম্বার পরিবর্তন\n• SFX সাউন্ড ভলিউম কন্ট্রোল"
+                    title = "Export (ভিডিও ডাউনলোড)",
+                    desc = "আপনার ভিডিওটি HD, Full HD (1080p) অথবা 4K কোয়ালিটিতে ওয়াটারমার্ক ছাড়াই ফোনের গ্যালারিতে সেভ করতে পারবেন। এখান থেকে সাউন্ড ইফেক্ট (SFX) ও BGM ভলিউমও ঠিক করা যায়।"
                 )
                 OptionGuideRow(
                     icon = Icons.Default.AutoAwesome,
                     tint = GoldPrimary,
-                    title = "উপরের হেডার বাটনগুলো",
-                    desc = "• New: আগের প্রজেক্ট রিসেট করে একদম নতুন ভিডিও শুরু করা\n• Info: অ্যাপের প্রিমিয়াম ভার্সন ও অ্যানালিটিক্স তথ্য দেখা"
+                    title = "দারুণ কিছু টিপস",
+                    desc = "• এক স্লাইডে অনেকগুলো প্রোডাক্ট বা টুলসের নাম বললে লেখার কার্ড স্থির থাকবে, আর লোগো-আইকন-গ্রাফগুলো একটার পর একটা আসতে থাকবে!\n• উপরের Cartoon বাটন দিয়ে কার্টুন ক্যারেক্টার চালু বা বন্ধ করতে পারবেন।\n• Projects বাটনে আগের কাজ সেভ করে পরে আবার এডিট করতে পারবেন।\n• New বাটনে চাপলে একদম নতুন ভিডিও শুরু হবে।"
                 )
             }
+
+            // Support WhatsApp Card at the bottom too for convenience
+            WhatsAppSupportCard(
+                noteText = "যেকোনো সাহায্য, টিপস বা টেকনিক্যাল সাপোর্টের জন্য আমাদের নক করুন:",
+                prefillMessage = "হ্যালো, MotionVideoPro অ্যাপ নিয়ে আমার একটি প্রশ্ন আছে।",
+                testTagPrefix = "guide_bottom_whatsapp"
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
         }

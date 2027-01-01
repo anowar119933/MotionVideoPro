@@ -1,5 +1,11 @@
 package com.example.ui.components
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,27 +17,33 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -45,11 +57,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.licensing.LicenseState
 import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.GoldPrimary
@@ -60,6 +74,9 @@ import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+
+internal const val SUPPORT_WHATSAPP_NUMBER = "01601188166"
+private const val SUPPORT_WHATSAPP_INTL = "8801601188166"
 
 @Composable
 fun LicenseActivationScreen(
@@ -88,6 +105,7 @@ fun LicenseActivationScreen(
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(StudioBg, StudioBgAccent, StudioBg)))
             .windowInsetsPadding(WindowInsets.statusBars)
+            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -228,6 +246,129 @@ fun LicenseActivationScreen(
                             Text("অ্যাডমিন এপ্রুভ স্ট্যাটাস চেক করুন", color = TextPrimary)
                         }
                     }
+                }
+                Spacer(modifier = Modifier.height(18.dp))
+                WhatsAppSupportCard(
+                    noteText = "অ্যাক্টিভ করতে কোনো সমস্যা হলে সরাসরি হোয়াটসঅ্যাপে মেসেজ দিন:",
+                    prefillMessage = "হ্যালো, MotionVideoPro অ্যাপ অ্যাক্টিভেশন বিষয়ে সাপোর্ট প্রয়োজন।",
+                    testTagPrefix = "license_whatsapp"
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun WhatsAppSupportCard(
+    noteText: String,
+    prefillMessage: String,
+    testTagPrefix: String,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, EmeraldAccent.copy(alpha = 0.55f), RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        color = EmeraldAccent.copy(alpha = 0.10f)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(EmeraldAccent.copy(alpha = 0.20f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SupportAgent,
+                        contentDescription = "হোয়াটসঅ্যাপ সাপোর্ট",
+                        tint = EmeraldAccent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "সাপোর্ট হোয়াটসঅ্যাপ",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = EmeraldAccent
+                    )
+                    Text(
+                        text = noteText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        val encoded = Uri.encode(prefillMessage)
+                        val waIntent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://wa.me/$SUPPORT_WHATSAPP_INTL?text=$encoded")
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(waIntent) }
+                            .onFailure {
+                                val dialIntent = Intent(
+                                    Intent.ACTION_DIAL,
+                                    Uri.parse("tel:$SUPPORT_WHATSAPP_NUMBER")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                runCatching { context.startActivity(dialIntent) }
+                            }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EmeraldAccent,
+                        contentColor = InkDark
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("${testTagPrefix}_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SupportAgent,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "WhatsApp: $SUPPORT_WHATSAPP_NUMBER",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp,
+                        maxLines = 1
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cm?.setPrimaryClip(ClipData.newPlainText("Support WhatsApp", SUPPORT_WHATSAPP_NUMBER))
+                        Toast.makeText(context, "নাম্বার কপি হয়েছে: $SUPPORT_WHATSAPP_NUMBER", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier
+                        .border(1.dp, EmeraldAccent.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                        .testTag("${testTagPrefix}_copy_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = "হোয়াটসঅ্যাপ নাম্বার কপি করুন",
+                        tint = EmeraldAccent
+                    )
                 }
             }
         }
