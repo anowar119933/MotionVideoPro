@@ -130,23 +130,32 @@ object PhpStudioSyncHelper {
 
         val working = uniqueSlides.toMutableList()
 
-        // Only split genuinely massive multi-sentence blocks (> 18s weighted share) so pacing
-        // stays comfortable & matches the actual spoken sentences instead of chopping too fast.
-        val avgTargetMax = MAX_HARD_SPLIT_MS
-        var guard = 0
-        while (guard++ < 40) {
-            val weights = working.map { slideSpeechWeight(it) }
-            val totalWeight = weights.sum().coerceAtLeast(1f)
-            val estDurs = weights.map { (it / totalWeight) * totalDurationMs }
-            val longestIdx = estDurs.indices.maxByOrNull { estDurs[it] } ?: break
-            val target = working[longestIdx]
-            val fullText = "${target.headline} ${target.phpSubtitle}".ifBlank { target.text }
-            val hasMultipleSentences = fullText.split(Regex("""(?<=[।!?])\s+""")).count { it.isNotBlank() } >= 2
-            if (estDurs[longestIdx] <= avgTargetMax || !hasMultipleSentences) break
+        // Preserve accurate Gemini/script relative timing when slides already have varied real durations!
+        val rawDurs = working.map { (it.endMs - it.startMs).coerceAtLeast(0L) }
+        val rawSum = rawDurs.sum()
+        val hasVariedExplicitTiming = rawSum > 1000L &&
+            rawDurs.all { it >= 800L } &&
+            rawDurs.distinct().size >= minOf(2, working.size) &&
+            (rawDurs.maxOrNull() ?: 0L) - (rawDurs.minOrNull() ?: 0L) >= 400L
 
-            val pieces = splitSlideIntoParts(target, 2, TARGET_SLIDE_MS)
-            working.removeAt(longestIdx)
-            working.addAll(longestIdx, pieces)
+        // Only split genuinely massive multi-sentence blocks (> 18s weighted share) when NOT using explicit Gemini timestamps
+        if (!hasVariedExplicitTiming) {
+            val avgTargetMax = MAX_HARD_SPLIT_MS
+            var guard = 0
+            while (guard++ < 40) {
+                val weights = working.map { slideSpeechWeight(it) }
+                val totalWeight = weights.sum().coerceAtLeast(1f)
+                val estDurs = weights.map { (it / totalWeight) * totalDurationMs }
+                val longestIdx = estDurs.indices.maxByOrNull { estDurs[it] } ?: break
+                val target = working[longestIdx]
+                val spokenTxt = target.phpSubtitle.ifBlank { target.text }.ifBlank { target.headline }
+                val hasMultipleSentences = spokenTxt.split(Regex("""(?<=[।!?])\s+""")).count { it.isNotBlank() } >= 2
+                if (estDurs[longestIdx] <= avgTargetMax || !hasMultipleSentences) break
+
+                val pieces = splitSlideIntoParts(target, 2, TARGET_SLIDE_MS)
+                working.removeAt(longestIdx)
+                working.addAll(longestIdx, pieces)
+            }
         }
 
         val count = working.size
@@ -154,13 +163,20 @@ object PhpStudioSyncHelper {
             return listOf(working[0].copy(index = 0, startMs = 0L, endMs = totalDurationMs))
         }
 
-        val weights = working.map { slideSpeechWeight(it) }
+        val weights = if (hasVariedExplicitTiming && working.size == rawDurs.size) {
+            rawDurs.map { it.toFloat().coerceAtLeast(800f) }
+        } else {
+            working.map { slideSpeechWeight(it) }
+        }
         val totalWeight = weights.sum().coerceAtLeast(1f)
         val internalNeeded = count - 1
-        val minStep = minOf(MIN_SLIDE_MS, (totalDurationMs / (count * 1.4f)).toLong().coerceAtLeast(800L))
+        val minStep = minOf(MIN_SLIDE_MS, (totalDurationMs / (count * 1.45f)).toLong().coerceAtLeast(750L))
         val chosen = MutableList(internalNeeded) { 0L }
         var acc = 0f
         var prevBound = 0L
+
+        // Tighten pause snap window so snapping one boundary never yanks the next middle slide off beat
+        val maxSnapWindowMs = if (hasVariedExplicitTiming) 750L else 1200L
 
         for (i in 0 until internalNeeded) {
             acc += weights[i]
@@ -170,9 +186,10 @@ object PhpStudioSyncHelper {
             val maxBound = (totalDurationMs - remainingAfter * minStep).coerceAtLeast(minBound)
             val safeTarget = rawTarget.coerceIn(minBound, maxBound)
 
-            // Search for natural speech pause close to weighted sentence end (±2200ms)
+            val segLen = (safeTarget - prevBound).coerceAtLeast(minStep)
+            val adaptiveSnap = minOf(maxSnapWindowMs, (segLen * 0.22f).toLong().coerceAtLeast(300L))
             val snapCandidate = speechPausesMs
-                .filter { it in minBound..maxBound && abs(it - safeTarget) <= 2200L }
+                .filter { it in minBound..maxBound && abs(it - safeTarget) <= adaptiveSnap }
                 .minByOrNull { abs(it - safeTarget) }
             val next = (snapCandidate ?: safeTarget).coerceIn(minBound, maxBound)
             chosen[i] = next
@@ -206,8 +223,11 @@ object PhpStudioSyncHelper {
         }
     }
 
-    private fun estimateNaturalDurationMs(slide: MotionSlide): Long {
-        val txt = "${slide.headline} ${slide.phpSubtitle}".ifBlank { slide.text }.trim()
+    private fun estimateRawSpokenDurationMs(slide: MotionSlide): Long {
+        // Use ONLY the actual spoken text (never double-count headline + subtitle which drifts middle slides!)
+        val txt = slide.phpSubtitle.trim()
+            .ifBlank { slide.text.trim() }
+            .ifBlank { slide.headline.trim() }
         if (txt.isEmpty()) return TARGET_SLIDE_MS
         val words = txt.split(Regex("""\s+""")).count { it.isNotBlank() }
         val chars = txt.count { !it.isWhitespace() }
@@ -216,12 +236,16 @@ object PhpStudioSyncHelper {
         // Researched natural Bengali explainer pace (~120 wpm / ~12 chars/sec)
         val byWords = words * 470L
         val byChars = chars * 75L
-        val pauses = sentencePauses * 400L + commaPauses * 180L
-        return (maxOf(byWords, byChars) + pauses + 650L).coerceIn(3000L, 12000L)
+        val pauses = sentencePauses * 380L + commaPauses * 170L
+        return (maxOf(byWords, byChars) + pauses + 420L).coerceAtLeast(1000L)
     }
 
+    private fun estimateNaturalDurationMs(slide: MotionSlide): Long =
+        estimateRawSpokenDurationMs(slide).coerceIn(2200L, 16000L)
+
     private fun slideSpeechWeight(slide: MotionSlide): Float {
-        return estimateNaturalDurationMs(slide).toFloat().coerceAtLeast(1500f)
+        // Do NOT clamp to 3s..12s before summing ratios — preserves true short/long balance across the middle!
+        return estimateRawSpokenDurationMs(slide).toFloat().coerceAtLeast(1000f)
     }
 
     private fun splitSlideIntoParts(slide: MotionSlide, parts: Int, defaultDurMs: Long): List<MotionSlide> {

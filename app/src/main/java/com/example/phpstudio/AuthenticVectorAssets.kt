@@ -75,6 +75,46 @@ object AuthenticVectorAssets {
     }
 
     /**
+     * Returns ALL matching gadget/device/object keys mentioned in [haystack], ordered by first appearance
+     * so slides mentioning multiple tools/products can cycle through every visual one by one.
+     */
+    fun resolveAllGadgetKeys(haystack: String, maxCount: Int = 6): List<String> {
+        val h = haystack.lowercase()
+        val rules = listOf(
+            "earbuds" to listOf("earbud", "ইয়ারবাড", "ইয়ারবাড", "airpod", "এয়ারপড", "এয়ারপড", "tws", "wireless bud"),
+            "powerbank" to listOf("power bank", "powerbank", "পাওয়ার ব্যাংক", "পাওয়ার ব্যাংক", "পাওয়ারব্যাংক"),
+            "charger" to listOf("charger", "চার্জার", "adapter", "অ্যাডাপ্টার", "usb cable", "টাইপ সি", "type-c"),
+            "keyboard" to listOf("keyboard", "কিবোর্ড", "কী-বোর্ড", "কীবোর্ড", "typing", "টাইপিং"),
+            "smartwatch" to listOf("smartwatch", "স্মার্টওয়াচ", "স্মার্টওয়াচ", "smart watch", "ঘড়ি", "ঘড়ি"),
+            "laptop" to listOf("laptop", "ল্যাপটপ", "notebook", "নোটবুক", "macbook"),
+            "computer" to listOf("computer", "কম্পিউটার", "desktop", "ডেস্কটপ", "pc ", " পিসি", "monitor", "মনিটর"),
+            "tablet" to listOf("tablet", "ট্যাবলেট", "ipad", "আইপ্যাড"),
+            "mobile" to listOf("smartphone", "স্মার্টফোন", "mobile", "মোবাইল", "phone", "ফোন", "iphone", "আইফোন"),
+            "headphones" to listOf("headphone", "হেডফোন", "headset", "হেডসেট", "earphone", "ইয়ারফোন", "ইয়ারফোন"),
+            "camera" to listOf("camera", "ক্যামেরা", "dslr", "video camera"),
+            "mic" to listOf("microphone", "মাইক্রোফোন", "mic ", "মাইক", "podcast"),
+            "speaker" to listOf("speaker", "স্পিকার", "audio box", "সাউন্ড বক্স", "bluetooth box", "ব্লুটুথ স্পিকার"),
+            "router" to listOf("router", "রাউটার", "wifi", "ওয়াইফাই", "ওয়াইফাই", "modem", "মডেম"),
+            "delivery" to listOf("delivery", "ডেলিভারি", "courier", "কুরিয়ার", "কুরিয়ার", "parcel", "পার্সেল"),
+            "cart" to listOf("cart", "শপিং", "shopping", "order", "অর্ডার"),
+            "shop" to listOf("shop", "দোকান", "store", "স্টোর", "market", "মার্কেট"),
+            "bank" to listOf("bank", "ব্যাংক", "atm", "এটিএম"),
+            "wallet" to listOf("wallet", "ওয়ালেট", "ওয়ালেট", "মানিব্যাগ", "purse"),
+            "cash_bundle" to listOf("cash", "নগদ টাকা", "বেতন", "salary", "income", "ইনকাম"),
+            "product_box" to listOf("প্যাকেট", "পার্সেল বক্স")
+        )
+        val hits = mutableListOf<Pair<Int, String>>()
+        for ((key, keywords) in rules) {
+            val firstIdx = keywords.mapNotNull { kw ->
+                val idx = h.indexOf(kw)
+                if (idx >= 0) idx else null
+            }.minOrNull()
+            if (firstIdx != null) hits.add(firstIdx to key)
+        }
+        return hits.sortedBy { it.first }.map { it.second }.distinct().take(maxCount)
+    }
+
+    /**
      * Draws an authentic, frameless original brand/MFS/social/AI/currency/flag emblem centered at (cx, cy).
      */
     fun drawOriginalBrandEmblem(

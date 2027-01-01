@@ -29,8 +29,8 @@ Each object in the JSON array MUST contain these exact fields:
 - "uiHint": string (optional: "", "button", "search", "toggle", "checkout")
 
 CRITICAL ORIGINAL VISUALS RULE:
-- Name the exact original brand/AI/MFS/product mentioned in the audio/subtitle (e.g. bKash, Nagad, Rocket, ChatGPT, Gemini, Claude, YouTube, Facebook, Google, Daraz). NEVER output unrelated placeholder codes like "CF".
-- Every original logo, icon, emoji, and SVG shape you provide is automatically brought to LIFE (floating, breathing glow, beat pulse, sparkles, draw-on) inside the video in sync with the subtitle!
+- Name the exact original brand/AI/MFS/product/tool/device mentioned in the audio/subtitle (e.g. bKash, Nagad, Rocket, ChatGPT, Gemini, Claude, YouTube, Facebook, Google, Daraz). NEVER output unrelated placeholder codes like "CF".
+- Whenever ANY product, tool, app, brand, or statistic/number is mentioned — especially MULTIPLE items in one slide — include ALL of them in order inside an optional `"visuals": [{"type":"logo|icon|product|gadget|graph","name":"...","values":[...],"labels":[...]}]` array! The app keeps the subtitle card steady until the spoken sentence ends and reveals each logo, icon, product, or graph ONE BY ONE sequentially with live smooth motion!
 
 Example JSON output:
 [

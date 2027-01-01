@@ -93,6 +93,12 @@ class PhpCanvasRenderer(
         return if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).pow(3) / 2f
     }
 
+    /** Ultra-smooth quintic ease-out with zero overshoot bounce/shake for silky slide-in entrances. */
+    fun easeOutQuint(x: Float): Float {
+        val t = x.coerceIn(0f, 1f)
+        return 1f - (1f - t).pow(5)
+    }
+
     fun renderFrame(
         canvas: Canvas,
         width: Int,
@@ -250,27 +256,28 @@ class PhpCanvasRenderer(
             RectF(stagePadX, contentTop, subTargetRect.left - gapX, contentBottom)
         }
 
-        // Synced walk-in carrying motion:
-        // Character 1 carries the Subtitle Card Box in from its outer edge -> stands beside it speaking!
-        // Character 2 carries the Logo/Banner/Image Showcase in from the opposite edge -> stands beside it pointing!
-        val carryDuration = 0.34f
-        val carryEnter = easeOutCubic((slideProgress / carryDuration).coerceIn(0f, 1f))
+        // Silky-smooth slide-in entrance (zero vertical bounce/shaking or abrupt settle snap!):
+        // Character 1 glides in carrying the Subtitle Card Box -> stands calmly beside it speaking!
+        // Character 2 glides in carrying the Logo/Banner/Visual Showcase -> points smoothly at it!
+        val carryDuration = 0.18f
+        val carryEnter = easeOutQuint((slideProgress / carryDuration).coerceIn(0f, 1f))
         val isCarryingWalk = showCharacters && slideProgress < carryDuration
-        val carryDist = w * 0.62f
+        val carryDist = w * 0.44f
         val subSlideX = if (showCharacters) {
             if (subtitleOnLeft) -(1f - carryEnter) * carryDist else (1f - carryEnter) * carryDist
         } else {
-            val slideEnter = easeOutCubic((slideProgress / 0.30f).coerceIn(0f, 1f))
-            if (subtitleOnLeft) (1f - slideEnter) * w * 0.96f else -(1f - slideEnter) * w * 0.96f
+            val slideEnter = easeOutQuint((slideProgress / 0.18f).coerceIn(0f, 1f))
+            if (subtitleOnLeft) (1f - slideEnter) * w * 0.48f else -(1f - slideEnter) * w * 0.48f
         }
         val visSlideX = if (showCharacters) {
             if (subtitleOnLeft) (1f - carryEnter) * carryDist else -(1f - carryEnter) * carryDist
         } else {
-            val slideEnter = easeOutCubic((slideProgress / 0.30f).coerceIn(0f, 1f))
-            if (subtitleOnLeft) -(1f - slideEnter) * w * 0.96f else (1f - slideEnter) * w * 0.96f
+            val slideEnter = easeOutQuint((slideProgress / 0.18f).coerceIn(0f, 1f))
+            if (subtitleOnLeft) -(1f - slideEnter) * w * 0.48f else (1f - slideEnter) * w * 0.48f
         }
-        val subBobY = if (isCarryingWalk) -abs(sin(globalTimeSec * 7.5f)) * h * 0.014f * (1f - carryEnter * 0.6f) else 0f
-        val visBobY = if (isCarryingWalk) -abs(sin(globalTimeSec * 7.5f + 0.9f)) * h * 0.014f * (1f - carryEnter * 0.6f) else 0f
+        // Keep card boxes & showcase vertically rock-steady during slide-in so they never shake/tremble!
+        val subBobY = 0f
+        val visBobY = 0f
 
         // 1.5. FULL-SIZE BACKGROUND CARTOON PRESENTERS & ROLEPLAY CAST
         //      (Character 1 carries & stands speaking beside Text Card Box;
@@ -301,9 +308,9 @@ class PhpCanvasRenderer(
             )
         } else null
 
-        // 2. TOP TITLE CARD BOX (Big, Bold, Single-Line, Icon on one side + Typewriter Text on other)
-        val titleEnter = easeOutBack((slideProgress / 0.24f).coerceIn(0f, 1f))
-        val titleShiftY = (1f - titleEnter) * -titleCardH * 0.65f
+        // 2. TOP TITLE CARD BOX (Big, Bold, Single-Line, silky smooth glide-down entrance)
+        val titleEnter = easeOutQuint((slideProgress / 0.16f).coerceIn(0f, 1f))
+        val titleShiftY = (1f - titleEnter) * -titleCardH * 0.45f
 
         canvas.save()
         canvas.translate(0f, titleShiftY)
@@ -524,9 +531,9 @@ class PhpCanvasRenderer(
         val clickPeak = 0.58f
         val cursorGlideP = easeInOutCubic(((slideProgress - 0.24f) / 0.28f).coerceIn(0f, 1f))
         val isPressing = slideProgress in 0.52f..0.60f
-        val zoomP = easeOutBack(((slideProgress - 0.53f) / 0.22f).coerceIn(0f, 1f))
-        val breathe = 1f + sin(globalTimeSec * 2.8f) * 0.018f * zoomP
-        val showcaseZoom = (1.0f + 0.14f * zoomP) * breathe
+        val zoomP = easeOutQuint(((slideProgress - 0.50f) / 0.24f).coerceIn(0f, 1f))
+        val breathe = 1f + sin(globalTimeSec * 2.2f) * 0.012f * zoomP
+        val showcaseZoom = (1.0f + 0.10f * zoomP) * breathe
 
         // OPEN / FRAMELESS Showcase Stage — NO box or border around logo/brand/gadget/cartoon!
         val glowCenterY = visTargetRect.top + visTargetRect.height() * 0.44f
@@ -1335,13 +1342,317 @@ class PhpCanvasRenderer(
         amplitudeScale: Float = 1f
     ) {
         val beat = beatLevel.coerceIn(0f, 1f)
-        val floatY = sin(timeSec * 2.6f + seed) * 7f * amplitudeScale
-        val swayDeg = sin(timeSec * 1.9f + seed * 1.3f) * 2.8f * amplitudeScale
-        val breathe = 1f + 0.038f * sin(timeSec * 3.1f + seed * 0.7f) * amplitudeScale + beat * 0.045f * amplitudeScale
+        val floatY = sin(timeSec * 2.2f + seed) * 4.0f * amplitudeScale
+        val swayDeg = sin(timeSec * 1.6f + seed * 1.3f) * 1.8f * amplitudeScale
+        val breathe = 1f + 0.024f * sin(timeSec * 2.6f + seed * 0.7f) * amplitudeScale + beat * 0.032f * amplitudeScale
         val s = (enter * breathe).coerceAtLeast(0.01f)
         canvas.translate(cx, cy + floatY)
         canvas.rotate(swayDeg)
         canvas.scale(s, s)
+    }
+
+    private sealed class SequentialShowcaseItem {
+        data class Brand(val brand: BrandSpec) : SequentialShowcaseItem()
+        data class ExactLogo(val icon: ResolvedIcon, val accentColor: Int) : SequentialShowcaseItem()
+        data class Product(val product: ProductCatalog.ProductItem) : SequentialShowcaseItem()
+        data class Gadget(val key: String, val label: String) : SequentialShowcaseItem()
+        data class SvgIcon(val svgPath: String, val label: String, val color: Int) : SequentialShowcaseItem()
+        data class EmojiItem(val emoji: String, val label: String, val color: Int) : SequentialShowcaseItem()
+        data class LiveGraph(val title: String, val values: List<Float>, val labels: List<String>, val color: Int) : SequentialShowcaseItem()
+    }
+
+    private fun hasGraphCue(haystack: String): Boolean {
+        val h = haystack.lowercase()
+        return listOf(
+            "গ্রাফ", "চার্ট", "গ্রোথ", "পরিসংখ্যান", "অনুপাত", "শতকরা", "হিসাব", "বিক্রি",
+            "লাভ", "আয় ", "আয় ", "খরচ", "বৃদ্ধি", "কমে", "বেড়েছে", "বেড়েছে",
+            "graph", "chart", "growth", "stat", "percent", "%", "profit", "revenue", "sales"
+        ).any { h.contains(it) }
+    }
+
+    /**
+     * Collects ALL mentioned brands, tools, products, gadgets, icons, emojis, and graphs on a slide
+     * in spoken order so the subtitle card stays steady while visuals cycle smoothly one-by-one.
+     */
+    private fun collectSequentialVisuals(
+        slideTitle: String,
+        slideSubtitle: String,
+        customSpec: BlueprintCustomSpec?,
+        primaryColor: Int
+    ): List<SequentialShowcaseItem> {
+        val out = mutableListOf<SequentialShowcaseItem>()
+        val seenKeys = HashSet<String>()
+        val fullText = "$slideSubtitle $slideTitle"
+
+        fun addUnique(key: String, item: SequentialShowcaseItem) {
+            if (seenKeys.add(key.lowercase())) out.add(item)
+        }
+
+        // 1. Explicit multi-visuals list supplied by Gemini (highest priority, exact spoken order!)
+        customSpec?.visuals?.forEach { vis ->
+            val vName = GeminiCodeBlueprint.cleanToken(vis.name)
+            val vColor = parseSafeColor(vis.primaryHex) ?: primaryColor
+            when (vis.type.lowercase()) {
+                "graph", "chart", "stat", "bar", "line" -> {
+                    val vals = if (vis.values.size >= 2) vis.values else listOf(28f, 48f, 68f, 92f)
+                    val lbls = if (vis.labels.size >= vals.size) vis.labels else List(vals.size) { "${it + 1}" }
+                    addUnique("graph_${vName.ifBlank { "default" }}", SequentialShowcaseItem.LiveGraph(vName.ifBlank { "গ্রাফ" }, vals, lbls, vColor))
+                }
+                "product" -> {
+                    val prod = ProductCatalog.matchProducts(vName, maxResults = 1).firstOrNull()
+                    if (prod != null) addUnique("prod_${prod.key}", SequentialShowcaseItem.Product(prod))
+                    else {
+                        val b = PhpBrandCatalog.resolveBrands(vName, "", maxCount = 1).firstOrNull()
+                        if (b != null) addUnique("brand_${b.key}", SequentialShowcaseItem.Brand(b))
+                        else if (vis.emoji.isNotBlank()) addUnique("emoji_${vis.emoji}", SequentialShowcaseItem.EmojiItem(vis.emoji, vName, vColor))
+                        else if (vName.isNotBlank()) addUnique("custom_${vName}", SequentialShowcaseItem.Brand(PhpBrandCatalog.getOrCreateCustomBrand(vName).copy(primaryColor = vColor)))
+                    }
+                }
+                "gadget", "device", "tool" -> {
+                    val b = PhpBrandCatalog.resolveBrands(vName, "", maxCount = 1).firstOrNull()
+                    val gKey = AuthenticVectorAssets.resolveGadgetKey(vName)
+                    when {
+                        b != null -> addUnique("brand_${b.key}", SequentialShowcaseItem.Brand(b))
+                        gKey != null -> addUnique("gadget_$gKey", SequentialShowcaseItem.Gadget(gKey, vName.ifBlank { gKey.replaceFirstChar { it.uppercase() } }))
+                        vis.svgPath.isNotBlank() -> addUnique("svg_${vis.svgPath.take(18)}", SequentialShowcaseItem.SvgIcon(vis.svgPath, vName, vColor))
+                        vis.emoji.isNotBlank() -> addUnique("emoji_${vis.emoji}", SequentialShowcaseItem.EmojiItem(vis.emoji, vName, vColor))
+                        vName.isNotBlank() -> addUnique("custom_${vName}", SequentialShowcaseItem.Brand(PhpBrandCatalog.getOrCreateCustomBrand(vName).copy(primaryColor = vColor)))
+                    }
+                }
+                "emoji" -> {
+                    val em = vis.emoji.ifBlank { vName }
+                    if (em.isNotBlank()) addUnique("emoji_$em", SequentialShowcaseItem.EmojiItem(em, vName.takeIf { it != em }.orEmpty(), vColor))
+                }
+                "icon", "svg" -> {
+                    val b = PhpBrandCatalog.resolveBrands(vName, "", maxCount = 1).firstOrNull()
+                    when {
+                        vis.svgPath.isNotBlank() -> addUnique("svg_${vis.svgPath.take(18)}", SequentialShowcaseItem.SvgIcon(vis.svgPath, vName, vColor))
+                        b != null -> addUnique("brand_${b.key}", SequentialShowcaseItem.Brand(b))
+                        vis.emoji.isNotBlank() -> addUnique("emoji_${vis.emoji}", SequentialShowcaseItem.EmojiItem(vis.emoji, vName, vColor))
+                        vName.isNotBlank() -> {
+                            val gKey = AuthenticVectorAssets.resolveGadgetKey(vName)
+                            if (gKey != null) addUnique("gadget_$gKey", SequentialShowcaseItem.Gadget(gKey, vName))
+                            else addUnique("custom_$vName", SequentialShowcaseItem.Brand(PhpBrandCatalog.getOrCreateCustomBrand(vName).copy(primaryColor = vColor)))
+                        }
+                    }
+                }
+                else -> { // "logo" / brand
+                    val b = PhpBrandCatalog.resolveBrands(vName, "", maxCount = 1).firstOrNull()
+                    val exact = ExactLogoResolver.matchStrictBrandOnly(vName, vName)
+                    when {
+                        b != null -> addUnique("brand_${b.key}", SequentialShowcaseItem.Brand(b))
+                        exact != null -> addUnique("exact_${exact.key}", SequentialShowcaseItem.ExactLogo(exact, vColor))
+                        vis.svgPath.isNotBlank() -> addUnique("svg_${vis.svgPath.take(18)}", SequentialShowcaseItem.SvgIcon(vis.svgPath, vName, vColor))
+                        vis.emoji.isNotBlank() -> addUnique("emoji_${vis.emoji}", SequentialShowcaseItem.EmojiItem(vis.emoji, vName, vColor))
+                        vName.isNotBlank() -> addUnique("custom_$vName", SequentialShowcaseItem.Brand(PhpBrandCatalog.getOrCreateCustomBrand(vName).copy(primaryColor = vColor)))
+                    }
+                }
+            }
+        }
+
+        // If Gemini didn't send >=2 explicit visuals, auto-discover ALL items mentioned in the spoken text in order!
+        if (out.size < 2) {
+            val lower = fullText.lowercase()
+            val discovered = mutableListOf<Pair<Int, Pair<String, SequentialShowcaseItem>>>()
+
+            PhpBrandCatalog.resolveBrands(slideSubtitle, slideTitle, maxCount = 8).forEach { b ->
+                val pos = b.keywords.mapNotNull { kw ->
+                    val idx = lower.indexOf(kw.lowercase())
+                    if (idx >= 0) idx else null
+                }.minOrNull() ?: Int.MAX_VALUE
+                discovered.add(pos to ("brand_${b.key}" to SequentialShowcaseItem.Brand(b)))
+            }
+            ProductCatalog.matchProducts(fullText, maxResults = 6).forEach { prod ->
+                val pos = prod.keywords.mapNotNull { kw ->
+                    val idx = lower.indexOf(kw.lowercase())
+                    if (idx >= 0) idx else null
+                }.minOrNull() ?: lower.indexOf(prod.nameBn.lowercase()).takeIf { it >= 0 } ?: Int.MAX_VALUE
+                discovered.add(pos to ("prod_${prod.key}" to SequentialShowcaseItem.Product(prod)))
+            }
+            AuthenticVectorAssets.resolveAllGadgetKeys(fullText, maxCount = 6).forEach { gKey ->
+                discovered.add((Int.MAX_VALUE - 2) to ("gadget_$gKey" to SequentialShowcaseItem.Gadget(gKey, gKey.replaceFirstChar { it.uppercase() })))
+            }
+            if (hasGraphCue(fullText) && out.none { it is SequentialShowcaseItem.LiveGraph }) {
+                val vals = listOf(28f, 46f, 68f, 92f)
+                val lbls = listOf("ধাপ ১", "ধাপ ২", "ধাপ ৩", "ধাপ ৪")
+                discovered.add((Int.MAX_VALUE - 1) to ("graph_auto" to SequentialShowcaseItem.LiveGraph("গ্রোথ গ্রাফ", vals, lbls, primaryColor)))
+            }
+
+            discovered.sortedBy { it.first }.forEach { (_, pair) ->
+                addUnique(pair.first, pair.second)
+            }
+        }
+        return out.take(10)
+    }
+
+    /** Draws a crisp live-animated rounded bar + trend-line chart inside the showcase stage. */
+    private fun drawLiveAnimatedGraph(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        size: Float,
+        graph: SequentialShowcaseItem.LiveGraph,
+        localProgress: Float,
+        timeSec: Float,
+        effectiveIsDark: Boolean
+    ) {
+        val w = size * 0.96f
+        val h = size * 0.78f
+        val left = cx - w / 2f
+        val top = cy - h / 2f
+        val card = RectF(left, top, left + w, top + h)
+        val radius = size * 0.08f
+        fillPaint.shader = null
+        fillPaint.color = if (effectiveIsDark) 0xEE0F172A.toInt() else 0xF8FFFFFF.toInt()
+        canvas.drawRoundRect(card, radius, radius, fillPaint)
+        borderPaint.shader = null
+        borderPaint.color = withAlpha(graph.color, 185)
+        borderPaint.strokeWidth = max(2.5f, size * 0.014f)
+        canvas.drawRoundRect(card, radius, radius, borderPaint)
+
+        val padX = w * 0.10f
+        val headerH = h * 0.18f
+        badgeTextPaint.color = if (effectiveIsDark) Color.WHITE else 0xFF0F172A.toInt()
+        badgeTextPaint.textSize = (h * 0.088f).coerceAtLeast(12f)
+        canvas.drawText(fitSingleLine(badgeTextPaint, graph.title.ifBlank { "গ্রাফ" }, w - padX * 1.4f), cx, top + headerH * 0.72f, badgeTextPaint)
+
+        val plotLeft = left + padX
+        val plotRight = card.right - padX
+        val plotTop = top + headerH + h * 0.05f
+        val plotBottom = card.bottom - h * 0.17f
+        val plotH = max(20f, plotBottom - plotTop)
+        val plotW = max(30f, plotRight - plotLeft)
+
+        // Subtle grid lines
+        linePaint.color = withAlpha(if (effectiveIsDark) Color.WHITE else 0xFF0F172A.toInt(), 36)
+        linePaint.strokeWidth = 1.5f
+        for (g in 0..3) {
+            val gy = plotTop + (plotH * g / 3f)
+            canvas.drawLine(plotLeft, gy, plotRight, gy, linePaint)
+        }
+
+        val vals = graph.values.ifEmpty { listOf(30f, 55f, 80f) }
+        val maxVal = (vals.maxOrNull() ?: 100f).coerceAtLeast(1f)
+        val growP = easeOutQuint((localProgress / 0.58f).coerceIn(0f, 1f))
+        val slotW = plotW / vals.size
+        val barW = (slotW * 0.54f).coerceAtLeast(8f)
+        val palette = intArrayOf(graph.color, 0xFF38BDF8.toInt(), 0xFF10B981.toInt(), 0xFFA855F7.toInt(), 0xFFF43F5E.toInt())
+        val linePath = Path()
+
+        vals.forEachIndexed { i, rawV ->
+            val bxCenter = plotLeft + slotW * (i + 0.5f)
+            val norm = (rawV / maxVal).coerceIn(0.08f, 1f)
+            val stagger = easeOutQuint(((growP * 1.25f) - i * 0.10f).coerceIn(0f, 1f))
+            val shimmer = 1f + 0.018f * sin(timeSec * 3.0f + i * 0.9f)
+            val bh = plotH * norm * stagger * shimmer
+            val bt = plotBottom - bh
+            val br = RectF(bxCenter - barW / 2f, bt, bxCenter + barW / 2f, plotBottom)
+            val col = palette[i % palette.size]
+            fillPaint.shader = LinearGradient(bxCenter, bt, bxCenter, plotBottom, col, withAlpha(col, 145), Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(br, barW * 0.22f, barW * 0.22f, fillPaint)
+            fillPaint.shader = null
+
+            val lbl = graph.labels.getOrNull(i).orEmpty()
+            if (lbl.isNotBlank()) {
+                badgeTextPaint.color = if (effectiveIsDark) 0xFFCBD5E1.toInt() else 0xFF334155.toInt()
+                badgeTextPaint.textSize = (h * 0.068f).coerceAtLeast(10f)
+                canvas.drawText(lbl.take(8), bxCenter, card.bottom - h * 0.06f, badgeTextPaint)
+            }
+            if (i == 0) linePath.moveTo(bxCenter, bt) else linePath.lineTo(bxCenter, bt)
+        }
+
+        if (vals.size >= 2 && growP > 0.25f) {
+            linePaint.color = withAlpha(0xFFFFFFFF.toInt(), (200 * ((growP - 0.25f) / 0.75f).coerceIn(0f, 1f)).toInt())
+            linePaint.strokeWidth = max(2.2f, size * 0.014f)
+            canvas.drawPath(linePath, linePaint)
+        }
+    }
+
+    /** Renders a single sequential showcase item smoothly inside the opposite showcase stage. */
+    private fun drawSingleSequentialItem(
+        canvas: Canvas,
+        item: SequentialShowcaseItem,
+        visualCx: Float,
+        visualCy: Float,
+        stageMin: Float,
+        enter: Float,
+        localProgress: Float,
+        globalTimeSec: Float,
+        beatLevel: Float,
+        effectiveIsDark: Boolean,
+        seed: Float
+    ): String {
+        return when (item) {
+            is SequentialShowcaseItem.Brand -> {
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.48f, item.brand.primaryColor, globalTimeSec, beatLevel, enter, seed = seed)
+                canvas.save()
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.85f)
+                AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, stageMin * 0.90f, item.brand, globalTimeSec, hindSiliguri)
+                canvas.restore()
+                item.brand.displayName
+            }
+            is SequentialShowcaseItem.ExactLogo -> {
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.46f, item.accentColor, globalTimeSec, beatLevel, enter, seed = seed)
+                canvas.save()
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.85f)
+                ExactLogoResolver.drawResolvedIcon(canvas, item.icon, 0f, 0f, stageMin * 0.84f, hindSiliguri ?: Typeface.DEFAULT_BOLD, true, globalTimeSec)
+                canvas.restore()
+                item.icon.displayName
+            }
+            is SequentialShowcaseItem.Product -> {
+                val half = stageMin * 0.41f
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, half * 1.04f, item.product.primaryColorOrAccent(), globalTimeSec, beatLevel, enter, seed = seed)
+                canvas.save()
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.85f)
+                fillPaint.shader = null
+                fillPaint.color = 0xFAFFFFFF.toInt()
+                val pRect = RectF(-half, -half, half, half)
+                canvas.drawRoundRect(pRect, stageMin * 0.14f, stageMin * 0.14f, fillPaint)
+                borderPaint.shader = null
+                borderPaint.color = item.product.primaryColorOrAccent()
+                borderPaint.strokeWidth = max(3f, stageMin * 0.018f)
+                canvas.drawRoundRect(pRect, stageMin * 0.14f, stageMin * 0.14f, borderPaint)
+                ProductItemIllustrations.drawProduct(canvas, item.product, 0f, 0f, stageMin * 0.74f, hindSiliguri ?: Typeface.DEFAULT_BOLD, globalTimeSec)
+                canvas.restore()
+                item.product.nameBn
+            }
+            is SequentialShowcaseItem.Gadget -> {
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.46f, item.label.hashCode() or 0xFF38BDF8.toInt(), globalTimeSec, beatLevel, enter, seed = seed)
+                canvas.save()
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.85f)
+                AuthenticVectorAssets.drawOriginalGadgetOrObject(canvas, 0f, 0f, stageMin * 0.92f, item.key, 0xFF38BDF8.toInt(), globalTimeSec)
+                canvas.restore()
+                item.label
+            }
+            is SequentialShowcaseItem.SvgIcon -> {
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.44f, item.color, globalTimeSec, beatLevel, enter, seed = seed)
+                canvas.save()
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.85f)
+                drawLogoDrawOnTrace(canvas, item.svgPath, stageMin * 0.80f, item.color, (localProgress / 0.48f).coerceIn(0f, 1f))
+                canvas.restore()
+                item.label
+            }
+            is SequentialShowcaseItem.EmojiItem -> {
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.42f, item.color, globalTimeSec, beatLevel, enter, seed = seed)
+                canvas.save()
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.95f)
+                badgeTextPaint.textSize = stageMin * 0.70f
+                val fm = badgeTextPaint.fontMetrics
+                canvas.drawText(item.emoji, 0f, -(fm.ascent + fm.descent) / 2f, badgeTextPaint)
+                canvas.restore()
+                item.label
+            }
+            is SequentialShowcaseItem.LiveGraph -> {
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.48f, item.color, globalTimeSec, beatLevel, enter, seed = seed)
+                canvas.save()
+                canvas.translate(visualCx, visualCy)
+                val sc = enter.coerceAtLeast(0.01f)
+                canvas.scale(sc, sc)
+                drawLiveAnimatedGraph(canvas, 0f, 0f, stageMin * 0.96f, item, localProgress, globalTimeSec, effectiveIsDark)
+                canvas.restore()
+                item.title
+            }
+        }
     }
 
     /**
@@ -1412,6 +1723,76 @@ class PhpCanvasRenderer(
             subtitle = slideSubtitle,
             matchedBrand = matchedPrimaryBrand
         )
+
+        // Collect ALL mentioned products, tools, brands, gadgets, icons & graphs in spoken order!
+        val seqVisuals = collectSequentialVisuals(slideTitle, slideSubtitle, customSpec, primaryColor)
+        val shouldCycleSequentially = (seqVisuals.size >= 3) ||
+            (seqVisuals.size == 2 && !showcase.isComparison && !hasShapes && interactiveMode.isNullOrBlank()) ||
+            (customSpec?.visuals?.size ?: 0) >= 2
+
+        if (shouldCycleSequentially) {
+            val count = seqVisuals.size
+            val rawSlot = (slideProgress * count).coerceIn(0f, count - 0.0001f)
+            val activeIdx = rawSlot.toInt().coerceIn(0, count - 1)
+            val localP = (rawSlot - activeIdx).coerceIn(0f, 1f)
+            val enterLocal = easeOutQuint((localP / 0.24f).coerceIn(0f, 1f))
+            val exitScale = if (activeIdx < count - 1 && localP > 0.85f) {
+                (1f - ((localP - 0.85f) / 0.15f)).coerceIn(0.01f, 1f)
+            } else 1f
+            val slideShift = (1f - enterLocal) * rect.width() * 0.16f - (1f - exitScale) * rect.width() * 0.10f
+            val activeItem = seqVisuals[activeIdx]
+
+            // Draw step dots above bottom label pill so user sees every item arriving one after another!
+            if (count >= 2) {
+                val dotY = rect.top + stageMin * 0.06f
+                val dotR = max(4.5f, stageMin * 0.018f)
+                val gap = dotR * 3.0f
+                val startX = visualCx - ((count - 1) * gap) / 2f
+                for (d in 0 until count) {
+                    val isCur = d == activeIdx
+                    fillPaint.color = if (isCur) primaryColor else withAlpha(if (effectiveIsDark) Color.WHITE else 0xFF0F172A.toInt(), 75)
+                    if (isCur) {
+                        canvas.drawRoundRect(RectF(startX + d * gap - dotR * 1.9f, dotY - dotR, startX + d * gap + dotR * 1.9f, dotY + dotR), dotR, dotR, fillPaint)
+                    } else {
+                        canvas.drawCircle(startX + d * gap, dotY, dotR * 0.82f, fillPaint)
+                    }
+                }
+            }
+
+            val itemLabel = drawSingleSequentialItem(
+                canvas = canvas,
+                item = activeItem,
+                visualCx = visualCx + slideShift,
+                visualCy = visualCy,
+                stageMin = stageMin * 0.92f,
+                enter = enterLocal * exitScale,
+                localProgress = localP,
+                globalTimeSec = globalTimeSec,
+                beatLevel = beatLevel,
+                effectiveIsDark = effectiveIsDark,
+                seed = activeIdx * 1.15f
+            )
+            val counterTag = "${activeIdx + 1}/$count"
+            return if (itemLabel.isNotBlank()) "$itemLabel  •  $counterTag" else counterTag
+        }
+
+        // Single Live Graph cue when Gemini didn't send shapes/brands but subtitle speaks about data/growth/profit
+        val autoGraph = seqVisuals.firstOrNull { it is SequentialShowcaseItem.LiveGraph } as? SequentialShowcaseItem.LiveGraph
+        if (autoGraph != null && !hasShapes && logo == null && showcase.brands.isEmpty() && interactiveMode.isNullOrBlank()) {
+            return drawSingleSequentialItem(
+                canvas = canvas,
+                item = autoGraph,
+                visualCx = visualCx,
+                visualCy = visualCy,
+                stageMin = stageMin,
+                enter = enter,
+                localProgress = slideProgress,
+                globalTimeSec = globalTimeSec,
+                beatLevel = beatLevel,
+                effectiveIsDark = effectiveIsDark,
+                seed = 0.6f
+            )
+        }
 
         return when {
             // 1. Live Interactive Search Typing / AI Chat Prompt / Auto-Filling Form / Authentic MFS Payment App!

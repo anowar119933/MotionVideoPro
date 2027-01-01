@@ -491,8 +491,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (audioDurationMs <= 500L) return slides
         val scriptEnd = slides.maxOfOrNull { it.endMs } ?: 0L
         val diff = kotlin.math.abs(audioDurationMs - scriptEnd)
-        val hasOverlapOrGap = slides.zipWithNext().any { (a, b) -> kotlin.math.abs(b.startMs - a.endMs) > 600L }
-        return if (diff > 1500L || hasOverlapOrGap) {
+        val hasOverlapOrBigGap = slides.zipWithNext().any { (a, b) -> b.startMs < a.endMs - 250L || b.startMs - a.endMs > 900L }
+        return if (diff > 2000L || hasOverlapOrBigGap) {
             com.example.phpstudio.PhpStudioSyncHelper.smartSyncSlidesToAudio(slides, audioDurationMs, pausesMs)
         } else {
             slides
@@ -1137,25 +1137,27 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
         tickerJob?.cancel()
         tickerJob = viewModelScope.launch {
-            var lastWallMs = System.currentTimeMillis()
+            var lastWallNanos = System.nanoTime()
+            var smoothPosMs = _uiState.value.playbackPositionMs.toDouble()
             while (isActive && _uiState.value.isPlaying) {
-                val nowWall = System.currentTimeMillis()
-                val delta = (nowWall - lastWallMs).coerceIn(0L, 120L)
-                lastWallMs = nowWall
+                val nowNanos = System.nanoTime()
+                val deltaMs = ((nowNanos - lastWallNanos) / 1_000_000.0).coerceIn(0.0, 60.0)
+                lastWallNanos = nowNanos
 
                 val curState = _uiState.value
                 val duration = curState.totalDurationMs
-                val nextPos = if (curState.audioTrack != null) {
-                    val audioPos = audioEngine.currentPositionMs()
-                    if (audioEngine.isPlaying()) audioPos
-                    else if (audioPos > 0L && curState.playbackPositionMs + delta < curState.audioTrack.durationMs) {
-                        curState.playbackPositionMs + delta
+                // Smooth monotonic clock gently phase-locked to MediaPlayer avoids coarse 150-250ms position stutter!
+                smoothPosMs += deltaMs
+                if (curState.audioTrack != null && audioEngine.isPlaying()) {
+                    val audioPos = audioEngine.currentPositionMs().toDouble()
+                    val drift = audioPos - smoothPosMs
+                    if (kotlin.math.abs(drift) > 220.0) {
+                        smoothPosMs = audioPos
                     } else {
-                        curState.playbackPositionMs + delta
+                        smoothPosMs += drift * 0.14
                     }
-                } else {
-                    curState.playbackPositionMs + delta
                 }
+                val nextPos = smoothPosMs.toLong().coerceAtLeast(0L)
 
                 if (nextPos >= duration) {
                     if (curState.audioTrack != null) audioEngine.pause()
@@ -1260,7 +1262,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
                 }
-                delay(32L)
+                delay(16L)
             }
         }
     }
@@ -1435,8 +1437,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         if (slides.isEmpty() || audioDurationMs <= 500L) return slides
         val scriptEnd = slides.maxOfOrNull { it.endMs } ?: 0L
         val diff = kotlin.math.abs(audioDurationMs - scriptEnd)
-        val hasOverlapOrGap = slides.zipWithNext().any { (a, b) -> kotlin.math.abs(b.startMs - a.endMs) > 600L }
-        return if (diff > 1500L || hasOverlapOrGap) {
+        val hasOverlapOrBigGap = slides.zipWithNext().any { (a, b) -> b.startMs < a.endMs - 250L || b.startMs - a.endMs > 900L }
+        return if (diff > 2000L || hasOverlapOrBigGap) {
             com.example.phpstudio.PhpStudioSyncHelper.smartSyncSlidesToAudio(slides, audioDurationMs, pausesMs)
         } else {
             slides

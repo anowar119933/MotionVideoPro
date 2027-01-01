@@ -201,6 +201,73 @@ data class BlueprintCartoonSpec(
     }
 }
 
+/**
+ * Represents a single visual element (logo, icon, emoji, product, gadget, or chart/graph)
+ * inside a multi-item slide where the subtitle card stays steady and visuals cycle one-by-one.
+ */
+data class BlueprintVisualItem(
+    val type: String = "logo", // "logo" | "icon" | "product" | "gadget" | "graph" | "emoji"
+    val name: String = "",
+    val emoji: String = "",
+    val svgPath: String = "",
+    val primaryHex: String = "#F5BE4B",
+    val values: List<Float> = emptyList(),
+    val labels: List<String> = emptyList()
+) {
+    val isEmpty: Boolean get() = name.isBlank() && emoji.isBlank() && svgPath.isBlank() && values.isEmpty()
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("type", type)
+        put("name", name)
+        put("emoji", emoji)
+        put("svg_path", svgPath)
+        put("color", primaryHex)
+        if (values.isNotEmpty()) put("values", JSONArray().apply { values.forEach { put(it.toDouble()) } })
+        if (labels.isNotEmpty()) put("labels", JSONArray().apply { labels.forEach { put(it) } })
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): BlueprintVisualItem? {
+            if (obj == null) return null
+            val rawType = obj.optString("type", obj.optString("kind", "logo")).trim().lowercase().ifBlank { "logo" }
+            val cleanName = GeminiCodeBlueprint.cleanToken(
+                obj.optString("name", obj.optString("label", obj.optString("title", obj.optString("brand", ""))))
+            )
+            val cleanEmoji = GeminiCodeBlueprint.cleanToken(obj.optString("emoji", ""))
+            val cleanSvg = obj.optString("svg_path", obj.optString("svg", "")).trim()
+            val color = obj.optString("color", obj.optString("primary", "#F5BE4B")).ifBlank { "#F5BE4B" }
+            val valsArr = obj.optJSONArray("values") ?: obj.optJSONArray("data")
+            val vals = buildList {
+                if (valsArr != null) {
+                    for (i in 0 until valsArr.length()) {
+                        val v = valsArr.optDouble(i, Double.NaN)
+                        if (!v.isNaN() && v.isFinite()) add(v.toFloat().coerceAtLeast(0f))
+                    }
+                }
+            }
+            val lblsArr = obj.optJSONArray("labels")
+            val lbls = buildList {
+                if (lblsArr != null) {
+                    for (i in 0 until lblsArr.length()) {
+                        val l = GeminiCodeBlueprint.cleanToken(lblsArr.optString(i, ""))
+                        if (l.isNotBlank()) add(l.take(12))
+                    }
+                }
+            }
+            val item = BlueprintVisualItem(
+                type = rawType,
+                name = cleanName,
+                emoji = cleanEmoji,
+                svgPath = cleanSvg,
+                primaryHex = color,
+                values = vals,
+                labels = lbls
+            )
+            return if (item.isEmpty) null else item
+        }
+    }
+}
+
 data class BlueprintCustomSpec(
     val sceneDescription: String = "",
     val sceneTopHex: String = "",
@@ -216,7 +283,8 @@ data class BlueprintCustomSpec(
     val uiFields: List<String> = emptyList(), // real form fields auto-filled sequentially (e.g. "নাম: রহিম")
     val logo: BlueprintLogoSpec? = null,
     val cartoon: BlueprintCartoonSpec? = null,
-    val drawOps: List<BlueprintDrawOp> = emptyList()
+    val drawOps: List<BlueprintDrawOp> = emptyList(),
+    val visuals: List<BlueprintVisualItem> = emptyList()
 ) {
     fun toJsonString(): String = JSONObject().apply {
         put("sceneDescription", sceneDescription)
@@ -237,6 +305,9 @@ data class BlueprintCustomSpec(
         cartoon?.let { put("cartoon", it.toJson()) }
         if (drawOps.isNotEmpty()) {
             put("drawOps", JSONArray().apply { drawOps.forEach { put(it.toJson()) } })
+        }
+        if (visuals.isNotEmpty()) {
+            put("visuals", JSONArray().apply { visuals.forEach { put(it.toJson()) } })
         }
     }.toString()
 
@@ -262,6 +333,14 @@ data class BlueprintCustomSpec(
                         }
                     }
                 }
+                val visArr = obj.optJSONArray("visuals")
+                val visItems = buildList {
+                    if (visArr != null) {
+                        for (i in 0 until visArr.length()) {
+                            visArr.optJSONObject(i)?.let { BlueprintVisualItem.fromJson(it) }?.let { add(it) }
+                        }
+                    }
+                }
                 BlueprintCustomSpec(
                     sceneDescription = obj.optString("sceneDescription", ""),
                     sceneTopHex = obj.optString("sceneTopHex", ""),
@@ -277,7 +356,8 @@ data class BlueprintCustomSpec(
                     uiFields = fields,
                     logo = BlueprintLogoSpec.fromJson(obj.optJSONObject("logo")),
                     cartoon = BlueprintCartoonSpec.fromJson(obj.optJSONObject("cartoon")),
-                    drawOps = ops
+                    drawOps = ops,
+                    visuals = visItems
                 )
             }.getOrNull()
         }
@@ -300,15 +380,16 @@ IMPORTANT RULES:
 - Return ONLY clean, runnable-style Python code assigning a list called `SLIDES = [...]`. Do NOT add markdown explanations outside the Python code.
 - Never use `eval`, imports, file I/O, or external URLs—only pure Python dicts, lists, strings, numbers, True/False/None.
 - AUDIO-SYNCED NATURAL PACING: Listen to my audio waveform and keep timestamps (`start`, `end` in seconds) locked EXACTLY to complete spoken sentences — typically 4.0 to 10.0 seconds per slide (~6–8s ideal for Bengali ~120 wpm speech). NEVER cram choppy 2–3s splits that break sentences mid-thought!
-- SUBTITLE-MATCHED ORIGINAL VISUALS (NO FAKE PLACEHOLDERS): For EVERY slide, provide the EXACT original brand logo, colorful emoji, clean SVG icon path, or procedural vector drawing that matches the spoken `subtitle` text directly! NEVER output unrelated placeholder glyphs like `"CF"` unless the audio explicitly says Cellfin.
-- LIVE ANIMATION GUARANTEE: Our Android app automatically brings EVERY original logo, icon, emoji, SVG path, and vector image you provide to LIVE motion in the video (floating bob, breathing scale pulse synced to voice beat, gentle tilt sway, soft radial glow, twinkling sparkles, and stroke draw-on animation) locked right alongside the subtitle!
+- SUBTITLE-MATCHED ORIGINAL VISUALS (NO FAKE PLACEHOLDERS): For EVERY slide, provide the EXACT original brand logo, colorful emoji, product/tool icon, clean SVG icon path, or live graph/chart that matches the spoken `subtitle` text directly! NEVER output unrelated placeholder glyphs like `"CF"` unless the audio explicitly says Cellfin.
+- ALL PRODUCTS, TOOLS & MULTI-ITEM SEQUENTIAL RULE (CRITICAL): Whenever the speaker mentions ANY product, tool, app, brand, device, food/grocery item, service, or data/statistic—even **MULTIPLE names in ONE slide** (e.g. "ChatGPT, Gemini আর Claude", or "চাল, ডাল, তেল, লবণ", or "বিকাশ, নগদ, রকেট")—include **ALL of them in spoken order** inside `"visuals": [...]`! For numbers/growth/profit/comparisons, include `"type": "graph"` with `"values"` & `"labels"`. Our Android app keeps the **subtitle text card box steady until the entire spoken sentence finishes**, while smoothly revealing each logo, icon, product, tool, or graph **ONE BY ONE sequentially** on the opposite side!
+- LIVE ANIMATION GUARANTEE: Our Android app automatically brings EVERY original logo, icon, emoji, SVG path, graph, and vector image you provide to LIVE smooth motion in the video!
 
 For EVERY slide segment in `SLIDES`, include ALL of these fields:
 {
     "start": 0.0,                  # exact start time in seconds from audio
     "end": 6.5,                    # exact end time in seconds matching full spoken sentence (4–10s ideal)
     "title": "...",                # SHORT single-line punchy headline (displayed BIG at top with matching icon)
-    "subtitle": "...",             # complete spoken sentence matching audio (displayed BIG inside side card box, auto-fitted)
+    "subtitle": "...",             # complete spoken sentence matching audio (stays steady inside card box until spoken sentence ends!)
     "spoken_text": "...",          # exact spoken line transcribed from audio
     "side": "auto",                # "auto" (alternates left/right per slide) | "left" | "right" (subtitle card side)
     "cardStyle": "spotlight",      # spotlight | split | vs | checklist | hero | flow | quote | stat
@@ -316,6 +397,11 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
     "ui_query": "",                # exact text to TYPE LIVE in Google/YouTube/ChatGPT/Gemini search or prompt box
     "ui_fields": [],               # e.g. ["নাম: আব্দুল্লাহ", "মোবাইল: 017XXXXXXXX", "ঠিকানা: ঢাকা"] for live form auto-fill
     "visual_label": "",            # clear name matching the subtitle & authentic logo / brand / AI tool / MFS / product image (NO curly braces!)
+    "visuals": [                   # LIST EVERY product, tool, app, brand, gadget, or graph mentioned in this slide IN ORDER!
+        {"type": "logo", "name": "ChatGPT", "emoji": "", "svg_path": "", "color": "#10A37F"},
+        {"type": "logo", "name": "Gemini", "emoji": "", "svg_path": "", "color": "#4285F4"},
+        {"type": "graph", "name": "ব্যবসায়িক গ্রোথ", "values": [25, 55, 85], "labels": ["মাস ১", "মাস ২", "মাস ৩"], "color": "#F5BE4B"}
+    ],
     "scene": {
         "backdrop": "studio_obsidian",   # color mood key (or custom colors below)
         "description": "...",            # exact background scenery mood (river, mountain, market, bus, launch, train, metro, bridge, village, world)
@@ -325,7 +411,7 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
         "emoji": "🚀",             # authentic expressive emoji matching the SUBTITLE words (animated live in video!)
         "svg_path": "M12 2L15 8L22 9L17 14L18 21L12 18L6 21L7 14L2 9L9 8Z"  # clean 0..24 SVG path matching subtitle (drawn & animated live!)
     },
-    "logo": {                      # ONLY fill when a real Brand / AI tool / Social Media / Mobile Banking / Product is spoken in subtitle!
+    "logo": {                      # Primary brand/tool/AI/MFS logo when mentioned in subtitle!
         "name": "",                # exact real name e.g., bKash, Nagad, Rocket, ChatGPT, Gemini, Claude, YouTube, Facebook, Daraz
         "glyph": "",               # short authentic mark (leave "" if no brand spoken — NEVER invent random letters like "CF"!)
         "primary": "#F5BE4B",
@@ -364,7 +450,7 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
     "customCardColors": None       # optional {"bg":"#1B160E","border":"#F5BE4B","accent":"#FFE082","titleColor":"#FFFBF0","subtitleColor":"#D8CAA8"}
 }
 
-Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 seconds to the very end, with original subtitle-matched icons/logos/emojis/shapes on every slide!
+Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 seconds to the very end, with ALL mentioned products, tools, brands, icons, emojis, and graphs included in `"visuals"` on every slide!
     """.trimIndent()
 
     /**
@@ -545,6 +631,54 @@ Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 s
             .ifBlank { logoSpec?.name.orEmpty() }
             .ifBlank { imageLabel }
 
+        val parsedVisuals = buildList {
+            val visArr = obj.optJSONArray("visuals") ?: obj.optJSONArray("items") ?: obj.optJSONArray("graphics")
+            if (visArr != null) {
+                for (k in 0 until visArr.length()) {
+                    val vObj = visArr.optJSONObject(k)
+                    if (vObj != null) {
+                        BlueprintVisualItem.fromJson(vObj)?.let { add(it) }
+                    } else {
+                        val strVal = cleanToken(visArr.optString(k, ""))
+                        if (strVal.isNotBlank()) {
+                            add(BlueprintVisualItem(type = "logo", name = strVal))
+                        }
+                    }
+                }
+            }
+            val logosArr = obj.optJSONArray("logos")
+            if (logosArr != null) {
+                for (k in 0 until logosArr.length()) {
+                    val lObj = logosArr.optJSONObject(k)
+                    if (lObj != null) {
+                        BlueprintVisualItem.fromJson(lObj)?.let { add(it.copy(type = "logo")) }
+                    } else {
+                        val strVal = cleanToken(logosArr.optString(k, ""))
+                        if (strVal.isNotBlank()) add(BlueprintVisualItem(type = "logo", name = strVal))
+                    }
+                }
+            }
+            val iconsArr = obj.optJSONArray("icons")
+            if (iconsArr != null) {
+                for (k in 0 until iconsArr.length()) {
+                    val iObj = iconsArr.optJSONObject(k)
+                    if (iObj != null) {
+                        BlueprintVisualItem.fromJson(iObj)?.let { add(it) }
+                    } else {
+                        val strVal = cleanToken(iconsArr.optString(k, ""))
+                        if (strVal.isNotBlank()) {
+                            val isEmoji = strVal.length <= 4 && !strVal.all { it.isLetterOrDigit() }
+                            add(BlueprintVisualItem(type = if (isEmoji) "emoji" else "icon", name = if (isEmoji) "" else strVal, emoji = if (isEmoji) strVal else ""))
+                        }
+                    }
+                }
+            }
+            val graphObj = obj.optJSONObject("graph") ?: obj.optJSONObject("chart")
+            if (graphObj != null) {
+                BlueprintVisualItem.fromJson(graphObj)?.let { add(it.copy(type = "graph")) }
+            }
+        }
+
         val customSpec = BlueprintCustomSpec(
             sceneDescription = sceneDesc,
             sceneTopHex = sceneColors?.optString("top", "").orEmpty(),
@@ -560,7 +694,8 @@ Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 s
             uiFields = uiFields,
             logo = logoSpec,
             cartoon = cartoonSpec,
-            drawOps = drawOps
+            drawOps = drawOps,
+            visuals = parsedVisuals
         )
 
         val mappedSfxCue = when (sfxEnum) {
