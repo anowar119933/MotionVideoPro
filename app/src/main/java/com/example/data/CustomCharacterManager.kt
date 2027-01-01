@@ -38,7 +38,16 @@ object CustomCharacterManager {
 
     fun ensureInitialized(context: Context) {
         if (appContext == null) {
-            appContext = context.applicationContext
+            val ctx = context.applicationContext
+            appContext = ctx
+            // Clean up any leftover photo-based cartoon cutouts from earlier builds
+            runCatching {
+                val legacyDir = File(ctx.filesDir, ROOT_DIR)
+                if (legacyDir.exists()) {
+                    legacyDir.deleteRecursively()
+                }
+            }
+            bitmapCache.clear()
         }
     }
 
@@ -124,13 +133,6 @@ object CustomCharacterManager {
      * Safe to call on every frame during live preview and MP4 export (cached in memory).
      */
     fun getPoseBitmap(roleId: String, poseKey: String, context: Context? = null): Bitmap? {
-        val ctx = context?.applicationContext ?: appContext ?: return null
-        val exact = loadCached(ctx, roleId, poseKey)
-        if (exact != null) return exact
-        val normPose = safeSegment(poseKey)
-        if (normPose != POSE_DEFAULT) {
-            return loadCached(ctx, roleId, POSE_DEFAULT)
-        }
         return null
     }
 

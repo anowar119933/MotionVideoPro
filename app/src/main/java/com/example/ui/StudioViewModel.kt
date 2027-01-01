@@ -488,12 +488,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         pausesMs: List<Long>
     ): List<MotionSlide> {
         if (slides.isEmpty()) return slides
-        val hasDurationOutOfRange = slides.any { it.durationMs < 2000L || it.durationMs > 5000L }
+        if (audioDurationMs <= 500L) return slides
         val scriptEnd = slides.maxOfOrNull { it.endMs } ?: 0L
-        val diff = if (audioDurationMs > 500L) kotlin.math.abs(audioDurationMs - scriptEnd) else 0L
+        val diff = kotlin.math.abs(audioDurationMs - scriptEnd)
         val hasOverlapOrGap = slides.zipWithNext().any { (a, b) -> kotlin.math.abs(b.startMs - a.endMs) > 600L }
-        return if (hasDurationOutOfRange || diff > 1500L || hasOverlapOrGap) {
-            com.example.phpstudio.PhpStudioSyncHelper.enforceSlideDuration2To5Sec(slides, audioDurationMs, pausesMs)
+        return if (diff > 1500L || hasOverlapOrGap) {
+            com.example.phpstudio.PhpStudioSyncHelper.smartSyncSlidesToAudio(slides, audioDurationMs, pausesMs)
         } else {
             slides
         }
@@ -1065,7 +1065,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     autoAlignSlidesIfNeeded(currentSlides, track.durationMs, pauses)
                 }
                 val didAutoSync = alignedSlides !== currentSlides
-                val syncNote = if (didAutoSync) " • ${alignedSlides.size}টি স্লাইড (২–৫ সেকেন্ড) অটো সিঙ্ক ✓" else ""
+                val syncNote = if (didAutoSync) " • ${alignedSlides.size}টি স্লাইড অডিওর সাথে অটো সিঙ্ক ✓" else ""
                 val quietNote = if (track.isQuiet) {
                     " • অডিও সাউন্ড কম (${track.loudnessDb.toInt()} dB) — অটো বুস্ট চালু ✓"
                 } else ""
@@ -1420,12 +1420,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         pausesMs: List<Long> = emptyList()
     ): List<MotionSlide> {
         if (slides.isEmpty()) return slides
-        return com.example.phpstudio.PhpStudioSyncHelper.enforceSlideDuration2To5Sec(slides, targetTotalMs, pausesMs)
+        return com.example.phpstudio.PhpStudioSyncHelper.smartSyncSlidesToAudio(slides, targetTotalMs, pausesMs)
     }
 
     /**
-     * Automatically re-aligns slides to loaded audio duration with 2–5 second pacing
-     * using spoken-length weighting + real 50ms voice-pause snapping.
+     * Automatically re-aligns slides to loaded audio duration using natural spoken-rate weighting
+     * (~4–10s per sentence/slide) + 50ms voice-pause snapping. Preserves accurate explicit timestamps.
      */
     private fun autoAlignSlidesIfNeeded(
         slides: List<MotionSlide>,
@@ -1433,12 +1433,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         pausesMs: List<Long> = emptyList()
     ): List<MotionSlide> {
         if (slides.isEmpty() || audioDurationMs <= 500L) return slides
-        val hasDurationOutOfRange = slides.any { it.durationMs < 2000L || it.durationMs > 5000L }
         val scriptEnd = slides.maxOfOrNull { it.endMs } ?: 0L
         val diff = kotlin.math.abs(audioDurationMs - scriptEnd)
         val hasOverlapOrGap = slides.zipWithNext().any { (a, b) -> kotlin.math.abs(b.startMs - a.endMs) > 600L }
-        return if (hasDurationOutOfRange || diff > 1500L || hasOverlapOrGap) {
-            com.example.phpstudio.PhpStudioSyncHelper.enforceSlideDuration2To5Sec(slides, audioDurationMs, pausesMs)
+        return if (diff > 1500L || hasOverlapOrGap) {
+            com.example.phpstudio.PhpStudioSyncHelper.smartSyncSlidesToAudio(slides, audioDurationMs, pausesMs)
         } else {
             slides
         }
@@ -1459,19 +1458,22 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 state.speechPausesMs.ifEmpty { audioEngine.detectedSpeechPausesMs() }
             } else emptyList()
             val synced = withContext(Dispatchers.Default) {
-                com.example.phpstudio.PhpStudioSyncHelper.enforceSlideDuration2To5Sec(slides, targetTotalMs, pauses)
+                com.example.phpstudio.PhpStudioSyncHelper.smartSyncSlidesToAudio(slides, targetTotalMs, pauses)
             }
 
             val finalTotalMs = synced.maxOfOrNull { it.endMs } ?: targetTotalMs
+            val avgSec = if (synced.isNotEmpty() && finalTotalMs > 0L) {
+                String.format("%.1f", (finalTotalMs / 1000f) / synced.size)
+            } else "0"
             val totalSecLabel = com.example.data.formatTimeMs(finalTotalMs)
             _uiState.update {
                 it.copy(
                     slides = synced,
                     playbackPositionMs = 0L,
                     statusBanner = if (audioDur > 500L) {
-                        "অডিওর সাথে মিলিয়ে ${synced.size}টি স্লাইড (প্রতিটি ২–৫ সেকেন্ড) সিঙ্ক হয়েছে: $totalSecLabel ✓"
+                        "অডিওর ভয়েস পজের সাথে মিলিয়ে ${synced.size}টি স্লাইড (গড়ে ~${avgSec} সেকেন্ড) সিঙ্ক হয়েছে: $totalSecLabel ✓"
                     } else {
-                        "${synced.size}টি স্লাইড ২–৫ সেকেন্ড করে সাজানো হয়েছে: $totalSecLabel (অডিও লোড করলে অটো সিঙ্ক হবে)"
+                        "কথার স্বাভাবিক গতি অনুযায়ী ${synced.size}টি স্লাইড সাজানো হয়েছে (গড়ে ~${avgSec} সেকেন্ড): $totalSecLabel"
                     }
                 )
             }

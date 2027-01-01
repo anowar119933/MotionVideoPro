@@ -268,27 +268,6 @@ object FullBodyCharacterRig {
             }
         }
 
-        // Optional user-imported transparent PNG character pose cutout (100% offline, identical in preview & MP4)
-        val customBmp = CustomCharacterManager.getPoseBitmap(spec.id, effectivePose.key)
-        if (customBmp != null && !customBmp.isRecycled) {
-            val aspect = customBmp.width.toFloat() / customBmp.height.toFloat().coerceAtLeast(1f)
-            val drawH = h * 0.96f
-            val drawW = (drawH * aspect).coerceAtMost(h * 1.15f)
-            val top = groundY - drawH
-            canvas.save()
-            canvas.scale(1f + breathPhase * 0.006f, breathScaleY, 0f, groundY)
-            paint.isFilterBitmap = true
-            canvas.drawBitmap(
-                customBmp,
-                Rect(0, 0, customBmp.width, customBmp.height),
-                RectF(-drawW * 0.5f, top, drawW * 0.5f, groundY),
-                paint
-            )
-            canvas.restore()
-            canvas.restore()
-            return
-        }
-
         // Subtle warm speaking aura only for actively speaking lead character
         if (isSpeaking && beat > 0.16f) {
             paint.shader = RadialGradient(

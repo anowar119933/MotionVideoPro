@@ -283,9 +283,9 @@ object PipeScriptParser {
     }
 
     /**
-     * Automatically splits overly long un-timestamped script paragraphs into
-     * 3-to-5-second slide lines (~8 to 16 words per slide) while keeping
-     * timestamped or tagged lines untouched.
+     * Splits overly long un-timestamped script paragraphs at natural sentence
+     * boundaries (~4–10s spoken pacing) while keeping timestamped, tagged, and
+     * normal-length sentences untouched.
      */
     fun autoSplitLongPlainLines(lines: List<String>): List<String> {
         val tsPrefix = Regex("""^\s*\[?\s*[0-9০-৯]{1,2}:[0-9০-৯]{2}""")
@@ -296,26 +296,33 @@ object PipeScriptParser {
                 continue
             }
             val words = line.split(Regex("""\s+""")).filter { it.isNotEmpty() }
-            if (words.size <= 12) {
+            if (words.size <= 22) {
                 out.add(line)
                 continue
             }
-            val sentences = line.split(Regex("""(?<=[।!?,;—])\s+"""))
+            val sentences = line.split(Regex("""(?<=[।!?])\s+"""))
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
-            if (sentences.size >= 2) {
-                sentences.forEach { sentence ->
+            val parts = if (sentences.size >= 2) {
+                sentences
+            } else {
+                line.split(Regex("""(?<=[;—,])\s+"""))
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+            }
+            if (parts.size >= 2) {
+                parts.forEach { sentence ->
                     val sw = sentence.split(Regex("""\s+""")).filter { it.isNotEmpty() }
-                    if (sw.size <= 12) {
+                    if (sw.size <= 22) {
                         out.add(sentence)
                     } else {
-                        sw.chunked(9).forEach { chunk ->
+                        sw.chunked(15).forEach { chunk ->
                             out.add(chunk.joinToString(" "))
                         }
                     }
                 }
             } else {
-                words.chunked(9).forEach { chunk ->
+                words.chunked(15).forEach { chunk ->
                     out.add(chunk.joinToString(" "))
                 }
             }

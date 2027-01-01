@@ -306,10 +306,10 @@ object KeywordMatcher {
         val chars = spoken.count { !it.isWhitespace() }
         val sentencePauses = spoken.count { it == '।' || it == '?' || it == '!' || it == '.' }
         val commaPauses = spoken.count { it == ',' || it == ';' || it == '—' || it == '–' || it == ':' }
-        val wordMs = words * 390L
-        val charMs = chars * 68L
-        val pauseMs = sentencePauses * 320L + commaPauses * 160L
-        return (maxOf(wordMs, charMs) + pauseMs + 420L).coerceIn(2000L, 5000L)
+        val wordMs = words * 450L
+        val charMs = chars * 72L
+        val pauseMs = sentencePauses * 380L + commaPauses * 170L
+        return (maxOf(wordMs, charMs) + pauseMs + 480L).coerceIn(2500L, 12000L)
     }
 
     private val prismaPriorityScenes = setOf(

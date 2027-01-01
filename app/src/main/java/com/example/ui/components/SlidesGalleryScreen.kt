@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -197,7 +197,7 @@ fun SlidesGalleryScreen(
             }
         }
 
-        items(slides, key = { it.id }) { slide ->
+        itemsIndexed(slides, key = { idx, slide -> "${slide.id}_$idx" }) { _, slide ->
             val isActive = slide.index == activeSlideIndex
             SlideItemCard(
                 slide = slide,

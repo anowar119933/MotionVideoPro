@@ -296,41 +296,43 @@ You are my Offline Motion Video Director & Python Blueprint Generator.
 I am attaching my voiceover AUDIO file. Listen carefully to the entire audio in its ORIGINAL spoken language (Bengali or English).
 
 IMPORTANT RULES:
-- My Android app has NO built-in demo scenes, icons, logos, or scenery. YOU must design every visual element inside your Python code!
+- My Android app has NO built-in demo scenes. YOU must design every authentic visual element inside your Python code!
 - Return ONLY clean, runnable-style Python code assigning a list called `SLIDES = [...]`. Do NOT add markdown explanations outside the Python code.
 - Never use `eval`, imports, file I/O, or external URLs—only pure Python dicts, lists, strings, numbers, True/False/None.
-- Keep timestamps (`start`, `end` in seconds) synced EXACTLY with the spoken sentences in my audio!
+- AUDIO-SYNCED NATURAL PACING: Listen to my audio waveform and keep timestamps (`start`, `end` in seconds) locked EXACTLY to complete spoken sentences — typically 4.0 to 10.0 seconds per slide (~6–8s ideal for Bengali ~120 wpm speech). NEVER cram choppy 2–3s splits that break sentences mid-thought!
+- SUBTITLE-MATCHED ORIGINAL VISUALS (NO FAKE PLACEHOLDERS): For EVERY slide, provide the EXACT original brand logo, colorful emoji, clean SVG icon path, or procedural vector drawing that matches the spoken `subtitle` text directly! NEVER output unrelated placeholder glyphs like `"CF"` unless the audio explicitly says Cellfin.
+- LIVE ANIMATION GUARANTEE: Our Android app automatically brings EVERY original logo, icon, emoji, SVG path, and vector image you provide to LIVE motion in the video (floating bob, breathing scale pulse synced to voice beat, gentle tilt sway, soft radial glow, twinkling sparkles, and stroke draw-on animation) locked right alongside the subtitle!
 
 For EVERY slide segment in `SLIDES`, include ALL of these fields:
 {
     "start": 0.0,                  # exact start time in seconds from audio
-    "end": 4.0,                    # exact end time in seconds from audio
+    "end": 6.5,                    # exact end time in seconds matching full spoken sentence (4–10s ideal)
     "title": "...",                # SHORT single-line punchy headline (displayed BIG at top with matching icon)
-    "subtitle": "...",             # supporting text (displayed BIG inside side card box, auto-fitted)
+    "subtitle": "...",             # complete spoken sentence matching audio (displayed BIG inside side card box, auto-fitted)
     "spoken_text": "...",          # exact spoken line transcribed from audio
     "side": "auto",                # "auto" (alternates left/right per slide) | "left" | "right" (subtitle card side)
     "cardStyle": "spotlight",      # spotlight | split | vs | checklist | hero | flow | quote | stat
     "ui_mockup": "",               # "" | "search" | "ai_chat" | "form" | "payment" | "website" | "app" | "social"
     "ui_query": "",                # exact text to TYPE LIVE in Google/YouTube/ChatGPT/Gemini search or prompt box
     "ui_fields": [],               # e.g. ["নাম: আব্দুল্লাহ", "মোবাইল: 017XXXXXXXX", "ঠিকানা: ঢাকা"] for live form auto-fill
-    "visual_label": "",            # clear name shown UNDER the authentic logo / brand / AI tool / MFS / product image (NO curly braces!)
+    "visual_label": "",            # clear name matching the subtitle & authentic logo / brand / AI tool / MFS / product image (NO curly braces!)
     "scene": {
         "backdrop": "studio_obsidian",   # color mood key (or custom colors below)
         "description": "...",            # exact background scenery mood (river, mountain, market, bus, launch, train, metro, bridge, village, world)
         "colors": {"top": "#0F172A", "bottom": "#020617", "accent": "#F5BE4B"}
     },
     "icon": {
-        "emoji": "",               # optional single emoji icon matching title
-        "svg_path": "M12 2L15 8L22 9L17 14L18 21L12 18L6 21L7 14L2 9L9 8Z"  # custom 0..24 SVG path
+        "emoji": "🚀",             # authentic expressive emoji matching the SUBTITLE words (animated live in video!)
+        "svg_path": "M12 2L15 8L22 9L17 14L18 21L12 18L6 21L7 14L2 9L9 8Z"  # clean 0..24 SVG path matching subtitle (drawn & animated live!)
     },
-    "logo": {                      # Brand / AI tool / Social Media / Mobile Banking / Product logo WITH name
-        "name": "",                # e.g., bKash, Nagad, ChatGPT, Gemini, YouTube, Facebook, Daraz, Product Name
-        "glyph": "",               # short badge mark e.g. bK, GPT, YT
+    "logo": {                      # ONLY fill when a real Brand / AI tool / Social Media / Mobile Banking / Product is spoken in subtitle!
+        "name": "",                # exact real name e.g., bKash, Nagad, Rocket, ChatGPT, Gemini, Claude, YouTube, Facebook, Daraz
+        "glyph": "",               # short authentic mark (leave "" if no brand spoken — NEVER invent random letters like "CF"!)
         "primary": "#F5BE4B",
         "secondary": "#1E293B",
         "svg_path": ""
     },
-    "image": {                     # optional custom procedural vector drawing (normalized 0.0..1.0 box)
+    "image": {                     # colorful procedural vector illustration matching the subtitle (normalized 0.0..1.0 box — animated live!)
         "label": "...",            # short name/caption shown below the visual
         "shapes": [
             {"type": "rect", "x": 0.12, "y": 0.18, "w": 0.76, "h": 0.56, "color": "#1E293B", "radius": 0.06, "fill": True},
@@ -362,7 +364,7 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
     "customCardColors": None       # optional {"bg":"#1B160E","border":"#F5BE4B","accent":"#FFE082","titleColor":"#FFFBF0","subtitleColor":"#D8CAA8"}
 }
 
-Output ONLY `SLIDES = [ ... ]` synced to my attached audio from 0.0 seconds to the very end!
+Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 seconds to the very end, with original subtitle-matched icons/logos/emojis/shapes on every slide!
     """.trimIndent()
 
     /**

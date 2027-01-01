@@ -16,25 +16,29 @@ You are a professional Bengali & English Motion Graphics Video Director.
 Listen to my voiceover audio (or read my script) and return ONLY a valid JSON array of animated slides. Do NOT add markdown explanations or code fences outside the JSON.
 
 Each object in the JSON array MUST contain these exact fields:
-- "start": number (seconds, e.g. 0.0)
-- "end": number (seconds, e.g. 4.0)
-- "title": string (short punchy 2-6 word headline in original Bengali or English)
-- "subtitle": string (clear supporting sentence, max 16 words)
+- "start": number (seconds, exact start matching spoken sentence in audio, e.g. 0.0)
+- "end": number (seconds, exact end matching spoken sentence in audio, typically 4.0 to 10.0s — avg ~6-8s; NEVER cram choppy 2-3s splits)
+- "title": string (short punchy 2-6 word headline in original Bengali or English matching the spoken subtitle)
+- "subtitle": string (clear complete spoken sentence matching the audio, max 24 words)
 - "cardStyle": string (one of: "spotlight", "split", "vs", "checklist", "hero", "flow", "quote", "stat")
 - "sfx": string (one of exact 13 cues: "title_in", "card_in", "badge_pop", "correct", "wrong", "pop", "ui_click", "transition_swoosh", "draw_sketch", "arrow_whoosh", "shimmer", "mouse_click", "tick")
 - "backdrop": string (optional, one of: "studio_obsidian", "studio_navy", "studio_emerald", "studio_crimson", "studio_cyber", "studio_amber", "studio_teal", "studio_indigo", "studio_slate", "studio_rose", "studio_sunset", "studio_ai_mosaic", "studio_bangladesh", "studio_finance", "studio_aurora", "studio_paper_light", "studio_cream_editorial", "studio_carbon")
 - "customCardColors": object or null (optional: {"bg":"#1B160E","border":"#F5BE4B","accent":"#FFE082","titleColor":"#FFFBF0","subtitleColor":"#D8CAA8"})
-- "customSvgIcon": string (optional: simple SVG path "d" data on a 0..24 viewBox, or "")
+- "customSvgIcon": string (optional: simple authentic SVG path "d" data on a 0..24 viewBox matching the subtitle meaning — the app animates it live with glow, breathing & draw-on motion!)
 - "verdict": string (optional: "", "correct", "wrong", "warning", "offer", "info")
 - "uiHint": string (optional: "", "button", "search", "toggle", "checkout")
+
+CRITICAL ORIGINAL VISUALS RULE:
+- Name the exact original brand/AI/MFS/product mentioned in the audio/subtitle (e.g. bKash, Nagad, Rocket, ChatGPT, Gemini, Claude, YouTube, Facebook, Google, Daraz). NEVER output unrelated placeholder codes like "CF".
+- Every original logo, icon, emoji, and SVG shape you provide is automatically brought to LIFE (floating, breathing glow, beat pulse, sparkles, draw-on) inside the video in sync with the subtitle!
 
 Example JSON output:
 [
   {
     "start": 0.0,
-    "end": 4.0,
+    "end": 6.5,
     "title": "ChatGPT নাকি Gemini?",
-    "subtitle": "২০২৬ সালে কোন AI টুল আপনার কাজ দ্রুত করবে?",
+    "subtitle": "২০২৬ সালে কোন AI টুল আপনার অনলাইন ব্যবসা ও কাজ দ্রুত করবে?",
     "cardStyle": "vs",
     "sfx": "title_in",
     "backdrop": "studio_ai_mosaic",
@@ -44,10 +48,10 @@ Example JSON output:
     "uiHint": ""
   },
   {
-    "start": 4.0,
-    "end": 8.0,
+    "start": 6.5,
+    "end": 13.0,
     "title": "বিকাশ OTP কখনোই দেবেন না!",
-    "subtitle": "ভুল করে পিন বা ওটিপি শেয়ার করলে অ্যাকাউন্ট ফাঁকা হতে পারে।",
+    "subtitle": "ভুল করে পিন বা ওটিপি শেয়ার করলে আপনার অ্যাকাউন্ট ফাঁকা হতে পারে।",
     "cardStyle": "checklist",
     "sfx": "wrong",
     "backdrop": "studio_crimson",
@@ -164,19 +168,19 @@ Example JSON output:
         }
         if (timedSlides.isNotEmpty()) return timedSlides
 
-        // Format 3: Plain Bengali/English script auto-split into 2–5 second timed slides
+        // Format 3: Plain Bengali/English script auto-split at natural sentence boundaries (~4–10s pacing)
         val rawChunks = cleaned.split(Regex("[\n।!?]+"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
         val chunks = rawChunks.flatMap { ch ->
             val w = ch.split(Regex("\\s+")).filter { it.isNotBlank() }
-            if (w.size <= 11) listOf(ch)
-            else w.chunked(9).map { it.joinToString(" ") }
+            if (w.size <= 26) listOf(ch)
+            else w.chunked(15).map { it.joinToString(" ") }
         }
         var cursor = 0f
         return chunks.mapIndexed { idx, chunk ->
             val wordCount = chunk.split(Regex("\\s+")).count { it.isNotBlank() }
-            val dur = (1.8f + wordCount * 0.30f).coerceIn(2.0f, 5.0f)
+            val dur = (2.4f + wordCount * 0.44f).coerceIn(3.0f, 11.0f)
             val (title, subtitle) = splitTitleSubtitle(chunk)
             val detectedBackdrop = StudioBackdrops.detectBackdropKey("$title $subtitle", theme)
             val verdict = PhpBrandCatalog.detectVerdictAndUi(title, subtitle)
