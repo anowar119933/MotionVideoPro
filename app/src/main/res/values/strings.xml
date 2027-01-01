@@ -46,4 +46,6 @@
     <string name="empty_slides_title">কোনো ডেমো স্লাইড নেই</string>
     <string name="empty_slides_desc">Copy Gemini Prompt Form কপি করে অডিওসহ Gemini-তে দিন, তারপর প্রাপ্ত পাইথন কোড পেস্ট করে Slide Generate চাপুন।</string>
     <string name="offline_badge">100% OFFLINE • LOCAL ONLY</string>
+    <string name="btn_text_to_audio_generate">টেক্স টু অডিও জেনারেট</string>
+    <string name="msg_browser_not_found">ব্রাউজার পাওয়া যায়নি। Google Chrome ইনস্টল করুন।</string>
 </resources>

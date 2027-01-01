@@ -2,10 +2,15 @@ package com.example
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import android.graphics.Color as AndroidColor
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -15,6 +20,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -37,6 +43,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FileDownload
@@ -45,6 +52,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MovieCreation
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.outlined.EditNote
@@ -52,6 +60,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MovieCreation
 import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material3.Surface
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -80,7 +89,9 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -787,6 +798,37 @@ private fun MotionVideoProApp(
     LaunchedEffect(copiedPromptMsg) { /* bound */ }
 }
 
+private const val VOICE_CRAFT_URL = "https://voicecraft.com.bd/sign-up?ref=S3YHWXFO"
+private const val GOOGLE_CHROME_PACKAGE = "com.android.chrome"
+
+private fun openUrlInChrome(context: Context, url: String) {
+    val uri = Uri.parse(url)
+    val chromeIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+        setPackage(GOOGLE_CHROME_PACKAGE)
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+    try {
+        context.startActivity(chromeIntent)
+    } catch (_: ActivityNotFoundException) {
+        try {
+            val fallbackIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+                if (context !is Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            context.startActivity(fallbackIntent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.msg_browser_not_found),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+}
+
 @Composable
 private fun StudioTopHeader(
     onProjectsClick: () -> Unit,
@@ -795,6 +837,9 @@ private fun StudioTopHeader(
     onInfoClick: () -> Unit,
     onRestoreClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val textToAudioLabel = stringResource(R.string.btn_text_to_audio_generate)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -804,7 +849,8 @@ private fun StudioTopHeader(
                 )
             )
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
+            .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -833,6 +879,68 @@ private fun StudioTopHeader(
                     accentEnd = BtnSunsetOrangeDeep,
                     onClick = onRestoreClick,
                     modifier = Modifier.testTag("restore_new_project_button")
+                )
+            }
+        }
+
+        Surface(
+            onClick = { openUrlInChrome(context, VOICE_CRAFT_URL) },
+            shape = RoundedCornerShape(12.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+            shadowElevation = 4.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .shadow(
+                    elevation = 4.dp,
+                    shape = RoundedCornerShape(12.dp),
+                    ambientColor = BtnEmerald.copy(alpha = 0.35f),
+                    spotColor = BtnOceanCyan.copy(alpha = 0.40f)
+                )
+                .testTag("text_to_audio_generate_button")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(BtnEmerald, BtnOceanCyan, BtnRoyalBlue)
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .background(Color.White, RoundedCornerShape(7.dp))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.RecordVoiceOver,
+                        contentDescription = null,
+                        tint = BtnEmeraldDeep,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = textToAudioLabel,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = textToAudioLabel,
+                    tint = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
