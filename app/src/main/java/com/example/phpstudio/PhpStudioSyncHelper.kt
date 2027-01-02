@@ -378,13 +378,15 @@ object PhpStudioSyncHelper {
                 StudioBackdrops.detectBackdropKey("${ps.title} ${ps.subtitle}", theme)
             }
             val showcase = PhpBrandCatalog.resolveShowcase(ps.title, ps.subtitle, ps.cardStyle)
+            val inlineEmoji = GeminiCodeBlueprint.extractFirstEmoji(ps.title)
+                .ifBlank { GeminiCodeBlueprint.extractFirstEmoji(ps.subtitle) }
             MotionSlide(
                 index = idx,
                 text = if (ps.subtitle.isNotBlank()) "${ps.title} — ${ps.subtitle}" else ps.title,
                 headline = ps.title,
                 startMs = startMs,
                 endMs = endMs,
-                emoji = showcase.contextIcons.firstOrNull()?.emoji ?: "✨",
+                emoji = inlineEmoji.ifBlank { showcase.contextIcons.firstOrNull()?.emoji ?: "✨" },
                 sfxCue = mappedSfxCue,
                 brandLogoKey = showcase.primaryBrand?.key.orEmpty(),
                 phpSubtitle = ps.subtitle,

@@ -29,8 +29,8 @@ Each object in the JSON array MUST contain these exact fields:
 - "uiHint": string (optional: "", "button", "search", "toggle", "checkout")
 
 CRITICAL ORIGINAL VISUALS RULE:
-- Name the exact original brand/AI/MFS/product/tool/device mentioned in the audio/subtitle (e.g. bKash, Nagad, Rocket, ChatGPT, Gemini, Claude, YouTube, Facebook, Google, Daraz). NEVER output unrelated placeholder codes like "CF".
-- Whenever ANY product, tool, app, brand, or statistic/number is mentioned — especially MULTIPLE items in one slide — include ALL of them in order inside an optional `"visuals": [{"type":"logo|icon|product|gadget|graph","name":"...","values":[...],"labels":[...]}]` array! The app keeps the subtitle card steady until the spoken sentence ends and reveals each logo, icon, product, or graph ONE BY ONE sequentially with live smooth motion!
+- Name the exact original brand/AI/MFS/product/tool/device/election-symbol mentioned in the audio/subtitle (e.g. bKash, Nagad, Rocket, ChatGPT, Gemini, Claude, YouTube, Facebook, Google, Daraz, ধানের শীষ, নৌকা প্রতীক, দাঁড়িপাল্লা, লাঙ্গল, হাতপাখা, শাপলা প্রতীক, ট্রাক প্রতীক, ছাতা প্রতীক, কাস্তে, মশাল, ব্যালট বক্স). NEVER output unrelated placeholder codes like "CF".
+- For EVERY slide, include a matching expressive `"emoji": "..."` icon AND whenever ANY product, AI tool, gadget, app, brand, election/political symbol, or statistic/number is mentioned — especially MULTIPLE items in one slide — include ALL of them in order inside `"visuals": [{"type":"logo|icon|emoji|product|gadget|symbol|graph","name":"...","emoji":"...","values":[...],"labels":[...]}]`! The app keeps the subtitle card steady until the spoken sentence ends and reveals each emoji, logo, icon, product, AI tool, gadget, political symbol, or graph BIG, LIVE & ANIMATED right beside the text slide box!
 
 Example JSON output:
 [

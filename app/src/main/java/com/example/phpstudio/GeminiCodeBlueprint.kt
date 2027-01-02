@@ -380,15 +380,20 @@ IMPORTANT RULES:
 - Return ONLY clean, runnable-style Python code assigning a list called `SLIDES = [...]`. Do NOT add markdown explanations outside the Python code.
 - Never use `eval`, imports, file I/O, or external URLs—only pure Python dicts, lists, strings, numbers, True/False/None.
 - AUDIO-SYNCED NATURAL PACING: Listen to my audio waveform and keep timestamps (`start`, `end` in seconds) locked EXACTLY to complete spoken sentences — typically 4.0 to 10.0 seconds per slide (~6–8s ideal for Bengali ~120 wpm speech). NEVER cram choppy 2–3s splits that break sentences mid-thought!
-- SUBTITLE-MATCHED ORIGINAL VISUALS (NO FAKE PLACEHOLDERS): For EVERY slide, provide the EXACT original brand logo, colorful emoji, product/tool icon, clean SVG icon path, or live graph/chart that matches the spoken `subtitle` text directly! NEVER output unrelated placeholder glyphs like `"CF"` unless the audio explicitly says Cellfin.
-- ALL PRODUCTS, TOOLS & MULTI-ITEM SEQUENTIAL RULE (CRITICAL): Whenever the speaker mentions ANY product, tool, app, brand, device, food/grocery item, service, or data/statistic—even **MULTIPLE names in ONE slide** (e.g. "ChatGPT, Gemini আর Claude", or "চাল, ডাল, তেল, লবণ", or "বিকাশ, নগদ, রকেট")—include **ALL of them in spoken order** inside `"visuals": [...]`! For numbers/growth/profit/comparisons, include `"type": "graph"` with `"values"` & `"labels"`. Our Android app keeps the **subtitle text card box steady until the entire spoken sentence finishes**, while smoothly revealing each logo, icon, product, tool, or graph **ONE BY ONE sequentially** on the opposite side!
-- LIVE ANIMATION GUARANTEE: Our Android app automatically brings EVERY original logo, icon, emoji, SVG path, graph, and vector image you provide to LIVE smooth motion in the video!
+- MANDATORY MATCHED EMOJI / BRAND LOGO / PRODUCT / AI TOOL / GADGET / POLITICAL SYMBOL ON EVERY SLIDE (CRITICAL):
+  * For EVERY single slide matching the spoken words, ALWAYS provide a vivid, expressive `"icon": {"emoji": "..."}` (e.g. 🚀, 🤖, 📱, 💻, 🎧, 📷, 🎤, ⌚, 🛒, 📦, 💰, 📈, ⚠️, ✅, 🗳️, ⚖️, 🚤, 🌾, 📢, 🎓, 🏥, 🕌, 🏆, 💡, 🔒, 🔥, ⭐, etc.) AND whenever the sentence mentions ANY brand, app, AI tool, gadget, product, or election/political symbol, ALSO provide it inside `"logo"` and `"visuals": [...]`!
+  * AI TOOLS & TECH BRANDS (`"type": "logo"`): ChatGPT, Gemini, Claude, Perplexity, Midjourney, Copilot, Meta AI, Grok, DeepSeek, Hugging Face, DeepL, ElevenLabs, Runway, NotebookLM, Gamma, Lovable, Canva, CapCut, Premiere Pro, DaVinci Resolve, Figma, Notion, Excel, GitHub, WordPress, Shopify, Google, Chrome, Gmail, Play Store, Google Maps, Android, Apple, Microsoft, Samsung, Tesla, Wi-Fi, YouTube, Facebook, Messenger, TikTok, Instagram, WhatsApp, Telegram, LinkedIn, X, Reddit, Discord, Zoom, Spotify, Netflix, Fiverr, Upwork, Daraz, Amazon, AliExpress, Pathao, foodpanda, Chaldal, bKash, Nagad, Rocket, Upay, Tap, CellFin, Visa, Mastercard, PayPal, Payoneer, Stripe, Binance.
+  * GADGETS & PRODUCTS (`"type": "gadget"` or `"product"`): smartphone, laptop, computer, tablet, earbuds, headphones, camera, mic, speaker, smartwatch, keyboard, charger, powerbank, router, delivery, cart, product_box, shop, bank, wallet, cash_bundle, or grocery/homemade Bengali products (চাল, ডাল, তেল, লবণ, চিনি, মধু, ইত্যাদি).
+  * ELECTION & POLITICAL SYMBOLS (`"type": "symbol"`): ধানের শীষ (paddy sheaf / BNP), নৌকা প্রতীক (boat / Awami League), দাঁড়িপাল্লা (scale / Jamaat), লাঙ্গল (plough / Jatiya Party), হাতপাখা (hand fan / Islami Andolan), শাপলা প্রতীক (shapla / NCP), ট্রাক প্রতীক (truck / Gono Odhikar), ছাতা প্রতীক (umbrella / LDP), কাস্তে (sickle / CPB), মশাল (torch / Jasod), ব্যালট বক্স (ballot box), জনসভা (rally), মিছিল, নির্বাচন.
+  * NEVER output unrelated placeholder glyphs like `"CF"` unless the audio explicitly says Cellfin.
+- ALL PRODUCTS, TOOLS & MULTI-ITEM SEQUENTIAL RULE (CRITICAL): Whenever the speaker mentions ANY product, tool, app, brand, device, emoji icon, political symbol, food/grocery item, or data/statistic—even **MULTIPLE names in ONE slide** (e.g. "ChatGPT, Gemini আর Claude", or "চাল, ডাল, তেল, লবণ", or "বিকাশ, নগদ, রকেট", or "ধানের শীষ, নৌকা, দাঁড়িপাল্লা")—include **ALL of them in spoken order** inside `"visuals": [...]`! For numbers/growth/profit/comparisons, include `"type": "graph"` with `"values"` & `"labels"`. Our Android app keeps the **subtitle text card box steady until the entire spoken sentence finishes**, while showing EVERY emoji, logo, icon, product, AI tool, gadget, political symbol, or graph **BIG, LIVE & ANIMATED one by one right beside the text slide box**!
+- LIVE ANIMATION GUARANTEE: Our Android app automatically brings EVERY emoji icon, brand logo, product logo, AI tool, gadget, election/political symbol, SVG path, graph, and vector image you provide to **BIG LIVE floating/glowing/sparkling animated motion right beside the text slide box** in the video!
 
 For EVERY slide segment in `SLIDES`, include ALL of these fields:
 {
     "start": 0.0,                  # exact start time in seconds from audio
     "end": 6.5,                    # exact end time in seconds matching full spoken sentence (4–10s ideal)
-    "title": "...",                # SHORT single-line punchy headline (displayed BIG at top with matching icon)
+    "title": "...",                # SHORT single-line punchy headline (displayed BIG at top with matching icon/emoji)
     "subtitle": "...",             # complete spoken sentence matching audio (stays steady inside card box until spoken sentence ends!)
     "spoken_text": "...",          # exact spoken line transcribed from audio
     "side": "auto",                # "auto" (alternates left/right per slide) | "left" | "right" (subtitle card side)
@@ -396,10 +401,12 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
     "ui_mockup": "",               # "" | "search" | "ai_chat" | "form" | "payment" | "website" | "app" | "social"
     "ui_query": "",                # exact text to TYPE LIVE in Google/YouTube/ChatGPT/Gemini search or prompt box
     "ui_fields": [],               # e.g. ["নাম: আব্দুল্লাহ", "মোবাইল: 017XXXXXXXX", "ঠিকানা: ঢাকা"] for live form auto-fill
-    "visual_label": "",            # clear name matching the subtitle & authentic logo / brand / AI tool / MFS / product image (NO curly braces!)
-    "visuals": [                   # LIST EVERY product, tool, app, brand, gadget, or graph mentioned in this slide IN ORDER!
-        {"type": "logo", "name": "ChatGPT", "emoji": "", "svg_path": "", "color": "#10A37F"},
-        {"type": "logo", "name": "Gemini", "emoji": "", "svg_path": "", "color": "#4285F4"},
+    "visual_label": "",            # clear name matching the subtitle & authentic logo / emoji / brand / AI tool / gadget / product / political symbol (NO curly braces!)
+    "visuals": [                   # LIST EVERY product, AI tool, app, brand, gadget, election symbol, emoji, or graph mentioned in this slide IN ORDER!
+        {"type": "logo", "name": "ChatGPT", "emoji": "🤖", "svg_path": "", "color": "#10A37F"},
+        {"type": "gadget", "name": "smartphone", "emoji": "📱", "color": "#38BDF8"},
+        {"type": "symbol", "name": "দাঁড়িপাল্লা", "emoji": "⚖️", "color": "#22C55E"},
+        {"type": "emoji", "name": "ভোট", "emoji": "🗳️", "color": "#F5BE4B"},
         {"type": "graph", "name": "ব্যবসায়িক গ্রোথ", "values": [25, 55, 85], "labels": ["মাস ১", "মাস ২", "মাস ৩"], "color": "#F5BE4B"}
     ],
     "scene": {
@@ -408,24 +415,19 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
         "colors": {"top": "#0F172A", "bottom": "#020617", "accent": "#F5BE4B"}
     },
     "icon": {
-        "emoji": "🚀",             # authentic expressive emoji matching the SUBTITLE words (animated live in video!)
-        "svg_path": "M12 2L15 8L22 9L17 14L18 21L12 18L6 21L7 14L2 9L9 8Z"  # clean 0..24 SVG path matching subtitle (drawn & animated live!)
+        "emoji": "🚀",             # REQUIRED: vivid expressive emoji matching the SUBTITLE words (shown BIG & LIVE animated beside the text slide box!)
+        "svg_path": ""             # optional clean 0..24 SVG path matching subtitle (leave "" if using brand logo/symbol/emoji!)
     },
-    "logo": {                      # Primary brand/tool/AI/MFS logo when mentioned in subtitle!
-        "name": "",                # exact real name e.g., bKash, Nagad, Rocket, ChatGPT, Gemini, Claude, YouTube, Facebook, Daraz
+    "logo": {                      # Primary brand/tool/AI/MFS/product/election-symbol when mentioned in subtitle!
+        "name": "",                # exact real name e.g., bKash, Nagad, Rocket, ChatGPT, Gemini, Claude, YouTube, Facebook, Daraz, ধানের শীষ, নৌকা প্রতীক, দাঁড়িপাল্লা
         "glyph": "",               # short authentic mark (leave "" if no brand spoken — NEVER invent random letters like "CF"!)
         "primary": "#F5BE4B",
         "secondary": "#1E293B",
         "svg_path": ""
     },
-    "image": {                     # colorful procedural vector illustration matching the subtitle (normalized 0.0..1.0 box — animated live!)
+    "image": {                     # optional colorful procedural vector illustration matching the subtitle (normalized 0.0..1.0 box — animated live!)
         "label": "...",            # short name/caption shown below the visual
-        "shapes": [
-            {"type": "rect", "x": 0.12, "y": 0.18, "w": 0.76, "h": 0.56, "color": "#1E293B", "radius": 0.06, "fill": True},
-            {"type": "circle", "cx": 0.5, "cy": 0.44, "r": 0.16, "color": "#F5BE4B", "fill": True},
-            {"type": "line", "x1": 0.2, "y1": 0.80, "x2": 0.8, "y2": 0.80, "color": "#38BDF8", "stroke": 4},
-            {"type": "badge", "label": "KEY", "x": 0.5, "y": 0.16, "color": "#10B981", "textColor": "#020617"}
-        ]
+        "shapes": []               # leave [] if using big live emoji/logo/product/gadget/symbol, or draw custom normalized shapes!
     },
     "cartoon": {                   # optional cartoon character & role
         "needed": False,
@@ -450,7 +452,7 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
     "customCardColors": None       # optional {"bg":"#1B160E","border":"#F5BE4B","accent":"#FFE082","titleColor":"#FFFBF0","subtitleColor":"#D8CAA8"}
 }
 
-Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 seconds to the very end, with ALL mentioned products, tools, brands, icons, emojis, and graphs included in `"visuals"` on every slide!
+Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 seconds to the very end, with a vivid matching emoji icon AND every mentioned product, AI tool, gadget, brand logo, election/political symbol, and graph included in `"visuals"` on every slide!
     """.trimIndent()
 
     /**
@@ -475,6 +477,88 @@ Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 s
             return if (cleaned.contains(":") || cleaned.length <= 1 && !cleaned.any { it.isLetterOrDigit() }) "" else cleaned
         }
         return t.filterNot { it == '{' || it == '}' || it == '[' || it == ']' }.trim()
+    }
+
+    /**
+     * Checks whether a Unicode codepoint is part of an emoji glyph, flag pair, or pictorial symbol.
+     */
+    private fun isEmojiCodePoint(cp: Int): Boolean {
+        return cp in 0x1F000..0x1FAFF ||
+            cp in 0x2600..0x27BF ||
+            cp in 0x2300..0x23FF ||
+            cp in 0x2B00..0x2BFF ||
+            cp in 0x1F1E6..0x1F1FF ||
+            cp == 0x203C || cp == 0x2049 || cp == 0x2139 ||
+            cp in 0x2194..0x21AA ||
+            cp == 0x25AA || cp == 0x25AB || cp == 0x25B6 || cp == 0x25C0 ||
+            cp in 0x25FB..0x25FE ||
+            cp == 0x2934 || cp == 0x2935 ||
+            cp == 0x3030 || cp == 0x303D || cp == 0x3297 || cp == 0x3299 ||
+            cp == 0x00A9 || cp == 0x00AE || cp == 0x2122
+    }
+
+    /**
+     * Extracts all full Unicode emoji grapheme sequences (including ZWJ, VS-16, skin tones & flag pairs)
+     * from any Bengali or English string in exact appearance order.
+     */
+    fun extractAllEmojis(text: String, limit: Int = 8): List<String> {
+        if (text.isBlank()) return emptyList()
+        val found = mutableListOf<String>()
+        var i = 0
+        while (i < text.length && found.size < limit) {
+            val cp = text.codePointAt(i)
+            val charCount = Character.charCount(cp)
+            if (isEmojiCodePoint(cp)) {
+                val sb = StringBuilder()
+                sb.appendCodePoint(cp)
+                var j = i + charCount
+                // Consume regional indicator pair (e.g. 🇧🇩)
+                if (cp in 0x1F1E6..0x1F1FF && j < text.length) {
+                    val nextCp = text.codePointAt(j)
+                    if (nextCp in 0x1F1E6..0x1F1FF) {
+                        sb.appendCodePoint(nextCp)
+                        j += Character.charCount(nextCp)
+                    }
+                }
+                // Consume variation selectors, skin-tone modifiers, keycap & ZWJ emoji chains
+                while (j < text.length) {
+                    val nextCp = text.codePointAt(j)
+                    val nextCount = Character.charCount(nextCp)
+                    when {
+                        nextCp == 0xFE0F || nextCp == 0xFE0E || nextCp == 0x20E3 || nextCp in 0x1F3FB..0x1F3FF -> {
+                            sb.appendCodePoint(nextCp)
+                            j += nextCount
+                        }
+                        nextCp == 0x200D && j + nextCount < text.length -> {
+                            val afterZwj = text.codePointAt(j + nextCount)
+                            if (isEmojiCodePoint(afterZwj)) {
+                                sb.appendCodePoint(nextCp)
+                                sb.appendCodePoint(afterZwj)
+                                j += nextCount + Character.charCount(afterZwj)
+                            } else break
+                        }
+                        else -> break
+                    }
+                }
+                val token = sb.toString()
+                if (token.isNotBlank() && token !in found) found.add(token)
+                i = j
+            } else {
+                i += charCount
+            }
+        }
+        return found
+    }
+
+    /** Returns the first complete Unicode emoji found in [text], or empty string if none. */
+    fun extractFirstEmoji(text: String): String = extractAllEmojis(text, limit = 1).firstOrNull().orEmpty()
+
+    /** Returns true when [raw] consists solely of emoji grapheme(s) / symbols (handles ZWJ & flag sequences). */
+    fun isPureEmojiToken(raw: String): Boolean {
+        val t = raw.trim()
+        if (t.isEmpty() || t.length > 16) return false
+        val extracted = extractFirstEmoji(t)
+        return extracted.isNotEmpty() && t.replace(" ", "").length == extracted.length
     }
 
     /**
@@ -546,11 +630,16 @@ Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 s
             ?: StudioBackdrops.detectBackdropKey("$displayTitle $subtitle $spoken", theme)
         val sceneDesc = sceneObj?.optString("description", "")?.ifBlank { sceneStr }.orEmpty()
 
-        // Icon object or strings (sanitized so raw '{' never leaks)
+        // Icon object or strings (sanitized so raw '{' never leaks) + auto-extract inline emojis!
         val iconObj = obj.optJSONObject("icon")
         val rawEmoji = iconObj?.optString("emoji", "")?.ifBlank { obj.optString("emoji", "") }
             ?: obj.optString("emoji", "")
-        val iconEmoji = cleanToken(rawEmoji)
+        val directEmoji = cleanToken(rawEmoji)
+        val iconEmoji = directEmoji.ifBlank {
+            extractFirstEmoji(displayTitle)
+                .ifBlank { extractFirstEmoji(subtitle) }
+                .ifBlank { extractFirstEmoji(spoken) }
+        }
         val svgIcon = iconObj?.optString("svg_path", iconObj.optString("svg", ""))
             ?.ifBlank { obj.optString("customSvgIcon", obj.optString("custom_svg_icon", "")) }
             ?: obj.optString("customSvgIcon", obj.optString("custom_svg_icon", ""))
@@ -667,11 +756,33 @@ Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 s
                     } else {
                         val strVal = cleanToken(iconsArr.optString(k, ""))
                         if (strVal.isNotBlank()) {
-                            val isEmoji = strVal.length <= 4 && !strVal.all { it.isLetterOrDigit() }
-                            add(BlueprintVisualItem(type = if (isEmoji) "emoji" else "icon", name = if (isEmoji) "" else strVal, emoji = if (isEmoji) strVal else ""))
+                            val isEmoji = isPureEmojiToken(strVal)
+                            add(BlueprintVisualItem(type = if (isEmoji) "emoji" else "icon", name = if (isEmoji) "" else strVal, emoji = if (isEmoji) strVal else extractFirstEmoji(strVal)))
                         }
                     }
                 }
+            }
+            val symbolsArr = obj.optJSONArray("symbols") ?: obj.optJSONArray("party_symbols")
+            if (symbolsArr != null) {
+                for (k in 0 until symbolsArr.length()) {
+                    val sObj = symbolsArr.optJSONObject(k)
+                    if (sObj != null) {
+                        BlueprintVisualItem.fromJson(sObj)?.let { add(it.copy(type = "symbol")) }
+                    } else {
+                        val strVal = cleanToken(symbolsArr.optString(k, ""))
+                        if (strVal.isNotBlank()) {
+                            val em = extractFirstEmoji(strVal)
+                            val nm = if (em.isNotBlank()) strVal.replace(em, "").trim() else strVal
+                            add(BlueprintVisualItem(type = "symbol", name = nm, emoji = em))
+                        }
+                    }
+                }
+            }
+            val singleSymbol = cleanToken(obj.optString("symbol", obj.optString("party_symbol", "")))
+            if (singleSymbol.isNotBlank()) {
+                val em = extractFirstEmoji(singleSymbol)
+                val nm = if (em.isNotBlank()) singleSymbol.replace(em, "").trim() else singleSymbol
+                add(BlueprintVisualItem(type = "symbol", name = nm, emoji = em))
             }
             val graphObj = obj.optJSONObject("graph") ?: obj.optJSONObject("chart")
             if (graphObj != null) {

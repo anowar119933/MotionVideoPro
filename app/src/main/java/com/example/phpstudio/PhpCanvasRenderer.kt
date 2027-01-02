@@ -1302,24 +1302,39 @@ class PhpCanvasRenderer(
         canvas.drawCircle(cx, cy, glowR, glowPaint)
         glowPaint.shader = null
 
-        if (enter > 0.25f) {
-            val spAlpha = ((175f + 70f * beat) * ((enter - 0.25f) / 0.75f).coerceIn(0f, 1f))
-                .toInt().coerceIn(0, 245)
-            for (i in 0 until 4) {
-                val angle = timeSec * (0.45f + i * 0.08f) + i * (PI.toFloat() * 0.5f) + seed
-                val dist = radius * (0.86f + 0.10f * sin(timeSec * 2.3f + i * 1.7f + seed))
+        // Subtle rotating orbital dashed energy ring so the hero emoji/icon/logo feels alive
+        if (enter > 0.20f) {
+            val ringR = radius * (0.98f + 0.04f * sin(timeSec * 2.0f + seed) + beat * 0.04f)
+            val ringAlpha = ((82f + 46f * beat) * enter.coerceAtMost(1f)).toInt().coerceIn(0, 145)
+            borderPaint.shader = null
+            borderPaint.color = withAlpha(glowColor, ringAlpha)
+            borderPaint.strokeWidth = max(2f, radius * 0.028f)
+            borderPaint.pathEffect = DashPathEffect(floatArrayOf(radius * 0.16f, radius * 0.12f), 0f)
+            canvas.save()
+            canvas.rotate((timeSec * 24f + seed * 35f) % 360f, cx, cy)
+            canvas.drawCircle(cx, cy, ringR, borderPaint)
+            canvas.restore()
+            borderPaint.pathEffect = null
+        }
+
+        if (enter > 0.22f) {
+            val spAlpha = ((190f + 65f * beat) * ((enter - 0.22f) / 0.78f).coerceIn(0f, 1f))
+                .toInt().coerceIn(0, 250)
+            for (i in 0 until 6) {
+                val angle = timeSec * (0.55f + (i % 3) * 0.12f) + i * (PI.toFloat() / 3f) + seed
+                val dist = radius * (0.88f + 0.12f * sin(timeSec * 2.4f + i * 1.4f + seed))
                 val sx = cx + cos(angle) * dist
-                val sy = cy + sin(angle) * dist * 0.88f
-                val twinkle = (0.35f + 0.65f * abs(sin(timeSec * 3.6f + i * 2.1f + seed)))
-                val sr = (radius * (0.055f + 0.025f * beat) * twinkle).coerceAtLeast(2.2f)
+                val sy = cy + sin(angle) * dist * 0.90f
+                val twinkle = (0.35f + 0.65f * abs(sin(timeSec * 3.8f + i * 1.9f + seed)))
+                val sr = (radius * (0.058f + 0.028f * beat) * twinkle).coerceAtLeast(2.4f)
                 fillPaint.shader = null
                 fillPaint.color = withAlpha(if (i % 2 == 0) Color.WHITE else glowColor, (spAlpha * twinkle).toInt().coerceIn(0, 255))
                 val path = Path().apply {
-                    moveTo(sx, sy - sr * 1.6f)
-                    quadTo(sx, sy, sx + sr * 1.6f, sy)
-                    quadTo(sx, sy, sx, sy + sr * 1.6f)
-                    quadTo(sx, sy, sx - sr * 1.6f, sy)
-                    quadTo(sx, sy, sx, sy - sr * 1.6f)
+                    moveTo(sx, sy - sr * 1.7f)
+                    quadTo(sx, sy, sx + sr * 1.7f, sy)
+                    quadTo(sx, sy, sx, sy + sr * 1.7f)
+                    quadTo(sx, sy, sx - sr * 1.7f, sy)
+                    quadTo(sx, sy, sx, sy - sr * 1.7f)
                     close()
                 }
                 canvas.drawPath(path, fillPaint)
@@ -1328,7 +1343,7 @@ class PhpCanvasRenderer(
     }
 
     /**
-     * Applies living animated motion (vertical float bob, beat-synced breathing scale,
+     * Applies living animated motion (resolution-independent float bob, beat-synced breathing scale,
      * and gentle lively tilt sway) around (cx, cy). Must be paired with canvas.save()/restore().
      */
     private fun applyLivingVisualMotion(
@@ -1339,21 +1354,91 @@ class PhpCanvasRenderer(
         timeSec: Float,
         beatLevel: Float,
         seed: Float = 0f,
-        amplitudeScale: Float = 1f
+        amplitudeScale: Float = 1f,
+        floatAmpPx: Float = 10f
     ) {
         val beat = beatLevel.coerceIn(0f, 1f)
-        val floatY = sin(timeSec * 2.2f + seed) * 4.0f * amplitudeScale
-        val swayDeg = sin(timeSec * 1.6f + seed * 1.3f) * 1.8f * amplitudeScale
-        val breathe = 1f + 0.024f * sin(timeSec * 2.6f + seed * 0.7f) * amplitudeScale + beat * 0.032f * amplitudeScale
+        val floatY = sin(timeSec * 2.6f + seed) * floatAmpPx * amplitudeScale
+        val swayDeg = sin(timeSec * 2.0f + seed * 1.3f) * 2.8f * amplitudeScale
+        val breathe = 1f + 0.036f * sin(timeSec * 3.0f + seed * 0.7f) * amplitudeScale + beat * 0.045f * amplitudeScale
         val s = (enter * breathe).coerceAtLeast(0.01f)
         canvas.translate(cx, cy + floatY)
         canvas.rotate(swayDeg)
         canvas.scale(s, s)
     }
 
+    /**
+     * Draws ANY Unicode emoji (rocket, AI robot, ballot box, boat, paddy, scale, product, gadget, flag, etc.)
+     * BIG, CRISP, and TRULY ALIVE right beside the text slide box with glow disc, ambient shadow,
+     * rotating sparkles, bouncy spring enter, float bob, tilt sway, and beat-reactive pulse.
+     */
+    private fun drawLiveAnimatedEmojiShowcase(
+        canvas: Canvas,
+        emoji: String,
+        cx: Float,
+        cy: Float,
+        stageMin: Float,
+        accentColor: Int,
+        enter: Float,
+        timeSec: Float,
+        beatLevel: Float,
+        effectiveIsDark: Boolean,
+        seed: Float
+    ) {
+        val safeEmoji = emoji.trim().ifBlank { "✨" }
+        val haloR = stageMin * 0.44f
+        drawLivingGlowAndSparkles(canvas, cx, cy, haloR, accentColor, timeSec, beatLevel, enter, seed = seed)
+
+        // Luminous floating glass disc behind emoji so bright/dark emojis pop off ANY background
+        val beat = beatLevel.coerceIn(0f, 1f)
+        val floatAmp = (stageMin * 0.038f).coerceAtLeast(6f)
+        val floatY = sin(timeSec * 2.8f + seed) * floatAmp
+        val swayDeg = sin(timeSec * 2.1f + seed * 1.2f) * 4.2f
+        val pulse = 1f + 0.045f * sin(timeSec * 3.2f + seed * 0.8f) + beat * 0.055f
+        val discScale = (enter * (0.96f + 0.04f * sin(timeSec * 2.2f + seed))).coerceAtLeast(0.01f)
+
+        canvas.save()
+        canvas.translate(cx, cy + floatY * 0.55f)
+        canvas.scale(discScale, discScale)
+        fillPaint.shader = RadialGradient(
+            0f, -haloR * 0.14f, haloR * 0.96f,
+            intArrayOf(
+                withAlpha(if (effectiveIsDark) 0xFF1E293B.toInt() else Color.WHITE, if (effectiveIsDark) 170 else 210),
+                withAlpha(accentColor, if (effectiveIsDark) 58 else 42),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0f, 0.65f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(0f, 0f, haloR * 0.92f, fillPaint)
+        fillPaint.shader = null
+        canvas.restore()
+
+        // Main BIG living emoji with subtle 3D ambient shadow
+        canvas.save()
+        canvas.translate(cx, cy + floatY)
+        canvas.rotate(swayDeg)
+        val emojiScale = (enter * pulse).coerceAtLeast(0.01f)
+        canvas.scale(emojiScale, emojiScale)
+        val prevTextAlign = badgeTextPaint.textAlign
+        val prevShadow = badgeTextPaint.color
+        badgeTextPaint.textAlign = Paint.Align.CENTER
+        badgeTextPaint.textSize = (stageMin * 0.76f).coerceAtLeast(36f)
+        val fm = badgeTextPaint.fontMetrics
+        val baseline = -(fm.ascent + fm.descent) / 2f
+        badgeTextPaint.setShadowLayer(stageMin * 0.08f, 0f, stageMin * 0.032f, 0x66000000)
+        badgeTextPaint.color = Color.WHITE
+        canvas.drawText(safeEmoji, 0f, baseline, badgeTextPaint)
+        badgeTextPaint.clearShadowLayer()
+        badgeTextPaint.color = prevShadow
+        badgeTextPaint.textAlign = prevTextAlign
+        canvas.restore()
+    }
+
     private sealed class SequentialShowcaseItem {
         data class Brand(val brand: BrandSpec) : SequentialShowcaseItem()
         data class ExactLogo(val icon: ResolvedIcon, val accentColor: Int) : SequentialShowcaseItem()
+        data class VectorIcon(val icon: MatchedIcon, val label: String = "") : SequentialShowcaseItem()
         data class Product(val product: ProductCatalog.ProductItem) : SequentialShowcaseItem()
         data class Gadget(val key: String, val label: String) : SequentialShowcaseItem()
         data class SvgIcon(val svgPath: String, val label: String, val color: Int) : SequentialShowcaseItem()
@@ -1408,27 +1493,53 @@ class PhpCanvasRenderer(
                         else if (vName.isNotBlank()) addUnique("custom_${vName}", SequentialShowcaseItem.Brand(PhpBrandCatalog.getOrCreateCustomBrand(vName).copy(primaryColor = vColor)))
                     }
                 }
-                "gadget", "device", "tool" -> {
+                "symbol", "party_symbol", "politics", "election" -> {
+                    val vec = SmartIconMatcher.matchStrict(vName)
+                    val cleanEm = vis.emoji.ifBlank { GeminiCodeBlueprint.extractFirstEmoji(vName) }
+                    when {
+                        vec != null -> addUnique("vec_${vec.key}", SequentialShowcaseItem.VectorIcon(vec, vName.ifBlank { vec.badgeText }))
+                        vis.svgPath.isNotBlank() -> addUnique("svg_${vis.svgPath.take(18)}", SequentialShowcaseItem.SvgIcon(vis.svgPath, vName, vColor))
+                        cleanEm.isNotBlank() -> addUnique("emoji_$cleanEm", SequentialShowcaseItem.EmojiItem(cleanEm, vName.replace(cleanEm, "").trim(), vColor))
+                        vName.isNotBlank() -> {
+                            val b = PhpBrandCatalog.resolveBrands(vName, "", maxCount = 1).firstOrNull()
+                            if (b != null) addUnique("brand_${b.key}", SequentialShowcaseItem.Brand(b))
+                            else addUnique("custom_$vName", SequentialShowcaseItem.Brand(PhpBrandCatalog.getOrCreateCustomBrand(vName).copy(primaryColor = vColor)))
+                        }
+                    }
+                }
+                "gadget", "device", "tool", "ai_tool" -> {
                     val b = PhpBrandCatalog.resolveBrands(vName, "", maxCount = 1).firstOrNull()
+                    val exact = ExactLogoResolver.matchStrictBrandOnly(vName, vName)
                     val gKey = AuthenticVectorAssets.resolveGadgetKey(vName)
+                    val cleanEm = vis.emoji.ifBlank { GeminiCodeBlueprint.extractFirstEmoji(vName) }
                     when {
                         b != null -> addUnique("brand_${b.key}", SequentialShowcaseItem.Brand(b))
+                        exact != null -> addUnique("exact_${exact.key}", SequentialShowcaseItem.ExactLogo(exact, vColor))
                         gKey != null -> addUnique("gadget_$gKey", SequentialShowcaseItem.Gadget(gKey, vName.ifBlank { gKey.replaceFirstChar { it.uppercase() } }))
                         vis.svgPath.isNotBlank() -> addUnique("svg_${vis.svgPath.take(18)}", SequentialShowcaseItem.SvgIcon(vis.svgPath, vName, vColor))
-                        vis.emoji.isNotBlank() -> addUnique("emoji_${vis.emoji}", SequentialShowcaseItem.EmojiItem(vis.emoji, vName, vColor))
+                        cleanEm.isNotBlank() -> addUnique("emoji_$cleanEm", SequentialShowcaseItem.EmojiItem(cleanEm, vName.replace(cleanEm, "").trim(), vColor))
                         vName.isNotBlank() -> addUnique("custom_${vName}", SequentialShowcaseItem.Brand(PhpBrandCatalog.getOrCreateCustomBrand(vName).copy(primaryColor = vColor)))
                     }
                 }
                 "emoji" -> {
-                    val em = vis.emoji.ifBlank { vName }
-                    if (em.isNotBlank()) addUnique("emoji_$em", SequentialShowcaseItem.EmojiItem(em, vName.takeIf { it != em }.orEmpty(), vColor))
+                    val em = GeminiCodeBlueprint.extractFirstEmoji(vis.emoji)
+                        .ifBlank { GeminiCodeBlueprint.extractFirstEmoji(vName) }
+                        .ifBlank { vis.emoji.ifBlank { vName } }
+                    val lbl = vName.replace(em, "").trim()
+                    if (em.isNotBlank()) addUnique("emoji_$em", SequentialShowcaseItem.EmojiItem(em, lbl, vColor))
                 }
                 "icon", "svg" -> {
                     val b = PhpBrandCatalog.resolveBrands(vName, "", maxCount = 1).firstOrNull()
+                    val exact = ExactLogoResolver.matchStrictBrandOnly(vName, vName)
+                    val vec = SmartIconMatcher.matchStrict(vName)
+                    val cleanEm = vis.emoji.ifBlank { GeminiCodeBlueprint.extractFirstEmoji(vName) }
                     when {
                         vis.svgPath.isNotBlank() -> addUnique("svg_${vis.svgPath.take(18)}", SequentialShowcaseItem.SvgIcon(vis.svgPath, vName, vColor))
                         b != null -> addUnique("brand_${b.key}", SequentialShowcaseItem.Brand(b))
-                        vis.emoji.isNotBlank() -> addUnique("emoji_${vis.emoji}", SequentialShowcaseItem.EmojiItem(vis.emoji, vName, vColor))
+                        exact != null -> addUnique("exact_${exact.key}", SequentialShowcaseItem.ExactLogo(exact, vColor))
+                        vec is MatchedIcon.Politics -> addUnique("vec_${vec.key}", SequentialShowcaseItem.VectorIcon(vec, vName.ifBlank { vec.badgeText }))
+                        cleanEm.isNotBlank() -> addUnique("emoji_$cleanEm", SequentialShowcaseItem.EmojiItem(cleanEm, vName.replace(cleanEm, "").trim(), vColor))
+                        vec != null -> addUnique("vec_${vec.key}", SequentialShowcaseItem.VectorIcon(vec, vName.ifBlank { vec.badgeText }))
                         vName.isNotBlank() -> {
                             val gKey = AuthenticVectorAssets.resolveGadgetKey(vName)
                             if (gKey != null) addUnique("gadget_$gKey", SequentialShowcaseItem.Gadget(gKey, vName))
@@ -1439,12 +1550,16 @@ class PhpCanvasRenderer(
                 else -> { // "logo" / brand
                     val b = PhpBrandCatalog.resolveBrands(vName, "", maxCount = 1).firstOrNull()
                     val exact = ExactLogoResolver.matchStrictBrandOnly(vName, vName)
+                    val vec = if (b == null && exact == null) SmartIconMatcher.matchStrict(vName) else null
+                    val cleanEm = vis.emoji.ifBlank { GeminiCodeBlueprint.extractFirstEmoji(vName) }
                     when {
                         b != null -> addUnique("brand_${b.key}", SequentialShowcaseItem.Brand(b))
                         exact != null -> addUnique("exact_${exact.key}", SequentialShowcaseItem.ExactLogo(exact, vColor))
+                        vec is MatchedIcon.Politics -> addUnique("vec_${vec.key}", SequentialShowcaseItem.VectorIcon(vec, vName.ifBlank { vec.badgeText }))
                         vis.svgPath.isNotBlank() -> addUnique("svg_${vis.svgPath.take(18)}", SequentialShowcaseItem.SvgIcon(vis.svgPath, vName, vColor))
-                        vis.emoji.isNotBlank() -> addUnique("emoji_${vis.emoji}", SequentialShowcaseItem.EmojiItem(vis.emoji, vName, vColor))
+                        cleanEm.isNotBlank() && vName.isBlank() -> addUnique("emoji_$cleanEm", SequentialShowcaseItem.EmojiItem(cleanEm, "", vColor))
                         vName.isNotBlank() -> addUnique("custom_$vName", SequentialShowcaseItem.Brand(PhpBrandCatalog.getOrCreateCustomBrand(vName).copy(primaryColor = vColor)))
+                        cleanEm.isNotBlank() -> addUnique("emoji_$cleanEm", SequentialShowcaseItem.EmojiItem(cleanEm, "", vColor))
                     }
                 }
             }
@@ -1469,8 +1584,18 @@ class PhpCanvasRenderer(
                 }.minOrNull() ?: lower.indexOf(prod.nameBn.lowercase()).takeIf { it >= 0 } ?: Int.MAX_VALUE
                 discovered.add(pos to ("prod_${prod.key}" to SequentialShowcaseItem.Product(prod)))
             }
+            val polMatch = SmartIconMatcher.matchStrict(fullText)
+            if (polMatch is MatchedIcon.Politics) {
+                discovered.add((Int.MAX_VALUE - 3) to ("vec_${polMatch.key}" to SequentialShowcaseItem.VectorIcon(polMatch, polMatch.badgeText)))
+            }
             AuthenticVectorAssets.resolveAllGadgetKeys(fullText, maxCount = 6).forEach { gKey ->
                 discovered.add((Int.MAX_VALUE - 2) to ("gadget_$gKey" to SequentialShowcaseItem.Gadget(gKey, gKey.replaceFirstChar { it.uppercase() })))
+            }
+            val inlineEmojis = GeminiCodeBlueprint.extractAllEmojis(fullText, limit = 4)
+            if (inlineEmojis.size >= 2 || (out.isEmpty() && discovered.isEmpty() && inlineEmojis.isNotEmpty())) {
+                inlineEmojis.forEachIndexed { idx, em ->
+                    discovered.add((fullText.indexOf(em).takeIf { it >= 0 } ?: (Int.MAX_VALUE - 1 + idx)) to ("emoji_$em" to SequentialShowcaseItem.EmojiItem(em, "", primaryColor)))
+                }
             }
             if (hasGraphCue(fullText) && out.none { it is SequentialShowcaseItem.LiveGraph }) {
                 val vals = listOf(28f, 46f, 68f, 92f)
@@ -1582,28 +1707,48 @@ class PhpCanvasRenderer(
         effectiveIsDark: Boolean,
         seed: Float
     ): String {
+        val floatAmp = (stageMin * 0.032f).coerceAtLeast(5f)
         return when (item) {
             is SequentialShowcaseItem.Brand -> {
                 drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.48f, item.brand.primaryColor, globalTimeSec, beatLevel, enter, seed = seed)
                 canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.85f)
-                AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, stageMin * 0.90f, item.brand, globalTimeSec, hindSiliguri)
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.90f, floatAmpPx = floatAmp)
+                AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, stageMin * 0.92f, item.brand, globalTimeSec, hindSiliguri)
                 canvas.restore()
                 item.brand.displayName
             }
             is SequentialShowcaseItem.ExactLogo -> {
                 drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.46f, item.accentColor, globalTimeSec, beatLevel, enter, seed = seed)
                 canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.85f)
-                ExactLogoResolver.drawResolvedIcon(canvas, item.icon, 0f, 0f, stageMin * 0.84f, hindSiliguri ?: Typeface.DEFAULT_BOLD, true, globalTimeSec)
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.90f, floatAmpPx = floatAmp)
+                ExactLogoResolver.drawResolvedIcon(canvas, item.icon, 0f, 0f, stageMin * 0.86f, hindSiliguri ?: Typeface.DEFAULT_BOLD, true, globalTimeSec)
                 canvas.restore()
                 item.icon.displayName
             }
-            is SequentialShowcaseItem.Product -> {
-                val half = stageMin * 0.41f
-                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, half * 1.04f, item.product.primaryColorOrAccent(), globalTimeSec, beatLevel, enter, seed = seed)
+            is SequentialShowcaseItem.VectorIcon -> {
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.48f, item.icon.glowHex, globalTimeSec, beatLevel, enter, seed = seed)
                 canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.85f)
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.95f, floatAmpPx = floatAmp)
+                PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
+                    canvas = canvas,
+                    icon = item.icon,
+                    cx = 0f,
+                    cy = 0f,
+                    boxSize = stageMin * 0.90f,
+                    t = globalTimeSec,
+                    beat = beatLevel,
+                    showBadgePill = false,
+                    phaseOffset = seed,
+                    badgeTypeface = hindSiliguri ?: Typeface.DEFAULT_BOLD
+                )
+                canvas.restore()
+                item.label.ifBlank { item.icon.badgeText }
+            }
+            is SequentialShowcaseItem.Product -> {
+                val half = stageMin * 0.42f
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, half * 1.06f, item.product.primaryColorOrAccent(), globalTimeSec, beatLevel, enter, seed = seed)
+                canvas.save()
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.90f, floatAmpPx = floatAmp)
                 fillPaint.shader = null
                 fillPaint.color = 0xFAFFFFFF.toInt()
                 val pRect = RectF(-half, -half, half, half)
@@ -1612,34 +1757,40 @@ class PhpCanvasRenderer(
                 borderPaint.color = item.product.primaryColorOrAccent()
                 borderPaint.strokeWidth = max(3f, stageMin * 0.018f)
                 canvas.drawRoundRect(pRect, stageMin * 0.14f, stageMin * 0.14f, borderPaint)
-                ProductItemIllustrations.drawProduct(canvas, item.product, 0f, 0f, stageMin * 0.74f, hindSiliguri ?: Typeface.DEFAULT_BOLD, globalTimeSec)
+                ProductItemIllustrations.drawProduct(canvas, item.product, 0f, 0f, stageMin * 0.76f, hindSiliguri ?: Typeface.DEFAULT_BOLD, globalTimeSec)
                 canvas.restore()
                 item.product.nameBn
             }
             is SequentialShowcaseItem.Gadget -> {
-                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.46f, item.label.hashCode() or 0xFF38BDF8.toInt(), globalTimeSec, beatLevel, enter, seed = seed)
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.48f, item.label.hashCode() or 0xFF38BDF8.toInt(), globalTimeSec, beatLevel, enter, seed = seed)
                 canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.85f)
-                AuthenticVectorAssets.drawOriginalGadgetOrObject(canvas, 0f, 0f, stageMin * 0.92f, item.key, 0xFF38BDF8.toInt(), globalTimeSec)
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.92f, floatAmpPx = floatAmp)
+                AuthenticVectorAssets.drawOriginalGadgetOrObject(canvas, 0f, 0f, stageMin * 0.94f, item.key, 0xFF38BDF8.toInt(), globalTimeSec)
                 canvas.restore()
                 item.label
             }
             is SequentialShowcaseItem.SvgIcon -> {
-                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.44f, item.color, globalTimeSec, beatLevel, enter, seed = seed)
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.46f, item.color, globalTimeSec, beatLevel, enter, seed = seed)
                 canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.85f)
-                drawLogoDrawOnTrace(canvas, item.svgPath, stageMin * 0.80f, item.color, (localProgress / 0.48f).coerceIn(0f, 1f))
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.90f, floatAmpPx = floatAmp)
+                drawLogoDrawOnTrace(canvas, item.svgPath, stageMin * 0.84f, item.color, (localProgress / 0.48f).coerceIn(0f, 1f))
                 canvas.restore()
                 item.label
             }
             is SequentialShowcaseItem.EmojiItem -> {
-                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.42f, item.color, globalTimeSec, beatLevel, enter, seed = seed)
-                canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = seed, amplitudeScale = 0.95f)
-                badgeTextPaint.textSize = stageMin * 0.70f
-                val fm = badgeTextPaint.fontMetrics
-                canvas.drawText(item.emoji, 0f, -(fm.ascent + fm.descent) / 2f, badgeTextPaint)
-                canvas.restore()
+                drawLiveAnimatedEmojiShowcase(
+                    canvas = canvas,
+                    emoji = item.emoji,
+                    cx = visualCx,
+                    cy = visualCy,
+                    stageMin = stageMin * 1.02f,
+                    accentColor = item.color,
+                    enter = enter,
+                    timeSec = globalTimeSec,
+                    beatLevel = beatLevel,
+                    effectiveIsDark = effectiveIsDark,
+                    seed = seed
+                )
                 item.label
             }
             is SequentialShowcaseItem.LiveGraph -> {
@@ -1707,6 +1858,14 @@ class PhpCanvasRenderer(
         )
         val matchedSemanticForHero = SmartIconMatcher.matchStrict(slideSubtitle)
             ?: SmartIconMatcher.matchStrict(slideTitle)
+            ?: customSpec?.visualLabel?.takeIf { it.isNotBlank() }?.let { SmartIconMatcher.matchStrict(it) }
+        val effectiveEmoji = GeminiCodeBlueprint.extractFirstEmoji(emojiFallback)
+            .ifBlank { GeminiCodeBlueprint.cleanToken(emojiFallback) }
+            .ifBlank { GeminiCodeBlueprint.extractFirstEmoji(slideTitle) }
+            .ifBlank { GeminiCodeBlueprint.extractFirstEmoji(slideSubtitle) }
+        val hasExplicitGeminiEmoji = effectiveEmoji.isNotBlank() &&
+            effectiveEmoji != "✨" && effectiveEmoji != "✦" && effectiveEmoji != "💡"
+        val heroFloatAmp = (stageMin * 0.032f).coerceAtLeast(5f)
         val brandActuallyInText = matchedPrimaryBrand != null &&
             matchedPrimaryBrand.keywords.any { kw -> kw.isNotBlank() && fullSlideHay.contains(kw.lowercase()) }
         val isMfsAppShowcase = uiMockupType == "app" &&
@@ -1909,24 +2068,35 @@ class PhpCanvasRenderer(
             logo != null && !(isStaleCfPlaceholder && (matchedExactForHero != null || matchedProductForHero != null || matchedGadgetForHero != null || matchedSemanticForHero != null)) -> {
                 val cleanLogoName = GeminiCodeBlueprint.cleanToken(logo.name)
                 val matched = PhpBrandCatalog.resolveBrands(cleanLogoName, "", maxCount = 1).firstOrNull()
-                val badgeSize = stageMin * 0.94f
+                val badgeSize = stageMin * 0.96f
                 val glowCol = matched?.primaryColor ?: parseSafeColor(logo.primaryHex) ?: primaryColor
                 drawLivingGlowAndSparkles(canvas, visualCx, visualCy, badgeSize * 0.50f, glowCol, globalTimeSec, beatLevel, enter, seed = 0.3f)
                 canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 0.3f)
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 0.3f, floatAmpPx = heroFloatAmp)
                 if (matched != null) {
                     AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, badgeSize, matched, globalTimeSec, hindSiliguri)
                     canvas.restore()
                     matched.displayName
                 } else {
-                    val customBrand = PhpBrandCatalog.getOrCreateCustomBrand(cleanLogoName.ifBlank { logo.glyph })
-                    val finalBrand = customBrand.copy(
-                        primaryColor = parseSafeColor(logo.primaryHex) ?: customBrand.primaryColor,
-                        secondaryColor = parseSafeColor(logo.secondaryHex) ?: customBrand.secondaryColor
-                    )
-                    AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, badgeSize, finalBrand, globalTimeSec, hindSiliguri)
-                    canvas.restore()
-                    finalBrand.displayName
+                    val polOrVec = SmartIconMatcher.matchStrict(cleanLogoName)
+                    if (polOrVec is MatchedIcon.Politics) {
+                        PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
+                            canvas = canvas, icon = polOrVec, cx = 0f, cy = 0f, boxSize = stageMin * 0.92f,
+                            t = globalTimeSec, beat = beatLevel, showBadgePill = false, phaseOffset = 0.3f,
+                            badgeTypeface = hindSiliguri ?: Typeface.DEFAULT_BOLD
+                        )
+                        canvas.restore()
+                        cleanLogoName.ifBlank { polOrVec.badgeText }
+                    } else {
+                        val customBrand = PhpBrandCatalog.getOrCreateCustomBrand(cleanLogoName.ifBlank { logo.glyph })
+                        val finalBrand = customBrand.copy(
+                            primaryColor = parseSafeColor(logo.primaryHex) ?: customBrand.primaryColor,
+                            secondaryColor = parseSafeColor(logo.secondaryHex) ?: customBrand.secondaryColor
+                        )
+                        AuthenticVectorAssets.drawOriginalBrandEmblem(canvas, 0f, 0f, badgeSize, finalBrand, globalTimeSec, hindSiliguri)
+                        canvas.restore()
+                        finalBrand.displayName
+                    }
                 }
             }
 
@@ -1974,13 +2144,13 @@ class PhpCanvasRenderer(
                 val exact = matchedExactForHero
                 drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.46f, matchedPrimaryBrand?.primaryColor ?: primaryColor, globalTimeSec, beatLevel, enter, seed = 0.7f)
                 canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 0.7f)
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 0.7f, floatAmpPx = heroFloatAmp)
                 ExactLogoResolver.drawResolvedIcon(
                     canvas = canvas,
                     icon = exact,
                     cx = 0f,
                     cy = 0f,
-                    size = stageMin * 0.86f,
+                    size = stageMin * 0.88f,
                     tf = hindSiliguri ?: Typeface.DEFAULT_BOLD,
                     drawTileBg = true,
                     t = globalTimeSec
@@ -1989,13 +2159,35 @@ class PhpCanvasRenderer(
                 exact.displayName
             }
 
+            // 5a1. Bangladesh Election Commission & Political Symbols (ধানের শীষ, নৌকা, দাঁড়িপাল্লা, লাঙ্গল, হাতপাখা, শাপলা, ট্রাক, ছাতা, কাস্তে, মশাল, ব্যালট বক্স...)
+            matchedSemanticForHero is MatchedIcon.Politics -> {
+                val pol = matchedSemanticForHero
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.48f, pol.glowHex, globalTimeSec, beatLevel, enter, seed = 0.9f)
+                canvas.save()
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 0.9f, floatAmpPx = heroFloatAmp)
+                PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
+                    canvas = canvas,
+                    icon = pol,
+                    cx = 0f,
+                    cy = 0f,
+                    boxSize = stageMin * 0.92f,
+                    t = globalTimeSec,
+                    beat = beatLevel,
+                    showBadgePill = false,
+                    phaseOffset = 0.25f,
+                    badgeTypeface = hindSiliguri ?: Typeface.DEFAULT_BOLD
+                )
+                canvas.restore()
+                GeminiCodeBlueprint.cleanToken(customSpec?.visualLabel.orEmpty().ifBlank { pol.badgeText })
+            }
+
             // 5a2. Colorful Bengali Grocery / Homemade Product illustration (subtitle-matched, LIVE animated!)
             matchedProductForHero != null -> {
                 val prod = matchedProductForHero
                 val half = stageMin * 0.43f
                 drawLivingGlowAndSparkles(canvas, visualCx, visualCy, half * 1.05f, prod.primaryColorOrAccent(), globalTimeSec, beatLevel, enter, seed = 1.1f)
                 canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 1.1f)
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 1.1f, floatAmpPx = heroFloatAmp)
                 fillPaint.shader = null
                 fillPaint.color = 0xFAFFFFFF.toInt()
                 val pRect = RectF(-half, -half, half, half)
@@ -2022,7 +2214,7 @@ class PhpCanvasRenderer(
                 val gKey = matchedGadgetForHero
                 drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.48f, primaryColor, globalTimeSec, beatLevel, enter, seed = 1.4f)
                 canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 1.4f)
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 1.4f, floatAmpPx = heroFloatAmp)
                 AuthenticVectorAssets.drawOriginalGadgetOrObject(canvas, 0f, 0f, stageMin * 0.98f, gKey, primaryColor, globalTimeSec)
                 canvas.restore()
                 GeminiCodeBlueprint.cleanToken(customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }.ifBlank { gKey.replaceFirstChar { it.uppercase() } })
@@ -2054,7 +2246,7 @@ class PhpCanvasRenderer(
                         canvas = canvas, cx = visualCx, cy = visualCy,
                         boxW = rect.width() * 0.90f, boxH = rect.height() * 0.78f,
                         kind = "app",
-                        brandGlyph = GeminiCodeBlueprint.cleanToken(emojiFallback).ifBlank { "★" },
+                        brandGlyph = effectiveEmoji.ifBlank { "★" },
                         title = verdictUi.buttonLabel.ifBlank { matchedProductForHero?.nameBn.orEmpty() }.ifBlank { "App Interface" },
                         ctaText = verdictUi.buttonLabel.ifBlank { "ক্লিক করুন →" },
                         accentColor = matchedPrimaryBrand?.primaryColor ?: primaryColor,
@@ -2072,12 +2264,34 @@ class PhpCanvasRenderer(
 
             // 7. Custom SVG Icon from Gemini (HUGE OPEN & LIVE animated draw-on trace!)
             customSvgIcon.isNotBlank() -> {
-                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.44f, primaryColor, globalTimeSec, beatLevel, enter, seed = 1.9f)
+                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.46f, primaryColor, globalTimeSec, beatLevel, enter, seed = 1.9f)
                 canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 1.9f)
-                drawLogoDrawOnTrace(canvas, customSvgIcon, stageMin * 0.82f, primaryColor, ((slideProgress - 0.04f) / 0.38f).coerceIn(0f, 1f))
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 1.9f, floatAmpPx = heroFloatAmp)
+                drawLogoDrawOnTrace(canvas, customSvgIcon, stageMin * 0.84f, primaryColor, ((slideProgress - 0.04f) / 0.38f).coerceIn(0f, 1f))
                 canvas.restore()
                 customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }
+            }
+
+            // 7a. Explicit Emoji Icon chosen by Gemini/Google AI Studio (BIG & LIVE animated right beside text slide box!)
+            hasExplicitGeminiEmoji -> {
+                drawLiveAnimatedEmojiShowcase(
+                    canvas = canvas,
+                    emoji = effectiveEmoji,
+                    cx = visualCx,
+                    cy = visualCy,
+                    stageMin = stageMin * 1.04f,
+                    accentColor = primaryColor,
+                    enter = enter,
+                    timeSec = globalTimeSec,
+                    beatLevel = beatLevel,
+                    effectiveIsDark = effectiveIsDark,
+                    seed = 2.1f
+                )
+                GeminiCodeBlueprint.cleanToken(
+                    customSpec?.visualLabel.orEmpty()
+                        .ifBlank { customSpec?.imageLabel.orEmpty() }
+                        .ifBlank { showcase.contextIcons.firstOrNull()?.label.orEmpty() }
+                )
             }
 
             // 7b. 473+ colorful handcrafted vector icons from SmartIconMatcher (subtitle-matched, LIVE animated!)
@@ -2085,13 +2299,13 @@ class PhpCanvasRenderer(
                 val matchedSemantic = matchedSemanticForHero
                 drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.46f, matchedSemantic.glowHex, globalTimeSec, beatLevel, enter, seed = 2.2f)
                 canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 2.2f)
+                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 2.2f, floatAmpPx = heroFloatAmp)
                 PremiumTechIconBoxRenderer.drawMatchedBoxedIcon(
                     canvas = canvas,
                     icon = matchedSemantic,
                     cx = 0f,
                     cy = 0f,
-                    boxSize = stageMin * 0.88f,
+                    boxSize = stageMin * 0.90f,
                     t = globalTimeSec,
                     beat = beatLevel,
                     showBadgePill = false,
@@ -2105,25 +2319,37 @@ class PhpCanvasRenderer(
             // 8. Matched context icon emoji (HUGE OPEN & LIVE animated!)
             showcase.contextIcons.isNotEmpty() -> {
                 val icon = showcase.contextIcons.first()
-                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.42f, primaryColor, globalTimeSec, beatLevel, enter, seed = 2.5f)
-                canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 2.5f, amplitudeScale = 1.15f)
-                badgeTextPaint.textSize = stageMin * 0.74f
-                val fm = badgeTextPaint.fontMetrics
-                canvas.drawText(icon.emoji, 0f, -(fm.ascent + fm.descent) / 2f, badgeTextPaint)
-                canvas.restore()
+                drawLiveAnimatedEmojiShowcase(
+                    canvas = canvas,
+                    emoji = icon.emoji,
+                    cx = visualCx,
+                    cy = visualCy,
+                    stageMin = stageMin * 1.02f,
+                    accentColor = icon.accentColor,
+                    enter = enter,
+                    timeSec = globalTimeSec,
+                    beatLevel = beatLevel,
+                    effectiveIsDark = effectiveIsDark,
+                    seed = 2.5f
+                )
                 customSpec?.visualLabel.orEmpty().ifBlank { icon.label }
             }
 
-            // 9. Gemini Emoji HUGE open (LIVE animated with float, pulse, glow & sparkles!)
-            emojiFallback.isNotBlank() -> {
-                drawLivingGlowAndSparkles(canvas, visualCx, visualCy, stageMin * 0.42f, primaryColor, globalTimeSec, beatLevel, enter, seed = 2.8f)
-                canvas.save()
-                applyLivingVisualMotion(canvas, visualCx, visualCy, enter, globalTimeSec, beatLevel, seed = 2.8f, amplitudeScale = 1.15f)
-                badgeTextPaint.textSize = stageMin * 0.74f
-                val fm = badgeTextPaint.fontMetrics
-                canvas.drawText(emojiFallback, 0f, -(fm.ascent + fm.descent) / 2f, badgeTextPaint)
-                canvas.restore()
+            // 9. Fallback Emoji (including sparkle/lightbulb or inline extracted emoji — BIG & LIVE animated!)
+            effectiveEmoji.isNotBlank() -> {
+                drawLiveAnimatedEmojiShowcase(
+                    canvas = canvas,
+                    emoji = effectiveEmoji,
+                    cx = visualCx,
+                    cy = visualCy,
+                    stageMin = stageMin * 1.02f,
+                    accentColor = primaryColor,
+                    enter = enter,
+                    timeSec = globalTimeSec,
+                    beatLevel = beatLevel,
+                    effectiveIsDark = effectiveIsDark,
+                    seed = 2.8f
+                )
                 customSpec?.visualLabel.orEmpty().ifBlank { customSpec?.imageLabel.orEmpty() }
             }
 
@@ -2261,7 +2487,8 @@ class PhpCanvasRenderer(
                 canvas.drawCircle(cx, iconCy, iconR, fillPaint)
                 badgeTextPaint.color = Color.WHITE
                 badgeTextPaint.textSize = iconR * 0.84f
-                canvas.drawText(brandGlyph.take(3), cx, iconCy + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+                val safeGlyphText = GeminiCodeBlueprint.extractFirstEmoji(brandGlyph).ifBlank { brandGlyph.take(3) }
+                canvas.drawText(safeGlyphText, cx, iconCy + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
             }
         }
 
