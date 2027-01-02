@@ -1665,6 +1665,44 @@ class VideoExporter(private val context: Context) {
             }
         }
 
+        // 2B. Subtle Scene-Matched Cinema Ambient Sound Bed (village breeze/birds, rain, market murmur, city night, newsroom tone)
+        if (slides.isNotEmpty()) {
+            val ambTypes = slides.map { slide ->
+                val dirAmb = com.example.phpstudio.BlueprintCustomSpec
+                    .fromJsonString(slide.phpCustomSpecJson)?.director?.ambience
+                AmbientSoundEngine.AmbientType.detectForScene(
+                    text = "${slide.headline} ${slide.text} ${slide.settingDetails} ${slide.phpBackdropKey}",
+                    explicitKey = dirAmb
+                )
+            }
+            if (ambTypes.any { it != AmbientSoundEngine.AmbientType.NONE }) {
+                val ambCache = HashMap<AmbientSoundEngine.AmbientType, ShortArray>()
+                val baseAmbGain = if (hasVoiceover) 0.045f else 0.095f
+                val ambWindowSamples = (targetSampleRate / 20).coerceAtLeast(1)
+                var ambSlideIdx = 0
+                for (i in 0 until totalSamples) {
+                    val ms = (i.toLong() * 1000L) / targetSampleRate
+                    while (ambSlideIdx < slides.lastIndex && ms >= slides[ambSlideIdx].endMs) {
+                        ambSlideIdx++
+                    }
+                    val activeAmb = ambTypes[ambSlideIdx]
+                    if (activeAmb == AmbientSoundEngine.AmbientType.NONE) continue
+                    val loop = ambCache.getOrPut(activeAmb) {
+                        val raw = AmbientSoundEngine.pcmFor(activeAmb)
+                        if (raw.isEmpty()) ShortArray(0)
+                        else resampleLinear(raw, AmbientSoundEngine.SAMPLE_RATE, targetSampleRate)
+                    }
+                    if (loop.isNotEmpty()) {
+                        val duck = if (hasVoiceover && duckCurve.isNotEmpty()) {
+                            duckCurve[(i / ambWindowSamples).coerceIn(0, duckCurve.lastIndex)]
+                        } else 1.0f
+                        mixFloat[i] += (loop[i % loop.size] / 32768f) * baseAmbGain * duck
+                        hasRealAudio = true
+                    }
+                }
+            }
+        }
+
         // 3. Studio DSP-Mastered Primary & Secondary SFX cues
         if (sfxEnabled && sfxVolume > 0.01f) {
             val sfxEngine = SfxEngine()

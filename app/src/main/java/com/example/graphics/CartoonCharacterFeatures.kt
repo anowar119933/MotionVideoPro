@@ -1009,17 +1009,39 @@ internal object CartoonCharacterFeatures {
                     12f, 156f, false, ink
                 )
             }
-            talk < 0.22f -> {
-                canvas.drawLine(-headR * 0.24f, mY, headR * 0.24f, mY, ink)
+            talk < 0.19f -> {
+                // Viseme 1: Bilabial closed consonant (ম/প/ব)
+                canvas.drawArc(
+                    RectF(-headR * 0.25f, mY - headR * 0.05f, headR * 0.25f, mY + headR * 0.09f),
+                    8f, 164f, false, ink
+                )
             }
-            vowelCycle in 1.2f..2.1f && talk >= 0.44f -> {
-                val rw = headR * (0.16f + 0.06f * talk)
-                val rh = headR * (0.20f + 0.08f * talk)
-                drawOutlinedOval(canvas, RectF(-rw, mY - rh * 0.7f, rw, mY + rh * 0.7f), MOUTH_DARK, fillPaint, ink)
+            vowelCycle < 0.9f && talk < 0.56f -> {
+                // Viseme 2: Narrow wide-corner EE/E (ই/ঈ/এ)
+                val mh = headR * (0.14f + 0.08f * talk)
+                val mRect = RectF(-headR * 0.31f, mY - mh * 0.52f, headR * 0.31f, mY + mh * 0.52f)
+                drawOutlinedRoundRect(canvas, mRect, mh, mh, MOUTH_DARK, fillPaint, ink)
+                fillPaint.color = Color.WHITE
+                canvas.drawRect(-headR * 0.23f, mY - mh * 0.36f, headR * 0.23f, mY + mh * 0.06f, fillPaint)
+            }
+            vowelCycle in 0.9f..1.75f && talk >= 0.30f -> {
+                // Viseme 3: Tight rounded OO (উ/ঊ)
+                val rw = headR * (0.12f + 0.04f * talk)
+                val rh = headR * (0.15f + 0.05f * talk)
+                drawOutlinedOval(canvas, RectF(-rw, mY - rh * 0.65f, rw, mY + rh * 0.65f), MOUTH_DARK, fillPaint, ink)
                 fillPaint.color = TONGUE_CORAL
-                canvas.drawCircle(0f, mY + rh * 0.26f, rw * 0.56f, fillPaint)
+                canvas.drawCircle(0f, mY + rh * 0.22f, rw * 0.50f, fillPaint)
+            }
+            vowelCycle in 1.75f..2.65f && talk >= 0.42f -> {
+                // Viseme 4: Tall rounded O (ও/অ)
+                val rw = headR * (0.17f + 0.05f * talk)
+                val rh = headR * (0.22f + 0.08f * talk)
+                drawOutlinedOval(canvas, RectF(-rw, mY - rh * 0.72f, rw, mY + rh * 0.72f), MOUTH_DARK, fillPaint, ink)
+                fillPaint.color = TONGUE_CORAL
+                canvas.drawCircle(0f, mY + rh * 0.28f, rw * 0.58f, fillPaint)
             }
             talk < 0.58f -> {
+                // Soft mid syllable
                 val mh = headR * (0.18f + 0.12f * talk)
                 val mRect = RectF(-headR * 0.28f, mY - mh * 0.55f, headR * 0.28f, mY + mh * 0.55f)
                 drawOutlinedRoundRect(canvas, mRect, mh, mh, MOUTH_DARK, fillPaint, ink)
@@ -1027,17 +1049,18 @@ internal object CartoonCharacterFeatures {
                 canvas.drawRect(-headR * 0.18f, mY - mh * 0.42f, headR * 0.18f, mY - mh * 0.12f, fillPaint)
             }
             else -> {
+                // Viseme 5: Wide expressive open AA (আ)
                 val mh = headR * (0.30f + 0.14f * talk)
-                val mRect = RectF(-headR * 0.32f, mY - mh * 0.45f, headR * 0.32f, mY + mh * 0.65f)
+                val mRect = RectF(-headR * 0.33f, mY - mh * 0.46f, headR * 0.33f, mY + mh * 0.66f)
                 val path = Path().apply {
                     addArc(mRect, 0f, 180f)
                     close()
                 }
                 drawOutlinedPath(canvas, path, MOUTH_DARK, fillPaint, ink)
                 fillPaint.color = Color.WHITE
-                canvas.drawRect(-headR * 0.22f, mY + mh * 0.05f, headR * 0.22f, mY + mh * 0.20f, fillPaint)
+                canvas.drawRect(-headR * 0.23f, mY + mh * 0.04f, headR * 0.23f, mY + mh * 0.20f, fillPaint)
                 fillPaint.color = TONGUE_CORAL
-                canvas.drawCircle(0f, mY + mh * 0.44f, headR * 0.11f, fillPaint)
+                canvas.drawCircle(0f, mY + mh * 0.44f, headR * 0.115f, fillPaint)
             }
         }
         ink.strokeWidth = prevW

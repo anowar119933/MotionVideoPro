@@ -373,6 +373,9 @@ data class BlueprintDirectorSpec(
     val positioning: String = "",    // desk_face_to_face | meeting_table | shop_counter | group_circle | stage_lineup | roleplay_duo
     val interaction: String = "",    // RoleplayPresetId key or Bengali hint
     val mood: String = "",
+    val grade: String = "",          // golden_hour | teal_orange | warm_doc | moody_night | newsroom | village_natural | none
+    val transition: String = "",     // cross_dissolve | light_leak | whip_pan | dip_black | zoom_cut | none
+    val ambience: String = "",       // village | rain | market | city | newsroom | none
     val showDecor: Boolean? = null,  // null = follow user's global toggle; true/false = explicit override
     val camera: BlueprintCameraSpec? = null,
     val cast: List<BlueprintActorSpec> = emptyList()
@@ -383,6 +386,9 @@ data class BlueprintDirectorSpec(
         put("positioning", positioning)
         put("interaction", interaction)
         put("mood", mood)
+        put("grade", grade)
+        put("transition", transition)
+        put("ambience", ambience)
         showDecor?.let { put("showDecor", it) }
         camera?.let { put("camera", it.toJson()) }
         if (cast.isNotEmpty()) {
@@ -416,6 +422,9 @@ data class BlueprintDirectorSpec(
                 positioning = obj.optString("positioning", obj.optString("stage_layout", obj.optString("blocking", ""))).trim().lowercase(),
                 interaction = obj.optString("interaction", obj.optString("roleplay", obj.optString("drama_action", ""))).trim().lowercase(),
                 mood = obj.optString("mood", "").trim().lowercase(),
+                grade = obj.optString("grade", obj.optString("color_grade", obj.optString("lut", ""))).trim().lowercase(),
+                transition = obj.optString("transition", obj.optString("cut", "")).trim().lowercase(),
+                ambience = obj.optString("ambience", obj.optString("ambient", obj.optString("room_tone", ""))).trim().lowercase(),
                 showDecor = showDecor,
                 camera = BlueprintCameraSpec.fromJson(obj.optJSONObject("camera")),
                 cast = castList
@@ -612,6 +621,9 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
         "positioning": "desk_face_to_face", # desk_face_to_face | meeting_table | shop_counter | group_circle | stage_lineup | roleplay_duo
         "interaction": "",         # optional 35 acting presets: bargaining, giving_money, handing_goods, serving_tea, handshake, salam, namaskar, whispering, kolakuli, emotional_hug, comforting_pat, blessing_head, hold_hand_stop, folded_apology, ear_hold_apology, kodombusi, kneeling_plea, pointing_scold, ear_pull, mocking_taunt, collar_grab, sulking_turn, help_elder_walk, help_fallen_up, give_medicine, offer_seat
         "cast_count": 2,
+        "grade": "golden_hour",    # 2027 cinema color grade: golden_hour | teal_orange | warm_doc | moody_night | newsroom | village_natural
+        "transition": "cross_dissolve", # cross_dissolve | light_leak | whip_pan | dip_black | zoom_cut
+        "ambience": "village",     # subtle real-world ambient bed: village | rain | market | city | newsroom | none
         "show_decor": False,       # False = clean cinematic (no cluttered arrows/cursor/extra hands); True = classic arrows & cursor
         "cast": [                  # EXACT WHO IS WHERE, FACING, POSE, EMOTION, SPEAKING & REACTION!
             {
@@ -1008,11 +1020,14 @@ Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 s
             obj.optBoolean("show_decor", obj.optBoolean("showDecor", false))
         } else null
         val topLetterbox = obj.optBoolean("letterbox", obj.optBoolean("cinema_bars", false))
+        val topGrade = obj.optString("grade", obj.optString("color_grade", obj.optString("lut", ""))).trim().lowercase()
+        val topTransition = obj.optString("transition", obj.optString("cut", "")).trim().lowercase()
+        val topAmbience = obj.optString("ambience", obj.optString("ambient", obj.optString("room_tone", ""))).trim().lowercase()
 
         val directorSpec = if (
             parsedDirectorBase != null || topCameraSpec != null || topCastList.isNotEmpty() ||
             topSceneMode.isNotBlank() || topInteraction.isNotBlank() || topPositioning.isNotBlank() ||
-            topShowDecor != null || topLetterbox
+            topShowDecor != null || topLetterbox || topGrade.isNotBlank() || topTransition.isNotBlank() || topAmbience.isNotBlank()
         ) {
             val baseCam = parsedDirectorBase?.camera ?: topCameraSpec
             val mergedCam = if (topLetterbox && baseCam != null) baseCam.copy(letterbox = true)
@@ -1024,6 +1039,9 @@ Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 s
                 positioning = parsedDirectorBase?.positioning?.ifBlank { topPositioning } ?: topPositioning,
                 interaction = parsedDirectorBase?.interaction?.ifBlank { topInteraction } ?: topInteraction,
                 mood = parsedDirectorBase?.mood.orEmpty(),
+                grade = parsedDirectorBase?.grade?.ifBlank { topGrade } ?: topGrade,
+                transition = parsedDirectorBase?.transition?.ifBlank { topTransition } ?: topTransition,
+                ambience = parsedDirectorBase?.ambience?.ifBlank { topAmbience } ?: topAmbience,
                 showDecor = parsedDirectorBase?.showDecor ?: topShowDecor,
                 camera = mergedCam,
                 cast = mergedCast

@@ -768,7 +768,7 @@ object FullBodyCharacterRig {
             expression == CharacterExpression.WIPING_TEARS -> 10f + sin(t * 3.6f) * 3.0f
             expression == CharacterExpression.WHISPERING_PLOT -> -9f + sin(t * 3.0f) * 2.5f
             expression == CharacterExpression.COMFORTING_CARE -> -5f + sin(t * 2.0f) * 2.0f
-            !isSpeaking -> sin(t * 1.9f) * 3.0f
+            !isSpeaking -> sin(t * 1.9f) * 3.0f + sin(t * 0.72f) * 2.2f
             expression == CharacterExpression.HAPPY -> sin(t * 4f) * 3.8f
             expression == CharacterExpression.SHOCKED -> sin(t * 10f) * 2.5f
             expression == CharacterExpression.SERIOUS -> 0f
@@ -783,7 +783,12 @@ object FullBodyCharacterRig {
         canvas.translate(0f, headCy)
         canvas.rotate(nodTilt)
 
+        // Subtle secondary cloth/hair breeze sway for lifelike motion
+        val hairBreeze = sin(t * 1.85f + 0.6f) * 2.2f + (if (walking) sin(t * 6.5f) * 2.6f else 0f)
+        canvas.save()
+        canvas.rotate(hairBreeze * 0.65f, 0f, -headR * 0.35f)
         drawHeadBackLayer(canvas, spec, headR, hairStyle, paint, ink, path)
+        canvas.restore()
         if (spec.headgear != Headgear.HIJAB && spec.headgear != Headgear.SAREE_PALLU && spec.headgear != Headgear.VEIL_GHOMTA) {
             drawEars(canvas, headR, skinColor, paint, ink)
         }

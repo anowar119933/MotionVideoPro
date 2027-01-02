@@ -17,6 +17,7 @@ import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import com.example.data.AppScreenshotManager
 import com.example.data.BengaliKeywordMatcher
 import com.example.data.CastDirector
 import com.example.data.CastMode
@@ -25,11 +26,14 @@ import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
 import com.example.data.MotionSlide
 import com.example.data.ProductCatalog
+import com.example.data.PromoAssetManager
 import com.example.data.RoleplayCatalog
 import com.example.data.ScriptGenderGuard
+import com.example.graphics.CinemaFilmLookEngine
 import com.example.graphics.CinematicCameraEngine
 import com.example.graphics.ExactLogoResolver
 import com.example.graphics.FullBodyCharacterRig
+import com.example.graphics.KineticTypographyRenderer
 import com.example.graphics.MatchedIcon
 import com.example.graphics.PremiumTechIconBoxRenderer
 import com.example.graphics.ProductItemIllustrations
@@ -249,18 +253,29 @@ class PhpCanvasRenderer(
                 intensity = (directorSpec?.camera?.intensity ?: 0.65f).coerceIn(0.4f, 0.9f)
             )
         }
-        DynamicWorldBackdrops.drawAnimatedWorldBackdrop(
-            canvas = canvas,
-            w = w,
-            h = h,
-            backdrop = backdrop,
-            theme = theme,
+        val activeFilmGrade = CinemaFilmLookEngine.resolveGrade(
+            explicitKey = directorSpec?.grade,
             sceneHint = sceneMoodHint,
-            slideIndex = slideIndex,
-            timeSec = globalTimeSec,
-            beatLevel = beatLevel
+            isDark = effectiveIsDark
         )
+        val hybridPhoto = resolveHybridPhotoBitmap(slide, context)
+        if (hybridPhoto != null && !hybridPhoto.isRecycled) {
+            drawKenBurnsPhotoLayer(canvas, w, h, hybridPhoto, slideProgress, globalTimeSec, effectiveIsDark)
+        } else {
+            DynamicWorldBackdrops.drawAnimatedWorldBackdrop(
+                canvas = canvas,
+                w = w,
+                h = h,
+                backdrop = backdrop,
+                theme = theme,
+                sceneHint = sceneMoodHint,
+                slideIndex = slideIndex,
+                timeSec = globalTimeSec,
+                beatLevel = beatLevel
+            )
+        }
         if (cleanCinemaMode && !showDecor) {
+            CinemaFilmLookEngine.drawAtmosphericDepthLayer(canvas, w, h, activeFilmGrade, globalTimeSec, slideProgress)
             canvas.restore()
             CinematicCameraEngine.drawCinemaOverlay(
                 canvas = canvas,
@@ -554,22 +569,39 @@ class PhpCanvasRenderer(
         // Auto-sized BIG subtitle text strictly fitted to fill the remaining card box height & width
         val subAvailH = max(48f, (subTargetRect.bottom - innerPadY) - subCursorY)
         val subReveal = ((slideProgress - 0.16f) / 0.40f).coerceIn(0f, 1f)
-        drawFittedBoxText(
-            canvas = canvas,
-            text = subtitle,
-            left = subTextLeft,
-            top = subCursorY,
-            maxWidth = subTextW,
-            maxHeight = subAvailH,
-            maxTextSize = min(subAvailH * 0.38f, minDim * 0.105f),
-            minTextSize = minDim * 0.025f,
-            color = textSecondary,
-            alignment = Layout.Alignment.ALIGN_NORMAL,
-            bold = true,
-            revealProgress = subReveal,
-            accentColor = primaryColor,
-            globalTimeSec = globalTimeSec
-        )
+        if (cleanCinemaMode && !showDecor) {
+            KineticTypographyRenderer.drawKaraokeCaption(
+                canvas = canvas,
+                rawText = subtitle,
+                rect = RectF(subTextLeft, subCursorY, subTextLeft + subTextW, subCursorY + subAvailH),
+                slideProgress = slideProgress,
+                beatLevel = beatLevel,
+                globalTimeSec = globalTimeSec,
+                accentColor = primaryColor,
+                baseTextColor = textSecondary,
+                maxTextSize = min(subAvailH * 0.36f, minDim * 0.095f),
+                minTextSize = minDim * 0.025f,
+                typeface = badgeTextPaint.typeface ?: Typeface.DEFAULT_BOLD,
+                centered = false
+            )
+        } else {
+            drawFittedBoxText(
+                canvas = canvas,
+                text = subtitle,
+                left = subTextLeft,
+                top = subCursorY,
+                maxWidth = subTextW,
+                maxHeight = subAvailH,
+                maxTextSize = min(subAvailH * 0.38f, minDim * 0.105f),
+                minTextSize = minDim * 0.025f,
+                color = textSecondary,
+                alignment = Layout.Alignment.ALIGN_NORMAL,
+                bold = true,
+                revealProgress = subReveal,
+                accentColor = primaryColor,
+                globalTimeSec = globalTimeSec
+            )
+        }
 
         canvas.restore() // end clipPath
         // Subtle rim-gripping cartoon hands on the outer card edge (Classic decor mode only)
@@ -839,6 +871,14 @@ class PhpCanvasRenderer(
                 globalTimeSec = globalTimeSec
             )
         }
+
+        // 9. 2027 Optical Finish: Foreground parallax bokeh, film LUT color wash + 2-3% grain, and smooth cross-slide transition!
+        if (cleanCinemaMode && !showDecor) {
+            CinemaFilmLookEngine.drawForegroundParallaxLayer(canvas, w, h, activeFilmGrade, globalTimeSec, slideProgress, isPortrait)
+            CinemaFilmLookEngine.drawFilmGradeAndGrain(canvas, w, h, activeFilmGrade, globalTimeSec, grainAlpha = 7)
+            val trans = CinemaFilmLookEngine.resolveTransition(directorSpec?.transition, slideIndex, isDrama = false)
+            CinemaFilmLookEngine.drawSlideTransition(canvas, w, h, slideProgress, trans, primaryColor)
+        }
     }
 
     @Volatile
@@ -927,17 +967,28 @@ class PhpCanvasRenderer(
         )
 
         val sceneMoodHint = "$title $subtitle ${customSpec?.sceneDescription.orEmpty()} $backdropKey"
-        DynamicWorldBackdrops.drawAnimatedWorldBackdrop(
-            canvas = canvas,
-            w = w,
-            h = h,
-            backdrop = backdrop,
-            theme = theme,
+        val activeFilmGrade = CinemaFilmLookEngine.resolveGrade(
+            explicitKey = director?.grade,
             sceneHint = sceneMoodHint,
-            slideIndex = slideIndex,
-            timeSec = globalTimeSec,
-            beatLevel = beatLevel
+            isDark = effectiveIsDark
         )
+        val hybridPhoto = resolveHybridPhotoBitmap(slide, context)
+        if (hybridPhoto != null && !hybridPhoto.isRecycled) {
+            drawKenBurnsPhotoLayer(canvas, w, h, hybridPhoto, slideProgress, globalTimeSec, effectiveIsDark)
+        } else {
+            DynamicWorldBackdrops.drawAnimatedWorldBackdrop(
+                canvas = canvas,
+                w = w,
+                h = h,
+                backdrop = backdrop,
+                theme = theme,
+                sceneHint = sceneMoodHint,
+                slideIndex = slideIndex,
+                timeSec = globalTimeSec,
+                beatLevel = beatLevel
+            )
+        }
+        CinemaFilmLookEngine.drawAtmosphericDepthLayer(canvas, w, h, activeFilmGrade, globalTimeSec, slideProgress)
 
         // Subtle atmospheric floor shadow anchoring actors firmly to the world
         val stageTop = h * if (isPortrait) 0.14f else 0.10f
@@ -965,7 +1016,8 @@ class PhpCanvasRenderer(
                         globalTimeSec = globalTimeSec,
                         slideProgress = slideProgress,
                         beatLevel = beatLevel,
-                        accentColor = primaryColor
+                        accentColor = primaryColor,
+                        rimColor = CinemaFilmLookEngine.rimLightColorFor(activeFilmGrade)
                     )
                 }
                 matchedPreset != null -> {
@@ -1074,21 +1126,24 @@ class PhpCanvasRenderer(
 
         val textPad = subBarH * 0.16f
         val lineText = subtitle.ifBlank { title }
-        drawFittedBoxText(
+        KineticTypographyRenderer.drawKaraokeCaption(
             canvas = canvas,
-            text = lineText,
-            left = subBarRect.left + textPad,
-            top = subBarRect.top + (if (activeSpeakerName.isNotBlank()) textPad * 1.18f else textPad * 0.6f),
-            maxWidth = subBarRect.width() - textPad * 2f,
-            maxHeight = subBarRect.height() - textPad * 1.4f,
-            maxTextSize = min(subBarH * 0.32f, minDim * 0.056f),
-            minTextSize = minDim * 0.022f,
-            color = Color.WHITE,
-            alignment = Layout.Alignment.ALIGN_CENTER,
-            bold = true,
-            revealProgress = ((slideProgress - 0.05f) / 0.24f).coerceIn(0f, 1f),
+            rawText = lineText,
+            rect = RectF(
+                subBarRect.left + textPad,
+                subBarRect.top + (if (activeSpeakerName.isNotBlank()) textPad * 1.18f else textPad * 0.6f),
+                subBarRect.right - textPad,
+                subBarRect.bottom - textPad * 0.45f
+            ),
+            slideProgress = slideProgress,
+            beatLevel = beatLevel,
+            globalTimeSec = globalTimeSec,
             accentColor = primaryColor,
-            globalTimeSec = globalTimeSec
+            baseTextColor = Color.WHITE,
+            maxTextSize = min(subBarH * 0.34f, minDim * 0.056f),
+            minTextSize = minDim * 0.022f,
+            typeface = badgeTextPaint.typeface ?: Typeface.DEFAULT_BOLD,
+            centered = true
         )
         canvas.restore()
 
@@ -1107,6 +1162,55 @@ class PhpCanvasRenderer(
             val outroAlpha = easeOutCubic(((slideProgress - 0.65f) / 0.18f).coerceIn(0f, 1f))
             drawChannelOutroOverlay(canvas, w, h, "", theme, outroAlpha, minDim, context, globalTimeSec)
         }
+
+        // 7. 2027 Optical Finish: Foreground parallax bokeh, film LUT color wash + 2-3% grain, and smooth cross-slide transition!
+        CinemaFilmLookEngine.drawForegroundParallaxLayer(canvas, w, h, activeFilmGrade, globalTimeSec, slideProgress, isPortrait)
+        CinemaFilmLookEngine.drawFilmGradeAndGrain(canvas, w, h, activeFilmGrade, globalTimeSec, grainAlpha = 8)
+        val trans = CinemaFilmLookEngine.resolveTransition(director?.transition, slideIndex, isDrama = true)
+        CinemaFilmLookEngine.drawSlideTransition(canvas, w, h, slideProgress, trans, primaryColor)
+    }
+
+    /**
+     * Resolves an optional user-picked real photo/screenshot for Hybrid Real Photo + 2D Motion scenes
+     * (zero extra storage permissions — reuses existing Photo Picker stores).
+     */
+    private fun resolveHybridPhotoBitmap(slide: MotionSlide, context: android.content.Context?): Bitmap? {
+        if (context == null) return null
+        if (slide.promoUseCustomImage && slide.promoImageIndex >= 0) {
+            PromoAssetManager.getProductBitmapAt(context, slide.promoImageIndex)?.let { return it }
+        }
+        if (slide.promoProductKey.isNotBlank() && slide.promoEnabled) {
+            PromoAssetManager.getProductBitmap(context)?.let { return it }
+        }
+        if (slide.sceneId.startsWith("photo_")) {
+            val id = slide.sceneId.removePrefix("photo_")
+            AppScreenshotManager.getBitmap(id, context)?.let { return it }
+        }
+        return null
+    }
+
+    private fun drawKenBurnsPhotoLayer(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        bmp: Bitmap,
+        slideProgress: Float,
+        globalTimeSec: Float,
+        isDark: Boolean
+    ) {
+        val bw = bmp.width.toFloat().coerceAtLeast(1f)
+        val bh = bmp.height.toFloat().coerceAtLeast(1f)
+        val baseScale = max(w / bw, h / bh) * (1.03f + slideProgress * 0.08f)
+        val drawW = bw * baseScale
+        val drawH = bh * baseScale
+        val driftX = sin(globalTimeSec * 0.35f) * (drawW - w) * 0.25f
+        val left = (w - drawW) * 0.5f + driftX
+        val top = (h - drawH) * 0.5f
+        canvas.drawBitmap(bmp, null, RectF(left, top, left + drawW, top + drawH), null)
+        // Soft cinematic scrim so foreground actors & Bengali captions stay crystal sharp
+        fillPaint.shader = null
+        fillPaint.color = withAlpha(0xFF020617.toInt(), if (isDark) 132 else 92)
+        canvas.drawRect(0f, 0f, w, h, fillPaint)
     }
 
     /**
@@ -1120,7 +1224,8 @@ class PhpCanvasRenderer(
         globalTimeSec: Float,
         slideProgress: Float,
         beatLevel: Float,
-        accentColor: Int
+        accentColor: Int,
+        rimColor: Int = 0xFFFFE0B2.toInt()
     ) {
         val orderedCast = cast.take(8).sortedBy { actor ->
             when (actor.position) {
@@ -1201,9 +1306,16 @@ class PhpCanvasRenderer(
                 glowPaint.shader = null
             }
 
-            // Soft contact shadow
-            fillPaint.color = 0x55000000
-            canvas.drawOval(RectF(actorX - actorH * 0.24f, floorY - 7f, actorX + actorH * 0.24f, floorY + 7f), fillPaint)
+            // Realistic double contact shadow + scene-matched directional rim glow
+            CinemaFilmLookEngine.drawActorGroundedShadowAndRim(
+                canvas = canvas,
+                cx = actorX,
+                cy = cy,
+                floorY = floorY,
+                actorHeight = actorH,
+                rimColor = rimColor,
+                isSpeaker = actor.speaking
+            )
 
             val shouldFlipLeft = actor.facing == "left" || (actor.facing != "right" && actor.facing != "camera" && slotXRatio > 0.54f)
             canvas.save()
