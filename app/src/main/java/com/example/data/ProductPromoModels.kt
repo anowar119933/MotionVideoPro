@@ -8,6 +8,12 @@ enum class CinemaCameraMode(val key: String, val labelBn: String) {
     AUTO("auto", "অটো সিনেমা ক্যামেরা"),
     WIDE_ESTABLISHING("wide_establishing", "ওয়াইড এস্টাবলিশিং শট"),
     KEN_BURNS_PUSH_IN("push_in", "স্লো জুম ইন (Push-In)"),
+    DOLLY_PULL_OUT("dolly_out", "ডলি পুল-আউট (Zoom Out)"),
+    DRONE_AERIAL("drone_aerial", "ড্রোন এরিয়াল শট"),
+    LOW_ANGLE_HERO("low_angle", "লো-অ্যাঙ্গেল হিরো শট"),
+    HIGH_ANGLE_OVERVIEW("high_angle", "হাই-অ্যাঙ্গেল ওভারভিউ"),
+    ORBIT_REVEAL("orbit_reveal", "অরবিট রিভিল শট"),
+    WHIP_PAN("whip_pan", "হুইপ প্যান (দ্রুত ঘোরানো)"),
     SPEAKER_FOCUS_PAN("speaker_pan", "স্পিকার ফোকাস প্যান"),
     DRAMATIC_CLOSEUP_ZOOM("dramatic_zoom", "ড্রামাটিক ক্লোজ-আপ জুম"),
     WALK_TRACKING_SHOT("walk_track", "হাঁটার ট্র্যাকিং শট"),
@@ -15,8 +21,24 @@ enum class CinemaCameraMode(val key: String, val labelBn: String) {
 
     companion object {
         fun fromKey(key: String): CinemaCameraMode =
-            entries.firstOrNull { it.key.equals(key, ignoreCase = true) || it.name.equals(key, ignoreCase = true) }
-                ?: AUTO
+            entries.firstOrNull {
+                it.key.equals(key, ignoreCase = true) ||
+                    it.name.equals(key, ignoreCase = true)
+            } ?: when (key.trim().lowercase()) {
+                "drone", "aerial", "drone_shot", "bird_eye", "birds_eye" -> DRONE_AERIAL
+                "low", "hero", "low_angle_shot" -> LOW_ANGLE_HERO
+                "high", "top_down", "top", "overhead", "high_angle_shot" -> HIGH_ANGLE_OVERVIEW
+                "zoom_out", "pull_out", "dolly_pull_out" -> DOLLY_PULL_OUT
+                "orbit", "arc", "pan_orbit" -> ORBIT_REVEAL
+                "whip", "fast_pan" -> WHIP_PAN
+                "zoom_in", "dolly_in", "dolly_push_in", "ken_burns" -> KEN_BURNS_PUSH_IN
+                "closeup", "close_up", "dramatic", "dramatic_closeup" -> DRAMATIC_CLOSEUP_ZOOM
+                "pan", "speaker", "speaker_focus", "turn_pan" -> SPEAKER_FOCUS_PAN
+                "track", "tracking", "walk", "walk_tracking" -> WALK_TRACKING_SHOT
+                "wide", "establishing", "master" -> WIDE_ESTABLISHING
+                "shake", "hand_held" -> HANDHELD_CINEMA
+                else -> AUTO
+            }
     }
 }
 

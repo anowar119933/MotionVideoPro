@@ -122,9 +122,14 @@ fun CinemaAndPromoStudioDialog(
             ?: Typeface.DEFAULT_BOLD
     }
 
+    val initialCustomSpec = remember(activeSlide?.phpCustomSpecJson) {
+        com.example.phpstudio.BlueprintCustomSpec.fromJsonString(activeSlide?.phpCustomSpecJson)
+    }
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedCameraMode by remember { mutableStateOf(CinemaCameraMode.fromKey(activeSlide?.cinemaModeKey.orEmpty())) }
     var letterboxEnabled by remember { mutableStateOf(activeSlide?.cinemaLetterbox ?: false) }
+    var selectedSceneMode by remember { mutableStateOf(initialCustomSpec?.director?.sceneMode.orEmpty()) }
+    var showClassicDecor by remember { mutableStateOf(initialCustomSpec?.director?.showDecor ?: false) }
 
     var promoEnabled by remember { mutableStateOf(activeSlide?.promoEnabled ?: false) }
     var selectedProduct by remember { mutableStateOf(PromoProductType.fromKey(activeSlide?.promoProductKey.orEmpty())) }
@@ -345,6 +350,23 @@ fun CinemaAndPromoStudioDialog(
                     when (selectedTab) {
                         0 -> {
                             ToggleCardRow("2.39:1 লেটারবক্স (Cinema Bars)", "উপরে ও নিচে সিনেমাটিক কালো বার", letterboxEnabled, { letterboxEnabled = it }, "cinema_letterbox_switch")
+                            ToggleCardRow("ক্লাসিক তীর ও কার্সর (Classic Decor)", "বন্ধ থাকলে স্লাইড পরিষ্কার ও সিনেমাটিক দেখাবে", showClassicDecor, { showClassicDecor = it }, "cinema_classic_decor_switch")
+                            Text("ডিরেক্টর সিন মোড (Scene Mode)", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            val sceneModes = listOf(
+                                "" to "অটো ডিরেক্টর",
+                                "clean_cinema" to "ক্লিন সিনেমা",
+                                "drama_stage" to "নাটক স্টেজ",
+                                "classic" to "ক্লাসিক স্লাইড"
+                            )
+                            sceneModes.chunked(2).forEach { pair ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    pair.forEach { (key, label) ->
+                                        ChipChoice(label, selectedSceneMode == key, CyanPrimary, Modifier.weight(1f), "scene_mode_${key.ifBlank { "auto" }}") {
+                                            selectedSceneMode = key
+                                        }
+                                    }
+                                }
+                            }
                             Text("ক্যামেরা মুভমেন্ট ও জুম মোড", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             CinemaCameraMode.entries.chunked(2).forEach { pair ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -553,10 +575,23 @@ fun CinemaAndPromoStudioDialog(
                     Button(
                         onClick = {
                             if (activeSlide != null) {
+                                val existingSpec = com.example.phpstudio.BlueprintCustomSpec.fromJsonString(activeSlide.phpCustomSpecJson)
+                                    ?: com.example.phpstudio.BlueprintCustomSpec()
+                                val existingDir = existingSpec.director ?: com.example.phpstudio.BlueprintDirectorSpec()
+                                val updatedDir = existingDir.copy(
+                                    sceneMode = selectedSceneMode,
+                                    showDecor = if (selectedSceneMode == "classic") true else showClassicDecor,
+                                    camera = (existingDir.camera ?: com.example.phpstudio.BlueprintCameraSpec()).copy(
+                                        mode = selectedCameraMode.key,
+                                        letterbox = letterboxEnabled
+                                    )
+                                )
+                                val updatedSpecJson = existingSpec.copy(director = updatedDir).toJsonString()
                                 onApplySlideUpdate(
                                     activeSlide.copy(
                                         cinemaModeKey = selectedCameraMode.key,
                                         cinemaLetterbox = letterboxEnabled,
+                                        phpCustomSpecJson = updatedSpecJson,
                                         promoEnabled = promoEnabled,
                                         promoProductKey = if (promoEnabled) selectedProduct.key else "",
                                         promoOfferKey = if (promoEnabled) selectedOffer.key else "",

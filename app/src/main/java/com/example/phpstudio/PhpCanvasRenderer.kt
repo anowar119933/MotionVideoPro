@@ -25,13 +25,17 @@ import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
 import com.example.data.MotionSlide
 import com.example.data.ProductCatalog
+import com.example.data.RoleplayCatalog
 import com.example.data.ScriptGenderGuard
+import com.example.graphics.CinematicCameraEngine
 import com.example.graphics.ExactLogoResolver
 import com.example.graphics.FullBodyCharacterRig
 import com.example.graphics.MatchedIcon
 import com.example.graphics.PremiumTechIconBoxRenderer
 import com.example.graphics.ProductItemIllustrations
 import com.example.graphics.ResolvedIcon
+import com.example.graphics.RoleplayInteractionRenderer
+import com.example.graphics.ScenePositioningRenderer
 import com.example.graphics.SmartIconMatcher
 import kotlin.math.PI
 import kotlin.math.abs
@@ -117,7 +121,8 @@ class PhpCanvasRenderer(
         overallProgress: Float = slideProgress,
         context: android.content.Context? = null,
         isEmptyState: Boolean = false,
-        showCharacters: Boolean = true
+        showCharacters: Boolean = true,
+        cleanCinemaMode: Boolean = true
     ) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -193,8 +198,57 @@ class PhpCanvasRenderer(
             primaryColor
         )
 
-        // 1. Dynamic animated rotating scenic backdrop (changes automatically on every slide!)
+        // Determine clean cinema vs classic full-decor vs full Drama Director stage mode
+        val directorSpec = customSpec?.director
+        val isDramaMode = isDramaStageScene(slide, customSpec)
+        val showDecor = resolveShowDecor(cleanCinemaMode, customSpec)
+        subtleFxMode = cleanCinemaMode && !showDecor
+
+        // Route story / dialogue / roleplay / directed-cast scenes through the live Cinema & Drama Stage!
+        if (isDramaMode) {
+            renderDramaDirectorFrame(
+                canvas = canvas,
+                w = w,
+                h = h,
+                minDim = minDim,
+                isPortrait = isPortrait,
+                slide = slide,
+                title = title,
+                subtitle = subtitle,
+                backdrop = backdrop,
+                backdropKey = backdropKey,
+                theme = theme,
+                customSpec = customSpec,
+                showcase = showcase,
+                verdictUi = verdictUi,
+                primaryColor = primaryColor,
+                secondaryColor = secondaryColor,
+                effectiveIsDark = effectiveIsDark,
+                slideProgress = slideProgress,
+                globalTimeSec = globalTimeSec,
+                beatLevel = beatLevel,
+                slideIndex = slideIndex,
+                overallProgress = overallProgress,
+                isFinalSlide = isFinalSlide,
+                context = context,
+                showCharacters = showCharacters
+            )
+            return
+        }
+
+        // 1. Dynamic animated rotating scenic backdrop (with smooth cinema camera depth in Clean Mode!)
         val sceneMoodHint = "$title $subtitle ${customSpec?.sceneDescription.orEmpty()} $backdropKey"
+        if (cleanCinemaMode && !showDecor) {
+            CinematicCameraEngine.applyCameraTransform(
+                canvas = canvas,
+                w = w,
+                h = h,
+                slide = slide,
+                progress = slideProgress,
+                t = globalTimeSec,
+                intensity = (directorSpec?.camera?.intensity ?: 0.65f).coerceIn(0.4f, 0.9f)
+            )
+        }
         DynamicWorldBackdrops.drawAnimatedWorldBackdrop(
             canvas = canvas,
             w = w,
@@ -206,6 +260,16 @@ class PhpCanvasRenderer(
             timeSec = globalTimeSec,
             beatLevel = beatLevel
         )
+        if (cleanCinemaMode && !showDecor) {
+            canvas.restore()
+            CinematicCameraEngine.drawCinemaOverlay(
+                canvas = canvas,
+                w = w,
+                h = h,
+                letterboxEnabled = slide.cinemaLetterbox || directorSpec?.camera?.letterbox == true,
+                dramaIntensity = 0.22f
+            )
+        }
 
         // Determine alternating side per scene (unless Gemini explicitly overrides)
         val subtitleOnLeft = when (customSpec?.side?.lowercase()) {
@@ -508,8 +572,8 @@ class PhpCanvasRenderer(
         )
 
         canvas.restore() // end clipPath
-        // Subtle rim-gripping cartoon hands on the outer card edge while Character 1 carries & supports it
-        if (presenterSkins != null && !isPortrait) {
+        // Subtle rim-gripping cartoon hands on the outer card edge (Classic decor mode only)
+        if (showDecor && presenterSkins != null && !isPortrait) {
             drawCarrierRimHands(
                 canvas = canvas,
                 rect = subTargetRect,
@@ -548,8 +612,8 @@ class PhpCanvasRenderer(
             glowPaint.shader = null
         }
 
-        // Subtle audio-reactive EQ ring only on click highlight
-        if (zoomP > 0.15f) {
+        // Subtle audio-reactive EQ ring (Classic decor mode only — keeps Clean Mode crisp & breathable)
+        if (showDecor && zoomP > 0.15f) {
             drawAudioEqRing(
                 canvas = canvas,
                 cx = visTargetRect.centerX(),
@@ -638,8 +702,8 @@ class PhpCanvasRenderer(
             canvas.restore()
         }
 
-        // Animated Computer Mouse Cursor gliding onto the logo/visual and clicking to zoom!
-        if (slideProgress >= 0.24f && slideProgress <= 0.95f) {
+        // Animated Computer Mouse Cursor gliding onto the logo/visual (Classic decor mode only)
+        if (showDecor && slideProgress >= 0.24f && slideProgress <= 0.95f) {
             val startX = if (subtitleOnLeft) visTargetRect.right + minDim * 0.05f else visTargetRect.left - minDim * 0.05f
             val startY = visTargetRect.bottom + minDim * 0.04f
             val clickX = visualCx + min(visTargetRect.width(), visTargetRect.height()) * 0.08f
@@ -693,9 +757,8 @@ class PhpCanvasRenderer(
             }
         }
 
-        // Subtle rim-gripping cartoon hands on the outer visual banner edge while carrying in,
-        // transitioning cleanly into a pointing hand gesturing straight at the logo/banner once set down!
-        if (presenterSkins != null && !isPortrait) {
+        // Subtle rim-gripping / pointing cartoon hands (Classic decor mode only)
+        if (showDecor && presenterSkins != null && !isPortrait) {
             if (isCarryingWalk) {
                 drawCarrierRimHands(
                     canvas = canvas,
@@ -719,23 +782,24 @@ class PhpCanvasRenderer(
         }
         canvas.restore() // end visSlideX
 
-        // 5B. BOLD MULTI-COLORED CURVED PEN-FLOW ARROWS:
-        // Title Card Box -> Open Icon/Logo/Image Showcase -> Subtitle Card Box
-        drawCurvedFlowArrows(
-            canvas = canvas,
-            titleRect = titleRect,
-            subRect = subTargetRect,
-            visRect = visTargetRect,
-            visualCx = visualCx,
-            visualCy = visualCy,
-            subtitleOnLeft = subtitleOnLeft,
-            effectiveIsDark = effectiveIsDark,
-            slideProgress = slideProgress,
-            globalTimeSec = globalTimeSec,
-            minDim = minDim,
-            canvasWidth = w,
-            compactOuterArc = showCharacters && !isPortrait
-        )
+        // 5B. BOLD MULTI-COLORED CURVED PEN-FLOW ARROWS (Classic decor mode only)
+        if (showDecor) {
+            drawCurvedFlowArrows(
+                canvas = canvas,
+                titleRect = titleRect,
+                subRect = subTargetRect,
+                visRect = visTargetRect,
+                visualCx = visualCx,
+                visualCy = visualCy,
+                subtitleOnLeft = subtitleOnLeft,
+                effectiveIsDark = effectiveIsDark,
+                slideProgress = slideProgress,
+                globalTimeSec = globalTimeSec,
+                minDim = minDim,
+                canvasWidth = w,
+                compactOuterArc = showCharacters && !isPortrait
+            )
+        }
 
         // 6. Watermark-free output (no Cashflow corner logo)
 
@@ -774,6 +838,398 @@ class PhpCanvasRenderer(
                 context = context,
                 globalTimeSec = globalTimeSec
             )
+        }
+    }
+
+    @Volatile
+    private var subtleFxMode: Boolean = false
+
+    private fun isDramaStageScene(slide: MotionSlide, customSpec: BlueprintCustomSpec?): Boolean {
+        val dirMode = customSpec?.director?.sceneMode?.trim()?.lowercase().orEmpty()
+        return when (dirMode) {
+            "drama_stage", "drama", "cinema_drama", "roleplay", "story_stage" -> true
+            "clean_cinema", "clean", "classic", "slide" -> false
+            else -> {
+                val dir = customSpec?.director
+                (dir?.cast?.isNotEmpty() == true) ||
+                    (dir?.interaction?.isNotBlank() == true) ||
+                    slide.roleplayPresetKey.isNotBlank()
+            }
+        }
+    }
+
+    private fun resolveShowDecor(cleanCinemaMode: Boolean, customSpec: BlueprintCustomSpec?): Boolean {
+        return customSpec?.director?.showDecor ?: !cleanCinemaMode
+    }
+
+    /**
+     * Full-frame Cinema & Drama Director Stage:
+     * Applies real cinematic camera moves (drone aerial, low/high angle, dolly, orbit, whip pan, speaker pan),
+     * connects exact directed cast staging + 35 RoleplayInteractionRenderer presets + ScenePositioningRenderer,
+     * floats any matching emoji/logo/product/symbol cleanly in the corner, and replaces cluttered double-boxes
+     * with a crisp cinematic subtitle bar.
+     */
+    private fun renderDramaDirectorFrame(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        minDim: Float,
+        isPortrait: Boolean,
+        slide: MotionSlide,
+        title: String,
+        subtitle: String,
+        backdrop: StudioBackdropPalette,
+        backdropKey: String,
+        theme: PhpStudioTheme,
+        customSpec: BlueprintCustomSpec?,
+        showcase: ShowcaseMatch,
+        verdictUi: VerdictUiResult,
+        primaryColor: Int,
+        secondaryColor: Int,
+        effectiveIsDark: Boolean,
+        slideProgress: Float,
+        globalTimeSec: Float,
+        beatLevel: Float,
+        slideIndex: Int,
+        overallProgress: Float,
+        isFinalSlide: Boolean,
+        context: android.content.Context?,
+        showCharacters: Boolean
+    ) {
+        val director = customSpec?.director
+        val camSpec = director?.camera
+        val focusRatioX = when (camSpec?.focus) {
+            "left" -> 0.34f
+            "right" -> 0.66f
+            "speaker" -> {
+                val spk = director.cast.firstOrNull { it.speaking }
+                when (spk?.position) {
+                    "left", "center_left" -> 0.36f
+                    "right", "center_right" -> 0.64f
+                    else -> 0.50f
+                }
+            }
+            "visual" -> 0.68f
+            else -> 0.50f
+        }
+        val camIntensity = camSpec?.intensity ?: 1.0f
+
+        // 1. CINEMA CAMERA TRANSFORM (drone aerial, low/high angle, orbit, dolly, whip pan, speaker pan!)
+        CinematicCameraEngine.applyCameraTransform(
+            canvas = canvas,
+            w = w,
+            h = h,
+            slide = slide,
+            progress = slideProgress,
+            t = globalTimeSec,
+            focusRatioX = focusRatioX,
+            intensity = camIntensity
+        )
+
+        val sceneMoodHint = "$title $subtitle ${customSpec?.sceneDescription.orEmpty()} $backdropKey"
+        DynamicWorldBackdrops.drawAnimatedWorldBackdrop(
+            canvas = canvas,
+            w = w,
+            h = h,
+            backdrop = backdrop,
+            theme = theme,
+            sceneHint = sceneMoodHint,
+            slideIndex = slideIndex,
+            timeSec = globalTimeSec,
+            beatLevel = beatLevel
+        )
+
+        // Subtle atmospheric floor shadow anchoring actors firmly to the world
+        val stageTop = h * if (isPortrait) 0.14f else 0.10f
+        val stageBottom = h * if (isPortrait) 0.78f else 0.79f
+        val stageRect = RectF(w * 0.04f, stageTop, w * 0.96f, stageBottom)
+        fillPaint.shader = LinearGradient(
+            0f, stageBottom - h * 0.14f, 0f, h,
+            intArrayOf(Color.TRANSPARENT, withAlpha(0xFF020617.toInt(), if (effectiveIsDark) 138 else 76)),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, stageBottom - h * 0.14f, w, h, fillPaint)
+        fillPaint.shader = null
+
+        // 2. FULL-SCALE LIVE ACTING STAGE
+        if (showCharacters) {
+            val matchedPreset = RoleplayCatalog.findByKey(
+                director?.interaction?.ifBlank { slide.roleplayPresetKey } ?: slide.roleplayPresetKey
+            )
+            when {
+                director != null && director.cast.isNotEmpty() && matchedPreset == null -> {
+                    drawDirectedCastStage(
+                        canvas = canvas,
+                        stageZone = stageRect,
+                        cast = director.cast,
+                        globalTimeSec = globalTimeSec,
+                        slideProgress = slideProgress,
+                        beatLevel = beatLevel,
+                        accentColor = primaryColor
+                    )
+                }
+                matchedPreset != null -> {
+                    val tf = badgeTextPaint.typeface ?: Typeface.DEFAULT_BOLD
+                    RoleplayInteractionRenderer.drawRoleplayScene(
+                        canvas = canvas,
+                        stageZone = stageRect,
+                        preset = matchedPreset,
+                        slide = slide,
+                        tf = tf,
+                        t = globalTimeSec,
+                        beat = beatLevel
+                    )
+                }
+                else -> {
+                    ScenePositioningRenderer.drawPositionedScene(
+                        canvas = canvas,
+                        stageZone = stageRect,
+                        slide = slide,
+                        t = globalTimeSec,
+                        beat = beatLevel,
+                        progress = slideProgress
+                    )
+                }
+            }
+        }
+        canvas.restore() // end cinema camera transform
+
+        // 3. Film-grade vignette & optional 2.39:1 anamorphic letterbox bars
+        val letterbox = slide.cinemaLetterbox || camSpec?.letterbox == true
+        CinematicCameraEngine.drawCinemaOverlay(
+            canvas = canvas,
+            w = w,
+            h = h,
+            letterboxEnabled = letterbox,
+            dramaIntensity = if (letterbox) 0.36f else 0.24f
+        )
+
+        // 4. Optional clean corner floating visual (emoji / brand logo / product / election symbol)
+        val hasVisual = slide.emoji.isNotBlank() ||
+            !customSpec?.logo?.name.isNullOrBlank() ||
+            customSpec?.visuals?.isNotEmpty() == true ||
+            showcase.brands.isNotEmpty()
+        if (hasVisual) {
+            val boxSize = minDim * (if (isPortrait) 0.24f else 0.23f)
+            val padX = w * 0.045f
+            val topOff = if (letterbox) h * 0.088f else h * 0.045f
+            val cornerRect = RectF(w - padX - boxSize, topOff, w - padX, topOff + boxSize)
+            drawHeroVisualShowcase(
+                canvas = canvas,
+                rect = cornerRect,
+                visualCx = cornerRect.centerX(),
+                visualCy = cornerRect.centerY(),
+                slideTitle = title,
+                slideSubtitle = subtitle,
+                customSpec = customSpec,
+                showcase = showcase,
+                verdictUi = verdictUi,
+                customSvgIcon = slide.phpCustomSvgIcon,
+                emojiFallback = slide.emoji,
+                primaryColor = primaryColor,
+                secondaryColor = secondaryColor,
+                effectiveIsDark = effectiveIsDark,
+                slideProgress = slideProgress,
+                globalTimeSec = globalTimeSec,
+                beatLevel = beatLevel,
+                minDim = minDim
+            )
+        }
+
+        // 5. Sleek cinematic speaker tag + subtitle bar at the bottom (zero double-boxes or clutter!)
+        val barH = max(6f, h * 0.008f)
+        val barPadX = w * 0.052f
+        val barBottomOffset = if (letterbox) h * 0.082f else max(12f, h * 0.018f)
+        val subBarBottom = h - barBottomOffset - barH - h * 0.016f
+        val subBarH = h * (if (isPortrait) 0.145f else 0.165f)
+        val subBarRect = RectF(barPadX, subBarBottom - subBarH, w - barPadX, subBarBottom)
+
+        val subEnter = easeOutQuint((slideProgress / 0.18f).coerceIn(0f, 1f))
+        canvas.save()
+        canvas.translate(0f, (1f - subEnter) * subBarH * 0.35f)
+
+        fillPaint.shader = null
+        fillPaint.color = withAlpha(0xFF020617.toInt(), (188 * subEnter).toInt().coerceIn(0, 210))
+        val subR = subBarH * 0.22f
+        canvas.drawRoundRect(subBarRect, subR, subR, fillPaint)
+        borderPaint.color = withAlpha(primaryColor, (150 * subEnter).toInt().coerceIn(0, 180))
+        borderPaint.strokeWidth = max(2f, minDim * 0.003f)
+        canvas.drawRoundRect(subBarRect, subR, subR, borderPaint)
+
+        // Active speaker badge floating on top-left of the subtitle bar
+        val activeSpeakerName = GeminiCodeBlueprint.cleanToken(
+            director?.cast?.firstOrNull { it.speaking }?.name
+                ?: slide.speakerLabel.ifBlank { director?.cast?.firstOrNull { it.speaking }?.role.orEmpty() }
+        )
+        if (activeSpeakerName.isNotBlank()) {
+            val tagH = max(24f, subBarH * 0.28f)
+            badgeTextPaint.textSize = tagH * 0.56f
+            val tagW = (badgeTextPaint.measureText(activeSpeakerName) + tagH * 1.1f).coerceIn(tagH * 2.5f, subBarRect.width() * 0.52f)
+            val tagRect = RectF(subBarRect.left + subR * 0.8f, subBarRect.top - tagH * 0.58f, subBarRect.left + subR * 0.8f + tagW, subBarRect.top + tagH * 0.42f)
+            fillPaint.color = primaryColor
+            canvas.drawRoundRect(tagRect, tagH / 2f, tagH / 2f, fillPaint)
+            badgeTextPaint.color = if (isColorDark(primaryColor)) Color.WHITE else 0xFF0F172A.toInt()
+            canvas.drawText(activeSpeakerName, tagRect.centerX(), tagRect.centerY() + badgeTextPaint.textSize * 0.34f, badgeTextPaint)
+        }
+
+        val textPad = subBarH * 0.16f
+        val lineText = subtitle.ifBlank { title }
+        drawFittedBoxText(
+            canvas = canvas,
+            text = lineText,
+            left = subBarRect.left + textPad,
+            top = subBarRect.top + (if (activeSpeakerName.isNotBlank()) textPad * 1.18f else textPad * 0.6f),
+            maxWidth = subBarRect.width() - textPad * 2f,
+            maxHeight = subBarRect.height() - textPad * 1.4f,
+            maxTextSize = min(subBarH * 0.32f, minDim * 0.056f),
+            minTextSize = minDim * 0.022f,
+            color = Color.WHITE,
+            alignment = Layout.Alignment.ALIGN_CENTER,
+            bold = true,
+            revealProgress = ((slideProgress - 0.05f) / 0.24f).coerceIn(0f, 1f),
+            accentColor = primaryColor,
+            globalTimeSec = globalTimeSec
+        )
+        canvas.restore()
+
+        // 6. Clean slim progress bar
+        val progY = h - barBottomOffset - barH * 0.5f
+        val trackRect = RectF(barPadX, progY, w - barPadX, progY + barH)
+        fillPaint.color = withAlpha(Color.WHITE, 46)
+        canvas.drawRoundRect(trackRect, barH / 2f, barH / 2f, fillPaint)
+        val fillW = trackRect.width() * overallProgress.coerceIn(0f, 1f)
+        if (fillW > 2f) {
+            fillPaint.color = primaryColor
+            canvas.drawRoundRect(RectF(trackRect.left, progY, trackRect.left + fillW, progY + barH), barH / 2f, barH / 2f, fillPaint)
+        }
+
+        if (isFinalSlide && slideProgress > 0.65f) {
+            val outroAlpha = easeOutCubic(((slideProgress - 0.65f) / 0.18f).coerceIn(0f, 1f))
+            drawChannelOutroOverlay(canvas, w, h, "", theme, outroAlpha, minDim, context, globalTimeSec)
+        }
+    }
+
+    /**
+     * Renders Gemini's exact directed cast list: every actor stands/sits at their exact slot,
+     * faces the requested direction, walks in/out on entry, highlights when speaking, and reacts when listening!
+     */
+    private fun drawDirectedCastStage(
+        canvas: Canvas,
+        stageZone: RectF,
+        cast: List<BlueprintActorSpec>,
+        globalTimeSec: Float,
+        slideProgress: Float,
+        beatLevel: Float,
+        accentColor: Int
+    ) {
+        val orderedCast = cast.take(8).sortedBy { actor ->
+            when (actor.position) {
+                "background" -> 0
+                "center_left", "center_right", "left", "right", "center" -> 1
+                "foreground" -> 2
+                else -> 1
+            }
+        }
+        val baseFloorY = stageZone.bottom - stageZone.height() * 0.04f
+        val entryP = easeOutQuint((slideProgress / 0.24f).coerceIn(0f, 1f))
+
+        orderedCast.forEachIndexed { idx, actor ->
+            val count = orderedCast.size.coerceAtLeast(1)
+            val fallbackRatio = if (count == 1) 0.50f else 0.18f + (idx.toFloat() / (count - 1).coerceAtLeast(1)) * 0.64f
+            val slotXRatio = when (actor.position) {
+                "left" -> 0.19f
+                "center_left" -> 0.35f
+                "center" -> 0.50f
+                "center_right" -> 0.65f
+                "right" -> 0.81f
+                "foreground" -> if (idx % 2 == 0) 0.32f else 0.68f
+                "background" -> 0.28f + (idx % 3) * 0.22f
+                else -> fallbackRatio
+            }
+            val depthScale = when (actor.position) {
+                "background" -> 0.72f
+                "foreground" -> 1.08f
+                else -> 0.94f
+            }
+            val floorY = when (actor.position) {
+                "background" -> baseFloorY - stageZone.height() * 0.08f
+                "foreground" -> baseFloorY + stageZone.height() * 0.02f
+                else -> baseFloorY
+            }
+            val baseX = stageZone.left + stageZone.width() * slotXRatio
+            val enterOffsetX = when (actor.entry) {
+                "walk_left" -> -(1f - entryP) * stageZone.width() * 0.38f
+                "walk_right" -> (1f - entryP) * stageZone.width() * 0.38f
+                else -> 0f
+            }
+            val popScale = if (actor.entry == "pop_in") easeOutBack(entryP).coerceAtLeast(0.01f) else 1f
+            val actorX = baseX + enterOffsetX
+            val isEnteringWalk = (actor.entry == "walk_left" || actor.entry == "walk_right") && slideProgress < 0.24f
+
+            val actorH = (stageZone.height() * 0.80f * depthScale * popScale).coerceIn(96f, stageZone.height() * 0.98f)
+            val cy = floorY - actorH * 0.46f
+            val spec = FullBodyCharacterRig.findById(resolveBackgroundRoleId(actor.role, "youth"))
+
+            val pose = when {
+                isEnteringWalk -> CharacterPose.WALKING
+                actor.pose.contains("sit") -> CharacterPose.SITTING
+                actor.pose.contains("run") -> CharacterPose.RUNNING
+                actor.pose.contains("walk") -> CharacterPose.WALKING
+                actor.pose.contains("pray") -> CharacterPose.PRAYING
+                actor.pose.contains("phone") -> CharacterPose.PHONE_CALL
+                actor.pose.contains("work") -> CharacterPose.WORKING_FARM
+                else -> CharacterPose.STANDING
+            }
+            val reactionHint = actor.reaction.lowercase()
+            val expr = when {
+                actor.speaking -> resolveBackgroundExpression(actor.expression, actor.action, CharacterExpression.EXPLAINING)
+                reactionHint.contains("shock") || reactionHint.contains("surpris") -> CharacterExpression.SHOCKED
+                reactionHint.contains("laugh") || reactionHint.contains("happy") || reactionHint.contains("agree") -> CharacterExpression.HAPPY
+                reactionHint.contains("sad") || reactionHint.contains("cry") -> CharacterExpression.SAD_CRYING
+                reactionHint.contains("angry") -> CharacterExpression.ANGRY_WARNING
+                reactionHint.contains("think") || reactionHint.contains("curious") -> CharacterExpression.THINKING_CONFUSED
+                else -> resolveBackgroundExpression(actor.expression, actor.action, CharacterExpression.EXPLAINING)
+            }
+
+            // Soft spotlight under the active speaker so eye immediately finds who is talking
+            if (actor.speaking) {
+                glowPaint.shader = RadialGradient(
+                    actorX, floorY, actorH * 0.42f,
+                    withAlpha(accentColor, 95), Color.TRANSPARENT, Shader.TileMode.CLAMP
+                )
+                canvas.drawOval(RectF(actorX - actorH * 0.36f, floorY - actorH * 0.14f, actorX + actorH * 0.36f, floorY + actorH * 0.08f), glowPaint)
+                glowPaint.shader = null
+            }
+
+            // Soft contact shadow
+            fillPaint.color = 0x55000000
+            canvas.drawOval(RectF(actorX - actorH * 0.24f, floorY - 7f, actorX + actorH * 0.24f, floorY + 7f), fillPaint)
+
+            val shouldFlipLeft = actor.facing == "left" || (actor.facing != "right" && actor.facing != "camera" && slotXRatio > 0.54f)
+            canvas.save()
+            if (shouldFlipLeft) {
+                canvas.scale(-1f, 1f, actorX, cy)
+            }
+            FullBodyCharacterRig.drawFullBody(
+                canvas = canvas,
+                spec = spec,
+                cx = actorX,
+                cy = cy,
+                totalHeight = actorH,
+                t = globalTimeSec + idx * 0.45f,
+                beat = if (actor.speaking) beatLevel else beatLevel * 0.25f,
+                expression = expr,
+                isWalking = isEnteringWalk || pose == CharacterPose.WALKING || pose == CharacterPose.RUNNING,
+                isSpeaking = actor.speaking,
+                pose = pose,
+                onPhoneCall = pose == CharacterPose.PHONE_CALL,
+                heldPropKey = actor.prop,
+                pointingArm = actor.speaking && (actor.pose.contains("point") || actor.action.contains("point")),
+                handOnChest = actor.reaction.contains("agree") || actor.reaction.contains("sad"),
+                laughingEyes = actor.reaction.contains("laugh") || actor.expression.contains("laugh"),
+                showSweatDrop = actor.reaction.contains("shock") || actor.reaction.contains("scared")
+            )
+            canvas.restore()
         }
     }
 
@@ -1302,8 +1758,9 @@ class PhpCanvasRenderer(
         canvas.drawCircle(cx, cy, glowR, glowPaint)
         glowPaint.shader = null
 
-        // Subtle rotating orbital dashed energy ring so the hero emoji/icon/logo feels alive
-        if (enter > 0.20f) {
+        // In Clean Cinema Mode, skip the busy rotating dashed ring & 6 orbiting sparkles —
+        // keep ONE crisp soft radial glow halo so the icon/emoji/logo feels alive yet calm!
+        if (!subtleFxMode && enter > 0.20f) {
             val ringR = radius * (0.98f + 0.04f * sin(timeSec * 2.0f + seed) + beat * 0.04f)
             val ringAlpha = ((82f + 46f * beat) * enter.coerceAtMost(1f)).toInt().coerceIn(0, 145)
             borderPaint.shader = null
@@ -1317,7 +1774,7 @@ class PhpCanvasRenderer(
             borderPaint.pathEffect = null
         }
 
-        if (enter > 0.22f) {
+        if (!subtleFxMode && enter > 0.22f) {
             val spAlpha = ((190f + 65f * beat) * ((enter - 0.22f) / 0.78f).coerceIn(0f, 1f))
                 .toInt().coerceIn(0, 250)
             for (i in 0 until 6) {

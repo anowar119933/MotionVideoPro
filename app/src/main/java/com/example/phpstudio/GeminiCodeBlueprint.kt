@@ -1,10 +1,14 @@
 package com.example.phpstudio
 
+import com.example.data.CameraFraming
 import com.example.data.CastMode
 import com.example.data.CharacterExpression
 import com.example.data.CharacterPose
+import com.example.data.CinemaCameraMode
 import com.example.data.InteractionMode
 import com.example.data.MotionSlide
+import com.example.data.RoleplayCatalog
+import com.example.data.ScenePositioning
 import com.example.data.SfxCueType
 import org.json.JSONArray
 import org.json.JSONObject
@@ -268,6 +272,158 @@ data class BlueprintVisualItem(
     }
 }
 
+/**
+ * Individual actor choreography spec from Gemini's Cinema & Drama Director blueprint.
+ */
+data class BlueprintActorSpec(
+    val role: String = "youth",
+    val name: String = "",
+    val position: String = "center", // left | center_left | center | center_right | right | foreground | background
+    val facing: String = "camera",   // left | right | camera
+    val pose: String = "standing",
+    val expression: String = "explaining",
+    val action: String = "",
+    val speaking: Boolean = false,
+    val reaction: String = "",       // listening | shocked | nodding | laughing | sad | angry | thinking | agreeing | scared
+    val prop: String = "",
+    val entry: String = "static"     // static | walk_left | walk_right | pop_in
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("role", role)
+        put("name", name)
+        put("position", position)
+        put("facing", facing)
+        put("pose", pose)
+        put("expression", expression)
+        put("action", action)
+        put("speaking", speaking)
+        put("reaction", reaction)
+        put("prop", prop)
+        put("entry", entry)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): BlueprintActorSpec? {
+            if (obj == null) return null
+            val role = GeminiCodeBlueprint.cleanToken(
+                obj.optString("role", obj.optString("character", obj.optString("type", "")))
+            )
+            if (role.isBlank()) return null
+            return BlueprintActorSpec(
+                role = role,
+                name = GeminiCodeBlueprint.cleanToken(obj.optString("name", obj.optString("label", ""))),
+                position = obj.optString("position", obj.optString("pos", obj.optString("spot", "center"))).trim().lowercase(),
+                facing = obj.optString("facing", obj.optString("face", obj.optString("look", "camera"))).trim().lowercase(),
+                pose = obj.optString("pose", "standing").trim().lowercase(),
+                expression = obj.optString("expression", obj.optString("emotion", "explaining")).trim().lowercase(),
+                action = GeminiCodeBlueprint.cleanToken(obj.optString("action", obj.optString("work", ""))),
+                speaking = obj.optBoolean("speaking", obj.optBoolean("is_speaking", false)),
+                reaction = obj.optString("reaction", obj.optString("listener_reaction", "")).trim().lowercase(),
+                prop = GeminiCodeBlueprint.cleanToken(obj.optString("prop", "")),
+                entry = obj.optString("entry", obj.optString("enter", "static")).trim().lowercase()
+            )
+        }
+    }
+}
+
+/**
+ * Cinema Camera shot, angle & movement spec from Gemini's Director blueprint.
+ */
+data class BlueprintCameraSpec(
+    val mode: String = "auto",       // drone_aerial | wide_establishing | push_in | dolly_out | speaker_pan | dramatic_zoom | walk_track | handheld | low_angle | high_angle | orbit_reveal | whip_pan
+    val angle: String = "eye_level", // eye_level | low | high | top_down | dutch
+    val focus: String = "center",    // left | center | right | speaker | visual
+    val letterbox: Boolean = false,
+    val intensity: Float = 1.0f
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("mode", mode)
+        put("angle", angle)
+        put("focus", focus)
+        put("letterbox", letterbox)
+        put("intensity", intensity.toDouble())
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): BlueprintCameraSpec? {
+            if (obj == null) return null
+            val rawMode = obj.optString("mode", obj.optString("shot", obj.optString("movement", "auto"))).trim().lowercase()
+            val angle = obj.optString("angle", "eye_level").trim().lowercase()
+            val focus = obj.optString("focus", obj.optString("target", "center")).trim().lowercase()
+            val letterbox = obj.optBoolean("letterbox", obj.optBoolean("cinema_bars", false))
+            val intensity = obj.optDouble("intensity", 1.0).toFloat().coerceIn(0.35f, 1.45f)
+            return BlueprintCameraSpec(
+                mode = rawMode.ifBlank { "auto" },
+                angle = angle.ifBlank { "eye_level" },
+                focus = focus.ifBlank { "center" },
+                letterbox = letterbox,
+                intensity = intensity
+            )
+        }
+    }
+}
+
+/**
+ * Full Drama & Cinema Director spec controlling cast count, exact actor staging,
+ * interactions (35 Roleplay presets), camera angles/drone shots, and clean UI mode.
+ */
+data class BlueprintDirectorSpec(
+    val sceneMode: String = "",      // "" | "clean_cinema" | "drama_stage" | "classic"
+    val castCount: Int = 0,
+    val positioning: String = "",    // desk_face_to_face | meeting_table | shop_counter | group_circle | stage_lineup | roleplay_duo
+    val interaction: String = "",    // RoleplayPresetId key or Bengali hint
+    val mood: String = "",
+    val showDecor: Boolean? = null,  // null = follow user's global toggle; true/false = explicit override
+    val camera: BlueprintCameraSpec? = null,
+    val cast: List<BlueprintActorSpec> = emptyList()
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("sceneMode", sceneMode)
+        put("castCount", castCount)
+        put("positioning", positioning)
+        put("interaction", interaction)
+        put("mood", mood)
+        showDecor?.let { put("showDecor", it) }
+        camera?.let { put("camera", it.toJson()) }
+        if (cast.isNotEmpty()) {
+            put("cast", JSONArray().apply { cast.forEach { put(it.toJson()) } })
+        }
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): BlueprintDirectorSpec? {
+            if (obj == null) return null
+            val castArr = obj.optJSONArray("cast") ?: obj.optJSONArray("actors") ?: obj.optJSONArray("characters")
+            val castList = buildList {
+                if (castArr != null) {
+                    for (i in 0 until castArr.length()) {
+                        val actorObj = castArr.optJSONObject(i)
+                        if (actorObj != null) {
+                            BlueprintActorSpec.fromJson(actorObj)?.let { add(it) }
+                        } else {
+                            val roleOnly = GeminiCodeBlueprint.cleanToken(castArr.optString(i, ""))
+                            if (roleOnly.isNotBlank()) add(BlueprintActorSpec(role = roleOnly))
+                        }
+                    }
+                }
+            }
+            val showDecor = if (obj.has("showDecor") || obj.has("show_decor")) {
+                obj.optBoolean("showDecor", obj.optBoolean("show_decor", false))
+            } else null
+            return BlueprintDirectorSpec(
+                sceneMode = obj.optString("sceneMode", obj.optString("scene_mode", obj.optString("style_mode", ""))).trim().lowercase(),
+                castCount = obj.optInt("castCount", obj.optInt("cast_count", castList.size)).coerceIn(0, 12),
+                positioning = obj.optString("positioning", obj.optString("stage_layout", obj.optString("blocking", ""))).trim().lowercase(),
+                interaction = obj.optString("interaction", obj.optString("roleplay", obj.optString("drama_action", ""))).trim().lowercase(),
+                mood = obj.optString("mood", "").trim().lowercase(),
+                showDecor = showDecor,
+                camera = BlueprintCameraSpec.fromJson(obj.optJSONObject("camera")),
+                cast = castList
+            )
+        }
+    }
+}
+
 data class BlueprintCustomSpec(
     val sceneDescription: String = "",
     val sceneTopHex: String = "",
@@ -284,7 +440,8 @@ data class BlueprintCustomSpec(
     val logo: BlueprintLogoSpec? = null,
     val cartoon: BlueprintCartoonSpec? = null,
     val drawOps: List<BlueprintDrawOp> = emptyList(),
-    val visuals: List<BlueprintVisualItem> = emptyList()
+    val visuals: List<BlueprintVisualItem> = emptyList(),
+    val director: BlueprintDirectorSpec? = null
 ) {
     fun toJsonString(): String = JSONObject().apply {
         put("sceneDescription", sceneDescription)
@@ -309,6 +466,7 @@ data class BlueprintCustomSpec(
         if (visuals.isNotEmpty()) {
             put("visuals", JSONArray().apply { visuals.forEach { put(it.toJson()) } })
         }
+        director?.let { put("director", it.toJson()) }
     }.toString()
 
     companion object {
@@ -357,7 +515,8 @@ data class BlueprintCustomSpec(
                     logo = BlueprintLogoSpec.fromJson(obj.optJSONObject("logo")),
                     cartoon = BlueprintCartoonSpec.fromJson(obj.optJSONObject("cartoon")),
                     drawOps = ops,
-                    visuals = visItems
+                    visuals = visItems,
+                    director = BlueprintDirectorSpec.fromJson(obj.optJSONObject("director"))
                 )
             }.getOrNull()
         }
@@ -441,6 +600,35 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
         "partner_role": "",
         "mode": "solo"
     },
+    "camera": {                    # CINEMA CAMERA DIRECTION — drone shots, angles, pans, zooms!
+        "mode": "drone_aerial",    # drone_aerial | wide_establishing | push_in | dolly_out | speaker_pan | dramatic_zoom | walk_track | handheld | low_angle | high_angle | orbit_reveal | whip_pan
+        "angle": "eye_level",      # eye_level | low | high | top_down | dutch
+        "focus": "speaker",        # left | center | right | speaker | visual
+        "letterbox": False,        # True for 2.39:1 cinema black bars on dramatic scenes
+        "intensity": 1.0           # 0.5 (subtle) to 1.3 (dramatic)
+    },
+    "director": {                  # CINEMA & DRAMA DIRECTOR — use "drama_stage" for acting/story/dialogue scenes, "clean_cinema" for clean explainer slides!
+        "scene_mode": "clean_cinema",  # clean_cinema | drama_stage | classic
+        "positioning": "desk_face_to_face", # desk_face_to_face | meeting_table | shop_counter | group_circle | stage_lineup | roleplay_duo
+        "interaction": "",         # optional 35 acting presets: bargaining, giving_money, handing_goods, serving_tea, handshake, salam, namaskar, whispering, kolakuli, emotional_hug, comforting_pat, blessing_head, hold_hand_stop, folded_apology, ear_hold_apology, kodombusi, kneeling_plea, pointing_scold, ear_pull, mocking_taunt, collar_grab, sulking_turn, help_elder_walk, help_fallen_up, give_medicine, offer_seat
+        "cast_count": 2,
+        "show_decor": False,       # False = clean cinematic (no cluttered arrows/cursor/extra hands); True = classic arrows & cursor
+        "cast": [                  # EXACT WHO IS WHERE, FACING, POSE, EMOTION, SPEAKING & REACTION!
+            {
+                "role": "youth",   # e.g., youth, businessman, farmer, doctor, teacher, student, mother, father, elder, police, shopkeeper, leader, journalist, delivery_rider, worker, housewife, girl, boy
+                "name": "",        # short Bengali speaker label shown on active subtitle bar
+                "position": "left", # left | center_left | center | center_right | right | foreground | background
+                "facing": "right", # left | right | camera
+                "pose": "talking", # standing | sitting | walking | running | praying | phone_call | talking | pointing | working
+                "expression": "explaining", # happy | sad | angry | surprised | shocked | worried | serious | explaining | crying
+                "action": "",
+                "speaking": True,
+                "reaction": "",    # for listeners: listening | nodding | shocked | laughing | sad | angry | thinking | agreeing | scared
+                "prop": "",
+                "entry": "static"  # static | walk_left | walk_right | pop_in
+            }
+        ]
+    },
     "sound": {
         "sfx": "title_in",         # one of: title_in, card_in, badge_pop, correct, wrong, pop, ui_click, transition_swoosh, draw_sketch, arrow_whoosh, shimmer, mouse_click, tick
         "secondary_sfx": "mouse_click",
@@ -452,7 +640,12 @@ For EVERY slide segment in `SLIDES`, include ALL of these fields:
     "customCardColors": None       # optional {"bg":"#1B160E","border":"#F5BE4B","accent":"#FFE082","titleColor":"#FFFBF0","subtitleColor":"#D8CAA8"}
 }
 
-Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 seconds to the very end, with a vivid matching emoji icon AND every mentioned product, AI tool, gadget, brand logo, election/political symbol, and graph included in `"visuals"` on every slide!
+CINEMA DIRECTOR RULES:
+- For any story, conversation, drama, village/family/office/shop/election/news scene: set `"director.scene_mode": "drama_stage"`, specify exact `"cast"` (how many actors, exact roles, positions, facing, who is speaking vs listener reaction, entry walk), pick matching `"interaction"` preset, and vary `"camera.mode"` across slides (`drone_aerial` for opening establishing shots, `speaker_pan` for dialogues, `dramatic_zoom` for emotional peaks, `low_angle` for powerful/hero moments, `orbit_reveal` for reveals, `walk_track` for walking scenes, `dolly_out` for endings)!
+- For explainer/product/AI/tech/election-info slides: use `"director.scene_mode": "clean_cinema"`, keep `"show_decor": False` so the slide stays crisp, breathable, and never cluttered!
+- Keep every vivid matching emoji icon AND every mentioned product, AI tool, gadget, brand logo, election/political symbol, and graph in `"visuals"` on every slide!
+
+Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 seconds to the very end.
     """.trimIndent()
 
     /**
@@ -790,6 +983,53 @@ Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 s
             }
         }
 
+        // Cinema & Drama Director parsing (supports nested "director"/"camera"/"cast" OR top-level shortcuts!)
+        val topCameraSpec = BlueprintCameraSpec.fromJson(obj.optJSONObject("camera"))
+        val rawDirectorObj = obj.optJSONObject("director") ?: obj.optJSONObject("cinema")
+        val parsedDirectorBase = BlueprintDirectorSpec.fromJson(rawDirectorObj)
+        val topCastArr = obj.optJSONArray("cast") ?: obj.optJSONArray("actors")
+        val topCastList = buildList {
+            if (topCastArr != null) {
+                for (k in 0 until topCastArr.length()) {
+                    val aObj = topCastArr.optJSONObject(k)
+                    if (aObj != null) {
+                        BlueprintActorSpec.fromJson(aObj)?.let { add(it) }
+                    } else {
+                        val roleStr = cleanToken(topCastArr.optString(k, ""))
+                        if (roleStr.isNotBlank()) add(BlueprintActorSpec(role = roleStr))
+                    }
+                }
+            }
+        }
+        val topSceneMode = obj.optString("scene_mode", obj.optString("style_mode", "")).trim().lowercase()
+        val topInteraction = obj.optString("interaction", obj.optString("roleplay", obj.optString("drama_action", ""))).trim().lowercase()
+        val topPositioning = obj.optString("positioning", obj.optString("stage_layout", obj.optString("blocking", ""))).trim().lowercase()
+        val topShowDecor = if (obj.has("show_decor") || obj.has("showDecor")) {
+            obj.optBoolean("show_decor", obj.optBoolean("showDecor", false))
+        } else null
+        val topLetterbox = obj.optBoolean("letterbox", obj.optBoolean("cinema_bars", false))
+
+        val directorSpec = if (
+            parsedDirectorBase != null || topCameraSpec != null || topCastList.isNotEmpty() ||
+            topSceneMode.isNotBlank() || topInteraction.isNotBlank() || topPositioning.isNotBlank() ||
+            topShowDecor != null || topLetterbox
+        ) {
+            val baseCam = parsedDirectorBase?.camera ?: topCameraSpec
+            val mergedCam = if (topLetterbox && baseCam != null) baseCam.copy(letterbox = true)
+                else baseCam ?: if (topLetterbox) BlueprintCameraSpec(letterbox = true) else null
+            val mergedCast = parsedDirectorBase?.cast?.takeIf { it.isNotEmpty() } ?: topCastList
+            BlueprintDirectorSpec(
+                sceneMode = parsedDirectorBase?.sceneMode?.ifBlank { topSceneMode } ?: topSceneMode,
+                castCount = (parsedDirectorBase?.castCount ?: 0).takeIf { it > 0 } ?: mergedCast.size,
+                positioning = parsedDirectorBase?.positioning?.ifBlank { topPositioning } ?: topPositioning,
+                interaction = parsedDirectorBase?.interaction?.ifBlank { topInteraction } ?: topInteraction,
+                mood = parsedDirectorBase?.mood.orEmpty(),
+                showDecor = parsedDirectorBase?.showDecor ?: topShowDecor,
+                camera = mergedCam,
+                cast = mergedCast
+            )
+        } else null
+
         val customSpec = BlueprintCustomSpec(
             sceneDescription = sceneDesc,
             sceneTopHex = sceneColors?.optString("top", "").orEmpty(),
@@ -806,7 +1046,8 @@ Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 s
             logo = logoSpec,
             cartoon = cartoonSpec,
             drawOps = drawOps,
-            visuals = parsedVisuals
+            visuals = parsedVisuals,
+            director = directorSpec
         )
 
         val mappedSfxCue = when (sfxEnum) {
@@ -820,17 +1061,59 @@ Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 s
             else -> SfxCueType.SOFT_SILK_SWISH
         }
 
-        val mappedPose = mapPose(cartoonSpec?.pose)
-        val mappedExpr = mapExpression(cartoonSpec?.expression)
-        val mappedCast = when (cartoonSpec?.mode?.lowercase()) {
-            "dialogue", "two", "2" -> CastMode.DIALOGUE_2
-            "group", "3", "crowd" -> CastMode.GROUP_3
-            else -> if (!cartoonSpec?.partner.isNullOrBlank()) CastMode.DIALOGUE_2 else CastMode.SOLO
+        val directorSpeaker = directorSpec?.cast?.firstOrNull { it.speaking } ?: directorSpec?.cast?.firstOrNull()
+        val directorListeners = directorSpec?.cast?.filter { it !== directorSpeaker }.orEmpty()
+
+        val mappedPose = mapPose(directorSpeaker?.pose?.ifBlank { cartoonSpec?.pose } ?: cartoonSpec?.pose)
+        val mappedExpr = mapExpression(directorSpeaker?.expression?.ifBlank { cartoonSpec?.expression } ?: cartoonSpec?.expression)
+        val totalActors = maxOf(directorSpec?.castCount ?: 0, directorSpec?.cast?.size ?: 0)
+        val mappedCast = when {
+            totalActors >= 6 || cartoonSpec?.mode?.equals("crowd", true) == true -> CastMode.CROWD_RALLY
+            totalActors >= 3 || cartoonSpec?.mode?.lowercase() in setOf("group", "3") -> CastMode.GROUP_3
+            totalActors == 2 || cartoonSpec?.mode?.lowercase() in setOf("dialogue", "two", "2") -> CastMode.DIALOGUE_2
+            !cartoonSpec?.partner.isNullOrBlank() -> CastMode.DIALOGUE_2
+            else -> CastMode.SOLO
         }
-        val mappedInteraction = if (mappedCast == CastMode.GROUP_3) InteractionMode.ONE_TO_MANY else InteractionMode.ONE_ON_ONE
+        val mappedInteraction = if (mappedCast == CastMode.GROUP_3 || mappedCast == CastMode.CROWD_RALLY) {
+            InteractionMode.ONE_TO_MANY
+        } else {
+            InteractionMode.ONE_ON_ONE
+        }
+
+        val resolvedCinemaModeKey = directorSpec?.camera?.mode?.let { raw ->
+            val mode = CinemaCameraMode.fromKey(raw)
+            if (mode != CinemaCameraMode.AUTO) mode.key else ""
+        }.orEmpty()
+        val resolvedFraming = when (directorSpec?.camera?.angle) {
+            "high", "top_down" -> CameraFraming.WIDE
+            "low" -> CameraFraming.CLOSE_UP
+            else -> when (CinemaCameraMode.fromKey(resolvedCinemaModeKey)) {
+                CinemaCameraMode.WIDE_ESTABLISHING, CinemaCameraMode.DRONE_AERIAL, CinemaCameraMode.HIGH_ANGLE_OVERVIEW -> CameraFraming.WIDE
+                CinemaCameraMode.DRAMATIC_CLOSEUP_ZOOM -> CameraFraming.CLOSE_UP
+                else -> CameraFraming.MEDIUM
+            }
+        }
+        val resolvedPositioning = when (directorSpec?.positioning) {
+            "meeting_table", "seated_meeting", "meeting" -> ScenePositioning.SEATED_MEETING
+            "shop_counter", "standing_front_of_shop", "shop", "bazaar", "market" -> ScenePositioning.STANDING_FRONT_OF_SHOP
+            "group_circle", "circle", "group", "adda", "stage_lineup" -> ScenePositioning.GROUP_CIRCLE
+            else -> ScenePositioning.FACE_TO_FACE_DESK
+        }
+        val resolvedRoleplayKey = directorSpec?.interaction?.takeIf { it.isNotBlank() }?.let { raw ->
+            RoleplayCatalog.findByKey(raw)?.key ?: raw
+        }.orEmpty()
 
         val startMs = (startSec * 1000f).toLong().coerceAtLeast(0L)
         val endMs = (endSec * 1000f).toLong().coerceAtLeast(startMs + 800L)
+
+        val primaryRoleId = directorSpeaker?.role?.takeIf { it.isNotBlank() }
+            ?: cartoonSpec?.type?.takeIf { it.isNotBlank() && !it.equals("none", true) }
+            ?: cartoonSpec?.role?.takeIf { it.isNotBlank() }
+            ?: "narrator"
+        val secondaryRoleId = directorListeners.firstOrNull()?.role?.takeIf { it.isNotBlank() }
+            ?: cartoonSpec?.partner.orEmpty()
+        val tertiaryRoleId = directorListeners.getOrNull(1)?.role.orEmpty()
+        val allCastRoles = directorSpec?.cast?.map { it.role }?.filter { it.isNotBlank() }.orEmpty()
 
         return MotionSlide(
             index = index,
@@ -843,23 +1126,28 @@ Output ONLY `SLIDES = [ ... ]` synced accurately to my attached audio from 0.0 s
             secondarySfxKey = secSfxKey,
             bgmMoodKey = bgmMood,
             brandLogoKey = logoSpec?.name?.lowercase().orEmpty(),
-            characterRoleId = cartoonSpec?.type?.takeIf { it.isNotBlank() && !it.equals("none", true) }
-                ?: cartoonSpec?.role?.takeIf { it.isNotBlank() }
-                ?: "narrator",
-            secondaryCharacterRoleId = cartoonSpec?.partner.orEmpty(),
-            speakerLabel = cartoonSpec?.role.orEmpty(),
-            activeSpeaker = cartoonSpec?.role.orEmpty(),
-            targetListener = cartoonSpec?.partnerRole?.ifBlank { cartoonSpec.partner }.orEmpty(),
+            characterRoleId = primaryRoleId,
+            secondaryCharacterRoleId = secondaryRoleId,
+            tertiaryCharacterRoleId = tertiaryRoleId,
+            charactersList = allCastRoles,
+            speakerLabel = directorSpeaker?.name?.ifBlank { directorSpeaker.role } ?: cartoonSpec?.role.orEmpty(),
+            activeSpeaker = directorSpeaker?.role ?: cartoonSpec?.role.orEmpty(),
+            targetListener = directorListeners.firstOrNull()?.role ?: cartoonSpec?.partnerRole?.ifBlank { cartoonSpec.partner }.orEmpty(),
             pose = mappedPose,
-            isPoseManual = cartoonSpec != null,
+            isPoseManual = cartoonSpec != null || directorSpeaker != null,
             characterExpression = mappedExpr,
-            characterAction = cartoonSpec?.action.orEmpty(),
-            actionWork = cartoonSpec?.action.orEmpty(),
+            characterAction = directorSpeaker?.action?.ifBlank { cartoonSpec?.action.orEmpty() } ?: cartoonSpec?.action.orEmpty(),
+            actionWork = directorSpeaker?.action?.ifBlank { cartoonSpec?.action.orEmpty() } ?: cartoonSpec?.action.orEmpty(),
             castMode = mappedCast,
+            positioning = resolvedPositioning,
             interactionMode = mappedInteraction,
-            isDialogue = mappedCast != CastMode.SOLO,
+            cameraFraming = resolvedFraming,
+            cinemaModeKey = resolvedCinemaModeKey,
+            cinemaLetterbox = directorSpec?.camera?.letterbox ?: false,
+            roleplayPresetKey = resolvedRoleplayKey,
+            isDialogue = mappedCast != CastMode.SOLO || resolvedRoleplayKey.isNotBlank(),
             settingDetails = sceneDesc,
-            emotion = cartoonSpec?.expression.orEmpty(),
+            emotion = directorSpeaker?.expression?.ifBlank { cartoonSpec?.expression.orEmpty() } ?: cartoonSpec?.expression.orEmpty(),
             motionStyle = cardStyle,
             phpSubtitle = subtitle,
             phpCardStyle = cardStyle,
