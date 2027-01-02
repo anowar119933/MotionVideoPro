@@ -27,6 +27,11 @@ Each object in the JSON array MUST contain these exact fields:
 - "customSvgIcon": string (optional: simple authentic SVG path "d" data on a 0..24 viewBox matching the subtitle meaning — the app animates it live with glow, breathing & draw-on motion!)
 - "verdict": string (optional: "", "correct", "wrong", "warning", "offer", "info")
 - "uiHint": string (optional: "", "button", "search", "toggle", "checkout")
+- "camera": string (optional: "auto", "drone_aerial", "low_angle_hero", "high_angle_overview", "dolly_pull_out", "orbit_reveal", "whip_pan", "slow_push_in", "pan_left_right", "pan_right_left", "over_shoulder", "handheld_shake")
+- "grade": string (optional film color look: "auto", "golden_hour", "teal_orange", "warm_doc", "moody_night", "newsroom", "village_natural", "none")
+- "transition": string (optional cut style: "auto", "cross_dissolve", "light_leak", "whip_pan", "dip_black", "zoom_cut", "none")
+- "ambience": string (optional realistic background sound bed: "none", "village", "rain", "market", "city", "newsroom")
+- "director": object (optional cinema drama staging: {"scene_mode":"clean_cinema|drama_stage|classic","positioning":"seated_meeting|face_to_face_desk|standing_front_of_shop|group_circle","interaction":"handshake|hug|whisper|point_argue","grade":"...","transition":"...","ambience":"...","cast":[{"role":"host|father|mother|youth|farmer|doctor|teacher|shopkeeper|woman|elder|child|official","x":0.32,"y":0.78,"scale":1.0,"pose":"standing|sitting|walking|pointing|waving|praying","mood":"happy|sad|angry|shocked|thinking|serious","speaking":true,"facing":"right|left"}]})
 
 CRITICAL ORIGINAL VISUALS RULE:
 - Name the exact original brand/AI/MFS/product/tool/device/election-symbol mentioned in the audio/subtitle (e.g. bKash, Nagad, Rocket, ChatGPT, Gemini, Claude, YouTube, Facebook, Google, Daraz, ধানের শীষ, নৌকা প্রতীক, দাঁড়িপাল্লা, লাঙ্গল, হাতপাখা, শাপলা প্রতীক, ট্রাক প্রতীক, ছাতা প্রতীক, কাস্তে, মশাল, ব্যালট বক্স). NEVER output unrelated placeholder codes like "CF".

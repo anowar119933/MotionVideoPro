@@ -38,7 +38,8 @@ object RoleplayInteractionRenderer {
         slide: MotionSlide,
         tf: Typeface,
         t: Float,
-        beat: Float
+        beat: Float,
+        rimColor: Int = 0xFFFFE0B2.toInt()
     ) {
         val scriptGender = com.example.data.ScriptGenderGuard.detectGender("${slide.speakerLabel} ${slide.settingDetails} ${slide.text}")
         val rawLeft = slide.activeSpeaker.takeIf { it.isNotBlank() && it != "narrator" } ?: preset.defaultLeftRole
@@ -83,10 +84,25 @@ object RoleplayInteractionRenderer {
         val (presetLeftPose, rightPose, leftExpr, rightExpr, leftLean, rightLean, rightFacingLeft) = resolveActing(preset, t)
         val leftPose = if (slide.isPoseManual) slide.pose else presetLeftPose
 
-        // Ground contact shadows blending directly onto the open scene floor
-        p.color = 0x52000000
-        rect.set(leftX - charH * 0.28f, floorY - 8f, leftX + charH * 0.28f, floorY + 8f); canvas.drawOval(rect, p)
-        rect.set(rightX - charH * 0.28f, floorY - 8f, rightX + charH * 0.28f, floorY + 8f); canvas.drawOval(rect, p)
+        // Grounded double contact shadows + grade-matched atmospheric rim lighting
+        CinemaFilmLookEngine.drawActorGroundedShadowAndRim(
+            canvas = canvas,
+            cx = leftX,
+            cy = cy,
+            floorY = floorY,
+            actorHeight = charH,
+            rimColor = rimColor,
+            isSpeaker = leftTurn
+        )
+        CinemaFilmLookEngine.drawActorGroundedShadowAndRim(
+            canvas = canvas,
+            cx = rightX,
+            cy = cy,
+            floorY = floorY,
+            actorHeight = charH,
+            rimColor = rimColor,
+            isSpeaker = !leftTurn
+        )
 
         // Active speaker spotlight focus beneath whoever is speaking right now
         SceneActingEffectsRenderer.drawActiveSpeakerSpotlight(

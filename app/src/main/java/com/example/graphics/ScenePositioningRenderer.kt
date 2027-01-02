@@ -35,6 +35,7 @@ object ScenePositioningRenderer {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val rect = RectF()
+    private val activeRimColor = ThreadLocal<Int>()
 
     private enum class ListenerReaction {
         NODDING,
@@ -77,10 +78,14 @@ object ScenePositioningRenderer {
         beat: Float,
         progress: Float,
         onPhoneCall: Boolean = false,
-        drawAwning: Boolean = true
+        drawAwning: Boolean = true,
+        rimColor: Int = 0xFFFFE0B2.toInt()
     ) {
+        val prevRim = activeRimColor.get()
+        activeRimColor.set(rimColor)
         canvas.save()
         canvas.clipRect(stageZone)
+        try {
 
         val framingScale = when (slide.cameraFraming) {
             CameraFraming.WIDE -> 0.86f
@@ -131,7 +136,10 @@ object ScenePositioningRenderer {
             }
         }
 
-        canvas.restore()
+        } finally {
+            canvas.restore()
+            activeRimColor.set(prevRim)
+        }
     }
 
     private fun resolveEffectivePose(slide: MotionSlide): CharacterPose {
@@ -672,6 +680,18 @@ object ScenePositioningRenderer {
         showSweatDrop: Boolean = false,
         carrySuitcase: Boolean = false
     ) {
+        // Grounded double contact shadow + active film-grade rim light halo
+        val rim = activeRimColor.get() ?: 0xFFFFE0B2.toInt()
+        CinemaFilmLookEngine.drawActorGroundedShadowAndRim(
+            canvas = canvas,
+            cx = cx,
+            cy = cy,
+            floorY = floorY,
+            actorHeight = height,
+            rimColor = rim,
+            isSpeaker = isSpeaking
+        )
+
         // Active Speaker spotlight focus halo beneath feet
         if (isSpeaking) {
             SceneActingEffectsRenderer.drawActiveSpeakerSpotlight(canvas, cx, floorY, height, beat, t)
@@ -739,9 +759,9 @@ object ScenePositioningRenderer {
         canvas.restore()
     }
 
+    @Suppress("UNUSED_PARAMETER")
     private fun drawGroundShadow(canvas: Canvas, cx: Float, floorY: Float, radiusX: Float) {
-        paint.color = 0x55000000
-        rect.set(cx - radiusX, floorY - 8f, cx + radiusX, floorY + 8f)
-        canvas.drawOval(rect, paint)
+        // Replaced by CinemaFilmLookEngine.drawActorGroundedShadowAndRim inside drawActor()
+        // so every actor gets layered contact shadow + film-grade rim lighting without double ovals.
     }
 }

@@ -83,6 +83,23 @@ class CinemaReality2027Test {
         val villagePcm = AmbientSoundEngine.pcmFor(AmbientSoundEngine.AmbientType.VILLAGE_NATURE)
         assertTrue("Village ambient PCM should be non-empty", villagePcm.size >= AmbientSoundEngine.SAMPLE_RATE * 5)
         assertTrue("Village ambient PCM should contain non-silent audio", villagePcm.any { it != 0.toShort() })
+
+        AmbientSoundEngine.AmbientType.entries
+            .filter { it != AmbientSoundEngine.AmbientType.NONE }
+            .forEach { type ->
+                val pcm = AmbientSoundEngine.pcmFor(type)
+                assertEquals("${type.name} should synthesize 8s seamless loop", AmbientSoundEngine.SAMPLE_RATE * 8, pcm.size)
+                var maxAbs = 0
+                var energy = 0.0
+                for (s in pcm) {
+                    val a = kotlin.math.abs(s.toInt())
+                    if (a > maxAbs) maxAbs = a
+                    energy += a.toDouble()
+                }
+                val avgAbs = energy / pcm.size
+                assertTrue("${type.name} should have realistic audible peak (got $maxAbs)", maxAbs in 500..32767)
+                assertTrue("${type.name} should have dynamic texture (avg $avgAbs < peak $maxAbs)", avgAbs > 5.0 && maxAbs > avgAbs * 2.0)
+            }
     }
 
     @Test
@@ -116,5 +133,18 @@ class CinemaReality2027Test {
         assertEquals("village", spec?.director?.ambience)
         assertTrue(GeminiCodeBlueprint.GEMINI_PYTHON_PROMPT.contains("golden_hour"))
         assertTrue(GeminiCodeBlueprint.GEMINI_PYTHON_PROMPT.contains("ambience"))
+
+        // Verify all remaining Gemini prompt forms stay synced
+        val copyPrompt = com.example.phpstudio.PhpScriptParser.COPY_AI_PROMPT
+        assertTrue(copyPrompt.contains("drone_aerial"))
+        assertTrue(copyPrompt.contains("golden_hour"))
+        assertTrue(copyPrompt.contains("light_leak"))
+        assertTrue(copyPrompt.contains("ambience"))
+
+        val masterPrompt = com.example.data.MasterGeminiPromptBuilder.buildFullPrompt()
+        assertTrue(masterPrompt.contains("drone_aerial"))
+        assertTrue(masterPrompt.contains("golden_hour"))
+        assertTrue(masterPrompt.contains("light_leak"))
+        assertTrue(masterPrompt.contains("ambience"))
     }
 }

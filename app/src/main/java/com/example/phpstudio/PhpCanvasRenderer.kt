@@ -1029,7 +1029,8 @@ class PhpCanvasRenderer(
                         slide = slide,
                         tf = tf,
                         t = globalTimeSec,
-                        beat = beatLevel
+                        beat = beatLevel,
+                        rimColor = CinemaFilmLookEngine.rimLightColorFor(activeFilmGrade)
                     )
                 }
                 else -> {
@@ -1039,7 +1040,8 @@ class PhpCanvasRenderer(
                         slide = slide,
                         t = globalTimeSec,
                         beat = beatLevel,
-                        progress = slideProgress
+                        progress = slideProgress,
+                        rimColor = CinemaFilmLookEngine.rimLightColorFor(activeFilmGrade)
                     )
                 }
             }

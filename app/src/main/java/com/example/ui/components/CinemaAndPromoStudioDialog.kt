@@ -4,6 +4,9 @@ import android.graphics.Color as AndroidColor
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,6 +55,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +105,12 @@ import com.example.ui.theme.StudioSurfaceElevated
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.data.AppScreenshotManager
+import com.example.graphics.CinemaFilmLookEngine
+import com.example.media.AmbientSoundEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -130,6 +140,86 @@ fun CinemaAndPromoStudioDialog(
     var letterboxEnabled by remember { mutableStateOf(activeSlide?.cinemaLetterbox ?: false) }
     var selectedSceneMode by remember { mutableStateOf(initialCustomSpec?.director?.sceneMode.orEmpty()) }
     var showClassicDecor by remember { mutableStateOf(initialCustomSpec?.director?.showDecor ?: false) }
+    var selectedGradeKey by remember { mutableStateOf(initialCustomSpec?.director?.grade.orEmpty()) }
+    var selectedTransitionKey by remember { mutableStateOf(initialCustomSpec?.director?.transition.orEmpty()) }
+    var selectedAmbienceKey by remember { mutableStateOf(initialCustomSpec?.director?.ambience.orEmpty()) }
+    var selectedBgSceneId by remember { mutableStateOf(activeSlide?.sceneId.orEmpty()) }
+    var previewJob by remember { mutableStateOf<Job?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose { previewJob?.cancel() }
+    }
+
+    fun playAmbienceSnippet(type: AmbientSoundEngine.AmbientType) {
+        previewJob?.cancel()
+        if (type == AmbientSoundEngine.AmbientType.NONE) return
+        previewJob = scope.launch(Dispatchers.IO) {
+            val pcm = AmbientSoundEngine.pcmFor(type)
+            if (pcm.isEmpty()) return@launch
+            val totalSamples = minOf(pcm.size, AmbientSoundEngine.SAMPLE_RATE * 2 + AmbientSoundEngine.SAMPLE_RATE / 2)
+            val chunkSize = 1024
+            var track: AudioTrack? = null
+            try {
+                val minBuf = AudioTrack.getMinBufferSize(
+                    AmbientSoundEngine.SAMPLE_RATE,
+                    AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT
+                ).coerceAtLeast(chunkSize * 4)
+                track = AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(AmbientSoundEngine.SAMPLE_RATE)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(minBuf)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build()
+                track.play()
+                val buf = ShortArray(chunkSize)
+                var pos = 0
+                while (isActive && pos < totalSamples) {
+                    val count = minOf(chunkSize, totalSamples - pos)
+                    for (i in 0 until count) {
+                        val fadeIn = ((pos + i).toFloat() / 2200f).coerceIn(0f, 1f)
+                        val fadeOut = ((totalSamples - (pos + i)).toFloat() / 4400f).coerceIn(0f, 1f)
+                        buf[i] = (pcm[pos + i] * 0.65f * fadeIn * fadeOut).toInt().coerceIn(-32767, 32767).toShort()
+                    }
+                    track.write(buf, 0, count)
+                    pos += count
+                }
+            } catch (_: Throwable) {
+            } finally {
+                runCatching {
+                    track?.pause()
+                    track?.flush()
+                    track?.release()
+                }
+            }
+        }
+    }
+
+    val hybridBgPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val added = AppScreenshotManager.addImages(context, listOf(uri))
+                if (added > 0) {
+                    AppScreenshotManager.listIds(context).lastOrNull()?.let { newId ->
+                        selectedBgSceneId = "photo_$newId"
+                    }
+                }
+            }
+        }
+    }
 
     var promoEnabled by remember { mutableStateOf(activeSlide?.promoEnabled ?: false) }
     var selectedProduct by remember { mutableStateOf(PromoProductType.fromKey(activeSlide?.promoProductKey.orEmpty())) }
@@ -378,6 +468,69 @@ fun CinemaAndPromoStudioDialog(
                                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
+
+                            Text("ফিল্ম কালার গ্রেড (LUT লুক)", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            val activeGradeKey = selectedGradeKey.ifBlank { CinemaFilmLookEngine.FilmGradePreset.AUTO.key }
+                            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                CinemaFilmLookEngine.FilmGradePreset.entries.forEach { grade ->
+                                    ChipChoice(grade.labelBn, activeGradeKey == grade.key, GoldPrimary, Modifier, "film_grade_${grade.key}") {
+                                        selectedGradeKey = if (grade == CinemaFilmLookEngine.FilmGradePreset.AUTO) "" else grade.key
+                                    }
+                                }
+                            }
+
+                            Text("স্লাইড ট্রানজিশন (Optical Cut)", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            val activeTransKey = selectedTransitionKey.ifBlank { CinemaFilmLookEngine.SlideTransitionType.AUTO.key }
+                            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                CinemaFilmLookEngine.SlideTransitionType.entries.forEach { trans ->
+                                    ChipChoice(trans.labelBn, activeTransKey == trans.key, CyanPrimary, Modifier, "slide_transition_${trans.key}") {
+                                        selectedTransitionKey = if (trans == CinemaFilmLookEngine.SlideTransitionType.AUTO) "" else trans.key
+                                    }
+                                }
+                            }
+
+                            Text("বাস্তব অ্যাম্বিয়েন্ট সাউন্ড (ট্যাপ করে শুনুন)", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            val activeAmbKey = selectedAmbienceKey.ifBlank { AmbientSoundEngine.AmbientType.NONE.key }
+                            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                AmbientSoundEngine.AmbientType.entries.forEach { amb ->
+                                    ChipChoice(amb.labelBn, activeAmbKey == amb.key, Color(0xFF34D399), Modifier, "ambient_sound_${amb.key}") {
+                                        selectedAmbienceKey = if (amb == AmbientSoundEngine.AmbientType.NONE) "" else amb.key
+                                        playAmbienceSnippet(amb)
+                                    }
+                                }
+                            }
+
+                            Text("হাইব্রিড ব্যাকগ্রাউন্ড ছবি (Ken Burns জুম)", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            val hasHybridPhoto = selectedBgSceneId.startsWith("photo_")
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedButton(
+                                    onClick = {
+                                        hybridBgPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("pick_hybrid_bg_photo_button"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, if (hasHybridPhoto) GoldPrimary else StudioBorder)
+                                ) {
+                                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = GoldPrimary, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        if (hasHybridPhoto) "ছবি যুক্ত হয়েছে (বদলান)" else "গ্যালারি থেকে ব্যাকগ্রাউন্ড ছবি",
+                                        color = if (hasHybridPhoto) GoldPrimary else TextPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (hasHybridPhoto) {
+                                    IconButton(
+                                        onClick = { selectedBgSceneId = "" },
+                                        modifier = Modifier.size(48.dp).testTag("clear_hybrid_bg_photo_button")
+                                    ) {
+                                        Icon(Icons.Filled.DeleteOutline, contentDescription = "ব্যাকগ্রাউন্ড ছবি মুছুন", tint = Color(0xFFF87171))
+                                    }
+                                }
+                            }
                         }
                         1 -> {
                             ToggleCardRow("বিজ্ঞাপন প্রমোশন দৃশ্য চালু করুন", "এই স্লাইডে অ্যাড সিন ও অফার দেখাবে", promoEnabled, { promoEnabled = it }, "promo_enable_switch")
@@ -556,6 +709,18 @@ fun CinemaAndPromoStudioDialog(
                                     activeSlide.copy(
                                         cinemaModeKey = CinemaCameraMode.AUTO.key,
                                         cinemaLetterbox = false,
+                                        sceneId = if (activeSlide.sceneId.startsWith("photo_")) "" else activeSlide.sceneId,
+                                        phpCustomSpecJson = com.example.phpstudio.BlueprintCustomSpec.fromJsonString(activeSlide.phpCustomSpecJson)?.let { sp ->
+                                            sp.copy(
+                                                director = sp.director?.copy(
+                                                    sceneMode = "",
+                                                    grade = "",
+                                                    transition = "",
+                                                    ambience = "",
+                                                    showDecor = null
+                                                )
+                                            ).toJsonString()
+                                        } ?: activeSlide.phpCustomSpecJson,
                                         promoEnabled = false,
                                         promoProductKey = "", promoOfferKey = "",
                                         promoTitle = "", promoOldPrice = "", promoNewPrice = "", promoDiscountLabel = "",
@@ -580,6 +745,9 @@ fun CinemaAndPromoStudioDialog(
                                 val existingDir = existingSpec.director ?: com.example.phpstudio.BlueprintDirectorSpec()
                                 val updatedDir = existingDir.copy(
                                     sceneMode = selectedSceneMode,
+                                    grade = selectedGradeKey,
+                                    transition = selectedTransitionKey,
+                                    ambience = selectedAmbienceKey,
                                     showDecor = if (selectedSceneMode == "classic") true else showClassicDecor,
                                     camera = (existingDir.camera ?: com.example.phpstudio.BlueprintCameraSpec()).copy(
                                         mode = selectedCameraMode.key,
@@ -591,6 +759,7 @@ fun CinemaAndPromoStudioDialog(
                                     activeSlide.copy(
                                         cinemaModeKey = selectedCameraMode.key,
                                         cinemaLetterbox = letterboxEnabled,
+                                        sceneId = selectedBgSceneId,
                                         phpCustomSpecJson = updatedSpecJson,
                                         promoEnabled = promoEnabled,
                                         promoProductKey = if (promoEnabled) selectedProduct.key else "",

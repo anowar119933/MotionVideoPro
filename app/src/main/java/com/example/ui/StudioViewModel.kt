@@ -36,11 +36,13 @@ import com.example.graphics.SocialActionStep
 import com.example.graphics.StudioBackgroundManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.example.media.AmbientPreviewPlayer
 import com.example.media.AudioEngine
 import com.example.media.BgmEngine
 import com.example.media.SfxEngine
 import com.example.media.VideoExportService
 import com.example.media.VideoExporter
+import com.example.phpstudio.BlueprintCustomSpec
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -154,6 +156,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val audioEngine = AudioEngine(application)
     private val sfxEngine = SfxEngine()
     private val bgmEngine = BgmEngine()
+    private val ambientPlayer = AmbientPreviewPlayer()
 
     private val _uiState = MutableStateFlow(
         StudioUiState(
@@ -1129,6 +1132,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
             bgmEngine.startLoop()
         }
+        ambientPlayer.isEnabled = (state.sfxEnabled || state.bgmEnabled) && state.slides.isNotEmpty()
+        if (ambientPlayer.isEnabled) {
+            val s = state.activeSlide
+            val dirAmb = BlueprintCustomSpec.fromJsonString(s.phpCustomSpecJson)?.director?.ambience
+            val hasVoice = state.audioTrack != null
+            val speechEnergy = if (hasVoice) audioEngine.speechActivityAt(state.playbackPositionMs) else 0f
+            ambientPlayer.updateScene(
+                text = "${s.headline} ${s.text} ${s.settingDetails} ${s.phpBackdropKey}",
+                explicitAmbienceKey = dirAmb,
+                hasVoice = hasVoice,
+                voiceAmp = speechEnergy
+            )
+            ambientPlayer.startLoop()
+        }
         lastSfxSlideIdx = -1
         lastPlayedSfxCue = null
         lastPenTickMs = 0L
@@ -1162,6 +1179,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 if (nextPos >= duration) {
                     if (curState.audioTrack != null) audioEngine.pause()
                     bgmEngine.stopLoop()
+                    ambientPlayer.stopLoop()
                     _uiState.update {
                         it.copy(isPlaying = false, playbackPositionMs = 0L, beatLevel = 0.35f)
                     }
@@ -1186,13 +1204,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     val slideProg = ((updated.playbackPositionMs - slide.startMs).toFloat() / slide.durationMs.toFloat())
                         .coerceIn(0f, 1f)
 
-                    // Update live speech-aware BGM auto-ducking on every tick (~32ms)
+                    // Update live speech-aware BGM & realistic environment ambience auto-ducking on every tick
+                    val speechEnergy = if (hasVoice) audioEngine.speechActivityAt(nextPos) else 0f
                     if (updated.bgmEnabled) {
-                        val speechEnergy = if (hasVoice) audioEngine.speechActivityAt(nextPos) else 0f
                         bgmEngine.updateState(
                             mood = BgmAutoMatcher.resolveForSlide(slide),
                             speechEnergy = speechEnergy,
                             hasVoice = hasVoice
+                        )
+                    }
+                    ambientPlayer.isEnabled = updated.sfxEnabled || updated.bgmEnabled
+                    if (ambientPlayer.isEnabled) {
+                        val dirAmb = BlueprintCustomSpec.fromJsonString(slide.phpCustomSpecJson)?.director?.ambience
+                        ambientPlayer.updateScene(
+                            text = "${slide.headline} ${slide.text} ${slide.settingDetails} ${slide.phpBackdropKey}",
+                            explicitAmbienceKey = dirAmb,
+                            hasVoice = hasVoice,
+                            voiceAmp = speechEnergy
                         )
                     }
 
@@ -1273,6 +1301,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val curAudioPos = if (_uiState.value.audioTrack != null) audioEngine.currentPositionMs() else -1L
         audioEngine.pause()
         bgmEngine.stopLoop()
+        ambientPlayer.stopLoop()
         _uiState.update { state ->
             state.copy(
                 isPlaying = false,
@@ -2100,6 +2129,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         super.onCleared()
         tickerJob?.cancel()
         bgmEngine.release()
+        ambientPlayer.release()
         audioEngine.release()
     }
 }
